@@ -294,77 +294,7 @@ public class AuthController : BaseApiController
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> UpdateMemberRole(string id, [FromBody] UpdateMemberRequest request)
     {
-        string? requestingUserId = _userContext.UserId;
-
-        if (string.IsNullOrEmpty(requestingUserId))
-        {
-            throw new Exceptions.BadRequestException("Identificação do solicitante é necessária.");
-        }
-
-        var requester = await _authService.GetUserByIdAsync(requestingUserId);
-        if (requester == null)
-        {
-            throw new Exceptions.NotFoundException("Usuário solicitante não encontrado.");
-        }
-
-        var user = await _authService.GetUserByIdAsync(id);
-        if (user == null)
-        {
-            throw new Exceptions.NotFoundException("Usuário a ser editado não encontrado.");
-        }
-
-        if (requester.Role == Roles.SystemAdmin)
-        {
-            user.Role = request.Role;
-            user.AllowedTabs = request.AllowedTabs;
-        }
-        else if (requester.Role == Roles.FamilyAdmin)
-        {
-            if (user.FamilyId != requester.FamilyId)
-            {
-                throw new Exceptions.ForbiddenException("Você só pode gerenciar membros da sua própria família.");
-            }
-
-            if (request.Role == Roles.SystemAdmin || user.Role == Roles.SystemAdmin)
-            {
-                throw new Exceptions.ForbiddenException("Apenas Administradores do Sistema podem gerenciar cargos de SystemAdmin.");
-            }
-
-            bool isTransitioningToFamilyAdmin = user.Role != Roles.FamilyAdmin && request.Role == Roles.FamilyAdmin;
-
-            var nextTabs = request.AllowedTabs;
-            if (isTransitioningToFamilyAdmin)
-            {
-                if (!nextTabs.Contains(AllowedTabs.RemoveMember))
-                {
-                    nextTabs.Add(AllowedTabs.RemoveMember);
-                }
-            }
-            else
-            {
-                bool targetHadRemoveMember = user.AllowedTabs.Contains(AllowedTabs.RemoveMember);
-                bool requestHasRemoveMember = nextTabs.Contains(AllowedTabs.RemoveMember);
-
-                if (targetHadRemoveMember != requestHasRemoveMember)
-                {
-                    throw new Exceptions.ForbiddenException("Apenas Administradores do Sistema podem conceder ou revogar a permissão de remover membros.");
-                }
-            }
-
-            user.Role = request.Role;
-            user.AllowedTabs = nextTabs;
-        }
-        else
-        {
-            throw new Exceptions.ForbiddenException("Você não tem permissão para alterar cargos ou permissões.");
-        }
-
-        await _authService.UpdateUserAsync(id, user);
-
-        var cacheEntryOptions = new MemoryCacheEntryOptions()
-            .SetAbsoluteExpiration(TimeSpan.FromMinutes(30));
-        _memoryCache.Set(CacheKeys.GetUserPermissionsKey(id), (user.Role, user.AllowedTabs), cacheEntryOptions);
-
+        await _authService.UpdateMemberRoleAsync(_userContext.UserId!, id, request);
         return NoContent();
     }
 

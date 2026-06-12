@@ -57,28 +57,41 @@ public class PantryService : IPantryService
     /// <summary>Reduz a quantidade de um item da dispensa garantindo atomicidade e concorrência.</summary>
     public async Task DeductQuantityAsync(string id, double quantityUsed)
     {
-        var item = await _pantryRepository.GetByIdAsync(id);
-        if (item != null)
+        const int maxAttempts = 5;
+        for (int attempt = 1; attempt <= maxAttempts; attempt++)
         {
-            var deduct = Math.Min(item.Quantity, quantityUsed);
-            if (deduct > 0)
+            var item = await _pantryRepository.GetByIdAsync(id);
+            if (item == null)
             {
-                var filter = Builders<PantryItem>.Filter.And(
-                    Builders<PantryItem>.Filter.Eq(p => p.Id, id),
-                    Builders<PantryItem>.Filter.Eq(p => p.Version, item.Version)
-                );
-                
-                var update = Builders<PantryItem>.Update
-                    .Inc(p => p.Quantity, -deduct)
-                    .Inc(p => p.Version, 1)
-                    .Set(p => p.UpdatedAt, DateTime.UtcNow);
+                return;
+            }
 
-                var result = await _pantryRepository.Collection.UpdateOneAsync(filter, update);
-                if (result.ModifiedCount == 0)
-                {
-                    // Concorrência detectada: tentar novamente com o estado mais recente
-                    await DeductQuantityAsync(id, quantityUsed);
-                }
+            var deduct = Math.Min(item.Quantity, quantityUsed);
+            if (deduct <= 0)
+            {
+                return;
+            }
+
+            var filter = Builders<PantryItem>.Filter.And(
+                Builders<PantryItem>.Filter.Eq(p => p.Id, id),
+                Builders<PantryItem>.Filter.Eq(p => p.Version, item.Version)
+            );
+            
+            var update = Builders<PantryItem>.Update
+                .Inc(p => p.Quantity, -deduct)
+                .Inc(p => p.Version, 1)
+                .Set(p => p.UpdatedAt, DateTime.UtcNow);
+
+            var result = await _pantryRepository.Collection.UpdateOneAsync(filter, update);
+            if (result.ModifiedCount > 0)
+            {
+                return;
+            }
+
+            // Concorrência detectada
+            if (attempt == maxAttempts)
+            {
+                throw new Exceptions.ConflictException("Não foi possível atualizar o item da despensa devido a conflitos de concorrência.");
             }
         }
     }

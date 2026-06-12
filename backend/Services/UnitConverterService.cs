@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
 
 namespace HomeSync.Api.Services;
 
@@ -73,7 +74,7 @@ public class UnitConverterService
         { "fermento", (150, 10) }
     };
 
-    public UnitConverterService()
+    public UnitConverterService(IWebHostEnvironment env)
     {
         // Carrega os fallbacks estáticos primeiro
         foreach (var kv in DefaultStandardFactors)
@@ -85,11 +86,12 @@ public class UnitConverterService
             _densityMap[kv.Key] = kv.Value;
         }
 
-        // Tenta ler o JSON dinâmico
+        // Tenta ler o JSON dinâmico de forma robusta a partir do ContentRootPath
         try
         {
             string[] possiblePaths = new[]
             {
+                Path.Combine(env.ContentRootPath, "density_mappings.json"),
                 Path.Combine(AppContext.BaseDirectory, "density_mappings.json"),
                 Path.Combine(Directory.GetCurrentDirectory(), "density_mappings.json"),
                 Path.Combine(Directory.GetCurrentDirectory(), "backend", "density_mappings.json"),

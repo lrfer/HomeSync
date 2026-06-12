@@ -141,4 +141,80 @@ public class AuthService : IAuthService
 
         return user;
     }
+
+    public async Task UpdateMemberRoleAsync(string requestingUserId, string targetUserId, DTOs.Requests.UpdateMemberRequest request)
+    {
+        if (string.IsNullOrEmpty(requestingUserId))
+        {
+            throw new Exceptions.BadRequestException("Identificação do solicitante é necessária.");
+        }
+
+        var requester = await GetUserByIdAsync(requestingUserId);
+        if (requester == null)
+        {
+            throw new Exceptions.NotFoundException("Usuário solicitante não encontrado.");
+        }
+
+        var user = await GetUserByIdAsync(targetUserId);
+        if (user == null)
+        {
+            throw new Exceptions.NotFoundException("Usuário a ser editado não encontrado.");
+        }
+
+        if (requester.Role == Roles.SystemAdmin)
+        {
+            user.Role = request.Role;
+            user.AllowedTabs = request.AllowedTabs;
+        }
+        else if (requester.Role == Roles.FamilyAdmin)
+        {
+            if (user.FamilyId != requester.FamilyId)
+            {
+                throw new Exceptions.ForbiddenException("Você só pode gerenciar membros da sua própria família.");
+            }
+
+            if (request.Role == Roles.SystemAdmin || user.Role == Roles.SystemAdmin)
+            {
+                throw new Exceptions.ForbiddenException("Apenas Administradores do Sistema podem gerenciar cargos de SystemAdmin.");
+            }
+
+            bool isTransitioningToFamilyAdmin = user.Role != Roles.FamilyAdmin && request.Role == Roles.FamilyAdmin;
+
+            var nextTabs = request.AllowedTabs;
+            if (isTransitioningToFamilyAdmin)
+            {
+                if (!nextTabs.Contains(AllowedTabs.Recipes))
+                {
+                    nextTabs.Add(AllowedTabs.Recipes);
+                }
+                if (!nextTabs.Contains(AllowedTabs.RemoveMember))
+                {
+                    nextTabs.Add(AllowedTabs.RemoveMember);
+                }
+            }
+            else
+            {
+                bool targetHadRemoveMember = user.AllowedTabs.Contains(AllowedTabs.RemoveMember);
+                bool requestHasRemoveMember = nextTabs.Contains(AllowedTabs.RemoveMember);
+
+                if (targetHadRemoveMember != requestHasRemoveMember)
+                {
+                    throw new Exceptions.ForbiddenException("Apenas Administradores do Sistema podem conceder ou revogar a permissão de remover membros.");
+                }
+            }
+
+            user.Role = request.Role;
+            user.AllowedTabs = nextTabs;
+        }
+        else
+        {
+            throw new Exceptions.ForbiddenException("Você não tem permissão para alterar cargos ou permissões.");
+        }
+
+        await UpdateUserAsync(targetUserId, user);
+
+        var cacheEntryOptions = new MemoryCacheEntryOptions()
+            .SetAbsoluteExpiration(TimeSpan.FromMinutes(30));
+        _memoryCache.Set(CacheKeys.GetUserPermissionsKey(targetUserId), (user.Role, user.AllowedTabs), cacheEntryOptions);
+    }
 }

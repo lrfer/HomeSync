@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using HomeSync.Api.Models;
+using HomeSync.Api.DTOs.Requests;
 
 namespace HomeSync.Api.Services;
 
@@ -19,4 +20,5 @@ public interface IAuthService
     Task<List<Family>> GetAllFamiliesAsync();
     Task DeleteUserAsync(string id);
     Task<User?> AuthenticateAsync(string email, string password);
+    Task UpdateMemberRoleAsync(string requestingUserId, string targetUserId, UpdateMemberRequest request);
 }

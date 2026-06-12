@@ -63,9 +63,10 @@ public class ShoppingService : IShoppingService
     {
         var profileId = _userContext.ActiveProfileId;
         var cleanName = name.ToLowerInvariant().Trim();
+        var regexPattern = $"^{System.Text.RegularExpressions.Regex.Escape(cleanName)}$";
 
-        // 1. Procura na lista de compras (itens comprados/marcados)
-        var shoppingFilter = Builders<ShoppingItem>.Filter.Eq(s => s.Name, cleanName) &
+        // 1. Procura na lista de compras (itens comprados/marcados) usando busca case-insensitive
+        var shoppingFilter = Builders<ShoppingItem>.Filter.Regex(s => s.Name, new MongoDB.Bson.BsonRegularExpression(regexPattern, "i")) &
                              Builders<ShoppingItem>.Filter.Ne(s => s.Price, null) &
                              Builders<ShoppingItem>.Filter.Eq(s => s.IsChecked, true);
         if (!string.IsNullOrEmpty(profileId))
@@ -76,8 +77,8 @@ public class ShoppingService : IShoppingService
 
         if (lastShopping != null) return lastShopping.Price;
 
-        // 2. Procura na dispensa
-        var pantryFilter = Builders<PantryItem>.Filter.Eq(p => p.Name, cleanName) &
+        // 2. Procura na dispensa usando busca case-insensitive
+        var pantryFilter = Builders<PantryItem>.Filter.Regex(p => p.Name, new MongoDB.Bson.BsonRegularExpression(regexPattern, "i")) &
                            Builders<PantryItem>.Filter.Ne(p => p.Price, null);
         if (!string.IsNullOrEmpty(profileId))
             pantryFilter &= Builders<PantryItem>.Filter.Eq(p => p.ProfileId, profileId);

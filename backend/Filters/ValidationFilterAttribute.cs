@@ -13,21 +13,25 @@ public class ValidationFilterAttribute : IAsyncActionFilter
 {
     public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
-        // Validar formato de ObjectId para parâmetros de rota/query chamados "id"
-        if (context.ActionArguments.TryGetValue("id", out var idValue) && idValue is string idStr)
+        // Validar formato de ObjectId para qualquer parâmetro de rota/query chamado "id" ou terminado em "Id"
+        foreach (var arg in context.ActionArguments)
         {
-            if (!MongoDB.Bson.ObjectId.TryParse(idStr, out _))
+            if ((arg.Key.Equals("id", StringComparison.OrdinalIgnoreCase) || arg.Key.EndsWith("Id", StringComparison.OrdinalIgnoreCase)) 
+                && arg.Value is string idStr)
             {
-                var problemDetails = new ProblemDetails
+                if (!MongoDB.Bson.ObjectId.TryParse(idStr, out _))
                 {
-                    Type = "https://tools.ietf.org/html/rfc7231#section-6.5.1",
-                    Title = "Parâmetro ID inválido.",
-                    Status = StatusCodes.Status400BadRequest,
-                    Detail = "O identificador informado não está em um formato de ObjectID hexadecimal de 24 caracteres válido.",
-                    Instance = context.HttpContext.Request.Path
-                };
-                context.Result = new BadRequestObjectResult(problemDetails);
-                return; // Interrompe o fluxo (short-circuit)
+                    var problemDetails = new ProblemDetails
+                    {
+                        Type = "https://tools.ietf.org/html/rfc7231#section-6.5.1",
+                        Title = $"Parâmetro '{arg.Key}' inválido.",
+                        Status = StatusCodes.Status400BadRequest,
+                        Detail = $"O identificador '{arg.Key}' informado não está em um formato de ObjectID hexadecimal de 24 caracteres válido.",
+                        Instance = context.HttpContext.Request.Path
+                    };
+                    context.Result = new BadRequestObjectResult(problemDetails);
+                    return; // Interrompe o fluxo (short-circuit)
+                }
             }
         }
 

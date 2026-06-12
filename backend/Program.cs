@@ -197,6 +197,15 @@ try
         )
     );
 
+    var recipesCollection = database.GetCollection<Recipe>("recipes");
+    var recipeIndexKeys = Builders<Recipe>.IndexKeys
+        .Text(r => r.Title)
+        .Text(r => r.Tags)
+        .Text(r => r.Category);
+    await recipesCollection.Indexes.CreateOneAsync(
+        new CreateIndexModel<Recipe>(recipeIndexKeys, new CreateIndexOptions { Background = true })
+    );
+
     // Auto-seed do superadmin se ele não existir
     var cleanEmail = "lr_fernando@hotmail.com";
     var adminUser = await (await usersCollection.FindAsync(u => u.Email == cleanEmail)).FirstOrDefaultAsync();

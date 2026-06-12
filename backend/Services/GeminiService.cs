@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using HomeSync.Api.DTOs.Requests;
 using HomeSync.Api.DTOs.Responses;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 
 namespace HomeSync.Api.Services;
 
@@ -17,12 +18,18 @@ public class GeminiService : IIAService
     private readonly IConfiguration _config;
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IUserContext _userContext;
+    private readonly ILogger<GeminiService> _logger;
 
-    public GeminiService(IConfiguration config, IHttpClientFactory httpClientFactory, IUserContext userContext)
+    public GeminiService(
+        IConfiguration config, 
+        IHttpClientFactory httpClientFactory, 
+        IUserContext userContext,
+        ILogger<GeminiService> logger)
     {
         _config = config;
         _httpClientFactory = httpClientFactory;
         _userContext = userContext;
+        _logger = logger;
     }
 
     private string GetApiKey()
@@ -65,11 +72,11 @@ public class GeminiService : IIAService
                     return response;
                 }
 
-                Console.WriteLine($"[GeminiService] Resposta HTTP {statusCode} na tentativa {attempt}. Retentando em {delayMs}ms...");
+                _logger.LogWarning("Resposta HTTP {StatusCode} na tentativa {Attempt} do Gemini. Retentando em {Delay}ms...", statusCode, attempt, delayMs);
             }
             catch (Exception ex) when (attempt <= maxRetries)
             {
-                Console.WriteLine($"[GeminiService] Falha de rede/conexão na tentativa {attempt}: {ex.Message}. Retentando em {delayMs}ms...");
+                _logger.LogWarning("Falha de rede/conexão na tentativa {Attempt} do Gemini: {Message}. Retentando em {Delay}ms...", attempt, ex.Message, delayMs);
             }
 
             await Task.Delay(delayMs);
@@ -88,7 +95,8 @@ public class GeminiService : IIAService
         {
             try
             {
-                using var client = _httpClientFactory.CreateClient();
+                // Removido 'using' para gerenciar corretamente o tempo de vida do HttpClient a partir do factory
+                var client = _httpClientFactory.CreateClient();
                 var geminiRequest = new
                 {
                     contents = new[]
@@ -151,7 +159,7 @@ public class GeminiService : IIAService
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Erro no processamento OCR/IA Multimodal: {ex.Message}");
+                _logger.LogError(ex, "Erro no processamento OCR/IA Multimodal (ParseReceiptOcrAsync): {Message}", ex.Message);
             }
         }
 
@@ -184,7 +192,7 @@ public class GeminiService : IIAService
         {
             try
             {
-                using var client = _httpClientFactory.CreateClient();
+                var client = _httpClientFactory.CreateClient();
                 var geminiRequest = new
                 {
                     contents = new[]
@@ -248,11 +256,11 @@ public class GeminiService : IIAService
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Erro no OCR de Produto: {ex.Message}");
+                _logger.LogError(ex, "Erro no OCR de Produto (ParseProductOcrAsync): {Message}", ex.Message);
             }
         }
 
-        // Fallback Mock se falhar ou não houver API Key
+        // Fallback Mock se falhar ou sem API Key
         if (string.IsNullOrEmpty(result.Name))
         {
             result.Name = "Açai Tropical Mix";
@@ -291,7 +299,7 @@ public class GeminiService : IIAService
         {
             try
             {
-                using var client = _httpClientFactory.CreateClient();
+                var client = _httpClientFactory.CreateClient();
 
                 // Simplifica lista de receitas e despensa para economizar tokens
                 var recipeListForPrompt = availableRecipes.Select(r => new
@@ -374,7 +382,7 @@ public class GeminiService : IIAService
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Erro ao gerar cardápio semanal via IA: {ex.Message}");
+                _logger.LogError(ex, "Erro ao gerar cardápio semanal via IA (GenerateWeeklyMealPlanAsync): {Message}", ex.Message);
             }
         }
 
