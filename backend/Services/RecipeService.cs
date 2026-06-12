@@ -1,5 +1,7 @@
 using HomeSync.Api.Models;
 using HomeSync.Api.Repositories;
+using HomeSync.Api.Architecture.Events;
+using HomeSync.Api.DomainEvents;
 using MongoDB.Driver;
 
 namespace HomeSync.Api.Services;
@@ -14,19 +16,22 @@ public class RecipeService : IRecipeService
     private readonly IPantryService _pantryService;
     private readonly IRepository<FamilyAuditLog> _auditLogRepository;
     private readonly UnitConverterService _unitConverterService;
+    private readonly IDomainEventDispatcher _domainEventDispatcher;
 
     public RecipeService(
         IRecipeRepository recipeRepository, 
         IUserContext userContext,
         IPantryService pantryService,
         IRepository<FamilyAuditLog> auditLogRepository,
-        UnitConverterService unitConverterService)
+        UnitConverterService unitConverterService,
+        IDomainEventDispatcher domainEventDispatcher)
     {
         _recipeRepository = recipeRepository;
         _userContext = userContext;
         _pantryService = pantryService;
         _auditLogRepository = auditLogRepository;
         _unitConverterService = unitConverterService;
+        _domainEventDispatcher = domainEventDispatcher;
     }
 
     public async Task<List<Recipe>> GetAllAsync()
@@ -45,31 +50,19 @@ public class RecipeService : IRecipeService
     public async Task<List<Recipe>> SearchAsync(string query)
     {
         var profileId = _userContext.ActiveProfileId;
-        var textFilter = Builders<Recipe>.Filter.Text(query);
-        var filter = !string.IsNullOrEmpty(profileId)
-            ? textFilter & Builders<Recipe>.Filter.Eq(r => r.ProfileId, profileId)
-            : textFilter;
-        return await _recipeRepository.FindAsync(filter);
+        return await _recipeRepository.SearchByProfileAsync(query, profileId);
     }
 
     public async Task<List<Recipe>> GetByCategoryAsync(string category)
     {
         var profileId = _userContext.ActiveProfileId;
-        var categoryFilter = Builders<Recipe>.Filter.Eq(r => r.Category, category);
-        var filter = !string.IsNullOrEmpty(profileId)
-            ? categoryFilter & Builders<Recipe>.Filter.Eq(r => r.ProfileId, profileId)
-            : categoryFilter;
-        return await _recipeRepository.FindAsync(filter);
+        return await _recipeRepository.GetByCategoryAndProfileAsync(category, profileId);
     }
 
     public async Task<List<Recipe>> GetByTagsAsync(List<string> tags)
     {
         var profileId = _userContext.ActiveProfileId;
-        var tagsFilter = Builders<Recipe>.Filter.AnyIn(r => r.Tags, tags);
-        var filter = !string.IsNullOrEmpty(profileId)
-            ? tagsFilter & Builders<Recipe>.Filter.Eq(r => r.ProfileId, profileId)
-            : tagsFilter;
-        return await _recipeRepository.FindAsync(filter);
+        return await _recipeRepository.GetByTagsAndProfileAsync(tags, profileId);
     }
 
     /// <summary>
@@ -129,57 +122,30 @@ public class RecipeService : IRecipeService
         }
 
         var profileId = _userContext.ActiveProfileId;
-        var pantryItems = await _pantryService.GetAllAsync();
+        var userId = _userContext.UserId;
+        var userName = _userContext.UserName ?? _userContext.UserEmail ?? "Usuário";
+
         double multiplier = (double)servings / Math.Max(recipe.Servings, 1);
         var actionsLog = new List<string>();
 
+        // Gera o log de previsão de baixa imediatamente para o chamador
         foreach (var ing in recipe.Ingredients)
         {
-            var requiredQty = ing.Quantity * multiplier;
-            var cleanIngName = ing.Name.ToLowerInvariant().Trim();
-
-            var matchedItem = pantryItems.FirstOrDefault(p => p.Name.ToLowerInvariant().Trim() == cleanIngName)
-                ?? pantryItems.FirstOrDefault(p => p.MatchPatterns != null && p.MatchPatterns.Any(pat => pat.ToLowerInvariant().Trim() == cleanIngName));
-
-            if (matchedItem != null && matchedItem.Id != null)
-            {
-                double finalRequiredQty = requiredQty;
-                if (!string.Equals(ing.Unit, matchedItem.Unit, StringComparison.OrdinalIgnoreCase))
-                {
-                    finalRequiredQty = _unitConverterService.Convert(ing.Name, requiredQty, ing.Unit, matchedItem.Unit);
-                }
-
-                double deductQty = Math.Min(matchedItem.Quantity, finalRequiredQty);
-                if (deductQty > 0)
-                {
-                    await _pantryService.DeductQuantityAsync(matchedItem.Id, deductQty);
-                    actionsLog.Add($"{deductQty} {matchedItem.Unit} de {matchedItem.Name}");
-                }
-            }
+            actionsLog.Add($"{ing.Quantity * multiplier} {ing.Unit} de {ing.Name}");
         }
 
-        if (!string.IsNullOrEmpty(profileId))
-        {
-            string actionText = $"cozinhou a receita '{recipe.Title}' ({servings} porção/porções)";
-            if (actionsLog.Count > 0)
-            {
-                actionText += $", dando baixa em: {string.Join(", ", actionsLog)}";
-            }
-            
-            var actionUserId = _userContext.UserId;
-            if (!string.IsNullOrEmpty(actionUserId))
-            {
-                var actionUserName = _userContext.UserName ?? _userContext.UserEmail ?? "Usuário";
-                await _auditLogRepository.CreateAsync(new FamilyAuditLog
-                {
-                    FamilyId = profileId,
-                    UserId = actionUserId,
-                    UserName = actionUserName,
-                    Action = actionText,
-                    CreatedAt = DateTime.UtcNow
-                });
-            }
-        }
+        // Publica o evento de domínio para ser processado de forma assíncrona
+        var domainEvent = new RecipeCookedEvent(
+            recipe.Id!,
+            recipe.Title,
+            servings,
+            multiplier,
+            profileId,
+            userId,
+            userName,
+            recipe.Ingredients
+        );
+        _domainEventDispatcher.Publish(domainEvent);
 
         return actionsLog;
     }

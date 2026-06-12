@@ -40,6 +40,17 @@ builder.Services.AddSingleton<IMongoDatabase>(sp =>
 // === Registrar Repositórios (Singleton para reutilizar conexão do MongoDB) ===
 builder.Services.AddSingleton(typeof(IRepository<>), typeof(MongoRepository<>));
 builder.Services.AddSingleton<IRecipeRepository, RecipeRepository>();
+builder.Services.AddSingleton<IDietLogRepository, DietLogRepository>();
+
+// === Registrar CQRS e Eventos de Domínio ===
+builder.Services.AddSingleton<HomeSync.Api.Architecture.Events.DomainEventDispatcher>();
+builder.Services.AddSingleton<HomeSync.Api.Architecture.Events.IDomainEventDispatcher>(sp => sp.GetRequiredService<HomeSync.Api.Architecture.Events.DomainEventDispatcher>());
+builder.Services.AddHostedService(sp => sp.GetRequiredService<HomeSync.Api.Architecture.Events.DomainEventDispatcher>());
+builder.Services.AddSingleton<HomeSync.Api.Architecture.CQRS.IMediatorBus, HomeSync.Api.Architecture.CQRS.MediatorBus>();
+
+// Handlers
+builder.Services.AddScoped<HomeSync.Api.Architecture.Events.IDomainEventHandler<HomeSync.Api.DomainEvents.RecipeCookedEvent>, HomeSync.Api.DomainEvents.RecipeCookedEventHandler>();
+builder.Services.AddScoped<HomeSync.Api.Architecture.CQRS.ICommandHandler<HomeSync.Api.Commands.CookRecipeCommand, List<string>>, HomeSync.Api.Commands.CookRecipeCommandHandler>();
 
 // === Registrar Serviços (Singleton para reutilizar conexão do MongoDB) ===
 builder.Services.AddMemoryCache();

@@ -9,10 +9,10 @@ namespace HomeSync.Api.Services;
 /// </summary>
 public class DietService : IDietService
 {
-    private readonly IRepository<DietLog> _dietLogRepository;
+    private readonly IDietLogRepository _dietLogRepository;
     private readonly IUserContext _userContext;
 
-    public DietService(IRepository<DietLog> dietLogRepository, IUserContext userContext)
+    public DietService(IDietLogRepository dietLogRepository, IUserContext userContext)
     {
         _dietLogRepository = dietLogRepository;
         _userContext = userContext;

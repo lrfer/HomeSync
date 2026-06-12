@@ -211,7 +211,8 @@ public class RecipesController : BaseApiController
     {
         try
         {
-            var actionsLog = await _recipeService.CookRecipeAsync(id, servings);
+            var command = new HomeSync.Api.Commands.CookRecipeCommand(id, servings);
+            var actionsLog = await Mediator.SendAsync(command);
             
             var profileId = _userContext.ActiveProfileId;
             if (!string.IsNullOrEmpty(profileId))
