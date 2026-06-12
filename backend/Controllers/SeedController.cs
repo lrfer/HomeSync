@@ -1,28 +1,32 @@
 using HomeSync.Api.Models;
 using HomeSync.Api.Services;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Hosting;
 
 namespace HomeSync.Api.Controllers;
 
-[ApiController]
-[Route("api/v1/[controller]")]
-public class SeedController : ControllerBase
+public class SeedController : BaseApiController
 {
     private readonly IRecipeService _recipeService;
     private readonly IPantryService _pantryService;
     private readonly IDietService _dietService;
     private readonly IProfileService _profileService;
+    private readonly IWebHostEnvironment _environment;
 
     public SeedController(
         IRecipeService recipeService,
         IPantryService pantryService,
         IDietService dietService,
-        IProfileService profileService)
+        IProfileService profileService,
+        IWebHostEnvironment environment)
     {
         _recipeService = recipeService;
         _pantryService = pantryService;
         _dietService = dietService;
         _profileService = profileService;
+        _environment = environment;
     }
 
     /// <summary>
@@ -30,9 +34,16 @@ public class SeedController : ControllerBase
     /// </summary>
     /// <response code="200">Banco de dados populado com sucesso.</response>
     [HttpPost]
+    [AllowAnonymous]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> Seed()
     {
+        // Segurança avançada: Seeding é bloqueado em produção a menos que o solicitante seja um SystemAdmin logado
+        if (!_environment.IsDevelopment() && !User.IsInRole(Roles.SystemAdmin))
+        {
+            throw new Exceptions.ForbiddenException("O seeding de dados não é permitido neste ambiente a menos que seja executado por um Administrador do Sistema.");
+        }
+
         // 1. Criar Perfil de Exemplo se não houver
         var profiles = await _profileService.GetAllAsync();
         UserProfile userProfile;
@@ -195,4 +206,3 @@ public class SeedController : ControllerBase
         return Ok(new { Message = "Banco de dados MongoDB populado com dados mocks de teste com sucesso!" });
     }
 }
-

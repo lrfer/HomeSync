@@ -1,4 +1,3 @@
-using AutoMapper;
 using FluentValidation;
 using HomeSync.Api.DTOs.Requests;
 using HomeSync.Api.DTOs.Responses;
@@ -18,7 +17,6 @@ namespace HomeSync.Api.Controllers;
 public class ShoppingController : BaseApiController
 {
     private readonly IShoppingService _shoppingService;
-    private readonly IMapper _mapper;
     private readonly IHubContext<SyncHub> _hubContext;
     private readonly IRepository<FamilyAuditLog> _auditLogRepository;
     private readonly IIAService _iaService;
@@ -26,21 +24,17 @@ public class ShoppingController : BaseApiController
 
     public ShoppingController(
         IShoppingService shoppingService,
-        IMapper mapper,
         IHubContext<SyncHub> hubContext,
         IRepository<FamilyAuditLog> auditLogRepository,
         IIAService iaService,
         IUserContext userContext)
     {
         _shoppingService = shoppingService;
-        _mapper = mapper;
         _hubContext = hubContext;
         _auditLogRepository = auditLogRepository;
         _iaService = iaService;
         _userContext = userContext;
     }
-
-
 
     private async Task BroadcastChangeAsync()
     {
@@ -90,7 +84,7 @@ public class ShoppingController : BaseApiController
     public async Task<ActionResult<List<ShoppingItemDto>>> GetAll()
     {
         var items = await _shoppingService.GetAllAsync();
-        return Ok(_mapper.Map<List<ShoppingItemDto>>(items));
+        return OkMap<List<ShoppingItemDto>>(items);
     }
 
     /// <summary>
@@ -106,13 +100,13 @@ public class ShoppingController : BaseApiController
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<ShoppingItemDto>> Create(ShoppingItemDto itemDto)
     {
-        var item = _mapper.Map<ShoppingItem>(itemDto);
+        var item = Mapper.Map<ShoppingItem>(itemDto);
         var created = await _shoppingService.CreateAsync(item);
 
         await BroadcastChangeAsync();
         await LogActivityAsync($"adicionou o item '{created.Name}' ({created.Quantity} {created.Unit})");
 
-        return CreatedAtAction(nameof(GetAll), new { }, _mapper.Map<ShoppingItemDto>(created));
+        return CreatedAtAction(nameof(GetAll), new { }, Mapper.Map<ShoppingItemDto>(created));
     }
 
     /// <summary>
@@ -128,9 +122,12 @@ public class ShoppingController : BaseApiController
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> CreateBatch(List<ShoppingItemDto> itemDtos)
     {
-        if (itemDtos == null || itemDtos.Count == 0) return BadRequest("Nenhum item enviado.");
+        if (itemDtos == null || itemDtos.Count == 0)
+        {
+            throw new Exceptions.BadRequestException("Nenhum item enviado.");
+        }
         
-        var items = _mapper.Map<List<ShoppingItem>>(itemDtos);
+        var items = Mapper.Map<List<ShoppingItem>>(itemDtos);
         await _shoppingService.CreateBatchAsync(items);
 
         await BroadcastChangeAsync();
@@ -154,9 +151,12 @@ public class ShoppingController : BaseApiController
     public async Task<IActionResult> Update(string id, ShoppingItemDto itemDto)
     {
         var existing = await _shoppingService.GetByIdAsync(id);
-        if (existing is null) return NotFound();
+        if (existing is null)
+        {
+            throw new Exceptions.NotFoundException($"Item de compras com ID '{id}' não foi encontrado para atualização.");
+        }
 
-        var item = _mapper.Map<ShoppingItem>(itemDto);
+        var item = Mapper.Map<ShoppingItem>(itemDto);
         item.Id = id;
         
         // Se mudou de não marcado para marcado, preenche CheckedAt
@@ -196,7 +196,10 @@ public class ShoppingController : BaseApiController
     public async Task<IActionResult> Delete(string id)
     {
         var existing = await _shoppingService.GetByIdAsync(id);
-        if (existing is null) return NotFound();
+        if (existing is null)
+        {
+            throw new Exceptions.NotFoundException($"Item de compras com ID '{id}' não foi encontrado para exclusão.");
+        }
 
         await _shoppingService.DeleteAsync(id);
 
@@ -237,7 +240,7 @@ public class ShoppingController : BaseApiController
         return Ok(new
         {
             totalSpent = result.TotalSpent,
-            items = _mapper.Map<List<ShoppingItemDto>>(result.Items)
+            items = Mapper.Map<List<ShoppingItemDto>>(result.Items)
         });
     }
 
@@ -272,7 +275,7 @@ public class ShoppingController : BaseApiController
     {
         if (string.IsNullOrEmpty(familyId))
         {
-            return BadRequest("ID da família é obrigatório.");
+            throw new Exceptions.BadRequestException("ID da família é obrigatório.");
         }
 
         var builder = Builders<FamilyAuditLog>.Filter;
@@ -298,7 +301,7 @@ public class ShoppingController : BaseApiController
     {
         if (file == null || file.Length == 0)
         {
-            return BadRequest("Nenhum arquivo de imagem enviado.");
+            throw new Exceptions.BadRequestException("Nenhum arquivo de imagem enviado.");
         }
 
         byte[] fileBytes;
@@ -325,4 +328,3 @@ public class ShoppingController : BaseApiController
         });
     }
 }
-

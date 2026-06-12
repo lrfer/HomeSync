@@ -85,7 +85,7 @@ public class MealPlanService : IMealPlanService
         var plan = await GetByWeekAsync(weekStart);
         if (plan is null)
         {
-            throw new KeyNotFoundException("Não há um plano de refeições cadastrado para esta semana. Crie ou agende refeições no quadro semanal primeiro para poder gerar a lista de compras!");
+            throw new Exceptions.NotFoundException("Não há um plano de refeições cadastrado para esta semana. Crie ou agende refeições no quadro semanal primeiro para poder gerar a lista de compras!");
         }
 
         var pantryItems = await _pantryService.GetAllAsync();

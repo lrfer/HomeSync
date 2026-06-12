@@ -72,14 +72,14 @@ public class AuthService : IAuthService
         if (creator != null)
         {
             creator.FamilyId = family.Id;
-            creator.Role = "FamilyAdmin";
+            creator.Role = Roles.FamilyAdmin;
             if (creator.AllowedTabs == null)
             {
                 creator.AllowedTabs = new List<string>();
             }
-            if (!creator.AllowedTabs.Contains("remove_member"))
+            if (!creator.AllowedTabs.Contains(AllowedTabs.RemoveMember))
             {
-                creator.AllowedTabs.Add("remove_member");
+                creator.AllowedTabs.Add(AllowedTabs.RemoveMember);
             }
             await UpdateUserAsync(creatorUserId, creator);
         }
@@ -96,7 +96,7 @@ public class AuthService : IAuthService
         if (user == null) return false;
 
         user.FamilyId = family.Id;
-        user.Role = "Member";
+        user.Role = Roles.Member;
         await UpdateUserAsync(userId, user);
         return true;
     }
@@ -132,11 +132,11 @@ public class AuthService : IAuthService
 
         var cleanEmail = email.ToLowerInvariant().Trim();
         bool isSuperAdminEmail = cleanEmail == "admin@homesync.com" || cleanEmail == "lr_fernando@hotmail.com";
-        if (isSuperAdminEmail && user.Role != "SystemAdmin")
+        if (isSuperAdminEmail && user.Role != Roles.SystemAdmin)
         {
-            user.Role = "SystemAdmin";
+            user.Role = Roles.SystemAdmin;
             await UpdateUserAsync(user.Id!, user);
-            _memoryCache.Remove($"UserPerms_{user.Id}");
+            _memoryCache.Remove(CacheKeys.GetUserPermissionsKey(user.Id!));
         }
 
         return user;

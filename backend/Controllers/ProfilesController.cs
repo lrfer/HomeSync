@@ -1,4 +1,3 @@
-using AutoMapper;
 using FluentValidation;
 using HomeSync.Api.DTOs.Requests;
 using HomeSync.Api.DTOs.Responses;
@@ -15,20 +14,13 @@ namespace HomeSync.Api.Controllers;
 /// <summary>
 /// Controlador para gerenciamento de perfis de usuário individuais na conta da família.
 /// </summary>
-[ApiController]
-[Route("api/v1/[controller]")]
-[Authorize]
-public class ProfilesController : ControllerBase
+public class ProfilesController : BaseApiController
 {
     private readonly IProfileService _profileService;
-    private readonly IMapper _mapper;
 
-    public ProfilesController(
-        IProfileService profileService,
-        IMapper mapper)
+    public ProfilesController(IProfileService profileService)
     {
         _profileService = profileService;
-        _mapper = mapper;
     }
 
     /// <summary>
@@ -42,7 +34,7 @@ public class ProfilesController : ControllerBase
     public async Task<ActionResult<List<UserProfileDto>>> GetAll()
     {
         var profiles = await _profileService.GetAllAsync();
-        return Ok(_mapper.Map<List<UserProfileDto>>(profiles));
+        return OkMap<List<UserProfileDto>>(profiles);
     }
 
     /// <summary>
@@ -59,7 +51,7 @@ public class ProfilesController : ControllerBase
     public async Task<ActionResult<UserProfileDto>> GetById(string id)
     {
         var profile = await _profileService.GetByIdAsync(id);
-        return profile is null ? NotFound() : Ok(_mapper.Map<UserProfileDto>(profile));
+        return OkMapOrNotFound<UserProfileDto>(profile, $"Perfil com ID '{id}' não foi encontrado.");
     }
 
     /// <summary>
@@ -75,9 +67,9 @@ public class ProfilesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<UserProfileDto>> Create(UserProfileDto profileDto)
     {
-        var profile = _mapper.Map<UserProfile>(profileDto);
+        var profile = Mapper.Map<UserProfile>(profileDto);
         var created = await _profileService.CreateAsync(profile);
-        return CreatedAtAction(nameof(GetById), new { id = created.Id }, _mapper.Map<UserProfileDto>(created));
+        return CreatedAtAction(nameof(GetById), new { id = created.Id }, Mapper.Map<UserProfileDto>(created));
     }
 
     /// <summary>
@@ -95,9 +87,12 @@ public class ProfilesController : ControllerBase
     public async Task<IActionResult> Update(string id, UserProfileDto profileDto)
     {
         var existing = await _profileService.GetByIdAsync(id);
-        if (existing is null) return NotFound();
+        if (existing is null)
+        {
+            throw new Exceptions.NotFoundException($"Perfil com ID '{id}' não foi encontrado para atualização.");
+        }
 
-        var profile = _mapper.Map<UserProfile>(profileDto);
+        var profile = Mapper.Map<UserProfile>(profileDto);
         profile.Id = id;
         await _profileService.UpdateAsync(id, profile);
         return NoContent();
@@ -117,9 +112,11 @@ public class ProfilesController : ControllerBase
     public async Task<IActionResult> Delete(string id)
     {
         var existing = await _profileService.GetByIdAsync(id);
-        if (existing is null) return NotFound();
+        if (existing is null)
+        {
+            throw new Exceptions.NotFoundException($"Perfil com ID '{id}' não foi encontrado para exclusão.");
+        }
         await _profileService.DeleteAsync(id);
         return NoContent();
     }
 }
-

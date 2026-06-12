@@ -40,12 +40,39 @@ public class GlobalExceptionMiddleware
                 await HandleEmptyErrorResponseAsync(context);
             }
         }
+        catch (HomeSync.Api.Exceptions.HttpResponseException ex)
+        {
+            _logger.LogWarning("Falha de Negócio ({Status}): {Message}", ex.StatusCode, ex.Message);
+            await HandleHttpResponseExceptionAsync(context, ex);
+        }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Erro não tratado: {Message}", ex.Message);
             await logService.LogExceptionAsync(ex, context);
             await HandleExceptionAsync(context, ex);
         }
+    }
+
+    private static async Task HandleHttpResponseExceptionAsync(HttpContext context, HomeSync.Api.Exceptions.HttpResponseException exception)
+    {
+        context.Response.ContentType = "application/problem+json";
+        context.Response.StatusCode = exception.StatusCode;
+
+        var response = new
+        {
+            type = $"https://tools.ietf.org/html/rfc7231#section-6.5",
+            title = exception.Title,
+            status = exception.StatusCode,
+            detail = exception.Message,
+            instance = context.Request.Path.Value
+        };
+
+        var json = JsonSerializer.Serialize(response, new JsonSerializerOptions
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+        });
+
+        await context.Response.WriteAsync(json);
     }
 
     private static async Task HandleEmptyErrorResponseAsync(HttpContext context)

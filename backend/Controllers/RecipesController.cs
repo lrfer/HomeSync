@@ -1,4 +1,3 @@
-using AutoMapper;
 using FluentValidation;
 using HomeSync.Api.DTOs.Requests;
 using HomeSync.Api.DTOs.Responses;
@@ -16,7 +15,6 @@ public class RecipesController : BaseApiController
 {
     private readonly IRecipeService _recipeService;
     private readonly IPantryService _pantryService;
-    private readonly IMapper _mapper;
     private readonly IHubContext<SyncHub> _hubContext;
     private readonly IRepository<FamilyAuditLog> _auditLogRepository;
     private readonly UnitConverterService _unitConverterService;
@@ -25,7 +23,6 @@ public class RecipesController : BaseApiController
     public RecipesController(
         IRecipeService recipeService,
         IPantryService pantryService,
-        IMapper mapper,
         IHubContext<SyncHub> hubContext,
         IRepository<FamilyAuditLog> auditLogRepository,
         UnitConverterService unitConverterService,
@@ -33,14 +30,11 @@ public class RecipesController : BaseApiController
     {
         _recipeService = recipeService;
         _pantryService = pantryService;
-        _mapper = mapper;
         _hubContext = hubContext;
         _auditLogRepository = auditLogRepository;
         _unitConverterService = unitConverterService;
         _userContext = userContext;
     }
-
-
 
     /// <summary>
     /// Retorna todas as receitas cadastradas da família.
@@ -53,7 +47,7 @@ public class RecipesController : BaseApiController
     public async Task<ActionResult<List<RecipeDto>>> GetAll()
     {
         var recipes = await _recipeService.GetAllAsync();
-        return Ok(_mapper.Map<List<RecipeDto>>(recipes));
+        return OkMap<List<RecipeDto>>(recipes);
     }
 
     /// <summary>
@@ -70,7 +64,7 @@ public class RecipesController : BaseApiController
     public async Task<ActionResult<RecipeDto>> GetById(string id)
     {
         var recipe = await _recipeService.GetByIdAsync(id);
-        return recipe is null ? NotFound() : Ok(_mapper.Map<RecipeDto>(recipe));
+        return OkMapOrNotFound<RecipeDto>(recipe, $"Receita com ID '{id}' não foi encontrada.");
     }
 
     /// <summary>
@@ -85,7 +79,7 @@ public class RecipesController : BaseApiController
     public async Task<ActionResult<List<RecipeDto>>> Search([FromQuery] string q)
     {
         var recipes = await _recipeService.SearchAsync(q);
-        return Ok(_mapper.Map<List<RecipeDto>>(recipes));
+        return OkMap<List<RecipeDto>>(recipes);
     }
 
     /// <summary>
@@ -100,7 +94,7 @@ public class RecipesController : BaseApiController
     public async Task<ActionResult<List<RecipeDto>>> GetByCategory(string category)
     {
         var recipes = await _recipeService.GetByCategoryAsync(category);
-        return Ok(_mapper.Map<List<RecipeDto>>(recipes));
+        return OkMap<List<RecipeDto>>(recipes);
     }
 
     /// <summary>
@@ -115,7 +109,7 @@ public class RecipesController : BaseApiController
     public async Task<ActionResult<List<RecipeDto>>> GetByTags([FromQuery] List<string> tags)
     {
         var recipes = await _recipeService.GetByTagsAsync(tags);
-        return Ok(_mapper.Map<List<RecipeDto>>(recipes));
+        return OkMap<List<RecipeDto>>(recipes);
     }
 
     /// <summary>
@@ -131,7 +125,7 @@ public class RecipesController : BaseApiController
     {
         var pantryItems = await _pantryService.GetAllAsync();
         var recipes = await _recipeService.GetByAvailableIngredientsAsync(pantryItems, exactMatch);
-        return Ok(_mapper.Map<List<RecipeDto>>(recipes));
+        return OkMap<List<RecipeDto>>(recipes);
     }
 
     /// <summary>
@@ -147,9 +141,9 @@ public class RecipesController : BaseApiController
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<RecipeDto>> Create(RecipeDto recipeDto)
     {
-        var recipe = _mapper.Map<Recipe>(recipeDto);
+        var recipe = Mapper.Map<Recipe>(recipeDto);
         var created = await _recipeService.CreateAsync(recipe);
-        return CreatedAtAction(nameof(GetById), new { id = created.Id }, _mapper.Map<RecipeDto>(created));
+        return CreatedAtAction(nameof(GetById), new { id = created.Id }, Mapper.Map<RecipeDto>(created));
     }
 
     /// <summary>
@@ -167,9 +161,12 @@ public class RecipesController : BaseApiController
     public async Task<IActionResult> Update(string id, RecipeDto recipeDto)
     {
         var existing = await _recipeService.GetByIdAsync(id);
-        if (existing is null) return NotFound();
+        if (existing is null)
+        {
+            throw new Exceptions.NotFoundException($"Receita com ID '{id}' não foi encontrada para atualização.");
+        }
 
-        var recipe = _mapper.Map<Recipe>(recipeDto);
+        var recipe = Mapper.Map<Recipe>(recipeDto);
         recipe.Id = id;
         await _recipeService.UpdateAsync(id, recipe);
         return NoContent();
@@ -189,7 +186,10 @@ public class RecipesController : BaseApiController
     public async Task<IActionResult> Delete(string id)
     {
         var existing = await _recipeService.GetByIdAsync(id);
-        if (existing is null) return NotFound();
+        if (existing is null)
+        {
+            throw new Exceptions.NotFoundException($"Receita com ID '{id}' não foi encontrada para exclusão.");
+        }
         await _recipeService.DeleteAsync(id);
         return NoContent();
     }
@@ -223,8 +223,7 @@ public class RecipesController : BaseApiController
         }
         catch (KeyNotFoundException ex)
         {
-            return NotFound(new { message = ex.Message });
+            throw new Exceptions.NotFoundException(ex.Message);
         }
     }
 }
-

@@ -6,7 +6,6 @@ using Microsoft.AspNetCore.Mvc;
 using MongoDB.Driver;
 using MongoDB.Bson;
 using Microsoft.AspNetCore.Authorization;
-
 using Microsoft.Extensions.Configuration;
 using System.Net.Http;
 using System.Net.Http.Json;
@@ -14,10 +13,7 @@ using System.Text.Json;
 
 namespace HomeSync.Api.Controllers;
 
-[ApiController]
-[Route("api/v1/logs")]
-[Authorize]
-public class LogsController : ControllerBase
+public class LogsController : BaseApiController
 {
     private readonly IRepository<SystemLog> _logsRepository;
     private readonly IRepository<User> _userRepository;
@@ -44,7 +40,7 @@ public class LogsController : ControllerBase
     {
         if (request == null)
         {
-            return BadRequest(new { message = "Dados de log inválidos." });
+            throw new Exceptions.BadRequestException("Dados de log inválidos.");
         }
 
         var clientLog = new SystemLog
@@ -81,9 +77,9 @@ public class LogsController : ControllerBase
         [FromQuery] int pageSize = 10)
     {
         // 1. Validar se o solicitante é um SystemAdmin via claims
-        if (!User.IsInRole("SystemAdmin"))
+        if (!User.IsInRole(Roles.SystemAdmin))
         {
-            return StatusCode(403, new { message = "Apenas administradores do sistema podem visualizar os logs." });
+            throw new Exceptions.ForbiddenException("Apenas administradores do sistema podem visualizar os logs.");
         }
 
         // 2. Construir filtros através do Specification Pattern
@@ -116,9 +112,9 @@ public class LogsController : ControllerBase
     [HttpDelete]
     public async Task<IActionResult> ClearLogs([FromQuery] string requestingUserId)
     {
-        if (!User.IsInRole("SystemAdmin"))
+        if (!User.IsInRole(Roles.SystemAdmin))
         {
-            return StatusCode(403, new { message = "Apenas administradores do sistema podem limpar os logs." });
+            throw new Exceptions.ForbiddenException("Apenas administradores do sistema podem limpar os logs.");
         }
 
         await _logsRepository.DeleteManyAsync(log => true);
@@ -131,9 +127,9 @@ public class LogsController : ControllerBase
     [HttpGet("db-stats")]
     public async Task<IActionResult> GetDbStats([FromQuery] string requestingUserId)
     {
-        if (!User.IsInRole("SystemAdmin"))
+        if (!User.IsInRole(Roles.SystemAdmin))
         {
-            return StatusCode(403, new { message = "Apenas administradores do sistema podem visualizar as estatísticas." });
+            throw new Exceptions.ForbiddenException("Apenas administradores do sistema podem visualizar as estatísticas.");
         }
 
         try
@@ -176,9 +172,9 @@ public class LogsController : ControllerBase
     [HttpGet("db-collections")]
     public async Task<IActionResult> GetDbCollections([FromQuery] string requestingUserId)
     {
-        if (!User.IsInRole("SystemAdmin"))
+        if (!User.IsInRole(Roles.SystemAdmin))
         {
-            return StatusCode(403, new { message = "Apenas administradores do sistema podem visualizar coleções do banco." });
+            throw new Exceptions.ForbiddenException("Apenas administradores do sistema podem visualizar coleções do banco.");
         }
 
         try
@@ -206,9 +202,9 @@ public class LogsController : ControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 10)
     {
-        if (!User.IsInRole("SystemAdmin"))
+        if (!User.IsInRole(Roles.SystemAdmin))
         {
-            return StatusCode(403, new { message = "Apenas administradores do sistema podem visualizar registros do banco." });
+            throw new Exceptions.ForbiddenException("Apenas administradores do sistema podem visualizar registros do banco.");
         }
 
         try
@@ -253,14 +249,14 @@ public class LogsController : ControllerBase
     [HttpPost("report-bug")]
     public async Task<IActionResult> ReportBug([FromBody] ReportBugRequestDto request)
     {
-        if (!User.IsInRole("SystemAdmin"))
+        if (!User.IsInRole(Roles.SystemAdmin))
         {
-            return StatusCode(403, new { message = "Apenas administradores do sistema podem reportar bugs." });
+            throw new Exceptions.ForbiddenException("Apenas administradores do sistema podem reportar bugs.");
         }
 
         if (request == null || string.IsNullOrWhiteSpace(request.Title))
         {
-            return BadRequest(new { message = "Título do bug é obrigatório." });
+            throw new Exceptions.BadRequestException("Título do bug é obrigatório.");
         }
 
         var githubToken = _configuration["GitHub:Token"];

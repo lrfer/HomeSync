@@ -126,7 +126,7 @@ public class RecipeService : IRecipeService
         var recipe = await GetByIdAsync(id);
         if (recipe is null)
         {
-            throw new KeyNotFoundException("Receita não encontrada.");
+            throw new Exceptions.NotFoundException("Receita não encontrada.");
         }
 
         var profileId = _userContext.ActiveProfileId;

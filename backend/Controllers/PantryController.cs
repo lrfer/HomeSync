@@ -1,4 +1,3 @@
-using AutoMapper;
 using FluentValidation;
 using HomeSync.Api.DTOs.Requests;
 using HomeSync.Api.DTOs.Responses;
@@ -16,7 +15,6 @@ namespace HomeSync.Api.Controllers;
 public class PantryController : BaseApiController
 {
     private readonly IPantryService _pantryService;
-    private readonly IMapper _mapper;
     private readonly IHubContext<SyncHub> _hubContext;
     private readonly IRepository<User> _userRepository;
     private readonly IIAService _iaService;
@@ -24,14 +22,12 @@ public class PantryController : BaseApiController
 
     public PantryController(
         IPantryService pantryService,
-        IMapper mapper,
         IHubContext<SyncHub> hubContext,
         IRepository<User> userRepository,
         IIAService iaService,
         IUserContext userContext)
     {
         _pantryService = pantryService;
-        _mapper = mapper;
         _hubContext = hubContext;
         _userRepository = userRepository;
         _iaService = iaService;
@@ -59,7 +55,7 @@ public class PantryController : BaseApiController
     public async Task<ActionResult<List<PantryItemDto>>> GetAll()
     {
         var items = await _pantryService.GetAllAsync();
-        return Ok(_mapper.Map<List<PantryItemDto>>(items));
+        return OkMap<List<PantryItemDto>>(items);
     }
 
     /// <summary>
@@ -77,8 +73,7 @@ public class PantryController : BaseApiController
     public async Task<ActionResult<PantryItemDto>> GetById(string id)
     {
         var item = await _pantryService.GetByIdAsync(id);
-        if (item is null) return NotFound();
-        return Ok(_mapper.Map<PantryItemDto>(item));
+        return OkMapOrNotFound<PantryItemDto>(item, $"Item de despensa com ID '{id}' não foi encontrado.");
     }
 
     /// <summary>
@@ -93,7 +88,7 @@ public class PantryController : BaseApiController
     public async Task<ActionResult<List<PantryItemDto>>> GetExpiring([FromQuery] int days = 3)
     {
         var items = await _pantryService.GetExpiringAsync(days);
-        return Ok(_mapper.Map<List<PantryItemDto>>(items));
+        return OkMap<List<PantryItemDto>>(items);
     }
 
     /// <summary>
@@ -109,12 +104,12 @@ public class PantryController : BaseApiController
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<PantryItemDto>> Create(PantryItemDto itemDto)
     {
-        var item = _mapper.Map<PantryItem>(itemDto);
+        var item = Mapper.Map<PantryItem>(itemDto);
         var created = await _pantryService.CreateAsync(item);
         
         await BroadcastChangeAsync();
 
-        return CreatedAtAction(nameof(GetById), new { id = created.Id }, _mapper.Map<PantryItemDto>(created));
+        return CreatedAtAction(nameof(GetById), new { id = created.Id }, Mapper.Map<PantryItemDto>(created));
     }
 
     /// <summary>
@@ -134,9 +129,12 @@ public class PantryController : BaseApiController
     public async Task<IActionResult> Update(string id, PantryItemDto itemDto)
     {
         var existing = await _pantryService.GetByIdAsync(id);
-        if (existing is null) return NotFound();
+        if (existing is null)
+        {
+            throw new Exceptions.NotFoundException($"Item de despensa com ID '{id}' não foi encontrado para atualização.");
+        }
 
-        var item = _mapper.Map<PantryItem>(itemDto);
+        var item = Mapper.Map<PantryItem>(itemDto);
         item.Id = id;
         await _pantryService.UpdateAsync(id, item);
 
@@ -160,7 +158,10 @@ public class PantryController : BaseApiController
     public async Task<IActionResult> Deduct(string id, [FromQuery] double quantity)
     {
         var existing = await _pantryService.GetByIdAsync(id);
-        if (existing is null) return NotFound();
+        if (existing is null)
+        {
+            throw new Exceptions.NotFoundException($"Item de despensa com ID '{id}' não foi encontrado para dedução.");
+        }
         await _pantryService.DeductQuantityAsync(id, quantity);
 
         await BroadcastChangeAsync();
@@ -182,7 +183,10 @@ public class PantryController : BaseApiController
     public async Task<IActionResult> Delete(string id)
     {
         var existing = await _pantryService.GetByIdAsync(id);
-        if (existing is null) return NotFound();
+        if (existing is null)
+        {
+            throw new Exceptions.NotFoundException($"Item de despensa com ID '{id}' não foi encontrado para exclusão.");
+        }
         await _pantryService.DeleteAsync(id);
 
         await BroadcastChangeAsync();
@@ -205,7 +209,7 @@ public class PantryController : BaseApiController
     {
         if (file == null || file.Length == 0)
         {
-            return BadRequest("Nenhum arquivo de imagem enviado.");
+            throw new Exceptions.BadRequestException("Nenhum arquivo de imagem enviado.");
         }
 
         byte[] fileBytes;
@@ -221,4 +225,3 @@ public class PantryController : BaseApiController
         return Ok(new { success = true, data = result });
     }
 }
-

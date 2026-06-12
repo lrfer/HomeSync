@@ -1,4 +1,3 @@
-using AutoMapper;
 using HomeSync.Api.Models;
 using HomeSync.Api.Services;
 using HomeSync.Api.DTOs.Requests;
@@ -12,16 +11,12 @@ using Microsoft.AspNetCore.Authorization;
 
 namespace HomeSync.Api.Controllers;
 
-[ApiController]
-[Route("api/v1/[controller]")]
-[Authorize]
-public class AuthController : ControllerBase
+public class AuthController : BaseApiController
 {
     private readonly IAuthService _authService;
     private readonly IMemoryCache _memoryCache;
     private readonly ITokenService _tokenService;
     private readonly IWebHostEnvironment _env;
-    private readonly IMapper _mapper;
     private readonly IUserContext _userContext;
     private readonly IRepository<Recipe> _recipeRepository;
     private readonly IRepository<PantryItem> _pantryRepository;
@@ -33,7 +28,6 @@ public class AuthController : ControllerBase
         IMemoryCache memoryCache,
         ITokenService tokenService,
         IWebHostEnvironment _env_param,
-        IMapper mapper,
         IUserContext userContext,
         IRepository<Recipe> recipeRepository,
         IRepository<PantryItem> pantryRepository,
@@ -44,7 +38,6 @@ public class AuthController : ControllerBase
         _memoryCache = memoryCache;
         _tokenService = tokenService;
         _env = _env_param;
-        _mapper = mapper;
         _userContext = userContext;
         _recipeRepository = recipeRepository;
         _pantryRepository = pantryRepository;
@@ -69,7 +62,7 @@ public class AuthController : ControllerBase
     {
         if (string.IsNullOrEmpty(request.Email) || string.IsNullOrEmpty(request.Password))
         {
-            return BadRequest(new { message = "E-mail e senha são obrigatórios." });
+            throw new Exceptions.BadRequestException("E-mail e senha são obrigatórios.");
         }
 
         var cleanEmail = request.Email.ToLowerInvariant().Trim();
@@ -77,11 +70,12 @@ public class AuthController : ControllerBase
 
         if (user == null)
         {
+            // Retorna Unauthorized diretamente (401)
             return Unauthorized(new { message = "E-mail ou senha incorretos." });
         }
 
         var token = _tokenService.GenerateToken(user);
-        var userDto = _mapper.Map<UserDto>(user);
+        var userDto = Mapper.Map<UserDto>(user);
         return Ok(new AuthResponseDto { User = userDto, Token = token });
     }
 
@@ -102,14 +96,14 @@ public class AuthController : ControllerBase
     {
         if (string.IsNullOrEmpty(request.Email) || string.IsNullOrEmpty(request.Password))
         {
-            return BadRequest(new { message = "E-mail e senha são obrigatórios." });
+            throw new Exceptions.BadRequestException("E-mail e senha são obrigatórios.");
         }
 
         var cleanEmail = request.Email.ToLowerInvariant().Trim();
         var existingUser = await _authService.GetUserByEmailAsync(cleanEmail);
         if (existingUser != null)
         {
-            return Conflict(new { message = "Este e-mail já está cadastrado no sistema." });
+            throw new Exceptions.ConflictException("Este e-mail já está cadastrado no sistema.");
         }
 
         string? familyId = null;
@@ -119,7 +113,7 @@ public class AuthController : ControllerBase
             var matchedFamily = families.FirstOrDefault(f => f.FamilyCode.Equals(request.FamilyCode.Trim(), StringComparison.OrdinalIgnoreCase));
             if (matchedFamily == null)
             {
-                return BadRequest(new { message = "Código de família inválido." });
+                throw new Exceptions.BadRequestException("Código de família inválido.");
             }
             familyId = matchedFamily.Id;
         }
@@ -138,7 +132,7 @@ public class AuthController : ControllerBase
         await _authService.CreateUserAsync(user);
 
         var token = _tokenService.GenerateToken(user);
-        var userDto = _mapper.Map<UserDto>(user);
+        var userDto = Mapper.Map<UserDto>(user);
         return Ok(new AuthResponseDto { User = userDto, Token = token });
     }
 
@@ -157,7 +151,7 @@ public class AuthController : ControllerBase
     {
         if (string.IsNullOrEmpty(request.Email))
         {
-            return BadRequest(new { message = "E-mail é obrigatório." });
+            throw new Exceptions.BadRequestException("E-mail é obrigatório.");
         }
         return Ok(new { message = "Se o e-mail estiver cadastrado, as instruções de redefinição foram enviadas." });
     }
@@ -205,7 +199,7 @@ public class AuthController : ControllerBase
     {
         if (!_env.IsDevelopment())
         {
-            return BadRequest(new { message = "O login simulado via Google SSO está desativado em produção." });
+            throw new Exceptions.BadRequestException("O login simulado via Google SSO está desativado em produção.");
         }
 
         return await Login(new LoginRequest { Email = request.Email ?? "sso-temp@homesync.com", Password = "" });
@@ -224,7 +218,7 @@ public class AuthController : ControllerBase
     {
         if (string.IsNullOrEmpty(request.Name) || string.IsNullOrEmpty(request.CreatorUserId))
         {
-            return BadRequest(new { message = "Nome da família e ID do criador são obrigatórios." });
+            throw new Exceptions.BadRequestException("Nome da família e ID do criador são obrigatórios.");
         }
 
         var family = await _authService.CreateFamilyAsync(request.Name, request.CreatorUserId);
@@ -235,8 +229,7 @@ public class AuthController : ControllerBase
                 .SetAbsoluteExpiration(TimeSpan.FromMinutes(30));
             _memoryCache.Set(CacheKeys.GetUserPermissionsKey(request.CreatorUserId), (creator.Role, creator.AllowedTabs), cacheEntryOptions);
         }
-        var familyDto = _mapper.Map<FamilyDto>(family);
-        return Ok(familyDto);
+        return OkMap<FamilyDto>(family);
     }
 
     /// <summary>
@@ -252,13 +245,13 @@ public class AuthController : ControllerBase
     {
         if (string.IsNullOrEmpty(request.FamilyCode) || string.IsNullOrEmpty(request.UserId))
         {
-            return BadRequest(new { message = "Código da família e ID do usuário são obrigatórios." });
+            throw new Exceptions.BadRequestException("Código da família e ID do usuário são obrigatórios.");
         }
 
         var success = await _authService.JoinFamilyAsync(request.UserId, request.FamilyCode);
         if (!success)
         {
-            return BadRequest(new { message = "Código de família inválido ou usuário não encontrado." });
+            throw new Exceptions.BadRequestException("Código de família inválido ou usuário não encontrado.");
         }
 
         var user = await _authService.GetUserByIdAsync(request.UserId);
@@ -269,8 +262,7 @@ public class AuthController : ControllerBase
             _memoryCache.Set(CacheKeys.GetUserPermissionsKey(request.UserId), (user.Role, user.AllowedTabs), cacheEntryOptions);
         }
 
-        var userDto = _mapper.Map<UserDto>(user);
-        return Ok(userDto);
+        return OkMapOrNotFound<UserDto>(user, "Usuário não encontrado.");
     }
 
     /// <summary>
@@ -283,8 +275,7 @@ public class AuthController : ControllerBase
     public async Task<ActionResult<List<UserDto>>> GetFamilyMembers(string familyId)
     {
         var members = await _authService.GetFamilyMembersAsync(familyId);
-        var memberDtos = _mapper.Map<List<UserDto>>(members);
-        return Ok(memberDtos);
+        return OkMap<List<UserDto>>(members);
     }
 
     /// <summary>
@@ -307,41 +298,40 @@ public class AuthController : ControllerBase
 
         if (string.IsNullOrEmpty(requestingUserId))
         {
-            return BadRequest("Identificação do solicitante é necessária.");
+            throw new Exceptions.BadRequestException("Identificação do solicitante é necessária.");
         }
 
         var requester = await _authService.GetUserByIdAsync(requestingUserId);
         if (requester == null)
         {
-            return NotFound("Usuário solicitante não encontrado.");
+            throw new Exceptions.NotFoundException("Usuário solicitante não encontrado.");
         }
 
         var user = await _authService.GetUserByIdAsync(id);
-        if (user == null) return NotFound("Usuário a ser editado não encontrado.");
+        if (user == null)
+        {
+            throw new Exceptions.NotFoundException("Usuário a ser editado não encontrado.");
+        }
 
         if (requester.Role == Roles.SystemAdmin)
         {
-            // SystemAdmin pode fazer qualquer alteração
             user.Role = request.Role;
             user.AllowedTabs = request.AllowedTabs;
         }
         else if (requester.Role == Roles.FamilyAdmin)
         {
-            // FamilyAdmin só altera membros da mesma família
             if (user.FamilyId != requester.FamilyId)
             {
-                return Forbid("Você só pode gerenciar membros da sua própria família.");
+                throw new Exceptions.ForbiddenException("Você só pode gerenciar membros da sua própria família.");
             }
 
-            // Não pode alterar ou promover a SystemAdmin
             if (request.Role == Roles.SystemAdmin || user.Role == Roles.SystemAdmin)
             {
-                return Forbid("Apenas Administradores do Sistema podem gerenciar cargos de SystemAdmin.");
+                throw new Exceptions.ForbiddenException("Apenas Administradores do Sistema podem gerenciar cargos de SystemAdmin.");
             }
 
             bool isTransitioningToFamilyAdmin = user.Role != Roles.FamilyAdmin && request.Role == Roles.FamilyAdmin;
 
-            // Se está promovendo para FamilyAdmin, adicionamos a permissão remove_member por padrão
             var nextTabs = request.AllowedTabs;
             if (isTransitioningToFamilyAdmin)
             {
@@ -352,14 +342,12 @@ public class AuthController : ControllerBase
             }
             else
             {
-                // Se NÃO está promovendo a FamilyAdmin, o FamilyAdmin não pode dar ou tirar a permissão "remove_member".
-                // Precisamos preservar o estado atual da permissão "remove_member" do usuário alvo.
                 bool targetHadRemoveMember = user.AllowedTabs.Contains(AllowedTabs.RemoveMember);
                 bool requestHasRemoveMember = nextTabs.Contains(AllowedTabs.RemoveMember);
 
                 if (targetHadRemoveMember != requestHasRemoveMember)
                 {
-                    return Forbid("Apenas Administradores do Sistema podem conceder ou revogar a permissão de remover membros.");
+                    throw new Exceptions.ForbiddenException("Apenas Administradores do Sistema podem conceder ou revogar a permissão de remover membros.");
                 }
             }
 
@@ -368,12 +356,11 @@ public class AuthController : ControllerBase
         }
         else
         {
-            return Forbid("Você não tem permissão para alterar cargos ou permissões.");
+            throw new Exceptions.ForbiddenException("Você não tem permissão para alterar cargos ou permissões.");
         }
 
         await _authService.UpdateUserAsync(id, user);
 
-        // Atualiza o cache de permissões do usuário imediatamente
         var cacheEntryOptions = new MemoryCacheEntryOptions()
             .SetAbsoluteExpiration(TimeSpan.FromMinutes(30));
         _memoryCache.Set(CacheKeys.GetUserPermissionsKey(id), (user.Role, user.AllowedTabs), cacheEntryOptions);
@@ -393,9 +380,7 @@ public class AuthController : ControllerBase
     public async Task<ActionResult<UserDto>> GetUser(string id)
     {
         var user = await _authService.GetUserByIdAsync(id);
-        if (user == null) return NotFound("Usuário não encontrado.");
-        var userDto = _mapper.Map<UserDto>(user);
-        return Ok(userDto);
+        return OkMapOrNotFound<UserDto>(user, "Usuário não encontrado.");
     }
 
     /// <summary>
@@ -410,9 +395,7 @@ public class AuthController : ControllerBase
     public async Task<ActionResult<FamilyDto>> GetFamily(string familyId)
     {
         var family = await _authService.GetFamilyByIdAsync(familyId);
-        if (family == null) return NotFound("Família não encontrada.");
-        var familyDto = _mapper.Map<FamilyDto>(family);
-        return Ok(familyDto);
+        return OkMapOrNotFound<FamilyDto>(family, "Família não encontrada.");
     }
 
     /// <summary>
@@ -427,14 +410,13 @@ public class AuthController : ControllerBase
     public async Task<ActionResult<List<UserDto>>> GetAllUsers([FromQuery] string requestingUserId)
     {
         var requester = await _authService.GetUserByIdAsync(requestingUserId);
-        if (requester == null || requester.Role != "SystemAdmin")
+        if (requester == null || requester.Role != Roles.SystemAdmin)
         {
-            return Forbid("Apenas Administradores do Sistema têm acesso global.");
+            throw new Exceptions.ForbiddenException("Apenas Administradores do Sistema têm acesso global.");
         }
 
         var users = await _authService.GetAllUsersAsync();
-        var userDtos = _mapper.Map<List<UserDto>>(users);
-        return Ok(userDtos);
+        return OkMap<List<UserDto>>(users);
     }
 
     /// <summary>
@@ -449,14 +431,13 @@ public class AuthController : ControllerBase
     public async Task<ActionResult<List<FamilyDto>>> GetAllFamilies([FromQuery] string requestingUserId)
     {
         var requester = await _authService.GetUserByIdAsync(requestingUserId);
-        if (requester == null || requester.Role != "SystemAdmin")
+        if (requester == null || requester.Role != Roles.SystemAdmin)
         {
-            return Forbid("Apenas Administradores do Sistema têm acesso global.");
+            throw new Exceptions.ForbiddenException("Apenas Administradores do Sistema têm acesso global.");
         }
 
         var families = await _authService.GetAllFamiliesAsync();
-        var familyDtos = _mapper.Map<List<FamilyDto>>(families);
-        return Ok(familyDtos);
+        return OkMap<List<FamilyDto>>(families);
     }
 
     /// <summary>
@@ -476,15 +457,16 @@ public class AuthController : ControllerBase
         var requester = await _authService.GetUserByIdAsync(requestingUserId);
         if (requester == null || requester.Role != Roles.SystemAdmin)
         {
-            return Forbid("Apenas Administradores do Sistema podem excluir usuários.");
+            throw new Exceptions.ForbiddenException("Apenas Administradores do Sistema podem excluir usuários.");
         }
 
         var user = await _authService.GetUserByIdAsync(id);
-        if (user == null) return NotFound();
+        if (user == null)
+        {
+            throw new Exceptions.NotFoundException("Usuário alvo não encontrado.");
+        }
 
         await _authService.DeleteUserAsync(id);
-
-        // Invalida cache de permissões do usuário
         _memoryCache.Remove(CacheKeys.GetUserPermissionsKey(id));
 
         return NoContent();
@@ -505,7 +487,10 @@ public class AuthController : ControllerBase
     public async Task<IActionResult> RemoveFromFamily(string id, [FromQuery] string requestingUserId)
     {
         var requester = await _authService.GetUserByIdAsync(requestingUserId);
-        if (requester == null) return NotFound("Usuário solicitante não encontrado.");
+        if (requester == null)
+        {
+            throw new Exceptions.NotFoundException("Usuário solicitante não encontrado.");
+        }
 
         bool isAllowed = false;
         if (requester.Role == Roles.SystemAdmin)
@@ -523,17 +508,19 @@ public class AuthController : ControllerBase
 
         if (!isAllowed)
         {
-            return Forbid("Apenas Administradores do Sistema ou Administradores da Família com a permissão específica podem remover membros.");
+            throw new Exceptions.ForbiddenException("Apenas Administradores do Sistema ou Administradores da Família com a permissão específica podem remover membros.");
         }
 
         var user = await _authService.GetUserByIdAsync(id);
-        if (user == null) return NotFound();
+        if (user == null)
+        {
+            throw new Exceptions.NotFoundException("Usuário alvo não encontrado.");
+        }
 
         user.FamilyId = null;
         user.Role = Roles.Member;
         await _authService.UpdateUserAsync(id, user);
 
-        // Atualiza o cache de permissões do usuário imediatamente
         var cacheEntryOptions = new MemoryCacheEntryOptions()
             .SetAbsoluteExpiration(TimeSpan.FromMinutes(30));
         _memoryCache.Set(CacheKeys.GetUserPermissionsKey(id), (user.Role, user.AllowedTabs), cacheEntryOptions);
@@ -558,18 +545,18 @@ public class AuthController : ControllerBase
 
         if (string.IsNullOrEmpty(requestingUserId))
         {
-            return BadRequest(new { message = "Identificação do solicitante é necessária." });
+            throw new Exceptions.BadRequestException("Identificação do solicitante é necessária.");
         }
 
         var user = await _authService.GetUserByIdAsync(requestingUserId);
         if (user == null)
         {
-            return NotFound(new { message = "Usuário não encontrado." });
+            throw new Exceptions.NotFoundException("Usuário não encontrado.");
         }
 
         if (string.IsNullOrEmpty(user.PasswordHash) || !Helpers.PasswordHasher.VerifyPassword(request.CurrentPassword, user.PasswordHash))
         {
-            return BadRequest(new { message = "Senha atual incorreta." });
+            throw new Exceptions.BadRequestException("Senha atual incorreta.");
         }
 
         user.PasswordHash = Helpers.PasswordHasher.HashPassword(request.NewPassword);
@@ -593,25 +580,21 @@ public class AuthController : ControllerBase
         string? userId = _userContext.UserId;
         if (string.IsNullOrEmpty(userId))
         {
-            return Unauthorized();
+            throw new Exceptions.BadRequestException("Identificação do usuário é necessária.");
         }
 
         var user = await _authService.GetUserByIdAsync(userId);
         if (user == null)
         {
-            return NotFound(new { message = "Usuário não encontrado." });
+            throw new Exceptions.NotFoundException("Usuário não encontrado.");
         }
 
-        // 1. Delete associated user data where ProfileId == UserId
         await _recipeRepository.DeleteManyAsync(r => r.ProfileId == userId);
         await _pantryRepository.DeleteManyAsync(p => p.ProfileId == userId);
         await _shoppingRepository.DeleteManyAsync(s => s.ProfileId == userId);
         await _dietLogRepository.DeleteManyAsync(d => d.ProfileId == userId);
 
-        // 2. Remove the user from the database
         await _authService.DeleteUserAsync(userId);
-
-        // 3. Clear memory cache for permissions
         _memoryCache.Remove(CacheKeys.GetUserPermissionsKey(userId));
 
         return NoContent();
@@ -632,13 +615,13 @@ public class AuthController : ControllerBase
         string? userId = _userContext.UserId;
         if (string.IsNullOrEmpty(userId))
         {
-            return Unauthorized();
+            throw new Exceptions.BadRequestException("Identificação do usuário é necessária.");
         }
 
         var user = await _authService.GetUserByIdAsync(userId);
         if (user == null)
         {
-            return NotFound(new { message = "Usuário não encontrado." });
+            throw new Exceptions.NotFoundException("Usuário não encontrado.");
         }
 
         var recipes = await _recipeRepository.FindAsync(r => r.ProfileId == userId);
@@ -676,18 +659,18 @@ public class AuthController : ControllerBase
     [ProducesResponseType(typeof(UserDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> LeaveFamily()
+    public async Task<ActionResult<UserDto>> LeaveFamily()
     {
         string? userId = _userContext.UserId;
         if (string.IsNullOrEmpty(userId))
         {
-            return Unauthorized();
+            throw new Exceptions.BadRequestException("Identificação do usuário é necessária.");
         }
 
         var user = await _authService.GetUserByIdAsync(userId);
         if (user == null)
         {
-            return NotFound(new { message = "Usuário não encontrado." });
+            throw new Exceptions.NotFoundException("Usuário não encontrado.");
         }
 
         user.FamilyId = null;
@@ -695,14 +678,8 @@ public class AuthController : ControllerBase
         user.AllowedTabs = new List<string> { AllowedTabs.Recipes, AllowedTabs.Shopping, AllowedTabs.Pantry, AllowedTabs.Diet, AllowedTabs.Dashboard };
 
         await _authService.UpdateUserAsync(userId, user);
-
-        // Invalidate permissions cache
         _memoryCache.Remove(CacheKeys.GetUserPermissionsKey(userId));
 
-        var userDto = _mapper.Map<UserDto>(user);
-        return Ok(userDto);
+        return OkMap<UserDto>(user);
     }
 }
-
-
-

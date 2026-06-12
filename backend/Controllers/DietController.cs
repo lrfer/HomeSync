@@ -1,4 +1,3 @@
-using AutoMapper;
 using FluentValidation;
 using HomeSync.Api.DTOs.Requests;
 using HomeSync.Api.DTOs.Responses;
@@ -15,20 +14,17 @@ public class DietController : BaseApiController
     private readonly IMealPlanService _mealPlanService;
     private readonly IPantryService _pantryService;
     private readonly IRecipeService _recipeService;
-    private readonly IMapper _mapper;
 
     public DietController(
         IDietService dietService,
         IMealPlanService mealPlanService,
         IPantryService pantryService,
-        IRecipeService recipeService,
-        IMapper mapper)
+        IRecipeService recipeService)
     {
         _dietService = dietService;
         _mealPlanService = mealPlanService;
         _pantryService = pantryService;
         _recipeService = recipeService;
-        _mapper = mapper;
     }
 
     // =========================================================
@@ -49,7 +45,7 @@ public class DietController : BaseApiController
     public async Task<ActionResult<DietLogDto>> GetByDate(DateTime date)
     {
         var log = await _dietService.GetByDateAsync(date);
-        return log is null ? NotFound() : Ok(_mapper.Map<DietLogDto>(log));
+        return OkMapOrNotFound<DietLogDto>(log, $"Diário de dieta para a data '{date:yyyy-MM-dd}' não foi encontrado.");
     }
 
     /// <summary>
@@ -66,7 +62,7 @@ public class DietController : BaseApiController
         [FromQuery] DateTime from, [FromQuery] DateTime to)
     {
         var logs = await _dietService.GetByDateRangeAsync(from, to);
-        return Ok(_mapper.Map<List<DietLogDto>>(logs));
+        return OkMap<List<DietLogDto>>(logs);
     }
 
     /// <summary>
@@ -83,7 +79,7 @@ public class DietController : BaseApiController
         DateTime date, DietEntry entry)
     {
         var log = await _dietService.AddEntryAsync(date, entry);
-        return Ok(_mapper.Map<DietLogDto>(log));
+        return OkMap<DietLogDto>(log);
     }
 
     /// <summary>
@@ -99,9 +95,9 @@ public class DietController : BaseApiController
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<DietLogDto>> Upsert(DietLogDto dietLogDto)
     {
-        var dietLog = _mapper.Map<DietLog>(dietLogDto);
+        var dietLog = Mapper.Map<DietLog>(dietLogDto);
         var result = await _dietService.UpsertAsync(dietLog);
-        return Ok(_mapper.Map<DietLogDto>(result));
+        return OkMap<DietLogDto>(result);
     }
 
     /// <summary>
@@ -137,7 +133,7 @@ public class DietController : BaseApiController
     public async Task<ActionResult<MealPlanDto>> GetPlanByWeek(DateTime weekStart)
     {
         var plan = await _mealPlanService.GetByWeekAsync(weekStart);
-        return plan is null ? NotFound() : Ok(_mapper.Map<MealPlanDto>(plan));
+        return OkMapOrNotFound<MealPlanDto>(plan, $"Plano de refeições para a semana de '{weekStart:yyyy-MM-dd}' não foi encontrado.");
     }
 
     /// <summary>
@@ -152,7 +148,7 @@ public class DietController : BaseApiController
     public async Task<ActionResult<MealPlanDto>> GenerateAiPlan(DateTime weekStart)
     {
         var result = await _mealPlanService.GenerateAiPlanAsync(weekStart);
-        return Ok(_mapper.Map<MealPlanDto>(result));
+        return OkMap<MealPlanDto>(result);
     }
 
     /// <summary>
@@ -168,9 +164,9 @@ public class DietController : BaseApiController
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<MealPlanDto>> UpsertPlan(MealPlanDto planDto)
     {
-        var plan = _mapper.Map<MealPlan>(planDto);
+        var plan = Mapper.Map<MealPlan>(planDto);
         var result = await _mealPlanService.UpsertAsync(plan);
-        return Ok(_mapper.Map<MealPlanDto>(result));
+        return OkMap<MealPlanDto>(result);
     }
 
     /// <summary>
@@ -209,8 +205,7 @@ public class DietController : BaseApiController
         }
         catch (KeyNotFoundException ex)
         {
-            return NotFound(new { message = ex.Message });
+            throw new Exceptions.NotFoundException(ex.Message);
         }
     }
 }
-
