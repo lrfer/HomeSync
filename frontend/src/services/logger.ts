@@ -1,8 +1,7 @@
 function getApiBase(): string {
   const isCapacitor = !!(window as any).Capacitor || 
                       window.location.protocol === 'capacitor:' || 
-                      window.location.protocol === 'http-localhost:' ||
-                      (window.location.hostname === 'localhost' && window.location.port === '');
+                      window.location.protocol === 'http-localhost:';
 
   if (isCapacitor) {
     return 'https://ea52-177-191-116-116.ngrok-free.app/api';
@@ -10,7 +9,7 @@ function getApiBase(): string {
   if (import.meta.env.PROD) {
     return '/api';
   }
-  return 'http://localhost:5000/api';
+  return 'http://localhost:5046/api';
 }
 
 export interface ClientLog {
