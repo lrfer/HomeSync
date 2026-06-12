@@ -1,31 +1,30 @@
 using HomeSync.Api.Models;
 using HomeSync.Api.Services;
+using HomeSync.Api.Architecture.CQRS;
+using HomeSync.Api.Features.Auth;
+using HomeSync.Api.Features.Pantry;
+using HomeSync.Api.Features.Diet;
+using HomeSync.Api.Features.Recipes;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Hosting;
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
 
 namespace HomeSync.Api.Controllers;
 
 public class SeedController : BaseApiController
 {
-    private readonly IRecipeService _recipeService;
-    private readonly IPantryService _pantryService;
-    private readonly IDietService _dietService;
-    private readonly IProfileService _profileService;
+    private readonly IMediatorBus _mediator;
     private readonly IWebHostEnvironment _environment;
 
     public SeedController(
-        IRecipeService recipeService,
-        IPantryService pantryService,
-        IDietService dietService,
-        IProfileService profileService,
+        IMediatorBus mediator,
         IWebHostEnvironment environment)
     {
-        _recipeService = recipeService;
-        _pantryService = pantryService;
-        _dietService = dietService;
-        _profileService = profileService;
+        _mediator = mediator;
         _environment = environment;
     }
 
@@ -45,7 +44,7 @@ public class SeedController : BaseApiController
         }
 
         // 1. Criar Perfil de Exemplo se não houver
-        var profiles = await _profileService.GetAllAsync();
+        var profiles = await _mediator.QueryAsync(new GetAllProfilesQuery());
         UserProfile userProfile;
         if (profiles.Count == 0)
         {
@@ -54,7 +53,7 @@ public class SeedController : BaseApiController
                 Name = "Chef Luiz",
                 ReadOnlyPin = "1234"
             };
-            await _profileService.CreateAsync(userProfile);
+            userProfile = await _mediator.SendAsync(new CreateProfileCommand(userProfile));
         }
         else
         {
@@ -65,10 +64,10 @@ public class SeedController : BaseApiController
         HttpContext.Request.Headers["X-Active-Profile-Id"] = profileId;
 
         // 2. Adicionar Itens na Dispensa
-        var pantryItems = await _pantryService.GetAllAsync();
+        var pantryItems = await _mediator.QueryAsync(new GetPantryItemsQuery());
         if (pantryItems.Count == 0)
         {
-            await _pantryService.CreateAsync(new PantryItem
+            await _mediator.SendAsync(new CreatePantryItemCommand(new PantryItem
             {
                 Name = "leite condensado",
                 Quantity = 800,
@@ -77,9 +76,9 @@ public class SeedController : BaseApiController
                 Price = 12.50,
                 ProfileId = profileId,
                 MacrosPer100 = new Macros { Calories = 325, Carbs = 54.4, Proteins = 7.9, Fats = 8.7 }
-            });
+            }));
 
-            await _pantryService.CreateAsync(new PantryItem
+            await _mediator.SendAsync(new CreatePantryItemCommand(new PantryItem
             {
                 Name = "leite",
                 Quantity = 1000,
@@ -88,9 +87,9 @@ public class SeedController : BaseApiController
                 Price = 4.80,
                 ProfileId = profileId,
                 MacrosPer100 = new Macros { Calories = 60, Carbs = 4.7, Proteins = 3.2, Fats = 3.2 }
-            });
+            }));
 
-            await _pantryService.CreateAsync(new PantryItem
+            await _mediator.SendAsync(new CreatePantryItemCommand(new PantryItem
             {
                 Name = "whey protein",
                 Quantity = 900,
@@ -99,9 +98,9 @@ public class SeedController : BaseApiController
                 Price = 120.00,
                 ProfileId = profileId,
                 MacrosPer100 = new Macros { Calories = 380, Carbs = 8.0, Proteins = 80.0, Fats = 6.0 }
-            });
+            }));
 
-            await _pantryService.CreateAsync(new PantryItem
+            await _mediator.SendAsync(new CreatePantryItemCommand(new PantryItem
             {
                 Name = "manteiga",
                 Quantity = 200,
@@ -110,14 +109,14 @@ public class SeedController : BaseApiController
                 Price = 9.90,
                 ProfileId = profileId,
                 MacrosPer100 = new Macros { Calories = 717, Carbs = 0.1, Proteins = 0.9, Fats = 81.0 }
-            });
+            }));
         }
 
         // 3. Adicionar Receitas
-        var recipes = await _recipeService.GetAllAsync();
+        var recipes = await _mediator.QueryAsync(new GetAllRecipesQuery());
         if (recipes.Count == 0)
         {
-            await _recipeService.CreateAsync(new Recipe
+            await _mediator.SendAsync(new CreateRecipeCommand(new Recipe
             {
                 Title = "Brigadeiro Gourmet Fit",
                 Description = "Um doce tradicional de brigadeiro feito com whey protein para matar a vontade sem sair da dieta.",
@@ -140,9 +139,9 @@ public class SeedController : BaseApiController
                     "Desligue o fogo, misture o Whey Protein até obter uma massa lisa.",
                     "Transfira para um prato untado, deixe esfriar por 30 minutos e enrole."
                 }
-            });
+            }));
 
-            await _recipeService.CreateAsync(new Recipe
+            await _mediator.SendAsync(new CreateRecipeCommand(new Recipe
             {
                 Title = "Shake de Banana Anabólico",
                 Description = "Ótima refeição pré ou pós treino rica em carboidratos complexos e proteínas.",
@@ -163,15 +162,15 @@ public class SeedController : BaseApiController
                     "Coloque o whey protein sabor baunilha.",
                     "Bata na velocidade máxima por 1 minuto e sirva gelado."
                 }
-            });
+            }));
         }
 
         // 4. Adicionar Diário de Dieta para Hoje
         var today = DateTime.UtcNow.Date;
-        var diet = await _dietService.GetByDateAsync(today);
+        var diet = await _mediator.QueryAsync(new GetDietLogByDateQuery(today));
         if (diet == null)
         {
-            await _dietService.UpsertAsync(new DietLog
+            await _mediator.SendAsync(new UpsertDietLogCommand(new DietLog
             {
                 Date = today,
                 CalorieGoal = 2000,
@@ -200,7 +199,7 @@ public class SeedController : BaseApiController
                         Macros = new Macros { Calories = 264, Carbs = 14.15, Proteins = 32.0, Fats = 11.2 }
                     }
                 }
-            });
+            }));
         }
 
         return Ok(new { Message = "Banco de dados MongoDB populado com dados mocks de teste com sucesso!" });

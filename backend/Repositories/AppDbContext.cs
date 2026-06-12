@@ -1,0 +1,166 @@
+using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
+using HomeSync.Api.Models;
+using HomeSync.Api.Models.Sqlite;
+
+namespace HomeSync.Api.Repositories.Sqlite;
+
+public class AppDbContext : DbContext
+{
+    public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
+    {
+    }
+
+    // SQLite local reference catalog
+    public DbSet<IngredienteBase> IngredientesBases { get; set; } = null!;
+    public DbSet<ProdutoComercial> ProdutosComerciais { get; set; } = null!;
+
+    // Unified operational entities (previously on MongoDB)
+    public DbSet<User> Users { get; set; } = null!;
+    public DbSet<Family> Families { get; set; } = null!;
+    public DbSet<FamilyAuditLog> FamilyAuditLogs { get; set; } = null!;
+    public DbSet<PantryItem> PantryItems { get; set; } = null!;
+    public DbSet<Recipe> Recipes { get; set; } = null!;
+    public DbSet<ShoppingItem> ShoppingItems { get; set; } = null!;
+    public DbSet<DietLog> DietLogs { get; set; } = null!;
+    public DbSet<MealPlan> MealPlans { get; set; } = null!;
+    public DbSet<UserProfile> UserProfiles { get; set; } = null!;
+    public DbSet<SystemLog> SystemLogs { get; set; } = null!;
+    public DbSet<GlobalProduct> GlobalProducts { get; set; } = null!;
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+
+        // --- SQLite Local Catalog Configurations ---
+        modelBuilder.Entity<IngredienteBase>()
+            .HasIndex(i => i.Name)
+            .IsUnique();
+
+        modelBuilder.Entity<ProdutoComercial>()
+            .HasIndex(p => p.Barcode)
+            .IsUnique();
+
+        // --- Concurrency Checks (OCC) for SQL ---
+        modelBuilder.Entity<User>().Property(x => x.Version).IsConcurrencyToken();
+        modelBuilder.Entity<Family>().Property(x => x.Version).IsConcurrencyToken();
+        modelBuilder.Entity<FamilyAuditLog>().Property(x => x.Version).IsConcurrencyToken();
+        modelBuilder.Entity<PantryItem>().Property(x => x.Version).IsConcurrencyToken();
+        modelBuilder.Entity<Recipe>().Property(x => x.Version).IsConcurrencyToken();
+        modelBuilder.Entity<ShoppingItem>().Property(x => x.Version).IsConcurrencyToken();
+        modelBuilder.Entity<DietLog>().Property(x => x.Version).IsConcurrencyToken();
+        modelBuilder.Entity<MealPlan>().Property(x => x.Version).IsConcurrencyToken();
+        modelBuilder.Entity<UserProfile>().Property(x => x.Version).IsConcurrencyToken();
+        modelBuilder.Entity<SystemLog>().Property(x => x.Version).IsConcurrencyToken();
+        modelBuilder.Entity<GlobalProduct>().Property(x => x.Version).IsConcurrencyToken();
+
+        // --- JSON Value Converters for SQLite Compatibility ---
+        
+        // List<string> serialization
+        var stringListConverter = new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<List<string>, string>(
+            v => JsonSerializer.Serialize(v, (JsonSerializerOptions)null!),
+            v => JsonSerializer.Deserialize<List<string>>(v, (JsonSerializerOptions)null!) ?? new List<string>()
+        );
+
+        // Macros serialization
+        var macrosConverter = new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<Macros, string>(
+            v => JsonSerializer.Serialize(v, (JsonSerializerOptions)null!),
+            v => JsonSerializer.Deserialize<Macros>(v, (JsonSerializerOptions)null!) ?? new Macros()
+        );
+
+        // List<Ingredient> serialization
+        var ingredientListConverter = new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<List<Ingredient>, string>(
+            v => JsonSerializer.Serialize(v, (JsonSerializerOptions)null!),
+            v => JsonSerializer.Deserialize<List<Ingredient>>(v, (JsonSerializerOptions)null!) ?? new List<Ingredient>()
+        );
+
+        // List<DietEntry> serialization
+        var dietEntryListConverter = new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<List<DietEntry>, string>(
+            v => JsonSerializer.Serialize(v, (JsonSerializerOptions)null!),
+            v => JsonSerializer.Deserialize<List<DietEntry>>(v, (JsonSerializerOptions)null!) ?? new List<DietEntry>()
+        );
+
+        // List<MealPlanEntry> serialization
+        var mealPlanEntryListConverter = new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<List<MealPlanEntry>, string>(
+            v => JsonSerializer.Serialize(v, (JsonSerializerOptions)null!),
+            v => JsonSerializer.Deserialize<List<MealPlanEntry>>(v, (JsonSerializerOptions)null!) ?? new List<MealPlanEntry>()
+        );
+
+        // Apply string list converters
+        modelBuilder.Entity<User>().Property(e => e.AllowedTabs).HasConversion(stringListConverter);
+        modelBuilder.Entity<PantryItem>().Property(e => e.MatchPatterns).HasConversion(stringListConverter);
+        modelBuilder.Entity<Recipe>().Property(e => e.Tags).HasConversion(stringListConverter);
+        modelBuilder.Entity<Recipe>().Property(e => e.Steps).HasConversion(stringListConverter);
+        modelBuilder.Entity<Recipe>().Property(e => e.StepTimers).HasConversion(new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<List<int?>, string>(
+            v => JsonSerializer.Serialize(v, (JsonSerializerOptions)null!),
+            v => JsonSerializer.Deserialize<List<int?>>(v, (JsonSerializerOptions)null!) ?? new List<int?>()
+        ));
+        modelBuilder.Entity<ShoppingItem>().Property(e => e.Tags).HasConversion(stringListConverter);
+
+        // Apply macros converters
+        modelBuilder.Entity<PantryItem>().Property(e => e.MacrosPer100).HasConversion(macrosConverter);
+        modelBuilder.Entity<Recipe>().Property(e => e.Macros).HasConversion(macrosConverter);
+        modelBuilder.Entity<GlobalProduct>().Property(e => e.MacrosPer100).HasConversion(macrosConverter);
+
+        // Apply nested complex objects list converters
+        modelBuilder.Entity<Recipe>().Property(e => e.Ingredients).HasConversion(ingredientListConverter);
+        modelBuilder.Entity<DietLog>().Property(e => e.Entries).HasConversion(dietEntryListConverter);
+        modelBuilder.Entity<MealPlan>().Property(e => e.Entries).HasConversion(mealPlanEntryListConverter);
+
+        // --- Seed data for IngredienteBase ---
+        modelBuilder.Entity<IngredienteBase>().HasData(
+            new IngredienteBase { Id = 1, Name = "arroz integral", Calories = 124, Carbs = 25.8, Proteins = 2.6, Fats = 1.0, Fiber = 1.8, Sodium = 1 },
+            new IngredienteBase { Id = 2, Name = "peito de frango", Calories = 159, Carbs = 0, Proteins = 32.0, Fats = 2.5, Fiber = 0, Sodium = 50 },
+            new IngredienteBase { Id = 3, Name = "feijao carioca", Calories = 76, Carbs = 13.6, Proteins = 4.8, Fats = 0.5, Fiber = 8.5, Sodium = 2 },
+            new IngredienteBase { Id = 4, Name = "leite integral", Calories = 60, Carbs = 4.7, Proteins = 3.0, Fats = 3.3, Fiber = 0, Sodium = 50 },
+            new IngredienteBase { Id = 5, Name = "banana prata", Calories = 98, Carbs = 26.0, Proteins = 1.3, Fats = 0.3, Fiber = 2.0, Sodium = 0 },
+            new IngredienteBase { Id = 6, Name = "ovo cozido", Calories = 155, Carbs = 1.1, Proteins = 13.0, Fats = 11.0, Fiber = 0, Sodium = 124 }
+        );
+
+        // --- Seed data for ProdutoComercial (popular products) ---
+        modelBuilder.Entity<ProdutoComercial>().HasData(
+            new ProdutoComercial 
+            { 
+                Id = 1, 
+                Barcode = "7891000077067", 
+                Brand = "Nestlé", 
+                Name = "leite condensado moça", 
+                Calories = 325, 
+                Carbs = 54.0, 
+                Proteins = 7.2, 
+                Fats = 8.0, 
+                Fiber = 0, 
+                Sodium = 85,
+                IngredienteBaseId = 4
+            },
+            new ProdutoComercial 
+            { 
+                Id = 2, 
+                Barcode = "7891000100109", 
+                Brand = "Nestlé", 
+                Name = "achocolatado em pó nescau", 
+                Calories = 370, 
+                Carbs = 85.0, 
+                Proteins = 3.5, 
+                Fats = 1.5, 
+                Fiber = 5.0, 
+                Sodium = 120,
+                IngredienteBaseId = null
+            },
+            new ProdutoComercial 
+            { 
+                Id = 3, 
+                Barcode = "7896005800049", 
+                Brand = "Piraquê", 
+                Name = "biscoito de queijo piraquê", 
+                Calories = 480, 
+                Carbs = 60.0, 
+                Proteins = 8.0, 
+                Fats = 24.0, 
+                Fiber = 2.0, 
+                Sodium = 800,
+                IngredienteBaseId = null
+            }
+        );
+    }
+}

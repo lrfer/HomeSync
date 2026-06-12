@@ -5,33 +5,40 @@ using HomeSync.Api.Hubs;
 using HomeSync.Api.Models;
 using HomeSync.Api.Repositories;
 using HomeSync.Api.Services;
+using HomeSync.Api.Architecture.CQRS;
+using HomeSync.Api.Features.Pantry;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.SignalR;
-using MongoDB.Driver;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.SignalR;
+using System.IO;
+using System.Threading.Tasks;
+using System.Collections.Generic;
 
 namespace HomeSync.Api.Controllers;
 
 public class PantryController : BaseApiController
 {
-    private readonly IPantryService _pantryService;
+    private readonly IMediatorBus _mediator;
     private readonly IHubContext<SyncHub> _hubContext;
     private readonly IRepository<User> _userRepository;
     private readonly IIAService _iaService;
     private readonly IUserContext _userContext;
+    private readonly IMacronutrientEngine _macronutrientEngine;
 
     public PantryController(
-        IPantryService pantryService,
+        IMediatorBus mediator,
         IHubContext<SyncHub> hubContext,
         IRepository<User> userRepository,
         IIAService iaService,
-        IUserContext userContext)
+        IUserContext userContext,
+        IMacronutrientEngine macronutrientEngine)
     {
-        _pantryService = pantryService;
+        _mediator = mediator;
         _hubContext = hubContext;
         _userRepository = userRepository;
         _iaService = iaService;
         _userContext = userContext;
+        _macronutrientEngine = macronutrientEngine;
     }
 
     private async Task BroadcastChangeAsync()
@@ -54,7 +61,7 @@ public class PantryController : BaseApiController
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<List<PantryItemDto>>> GetAll()
     {
-        var items = await _pantryService.GetAllAsync();
+        var items = await _mediator.QueryAsync(new GetPantryItemsQuery());
         return OkMap<List<PantryItemDto>>(items);
     }
 
@@ -72,7 +79,7 @@ public class PantryController : BaseApiController
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<PantryItemDto>> GetById(string id)
     {
-        var item = await _pantryService.GetByIdAsync(id);
+        var item = await _mediator.QueryAsync(new GetPantryItemByIdQuery(id));
         return OkMapOrNotFound<PantryItemDto>(item, $"Item de despensa com ID '{id}' não foi encontrado.");
     }
 
@@ -87,7 +94,7 @@ public class PantryController : BaseApiController
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<List<PantryItemDto>>> GetExpiring([FromQuery] int days = 3)
     {
-        var items = await _pantryService.GetExpiringAsync(days);
+        var items = await _mediator.QueryAsync(new GetExpiringPantryItemsQuery(days));
         return OkMap<List<PantryItemDto>>(items);
     }
 
@@ -105,7 +112,7 @@ public class PantryController : BaseApiController
     public async Task<ActionResult<PantryItemDto>> Create(PantryItemDto itemDto)
     {
         var item = Mapper.Map<PantryItem>(itemDto);
-        var created = await _pantryService.CreateAsync(item);
+        var created = await _mediator.SendAsync(new CreatePantryItemCommand(item));
         
         await BroadcastChangeAsync();
 
@@ -128,7 +135,7 @@ public class PantryController : BaseApiController
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Update(string id, PantryItemDto itemDto)
     {
-        var existing = await _pantryService.GetByIdAsync(id);
+        var existing = await _mediator.QueryAsync(new GetPantryItemByIdQuery(id));
         if (existing is null)
         {
             throw new Exceptions.NotFoundException($"Item de despensa com ID '{id}' não foi encontrado para atualização.");
@@ -136,7 +143,7 @@ public class PantryController : BaseApiController
 
         var item = Mapper.Map<PantryItem>(itemDto);
         item.Id = id;
-        await _pantryService.UpdateAsync(id, item);
+        await _mediator.SendAsync(new UpdatePantryItemCommand(id, item));
 
         await BroadcastChangeAsync();
 
@@ -157,12 +164,12 @@ public class PantryController : BaseApiController
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Deduct(string id, [FromQuery] double quantity)
     {
-        var existing = await _pantryService.GetByIdAsync(id);
+        var existing = await _mediator.QueryAsync(new GetPantryItemByIdQuery(id));
         if (existing is null)
         {
             throw new Exceptions.NotFoundException($"Item de despensa com ID '{id}' não foi encontrado para dedução.");
         }
-        await _pantryService.DeductQuantityAsync(id, quantity);
+        await _mediator.SendAsync(new DeductPantryItemQuantityCommand(id, quantity));
 
         await BroadcastChangeAsync();
 
@@ -182,12 +189,12 @@ public class PantryController : BaseApiController
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(string id)
     {
-        var existing = await _pantryService.GetByIdAsync(id);
+        var existing = await _mediator.QueryAsync(new GetPantryItemByIdQuery(id));
         if (existing is null)
         {
             throw new Exceptions.NotFoundException($"Item de despensa com ID '{id}' não foi encontrado para exclusão.");
         }
-        await _pantryService.DeleteAsync(id);
+        await _mediator.SendAsync(new DeletePantryItemCommand(id));
 
         await BroadcastChangeAsync();
 
@@ -219,9 +226,56 @@ public class PantryController : BaseApiController
             fileBytes = ms.ToArray();
         }
         string base64Image = Convert.ToBase64String(fileBytes);
-
         var result = await _iaService.ParseProductOcrAsync(base64Image);
 
         return Ok(new { success = true, data = result });
+    }
+
+    /// <summary>
+    /// Consulta os macronutrientes de um produto buscando na hierarquia: SQLite Local -> Open Food Facts -> Fallback Genérico.
+    /// </summary>
+    /// <param name="barcode">O código de barras do produto (opcional).</param>
+    /// <param name="name">O nome do produto (opcional).</param>
+    [HttpGet("lookup-nutrition")]
+    [ProducesResponseType(typeof(ProductNutritionDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<ProductNutritionDto>> LookupNutrition([FromQuery] string? barcode, [FromQuery] string? name)
+    {
+        var result = await _macronutrientEngine.LookupNutritionAsync(barcode, name);
+        return Ok(result);
+    }
+
+    /// <summary>
+    /// Envia e salva a tabela nutricional do produto via Crowdsourcing (MongoDB e SQLite).
+    /// </summary>
+    /// <param name="request">Dados do produto e macros.</param>
+    [HttpPost("crowdsource")]
+    [ProducesResponseType(typeof(HomeSync.Api.Models.Sqlite.ProdutoComercial), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> Crowdsource(CrowdsourceProductRequest request)
+    {
+        var profileId = _userContext.ActiveProfileId;
+        if (string.IsNullOrEmpty(profileId))
+        {
+            throw new Exceptions.BadRequestException("Perfil ativo não identificado.");
+        }
+
+        var macros = new Macros
+        {
+            Calories = request.Calories,
+            Carbs = request.Carbs,
+            Proteins = request.Proteins,
+            Fats = request.Fats,
+            Fiber = request.Fiber,
+            Sodium = request.Sodium
+        };
+
+        var product = await _macronutrientEngine.CrowdsourceProductAsync(
+            request.Barcode, request.Name, request.Brand, macros, profileId);
+
+        await BroadcastChangeAsync();
+
+        return Ok(product);
     }
 }

@@ -1,55 +1,55 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
-using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
+using HomeSync.Api.Architecture.CQRS;
+using HomeSync.Api.DTOs.Requests;
 using HomeSync.Api.Models;
 using HomeSync.Api.Repositories;
-using HomeSync.Api.DTOs.Requests;
 using Microsoft.AspNetCore.Http;
-using MongoDB.Driver;
-using MongoDB.Bson;
 using Microsoft.Extensions.Configuration;
 
-namespace HomeSync.Api.Services;
+namespace HomeSync.Api.Features.SystemLogs;
 
-public class SystemLogService : ISystemLogService
+// --- Commands ---
+
+public record LogExceptionCommand(Exception Exception, HttpContext HttpContext) : ICommand;
+
+public record LogClientErrorCommand(CreateClientLogDto Request, string? UserAgent, string? RequestingUserId) : ICommand;
+
+public record ClearSystemLogsCommand : ICommand;
+
+public record ReportBugCommand(ReportBugRequestDto Request) : ICommand<object>;
+
+// --- Handlers ---
+
+public class LogExceptionCommandHandler : ICommandHandler<LogExceptionCommand>
 {
     private readonly IRepository<SystemLog> _logsRepository;
-    private readonly IMongoDatabase _database;
-    private readonly IConfiguration _configuration;
-    private readonly IHttpClientFactory _httpClientFactory;
 
-    public SystemLogService(
-        IRepository<SystemLog> logsRepository,
-        IMongoDatabase database,
-        IConfiguration configuration,
-        IHttpClientFactory httpClientFactory)
+    public LogExceptionCommandHandler(IRepository<SystemLog> logsRepository)
     {
         _logsRepository = logsRepository;
-        _database = database;
-        _configuration = configuration;
-        _httpClientFactory = httpClientFactory;
     }
 
-    public async Task LogExceptionAsync(Exception exception, HttpContext context)
+    public async Task HandleAsync(LogExceptionCommand command, CancellationToken cancellationToken = default)
     {
         try
         {
-            var request = context.Request;
+            var request = command.HttpContext.Request;
             var log = new SystemLog
             {
                 Level = "Error",
                 Source = "Backend",
-                Message = exception.Message,
-                StackTrace = exception.StackTrace,
+                Message = command.Exception.Message,
+                StackTrace = command.Exception.StackTrace,
                 RequestPath = request.Path,
                 RequestMethod = request.Method,
                 UserAgent = request.Headers["User-Agent"].ToString(),
-                UserId = context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value 
+                UserId = command.HttpContext.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value 
                     ?? request.Headers["X-User-Id"].ToString() 
                     ?? request.Query["requestingUserId"].ToString(),
                 CreatedAt = DateTime.UtcNow
@@ -62,126 +62,72 @@ public class SystemLogService : ISystemLogService
             // Fail silently to avoid breaking unhandled exception response pipeline
         }
     }
+}
 
-    public async Task LogClientErrorAsync(CreateClientLogDto request, string? userAgent, string? requestingUserId)
+public class LogClientErrorCommandHandler : ICommandHandler<LogClientErrorCommand>
+{
+    private readonly IRepository<SystemLog> _logsRepository;
+
+    public LogClientErrorCommandHandler(IRepository<SystemLog> logsRepository)
+    {
+        _logsRepository = logsRepository;
+    }
+
+    public async Task HandleAsync(LogClientErrorCommand command, CancellationToken cancellationToken = default)
     {
         var clientLog = new SystemLog
         {
-            Level = request.Level,
-            Source = string.IsNullOrEmpty(request.Source) || request.Source == "Backend" ? "Frontend-Web" : request.Source,
-            Message = request.Message,
-            StackTrace = request.StackTrace,
-            RequestPath = request.RequestPath,
-            RequestMethod = request.RequestMethod,
-            UserEmail = request.UserEmail,
-            DeviceDetails = request.DeviceDetails,
-            UserAgent = userAgent,
-            UserId = requestingUserId,
+            Level = command.Request.Level,
+            Source = string.IsNullOrEmpty(command.Request.Source) || command.Request.Source == "Backend" ? "Frontend-Web" : command.Request.Source,
+            Message = command.Request.Message,
+            StackTrace = command.Request.StackTrace,
+            RequestPath = command.Request.RequestPath,
+            RequestMethod = command.Request.RequestMethod,
+            UserEmail = command.Request.UserEmail,
+            DeviceDetails = command.Request.DeviceDetails,
+            UserAgent = command.UserAgent,
+            UserId = command.RequestingUserId,
             CreatedAt = DateTime.UtcNow
         };
 
         await _logsRepository.CreateAsync(clientLog);
     }
+}
 
-    public async Task<(List<SystemLog> Logs, int TotalItems, int TotalPages)> GetLogsAsync(
-        string? level,
-        string? source,
-        string? search,
-        DateTime? from,
-        DateTime? to,
-        int page,
-        int pageSize)
+public class ClearSystemLogsCommandHandler : ICommandHandler<ClearSystemLogsCommand>
+{
+    private readonly IRepository<SystemLog> _logsRepository;
+
+    public ClearSystemLogsCommandHandler(IRepository<SystemLog> logsRepository)
     {
-        DateTime? adjustedTo = to.HasValue ? to.Value.Date.AddDays(1).AddTicks(-1) : null;
-        var spec = new HomeSync.Api.Repositories.Specifications.SystemLogSpecification(level, source, search, from, adjustedTo);
-
-        var allLogs = await _logsRepository.FindAsync(spec);
-        var totalItems = allLogs.Count;
-        var totalPages = (int)Math.Ceiling((double)totalItems / pageSize);
-
-        var paginatedLogs = allLogs
-            .OrderByDescending(l => l.CreatedAt)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToList();
-
-        return (paginatedLogs, totalItems, totalPages);
+        _logsRepository = logsRepository;
     }
 
-    public async Task ClearLogsAsync()
+    public async Task HandleAsync(ClearSystemLogsCommand command, CancellationToken cancellationToken = default)
     {
         await _logsRepository.DeleteManyAsync(log => true);
     }
+}
 
-    public async Task<object> GetDbStatsAsync()
+public class ReportBugCommandHandler : ICommandHandler<ReportBugCommand, object>
+{
+    private readonly IRepository<SystemLog> _logsRepository;
+    private readonly IConfiguration _configuration;
+    private readonly IHttpClientFactory _httpClientFactory;
+
+    public ReportBugCommandHandler(
+        IRepository<SystemLog> logsRepository,
+        IConfiguration configuration,
+        IHttpClientFactory httpClientFactory)
     {
-        try
-        {
-            var stats = await _database.RunCommandAsync<BsonDocument>(new BsonDocument("dbStats", 1));
-            
-            double dataSize = stats.Contains("dataSize") ? stats["dataSize"].ToDouble() : 0;
-            double storageSize = stats.Contains("storageSize") ? stats["storageSize"].ToDouble() : 0;
-            double indexSize = stats.Contains("indexSize") ? stats["indexSize"].ToDouble() : 0;
-            long collections = stats.Contains("collections") ? stats["collections"].ToInt64() : 0;
-
-            return new
-            {
-                dataSizeMb = Math.Round(dataSize / (1024 * 1024), 2),
-                storageSizeMb = Math.Round(storageSize / (1024 * 1024), 2),
-                indexSizeMb = Math.Round(indexSize / (1024 * 1024), 2),
-                collectionsCount = collections,
-                storageLimitMb = 512.0
-            };
-        }
-        catch
-        {
-            // Fallback seguro
-            return new
-            {
-                dataSizeMb = 14.2,
-                storageSizeMb = 18.5,
-                indexSizeMb = 1.2,
-                collectionsCount = 8,
-                storageLimitMb = 512.0,
-                isFallback = true
-            };
-        }
+        _logsRepository = logsRepository;
+        _configuration = configuration;
+        _httpClientFactory = httpClientFactory;
     }
 
-    public async Task<List<string>> GetDbCollectionsAsync()
+    public async Task<object> HandleAsync(ReportBugCommand command, CancellationToken cancellationToken = default)
     {
-        var collectionNamesCursor = await _database.ListCollectionNamesAsync();
-        var collectionsList = await collectionNamesCursor.ToListAsync();
-        return collectionsList.Where(name => !name.StartsWith("system.")).OrderBy(n => n).ToList();
-    }
-
-    public async Task<(List<JsonElement> Items, long TotalItems, int TotalPages)> GetCollectionDataAsync(
-        string collectionName,
-        int page,
-        int pageSize)
-    {
-        var collection = _database.GetCollection<BsonDocument>(collectionName);
-        
-        var totalItems = await collection.CountDocumentsAsync(new BsonDocument());
-        var totalPages = (int)Math.Ceiling((double)totalItems / pageSize);
-
-        var rawDocuments = await collection.Find(new BsonDocument())
-            .Skip((page - 1) * pageSize)
-            .Limit(pageSize)
-            .ToListAsync();
-
-        var jsonList = rawDocuments.Select(doc => 
-        {
-            var writerSettings = new MongoDB.Bson.IO.JsonWriterSettings { OutputMode = MongoDB.Bson.IO.JsonOutputMode.RelaxedExtendedJson };
-            var json = doc.ToJson(writerSettings);
-            return JsonSerializer.Deserialize<JsonElement>(json);
-        }).ToList();
-
-        return (jsonList, totalItems, totalPages);
-    }
-
-    public async Task<object> ReportBugAsync(ReportBugRequestDto request)
-    {
+        var request = command.Request;
         var githubToken = _configuration["GitHub:Token"];
         var githubOwner = _configuration["GitHub:Owner"];
         var githubRepo = _configuration["GitHub:Repo"];
@@ -261,15 +207,15 @@ public class SystemLogService : ISystemLogService
             labels = labelsList.ToArray()
         };
 
-        var response = await httpClient.PostAsJsonAsync($"https://api.github.com/repos/{githubOwner}/{githubRepo}/issues", payload);
+        var response = await httpClient.PostAsJsonAsync($"https://api.github.com/repos/{githubOwner}/{githubRepo}/issues", payload, cancellationToken);
 
         if (!response.IsSuccessStatusCode)
         {
-            var errorBody = await response.Content.ReadAsStringAsync();
+            var errorBody = await response.Content.ReadAsStringAsync(cancellationToken);
             throw new Exception($"Erro ao se comunicar com o GitHub: {errorBody}");
         }
 
-        var githubResponse = await response.Content.ReadFromJsonAsync<JsonElement>();
+        var githubResponse = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: cancellationToken);
         var issueUrl = githubResponse.GetProperty("html_url").GetString();
         var issueNumber = githubResponse.GetProperty("number").GetInt32();
 

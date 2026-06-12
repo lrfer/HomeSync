@@ -14,20 +14,20 @@ namespace HomeSync.Api.DomainEvents;
 public class RecipeCookedEventHandler : IDomainEventHandler<RecipeCookedEvent>
 {
     private readonly IRepository<PantryItem> _pantryRepository;
-    private readonly IPantryService _pantryService;
+    private readonly HomeSync.Api.Architecture.CQRS.IMediatorBus _mediator;
     private readonly IRepository<FamilyAuditLog> _auditLogRepository;
     private readonly UnitConverterService _unitConverterService;
     private readonly ILogger<RecipeCookedEventHandler> _logger;
 
     public RecipeCookedEventHandler(
         IRepository<PantryItem> pantryRepository,
-        IPantryService pantryService,
+        HomeSync.Api.Architecture.CQRS.IMediatorBus mediator,
         IRepository<FamilyAuditLog> auditLogRepository,
         UnitConverterService unitConverterService,
         ILogger<RecipeCookedEventHandler> logger)
     {
         _pantryRepository = pantryRepository;
-        _pantryService = pantryService;
+        _mediator = mediator;
         _auditLogRepository = auditLogRepository;
         _unitConverterService = unitConverterService;
         _logger = logger;
@@ -70,7 +70,7 @@ public class RecipeCookedEventHandler : IDomainEventHandler<RecipeCookedEvent>
                     double deductQty = Math.Min(matchedItem.Quantity, finalRequiredQty);
                     if (deductQty > 0)
                     {
-                        await _pantryService.DeductQuantityAsync(matchedItem.Id, deductQty);
+                        await _mediator.SendAsync(new HomeSync.Api.Features.Pantry.DeductPantryItemQuantityCommand(matchedItem.Id, deductQty), cancellationToken);
                         actionsLog.Add($"{deductQty} {matchedItem.Unit} de {matchedItem.Name}");
                     }
                 }

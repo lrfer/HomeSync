@@ -1,6 +1,3 @@
-using MongoDB.Bson;
-using MongoDB.Bson.Serialization.Attributes;
-
 namespace HomeSync.Api.Models;
 
 /// <summary>
@@ -11,8 +8,6 @@ public class SystemLog : IDocument
     /// <summary>
     /// ID exclusivo do log.
     /// </summary>
-    [BsonId]
-    [BsonRepresentation(BsonType.ObjectId)]
     public string? Id { get; set; }
 
     /// <summary>

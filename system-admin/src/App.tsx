@@ -1060,7 +1060,7 @@ export default function App() {
             {/* Left Sidebar: Collections list */}
             <div style={{ flex: '1 1 250px', backgroundColor: 'hsla(220, 20%, 98%, 0.02)', border: '1px solid hsl(var(--border-subtle))', borderRadius: '12px', padding: '16px' }}>
               <h3 style={{ fontSize: '15px', fontWeight: 600, marginBottom: '12px', color: 'hsl(var(--text-muted))', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                🗄️ Coleções MongoDB
+                🗄️ Tabelas PostgreSQL
               </h3>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                 {collections.map(collName => (
@@ -1090,7 +1090,7 @@ export default function App() {
                   </button>
                 ))}
                 {collections.length === 0 && (
-                  <p style={{ fontSize: '13px', color: 'hsl(var(--text-dim))', fontStyle: 'italic' }}>Carregando coleções...</p>
+                  <p style={{ fontSize: '13px', color: 'hsl(var(--text-dim))', fontStyle: 'italic' }}>Carregando tabelas...</p>
                 )}
               </div>
             </div>
@@ -1099,7 +1099,7 @@ export default function App() {
             <div className="table-container" style={{ flex: '3 1 600px', display: 'flex', flexDirection: 'column' }}>
               <div className="table-header-toolbar" style={{ backgroundColor: 'hsla(224, 18%, 15%, 0.2)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div style={{ fontWeight: 600, fontSize: '15px' }}>
-                  Coleção: <code style={{ color: '#22d3ee', fontSize: '16px' }}>{selectedCollection || 'Nenhuma'}</code>
+                  Tabela: <code style={{ color: '#22d3ee', fontSize: '16px' }}>{selectedCollection || 'Nenhuma'}</code>
                 </div>
                 <div style={{ fontSize: '13px', color: 'hsl(var(--text-muted))' }}>
                   Total de registros: <strong>{dbTotalItems}</strong>
@@ -1118,7 +1118,7 @@ export default function App() {
                       <thead>
                         <tr>
                           <th style={{ width: '80px' }}>Index</th>
-                          <th style={{ width: '220px' }}>ID do Documento</th>
+                          <th style={{ width: '220px' }}>ID do Registro</th>
                           <th>Resumo dos Dados</th>
                           <th style={{ width: '120px', textAlign: 'center' }}>Ações</th>
                         </tr>
@@ -1148,7 +1148,7 @@ export default function App() {
                               </td>
                               <td>
                                 <div style={{ fontSize: '13px', color: 'hsl(var(--text-muted))', maxWidth: '450px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={summaryFields}>
-                                  {summaryFields || <span style={{ fontStyle: 'italic', opacity: 0.5 }}>Documento vazio</span>}
+                                  {summaryFields || <span style={{ fontStyle: 'italic', opacity: 0.5 }}>Registro vazio</span>}
                                 </div>
                               </td>
                               <td style={{ textAlign: 'center' }}>
@@ -1167,7 +1167,7 @@ export default function App() {
                         {collectionData.length === 0 && (
                           <tr>
                             <td colSpan={4} style={{ textAlign: 'center', color: 'hsl(var(--text-dim))', padding: '40px' }}>
-                              Nenhum registro encontrado nesta coleção.
+                              Nenhum registro encontrado nesta tabela.
                             </td>
                           </tr>
                         )}

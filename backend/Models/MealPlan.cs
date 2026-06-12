@@ -1,6 +1,3 @@
-using MongoDB.Bson;
-using MongoDB.Bson.Serialization.Attributes;
-
 namespace HomeSync.Api.Models;
 
 /// <summary>
@@ -29,8 +26,6 @@ public class MealPlanEntry
 /// </summary>
 public class MealPlan : IDocument
 {
-    [BsonId]
-    [BsonRepresentation(BsonType.ObjectId)]
     public string? Id { get; set; }
 
     public int Version { get; set; }

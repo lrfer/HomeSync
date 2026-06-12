@@ -1,6 +1,3 @@
-using MongoDB.Bson;
-using MongoDB.Bson.Serialization.Attributes;
-
 namespace HomeSync.Api.Models;
 
 /// <summary>
@@ -8,8 +5,6 @@ namespace HomeSync.Api.Models;
 /// </summary>
 public class PantryItem : IDocument
 {
-    [BsonId]
-    [BsonRepresentation(BsonType.ObjectId)]
     public string? Id { get; set; }
 
     public int Version { get; set; }
@@ -41,6 +36,9 @@ public class PantryItem : IDocument
 
     /// <summary>Macronutrientes por 100g/100ml deste item.</summary>
     public Macros? MacrosPer100 { get; set; }
+
+    /// <summary>Indica se os macros são genéricos/estimados ou exatos da marca.</summary>
+    public bool IsGenericMacros { get; set; }
 
     /// <summary>ID do perfil/usuário dono deste item.</summary>
     public string? ProfileId { get; set; }

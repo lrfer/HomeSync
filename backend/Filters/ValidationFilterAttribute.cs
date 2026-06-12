@@ -19,14 +19,14 @@ public class ValidationFilterAttribute : IAsyncActionFilter
             if ((arg.Key.Equals("id", StringComparison.OrdinalIgnoreCase) || arg.Key.EndsWith("Id", StringComparison.OrdinalIgnoreCase)) 
                 && arg.Value is string idStr)
             {
-                if (!MongoDB.Bson.ObjectId.TryParse(idStr, out _))
+                if (!Guid.TryParse(idStr, out _))
                 {
                     var problemDetails = new ProblemDetails
                     {
                         Type = "https://tools.ietf.org/html/rfc7231#section-6.5.1",
                         Title = $"Parâmetro '{arg.Key}' inválido.",
                         Status = StatusCodes.Status400BadRequest,
-                        Detail = $"O identificador '{arg.Key}' informado não está em um formato de ObjectID hexadecimal de 24 caracteres válido.",
+                        Detail = $"O identificador '{arg.Key}' informado não está em um formato de UUID/GUID válido.",
                         Instance = context.HttpContext.Request.Path
                     };
                     context.Result = new BadRequestObjectResult(problemDetails);

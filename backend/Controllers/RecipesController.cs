@@ -5,33 +5,29 @@ using HomeSync.Api.Hubs;
 using HomeSync.Api.Models;
 using HomeSync.Api.Repositories;
 using HomeSync.Api.Services;
+using HomeSync.Api.Architecture.CQRS;
+using HomeSync.Api.Features.Recipes;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.Authorization;
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
 
 namespace HomeSync.Api.Controllers;
 
 public class RecipesController : BaseApiController
 {
-    private readonly IRecipeService _recipeService;
-    private readonly IPantryService _pantryService;
     private readonly IHubContext<SyncHub> _hubContext;
-    private readonly IRepository<FamilyAuditLog> _auditLogRepository;
     private readonly UnitConverterService _unitConverterService;
     private readonly IUserContext _userContext;
 
     public RecipesController(
-        IRecipeService recipeService,
-        IPantryService pantryService,
         IHubContext<SyncHub> hubContext,
-        IRepository<FamilyAuditLog> auditLogRepository,
         UnitConverterService unitConverterService,
         IUserContext userContext)
     {
-        _recipeService = recipeService;
-        _pantryService = pantryService;
         _hubContext = hubContext;
-        _auditLogRepository = auditLogRepository;
         _unitConverterService = unitConverterService;
         _userContext = userContext;
     }
@@ -46,7 +42,7 @@ public class RecipesController : BaseApiController
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<List<RecipeDto>>> GetAll()
     {
-        var recipes = await _recipeService.GetAllAsync();
+        var recipes = await Mediator.QueryAsync(new GetAllRecipesQuery());
         return OkMap<List<RecipeDto>>(recipes);
     }
 
@@ -63,29 +59,34 @@ public class RecipesController : BaseApiController
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<RecipeDto>> GetById(string id)
     {
-        var recipe = await _recipeService.GetByIdAsync(id);
-        return OkMapOrNotFound<RecipeDto>(recipe, $"Receita com ID '{id}' não foi encontrada.");
+        var recipe = await Mediator.QueryAsync(new GetRecipeByIdQuery(id));
+        return OkMapOrNotFound<RecipeDto>(recipe, $"Receita culinária com ID '{id}' não foi encontrada.");
     }
 
     /// <summary>
-    /// Pesquisa receitas pelo título ou descrição.
+    /// Pesquisa receitas com termos de busca (no título, descrição, etc) associadas ao perfil.
     /// </summary>
-    /// <param name="q">Termo de pesquisa (ex: bolo, frango).</param>
-    /// <response code="200">Lista de receitas correspondentes retornada com sucesso.</response>
+    /// <param name="q">O termo de busca de texto.</param>
+    /// <response code="200">Receitas correspondentes retornadas com sucesso.</response>
     /// <response code="401">Usuário não autenticado.</response>
     [HttpGet("search")]
     [ProducesResponseType(typeof(List<RecipeDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<List<RecipeDto>>> Search([FromQuery] string q)
     {
-        var recipes = await _recipeService.SearchAsync(q);
-        return OkMap<List<RecipeDto>>(recipes);
+        if (string.IsNullOrWhiteSpace(q))
+        {
+            var recipes = await Mediator.QueryAsync(new GetAllRecipesQuery());
+            return OkMap<List<RecipeDto>>(recipes);
+        }
+        var results = await Mediator.QueryAsync(new SearchRecipesQuery(q));
+        return OkMap<List<RecipeDto>>(results);
     }
 
     /// <summary>
-    /// Retorna todas as receitas pertencentes a uma categoria específica.
+    /// Filtra receitas por uma categoria específica (ex: Sobremesa, Almoço).
     /// </summary>
-    /// <param name="category">Nome da categoria (ex: Almoço, Sobremesa).</param>
+    /// <param name="category">Nome da categoria.</param>
     /// <response code="200">Lista de receitas da categoria retornada com sucesso.</response>
     /// <response code="401">Usuário não autenticado.</response>
     [HttpGet("category/{category}")]
@@ -93,14 +94,14 @@ public class RecipesController : BaseApiController
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<List<RecipeDto>>> GetByCategory(string category)
     {
-        var recipes = await _recipeService.GetByCategoryAsync(category);
+        var recipes = await Mediator.QueryAsync(new GetRecipesByCategoryQuery(category));
         return OkMap<List<RecipeDto>>(recipes);
     }
 
     /// <summary>
-    /// Retorna todas as receitas correspondentes a um conjunto de tags.
+    /// Filtra receitas que possuam todas ou algumas das tags especificadas.
     /// </summary>
-    /// <param name="tags">Lista de tags para filtragem (ex: Vegano, Rápido).</param>
+    /// <param name="tags">Lista de tags de interesse.</param>
     /// <response code="200">Lista de receitas filtradas retornada com sucesso.</response>
     /// <response code="401">Usuário não autenticado.</response>
     [HttpGet("tags")]
@@ -108,8 +109,13 @@ public class RecipesController : BaseApiController
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<List<RecipeDto>>> GetByTags([FromQuery] List<string> tags)
     {
-        var recipes = await _recipeService.GetByTagsAsync(tags);
-        return OkMap<List<RecipeDto>>(recipes);
+        if (tags == null || tags.Count == 0)
+        {
+            var recipes = await Mediator.QueryAsync(new GetAllRecipesQuery());
+            return OkMap<List<RecipeDto>>(recipes);
+        }
+        var results = await Mediator.QueryAsync(new GetRecipesByTagsQuery(tags));
+        return OkMap<List<RecipeDto>>(results);
     }
 
     /// <summary>
@@ -123,8 +129,8 @@ public class RecipesController : BaseApiController
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<List<RecipeDto>>> GetAvailable([FromQuery] bool exactMatch = false)
     {
-        var pantryItems = await _pantryService.GetAllAsync();
-        var recipes = await _recipeService.GetByAvailableIngredientsAsync(pantryItems, exactMatch);
+        var pantryItems = await Mediator.QueryAsync(new HomeSync.Api.Features.Pantry.GetPantryItemsQuery());
+        var recipes = await Mediator.QueryAsync(new GetRecipesByAvailableIngredientsQuery(pantryItems, exactMatch));
         return OkMap<List<RecipeDto>>(recipes);
     }
 
@@ -142,7 +148,7 @@ public class RecipesController : BaseApiController
     public async Task<ActionResult<RecipeDto>> Create(RecipeDto recipeDto)
     {
         var recipe = Mapper.Map<Recipe>(recipeDto);
-        var created = await _recipeService.CreateAsync(recipe);
+        var created = await Mediator.SendAsync(new CreateRecipeCommand(recipe));
         return CreatedAtAction(nameof(GetById), new { id = created.Id }, Mapper.Map<RecipeDto>(created));
     }
 
@@ -160,7 +166,7 @@ public class RecipesController : BaseApiController
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Update(string id, RecipeDto recipeDto)
     {
-        var existing = await _recipeService.GetByIdAsync(id);
+        var existing = await Mediator.QueryAsync(new GetRecipeByIdQuery(id));
         if (existing is null)
         {
             throw new Exceptions.NotFoundException($"Receita com ID '{id}' não foi encontrada para atualização.");
@@ -168,7 +174,7 @@ public class RecipesController : BaseApiController
 
         var recipe = Mapper.Map<Recipe>(recipeDto);
         recipe.Id = id;
-        await _recipeService.UpdateAsync(id, recipe);
+        await Mediator.SendAsync(new UpdateRecipeCommand(id, recipe));
         return NoContent();
     }
 
@@ -185,12 +191,12 @@ public class RecipesController : BaseApiController
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(string id)
     {
-        var existing = await _recipeService.GetByIdAsync(id);
+        var existing = await Mediator.QueryAsync(new GetRecipeByIdQuery(id));
         if (existing is null)
         {
             throw new Exceptions.NotFoundException($"Receita com ID '{id}' não foi encontrada para exclusão.");
         }
-        await _recipeService.DeleteAsync(id);
+        await Mediator.SendAsync(new DeleteRecipeCommand(id));
         return NoContent();
     }
 

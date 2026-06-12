@@ -4,7 +4,6 @@ using HomeSync.Api.Settings;
 using HomeSync.Api.Repositories;
 using HomeSync.Api.Hubs;
 using HomeSync.Api.Filters;
-using MongoDB.Driver;
 using FluentValidation;
 using Microsoft.Extensions.Options;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -16,31 +15,20 @@ using HomeSync.Api.Models;
 using Swashbuckle.AspNetCore.SwaggerGen;
 using Microsoft.OpenApi.Models;
 using Scalar.AspNetCore;
+using HomeSync.Api.Repositories.Sqlite;
+using Microsoft.EntityFrameworkCore;
 
 
 var builder = WebApplication.CreateBuilder(args);
 
-// === Configuração do MongoDB ===
-builder.Services.Configure<MongoDbSettings>(
-    builder.Configuration.GetSection("MongoDb"));
+// === Configuração do PostgreSQL ===
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 
-// === Registrar Conexão do MongoDB Otimizada (Singletons) ===
-builder.Services.AddSingleton<IMongoClient>(sp =>
-{
-    var settings = sp.GetRequiredService<IOptions<MongoDbSettings>>().Value;
-    return new MongoClient(settings.ConnectionString);
-});
-builder.Services.AddSingleton<IMongoDatabase>(sp =>
-{
-    var client = sp.GetRequiredService<IMongoClient>();
-    var settings = sp.GetRequiredService<IOptions<MongoDbSettings>>().Value;
-    return client.GetDatabase(settings.DatabaseName);
-});
-
-// === Registrar Repositórios (Singleton para reutilizar conexão do MongoDB) ===
-builder.Services.AddSingleton(typeof(IRepository<>), typeof(MongoRepository<>));
-builder.Services.AddSingleton<IRecipeRepository, RecipeRepository>();
-builder.Services.AddSingleton<IDietLogRepository, DietLogRepository>();
+// === Registrar Repositórios SQL ===
+builder.Services.AddScoped(typeof(IRepository<>), typeof(SqlRepository<>));
+builder.Services.AddScoped<IRecipeRepository, RecipeRepository>();
+builder.Services.AddScoped<IDietLogRepository, DietLogRepository>();
 
 // === Registrar CQRS e Eventos de Domínio ===
 builder.Services.AddSingleton<HomeSync.Api.Architecture.Events.DomainEventDispatcher>();
@@ -49,23 +37,53 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<HomeSync.Api.Archi
 builder.Services.AddSingleton<HomeSync.Api.Architecture.CQRS.IMediatorBus, HomeSync.Api.Architecture.CQRS.MediatorBus>();
 
 // Handlers
+builder.Services.AddScoped<HomeSync.Api.DomainEvents.ShoppingEventsHandler>();
 builder.Services.AddScoped<HomeSync.Api.Architecture.Events.IDomainEventHandler<HomeSync.Api.DomainEvents.RecipeCookedEvent>, HomeSync.Api.DomainEvents.RecipeCookedEventHandler>();
+builder.Services.AddScoped<HomeSync.Api.Architecture.Events.IDomainEventHandler<HomeSync.Api.DomainEvents.ShoppingItemCreatedEvent>>(sp => sp.GetRequiredService<HomeSync.Api.DomainEvents.ShoppingEventsHandler>());
+builder.Services.AddScoped<HomeSync.Api.Architecture.Events.IDomainEventHandler<HomeSync.Api.DomainEvents.ShoppingItemCheckedEvent>>(sp => sp.GetRequiredService<HomeSync.Api.DomainEvents.ShoppingEventsHandler>());
+builder.Services.AddScoped<HomeSync.Api.Architecture.Events.IDomainEventHandler<HomeSync.Api.DomainEvents.ShoppingItemEditedEvent>>(sp => sp.GetRequiredService<HomeSync.Api.DomainEvents.ShoppingEventsHandler>());
+builder.Services.AddScoped<HomeSync.Api.Architecture.Events.IDomainEventHandler<HomeSync.Api.DomainEvents.ShoppingItemDeletedEvent>>(sp => sp.GetRequiredService<HomeSync.Api.DomainEvents.ShoppingEventsHandler>());
+builder.Services.AddScoped<HomeSync.Api.Architecture.Events.IDomainEventHandler<HomeSync.Api.DomainEvents.ShoppingItemsClearedEvent>>(sp => sp.GetRequiredService<HomeSync.Api.DomainEvents.ShoppingEventsHandler>());
+builder.Services.AddScoped<HomeSync.Api.Architecture.Events.IDomainEventHandler<HomeSync.Api.DomainEvents.ShoppingItemsBatchImportedEvent>>(sp => sp.GetRequiredService<HomeSync.Api.DomainEvents.ShoppingEventsHandler>());
 builder.Services.AddScoped<HomeSync.Api.Architecture.CQRS.ICommandHandler<HomeSync.Api.Commands.CookRecipeCommand, List<string>>, HomeSync.Api.Commands.CookRecipeCommandHandler>();
 
-// === Registrar Serviços (Singleton para reutilizar conexão do MongoDB) ===
+// === Automatic registration of CQRS Handlers ===
+var assemblies = new[] { typeof(Program).Assembly };
+foreach (var assembly in assemblies)
+{
+    var types = assembly.GetTypes().Where(t => !t.IsAbstract && !t.IsInterface);
+    foreach (var type in types)
+    {
+        var commandHandlerInterfaces = type.GetInterfaces()
+            .Where(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(HomeSync.Api.Architecture.CQRS.ICommandHandler<>));
+        foreach (var @interface in commandHandlerInterfaces)
+        {
+            builder.Services.AddScoped(@interface, type);
+        }
+
+        var commandResultHandlerInterfaces = type.GetInterfaces()
+            .Where(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(HomeSync.Api.Architecture.CQRS.ICommandHandler<,>));
+        foreach (var @interface in commandResultHandlerInterfaces)
+        {
+            builder.Services.AddScoped(@interface, type);
+        }
+
+        var queryHandlerInterfaces = type.GetInterfaces()
+            .Where(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(HomeSync.Api.Architecture.CQRS.IQueryHandler<,>));
+        foreach (var @interface in queryHandlerInterfaces)
+        {
+            builder.Services.AddScoped(@interface, type);
+        }
+    }
+}
+
+// === Registrar Serviços ===
 builder.Services.AddMemoryCache();
 builder.Services.AddHttpClient();
-builder.Services.AddScoped<IRecipeService, RecipeService>();
-builder.Services.AddScoped<IPantryService, PantryService>();
-builder.Services.AddScoped<IDietService, DietService>();
-builder.Services.AddScoped<IMealPlanService, MealPlanService>();
-builder.Services.AddSingleton<IProfileService, ProfileService>();
-builder.Services.AddScoped<IShoppingService, ShoppingService>();
-builder.Services.AddSingleton<IAuthService, AuthService>();
 builder.Services.AddSingleton<ITokenService, TokenService>();
-builder.Services.AddSingleton<ISystemLogService, SystemLogService>();
 builder.Services.AddSingleton<UnitConverterService>();
 builder.Services.AddScoped<IOcrSanitizerService, OcrSanitizerService>();
+builder.Services.AddScoped<IMacronutrientEngine, MacronutrientEngine>();
 builder.Services.AddTransient<IIAService, GeminiService>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddTransient<IUserContext, UserContext>();
@@ -189,55 +207,53 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
-// === Configurar Índices e Auto-Seed do MongoDB ===
-try
+// === Inicializar PostgreSQL ===
+int retries = 15;
+while (retries > 0)
 {
-    var database = app.Services.GetRequiredService<IMongoDatabase>();
-    var usersCollection = database.GetCollection<User>("users");
-    await usersCollection.Indexes.CreateOneAsync(
-        new CreateIndexModel<User>(
-            Builders<User>.IndexKeys.Ascending(u => u.Email),
-            new CreateIndexOptions { Unique = true, Background = true }
-        )
-    );
-
-    var familiesCollection = database.GetCollection<Family>("families");
-    await familiesCollection.Indexes.CreateOneAsync(
-        new CreateIndexModel<Family>(
-            Builders<Family>.IndexKeys.Ascending(f => f.FamilyCode),
-            new CreateIndexOptions { Unique = true, Background = true }
-        )
-    );
-
-    var recipesCollection = database.GetCollection<Recipe>("recipes");
-    var recipeIndexKeys = Builders<Recipe>.IndexKeys
-        .Text(r => r.Title)
-        .Text(r => r.Tags)
-        .Text(r => r.Category);
-    await recipesCollection.Indexes.CreateOneAsync(
-        new CreateIndexModel<Recipe>(recipeIndexKeys, new CreateIndexOptions { Background = true })
-    );
-
-    // Auto-seed do superadmin se ele não existir
-    var cleanEmail = "lr_fernando@hotmail.com";
-    var adminUser = await (await usersCollection.FindAsync(u => u.Email == cleanEmail)).FirstOrDefaultAsync();
-    if (adminUser == null)
+    try
     {
-        adminUser = new User
+        using (var scope = app.Services.CreateScope())
         {
-            Email = cleanEmail,
-            Name = "Admin",
-            Role = "SystemAdmin",
-            PasswordHash = HomeSync.Api.Helpers.PasswordHasher.HashPassword("85245613zaQ*"),
-            AllowedTabs = new List<string> { "recipes", "shopping", "pantry", "diet", "dashboard" }
-        };
-        await usersCollection.InsertOneAsync(adminUser);
-        Console.WriteLine($"[MongoDB Startup] Superadmin '{cleanEmail}' criado com sucesso.");
+            var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            dbContext.Database.EnsureCreated();
+            
+            // Auto-seed do superadmin se ele não existir no PostgreSQL
+            var cleanEmail = "lr_fernando@hotmail.com";
+            var adminUser = dbContext.Users.FirstOrDefault(u => u.Email == cleanEmail);
+            if (adminUser == null)
+            {
+                adminUser = new User
+                {
+                    Id = Guid.NewGuid().ToString(),
+                    Email = cleanEmail,
+                    Name = "Admin",
+                    Role = "SystemAdmin",
+                    PasswordHash = HomeSync.Api.Helpers.PasswordHasher.HashPassword("85245613zaQ*"),
+                    AllowedTabs = new List<string> { "recipes", "shopping", "pantry", "diet", "dashboard" }
+                };
+                dbContext.Users.Add(adminUser);
+                dbContext.SaveChanges();
+                Console.WriteLine($"[PostgreSQL Startup] Superadmin '{cleanEmail}' criado com sucesso.");
+            }
+            else
+            {
+                Console.WriteLine("[PostgreSQL Startup] Banco de dados PostgreSQL inicializado e populado com sucesso.");
+            }
+        }
+        break; // Sucesso, sai do loop de tentativas
     }
-}
-catch (Exception ex)
-{
-    Console.WriteLine($"[MongoDB Startup] Aviso ao configurar banco de dados: {ex.Message}");
+    catch (Exception ex)
+    {
+        retries--;
+        Console.WriteLine($"[PostgreSQL Startup] Erro ao configurar banco de dados PostgreSQL (tentativas restantes: {retries}): {ex.Message}");
+        if (retries == 0)
+        {
+            Console.WriteLine("[PostgreSQL Startup] Falha crítica: não foi possível inicializar o banco de dados após todas as tentativas.");
+            throw;
+        }
+        System.Threading.Thread.Sleep(2000); // Aguarda 2 segundos antes de tentar novamente
+    }
 }
 
 // === Middleware de Erros Global ===

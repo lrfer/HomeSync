@@ -1,12 +1,16 @@
 services:
-  # === MongoDB ===
+  # === PostgreSQL ===
   db:
-    image: mongo:7
-    container_name: homesync-mongo
+    image: postgres:16-alpine
+    container_name: homesync-postgres
     ports:
-      - "27017:27017"
+      - "5432:5432"
+    environment:
+      - POSTGRES_DB=HomeSyncDb
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
     volumes:
-      - mongo-data:/data/db
+      - postgres-data:/var/lib/postgresql/data
     restart: unless-stopped
 
   # === Backend C# API ===
@@ -18,8 +22,7 @@ services:
     ports:
       - "5000:8080"
     environment:
-      - MongoDb__ConnectionString=mongodb://db:27017
-      - MongoDb__DatabaseName=HomeSyncDb
+      - ConnectionStrings__DefaultConnection=Host=db;Database=HomeSyncDb;Username=postgres;Password=postgres
       - ASPNETCORE_URLS=http://+:8080
       - ASPNETCORE_ENVIRONMENT=Development
     depends_on:
@@ -39,4 +42,4 @@ services:
     restart: unless-stopped
 
 volumes:
-  mongo-data:
+  postgres-data:

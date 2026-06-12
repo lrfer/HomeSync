@@ -44,6 +44,7 @@ export interface PantryItemDto {
   matchPatterns: string[];
   type: 'Food' | 'Hygiene' | 'Cleaning' | 'Others';
   macrosPer100?: MacrosDto | null;
+  isGenericMacros?: boolean;
   profileId?: string;
   updatedAt?: string;
 

@@ -3,28 +3,24 @@ using HomeSync.Api.DTOs.Requests;
 using HomeSync.Api.DTOs.Responses;
 using HomeSync.Api.Models;
 using HomeSync.Api.Services;
+using HomeSync.Api.Architecture.CQRS;
+using HomeSync.Api.Features.Diet;
+using HomeSync.Api.Features.MealPlan;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
 
 namespace HomeSync.Api.Controllers;
 
 public class DietController : BaseApiController
 {
-    private readonly IDietService _dietService;
-    private readonly IMealPlanService _mealPlanService;
-    private readonly IPantryService _pantryService;
-    private readonly IRecipeService _recipeService;
+    private readonly IMediatorBus _mediator;
 
-    public DietController(
-        IDietService dietService,
-        IMealPlanService mealPlanService,
-        IPantryService pantryService,
-        IRecipeService recipeService)
+    public DietController(IMediatorBus mediator)
     {
-        _dietService = dietService;
-        _mealPlanService = mealPlanService;
-        _pantryService = pantryService;
-        _recipeService = recipeService;
+        _mediator = mediator;
     }
 
     // =========================================================
@@ -44,7 +40,7 @@ public class DietController : BaseApiController
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<DietLogDto>> GetByDate(DateTime date)
     {
-        var log = await _dietService.GetByDateAsync(date);
+        var log = await _mediator.QueryAsync(new GetDietLogByDateQuery(date));
         return OkMapOrNotFound<DietLogDto>(log, $"Diário de dieta para a data '{date:yyyy-MM-dd}' não foi encontrado.");
     }
 
@@ -61,7 +57,7 @@ public class DietController : BaseApiController
     public async Task<ActionResult<List<DietLogDto>>> GetByRange(
         [FromQuery] DateTime from, [FromQuery] DateTime to)
     {
-        var logs = await _dietService.GetByDateRangeAsync(from, to);
+        var logs = await _mediator.QueryAsync(new GetDietLogsByRangeQuery(from, to));
         return OkMap<List<DietLogDto>>(logs);
     }
 
@@ -78,7 +74,7 @@ public class DietController : BaseApiController
     public async Task<ActionResult<DietLogDto>> AddEntry(
         DateTime date, DietEntry entry)
     {
-        var log = await _dietService.AddEntryAsync(date, entry);
+        var log = await _mediator.SendAsync(new AddDietLogEntryCommand(date, entry));
         return OkMap<DietLogDto>(log);
     }
 
@@ -96,7 +92,7 @@ public class DietController : BaseApiController
     public async Task<ActionResult<DietLogDto>> Upsert(DietLogDto dietLogDto)
     {
         var dietLog = Mapper.Map<DietLog>(dietLogDto);
-        var result = await _dietService.UpsertAsync(dietLog);
+        var result = await _mediator.SendAsync(new UpsertDietLogCommand(dietLog));
         return OkMap<DietLogDto>(result);
     }
 
@@ -111,7 +107,7 @@ public class DietController : BaseApiController
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> Delete(string id)
     {
-        await _dietService.DeleteAsync(id);
+        await _mediator.SendAsync(new DeleteDietLogCommand(id));
         return NoContent();
     }
 
@@ -132,7 +128,7 @@ public class DietController : BaseApiController
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<MealPlanDto>> GetPlanByWeek(DateTime weekStart)
     {
-        var plan = await _mealPlanService.GetByWeekAsync(weekStart);
+        var plan = await _mediator.QueryAsync(new GetMealPlanByWeekQuery(weekStart));
         return OkMapOrNotFound<MealPlanDto>(plan, $"Plano de refeições para a semana de '{weekStart:yyyy-MM-dd}' não foi encontrado.");
     }
 
@@ -147,7 +143,7 @@ public class DietController : BaseApiController
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<MealPlanDto>> GenerateAiPlan(DateTime weekStart)
     {
-        var result = await _mealPlanService.GenerateAiPlanAsync(weekStart);
+        var result = await _mediator.SendAsync(new GenerateWeeklyMealPlanCommand(weekStart));
         return OkMap<MealPlanDto>(result);
     }
 
@@ -165,7 +161,7 @@ public class DietController : BaseApiController
     public async Task<ActionResult<MealPlanDto>> UpsertPlan(MealPlanDto planDto)
     {
         var plan = Mapper.Map<MealPlan>(planDto);
-        var result = await _mealPlanService.UpsertAsync(plan);
+        var result = await _mediator.SendAsync(new UpsertMealPlanCommand(plan));
         return OkMap<MealPlanDto>(result);
     }
 
@@ -180,7 +176,7 @@ public class DietController : BaseApiController
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> DeletePlan(string id)
     {
-        await _mealPlanService.DeleteAsync(id);
+        await _mediator.SendAsync(new DeleteMealPlanCommand(id));
         return NoContent();
     }
 
@@ -200,7 +196,7 @@ public class DietController : BaseApiController
     {
         try
         {
-            var shoppingList = await _mealPlanService.GenerateShoppingListAsync(weekStart);
+            var shoppingList = await _mediator.QueryAsync(new GenerateMealPlanShoppingListQuery(weekStart));
             return Ok(shoppingList);
         }
         catch (KeyNotFoundException ex)

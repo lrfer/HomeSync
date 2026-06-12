@@ -17,7 +17,7 @@ public class PermissionMiddleware
         _next = next;
     }
 
-    public async Task InvokeAsync(HttpContext context, IAuthService authService, IMemoryCache memoryCache, IUserContext userContext)
+    public async Task InvokeAsync(HttpContext context, HomeSync.Api.Architecture.CQRS.IMediatorBus mediator, IMemoryCache memoryCache, IUserContext userContext)
     {
         var path = context.Request.Path.Value?.ToLowerInvariant() ?? "";
 
@@ -40,7 +40,7 @@ public class PermissionMiddleware
             if (!memoryCache.TryGetValue(cacheKey, out (string Role, List<string> AllowedTabs) cachedPerms))
             {
                 // Se não estiver no cache, busca no banco e salva no cache por 30 minutos
-                var user = await authService.GetUserByIdAsync(userId);
+                var user = await mediator.QueryAsync(new HomeSync.Api.Features.Auth.GetUserByIdQuery(userId));
                 if (user != null)
                 {
                     cachedPerms = (user.Role, user.AllowedTabs);

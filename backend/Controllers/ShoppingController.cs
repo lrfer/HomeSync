@@ -5,35 +5,38 @@ using HomeSync.Api.Hubs;
 using HomeSync.Api.Models;
 using HomeSync.Api.Repositories;
 using HomeSync.Api.Services;
+using HomeSync.Api.Architecture.CQRS;
+using HomeSync.Api.Features.Shopping;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
+using System;
 using System.Text;
+using System.IO;
 using System.Net.Http.Headers;
-using MongoDB.Driver;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using System.Linq;
 using Microsoft.AspNetCore.Authorization;
 
 namespace HomeSync.Api.Controllers;
 
 public class ShoppingController : BaseApiController
 {
-    private readonly IShoppingService _shoppingService;
+    private readonly IMediatorBus _mediator;
     private readonly IHubContext<SyncHub> _hubContext;
-    private readonly IRepository<FamilyAuditLog> _auditLogRepository;
     private readonly IIAService _iaService;
     private readonly IUserContext _userContext;
     private readonly IOcrSanitizerService _ocrSanitizerService;
 
     public ShoppingController(
-        IShoppingService shoppingService,
+        IMediatorBus mediator,
         IHubContext<SyncHub> hubContext,
-        IRepository<FamilyAuditLog> auditLogRepository,
         IIAService iaService,
         IUserContext userContext,
         IOcrSanitizerService ocrSanitizerService)
     {
-        _shoppingService = shoppingService;
+        _mediator = mediator;
         _hubContext = hubContext;
-        _auditLogRepository = auditLogRepository;
         _iaService = iaService;
         _userContext = userContext;
         _ocrSanitizerService = ocrSanitizerService;
@@ -48,34 +51,6 @@ public class ShoppingController : BaseApiController
         }
     }
 
-    private async Task LogActivityAsync(string action)
-    {
-        try
-        {
-            var familyId = _userContext.FamilyId;
-            var userId = _userContext.UserId;
-            var userName = _userContext.UserName;
-            var userEmail = _userContext.UserEmail;
-
-            string famId = !string.IsNullOrEmpty(familyId) ? familyId : userId ?? string.Empty;
-            if (!string.IsNullOrEmpty(famId) && !string.IsNullOrEmpty(userId))
-            {
-                await _auditLogRepository.CreateAsync(new FamilyAuditLog
-                {
-                    FamilyId = famId,
-                    UserId = userId,
-                    UserName = userName ?? userEmail ?? "Usuário",
-                    Action = action,
-                    CreatedAt = DateTime.UtcNow
-                });
-            }
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"Erro ao gravar log de auditoria familiar: {ex.Message}");
-        }
-    }
-
     /// <summary>
     /// Retorna todos os itens da lista de compras da família.
     /// </summary>
@@ -86,7 +61,7 @@ public class ShoppingController : BaseApiController
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<List<ShoppingItemDto>>> GetAll()
     {
-        var items = await _shoppingService.GetAllAsync();
+        var items = await _mediator.QueryAsync(new GetShoppingItemsQuery());
         return OkMap<List<ShoppingItemDto>>(items);
     }
 
@@ -104,10 +79,9 @@ public class ShoppingController : BaseApiController
     public async Task<ActionResult<ShoppingItemDto>> Create(ShoppingItemDto itemDto)
     {
         var item = Mapper.Map<ShoppingItem>(itemDto);
-        var created = await _shoppingService.CreateAsync(item);
+        var created = await _mediator.SendAsync(new CreateShoppingItemCommand(item));
 
         await BroadcastChangeAsync();
-        await LogActivityAsync($"adicionou o item '{created.Name}' ({created.Quantity} {created.Unit})");
 
         return CreatedAtAction(nameof(GetAll), new { }, Mapper.Map<ShoppingItemDto>(created));
     }
@@ -129,56 +103,78 @@ public class ShoppingController : BaseApiController
         {
             throw new Exceptions.BadRequestException("Nenhum item enviado.");
         }
-        
+
         var items = Mapper.Map<List<ShoppingItem>>(itemDtos);
-        await _shoppingService.CreateBatchAsync(items);
+        await _mediator.SendAsync(new CreateShoppingItemsBatchCommand(items));
 
         await BroadcastChangeAsync();
-        await LogActivityAsync($"adicionou {items.Count} itens via importação");
 
         return NoContent();
     }
 
     /// <summary>
-    /// Atualiza os dados de um item da lista de compras.
+    /// Retorna o preço sugerido do item (último preço pago).
     /// </summary>
-    /// <param name="id">ID do item a ser atualizado.</param>
+    /// <param name="name">Nome do produto.</param>
+    /// <response code="200">Preço sugerido retornado.</response>
+    /// <response code="400">Nome do produto não informado.</response>
+    /// <response code="401">Usuário não autenticado.</response>
+    [HttpGet("suggested-price")]
+    [ProducesResponseType(typeof(double), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<double?>> GetSuggestedPrice([FromQuery] string name)
+    {
+        if (string.IsNullOrEmpty(name))
+        {
+            throw new Exceptions.BadRequestException("Nome do produto é obrigatório.");
+        }
+
+        var price = await _mediator.QueryAsync(new GetLastShoppingItemPriceQuery(name));
+        return Ok(price ?? 0);
+    }
+
+    /// <summary>
+    /// Retorna estatísticas de gastos com compras em um intervalo de tempo.
+    /// </summary>
+    [HttpGet("expenses")]
+    [ProducesResponseType(typeof(ExpensesResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<ExpensesResponseDto>> GetExpenses([FromQuery] DateTime from, [FromQuery] DateTime to)
+    {
+        var (total, items) = await _mediator.QueryAsync(new GetShoppingExpensesQuery(from, to));
+        return Ok(new ExpensesResponseDto
+        {
+            TotalSpent = total,
+            Items = Mapper.Map<List<ShoppingItemDto>>(items)
+        });
+    }
+
+    /// <summary>
+    /// Atualiza um item existente na lista de compras (ex: marcar como comprado/isChecked).
+    /// </summary>
+    /// <param name="id">ID do item de compras.</param>
     /// <param name="itemDto">Novos dados do item.</param>
     /// <response code="204">Item atualizado com sucesso.</response>
+    /// <response code="400">Dados inválidos ou IDs divergentes.</response>
     /// <response code="401">Usuário não autenticado.</response>
     /// <response code="404">Item não encontrado.</response>
     [HttpPut("{id}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Update(string id, ShoppingItemDto itemDto)
     {
-        var existing = await _shoppingService.GetByIdAsync(id);
-        if (existing is null)
+        var existing = await _mediator.QueryAsync(new GetShoppingItemByIdQuery(id));
+        if (existing == null)
         {
-            throw new Exceptions.NotFoundException($"Item de compras com ID '{id}' não foi encontrado para atualização.");
+            throw new Exceptions.NotFoundException("Item de compras não encontrado.");
         }
 
         var item = Mapper.Map<ShoppingItem>(itemDto);
         item.Id = id;
-        
-        // Se mudou de não marcado para marcado, preenche CheckedAt
-        if (item.IsChecked && !existing.IsChecked)
-        {
-            item.CheckedAt = DateTime.UtcNow;
-            await LogActivityAsync($"marcou como comprado o item '{item.Name}'");
-        }
-        else if (!item.IsChecked && existing.IsChecked)
-        {
-            item.CheckedAt = null;
-            await LogActivityAsync($"desmarcou o item '{item.Name}'");
-        }
-        else
-        {
-            await LogActivityAsync($"editou o item '{item.Name}'");
-        }
-
-        await _shoppingService.UpdateAsync(id, item);
+        await _mediator.SendAsync(new UpdateShoppingItemCommand(id, item));
 
         await BroadcastChangeAsync();
 
@@ -186,9 +182,9 @@ public class ShoppingController : BaseApiController
     }
 
     /// <summary>
-    /// Remove um item da lista de compras por ID.
+    /// Remove um item da lista de compras.
     /// </summary>
-    /// <param name="id">ID do item a ser removido.</param>
+    /// <param name="id">ID do item.</param>
     /// <response code="204">Item removido com sucesso.</response>
     /// <response code="401">Usuário não autenticado.</response>
     /// <response code="404">Item não encontrado.</response>
@@ -198,53 +194,17 @@ public class ShoppingController : BaseApiController
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(string id)
     {
-        var existing = await _shoppingService.GetByIdAsync(id);
-        if (existing is null)
+        var existing = await _mediator.QueryAsync(new GetShoppingItemByIdQuery(id));
+        if (existing == null)
         {
-            throw new Exceptions.NotFoundException($"Item de compras com ID '{id}' não foi encontrado para exclusão.");
+            throw new Exceptions.NotFoundException("Item de compras não encontrado.");
         }
 
-        await _shoppingService.DeleteAsync(id);
+        await _mediator.SendAsync(new DeleteShoppingItemCommand(id));
 
         await BroadcastChangeAsync();
-        await LogActivityAsync($"excluiu o item '{existing.Name}'");
 
         return NoContent();
-    }
-
-    /// <summary>
-    /// Retorna o último preço registrado para um item com o nome fornecido.
-    /// </summary>
-    /// <param name="name">Nome do item (ex: arroz, feijão).</param>
-    /// <response code="200">Preço retornado com sucesso (pode ser null se não houver registros).</response>
-    /// <response code="401">Usuário não autenticado.</response>
-    [HttpGet("last-price")]
-    [ProducesResponseType(typeof(double?), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public async Task<ActionResult<double?>> GetLastPrice([FromQuery] string name)
-    {
-        var price = await _shoppingService.GetLastPriceAsync(name);
-        return Ok(price);
-    }
-
-    /// <summary>
-    /// Retorna o total de despesas e os itens comprados em um intervalo de datas.
-    /// </summary>
-    /// <param name="from">Data inicial do filtro.</param>
-    /// <param name="to">Data final do filtro.</param>
-    /// <response code="200">Resultado das despesas retornado com sucesso.</response>
-    /// <response code="401">Usuário não autenticado.</response>
-    [HttpGet("expenses")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public async Task<IActionResult> GetExpenses([FromQuery] DateTime from, [FromQuery] DateTime to)
-    {
-        var result = await _shoppingService.GetExpensesAsync(from, to);
-        return Ok(new
-        {
-            totalSpent = result.TotalSpent,
-            items = Mapper.Map<List<ShoppingItemDto>>(result.Items)
-        });
     }
 
     /// <summary>
@@ -257,9 +217,8 @@ public class ShoppingController : BaseApiController
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> ClearCompleted()
     {
-        await _shoppingService.ClearCompletedAsync();
+        await _mediator.SendAsync(new ClearCompletedShoppingItemsCommand());
         await BroadcastChangeAsync();
-        await LogActivityAsync("limpou os itens marcados da lista de compras");
         return NoContent();
     }
 
@@ -281,10 +240,7 @@ public class ShoppingController : BaseApiController
             throw new Exceptions.BadRequestException("ID da família é obrigatório.");
         }
 
-        var builder = Builders<FamilyAuditLog>.Filter;
-        var filter = builder.Eq(l => l.FamilyId, familyId);
-        
-        var logs = await _auditLogRepository.FindAsync(filter);
+        var logs = await _mediator.QueryAsync(new GetFamilyAuditLogsQuery(familyId));
         var sorted = logs.OrderByDescending(l => l.CreatedAt).Take(50).ToList();
         return Ok(sorted);
     }

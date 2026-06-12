@@ -60,6 +60,11 @@ public class PantryItemDto
     public Macros? MacrosPer100 { get; set; }
 
     /// <summary>
+    /// Indica se os macros são genéricos/estimados ou exatos da marca.
+    /// </summary>
+    public bool IsGenericMacros { get; set; }
+
+    /// <summary>
     /// ID do perfil de usuário associado.
     /// </summary>
     public string? ProfileId { get; set; }

@@ -1,0 +1,116 @@
+using System;
+using HomeSync.Api.Architecture.Events;
+
+namespace HomeSync.Api.DomainEvents;
+
+public class ShoppingItemCreatedEvent : IDomainEvent
+{
+    public string ItemName { get; }
+    public double Quantity { get; }
+    public string Unit { get; }
+    public string? ProfileId { get; }
+    public string? UserId { get; }
+    public string UserName { get; }
+    public DateTime OccurredOn { get; }
+
+    public ShoppingItemCreatedEvent(string itemName, double quantity, string unit, string? profileId, string? userId, string userName)
+    {
+        ItemName = itemName;
+        Quantity = quantity;
+        Unit = unit;
+        ProfileId = profileId;
+        UserId = userId;
+        UserName = userName;
+        OccurredOn = DateTime.UtcNow;
+    }
+}
+
+public class ShoppingItemCheckedEvent : IDomainEvent
+{
+    public string ItemName { get; }
+    public bool IsChecked { get; }
+    public string? ProfileId { get; }
+    public string? UserId { get; }
+    public string UserName { get; }
+    public DateTime OccurredOn { get; }
+
+    public ShoppingItemCheckedEvent(string itemName, bool isChecked, string? profileId, string? userId, string userName)
+    {
+        ItemName = itemName;
+        IsChecked = isChecked;
+        ProfileId = profileId;
+        UserId = userId;
+        UserName = userName;
+        OccurredOn = DateTime.UtcNow;
+    }
+}
+
+public class ShoppingItemEditedEvent : IDomainEvent
+{
+    public string ItemName { get; }
+    public string? ProfileId { get; }
+    public string? UserId { get; }
+    public string UserName { get; }
+    public DateTime OccurredOn { get; }
+
+    public ShoppingItemEditedEvent(string itemName, string? profileId, string? userId, string userName)
+    {
+        ItemName = itemName;
+        ProfileId = profileId;
+        UserId = userId;
+        UserName = userName;
+        OccurredOn = DateTime.UtcNow;
+    }
+}
+
+public class ShoppingItemDeletedEvent : IDomainEvent
+{
+    public string ItemName { get; }
+    public string? ProfileId { get; }
+    public string? UserId { get; }
+    public string UserName { get; }
+    public DateTime OccurredOn { get; }
+
+    public ShoppingItemDeletedEvent(string itemName, string? profileId, string? userId, string userName)
+    {
+        ItemName = itemName;
+        ProfileId = profileId;
+        UserId = userId;
+        UserName = userName;
+        OccurredOn = DateTime.UtcNow;
+    }
+}
+
+public class ShoppingItemsClearedEvent : IDomainEvent
+{
+    public string? ProfileId { get; }
+    public string? UserId { get; }
+    public string UserName { get; }
+    public DateTime OccurredOn { get; }
+
+    public ShoppingItemsClearedEvent(string? profileId, string? userId, string userName)
+    {
+        ProfileId = profileId;
+        UserId = userId;
+        UserName = userName;
+        OccurredOn = DateTime.UtcNow;
+    }
+}
+
+public class ShoppingItemsBatchImportedEvent : IDomainEvent
+{
+    public int Count { get; }
+    public string? ProfileId { get; }
+    public string? UserId { get; }
+    public string UserName { get; }
+    public DateTime OccurredOn { get; }
+
+    public ShoppingItemsBatchImportedEvent(int count, string? profileId, string? userId, string userName)
+    {
+        Count = count;
+        ProfileId = profileId;
+        UserId = userId;
+        UserName = userName;
+        OccurredOn = DateTime.UtcNow;
+    }
+}

@@ -3,6 +3,8 @@ using HomeSync.Api.DTOs.Requests;
 using HomeSync.Api.DTOs.Responses;
 using HomeSync.Api.Models;
 using HomeSync.Api.Services;
+using HomeSync.Api.Architecture.CQRS;
+using HomeSync.Api.Features.Auth;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using System.Collections.Generic;
@@ -16,11 +18,11 @@ namespace HomeSync.Api.Controllers;
 /// </summary>
 public class ProfilesController : BaseApiController
 {
-    private readonly IProfileService _profileService;
+    private readonly IMediatorBus _mediator;
 
-    public ProfilesController(IProfileService profileService)
+    public ProfilesController(IMediatorBus mediator)
     {
-        _profileService = profileService;
+        _mediator = mediator;
     }
 
     /// <summary>
@@ -33,7 +35,7 @@ public class ProfilesController : BaseApiController
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<List<UserProfileDto>>> GetAll()
     {
-        var profiles = await _profileService.GetAllAsync();
+        var profiles = await _mediator.QueryAsync(new GetAllProfilesQuery());
         return OkMap<List<UserProfileDto>>(profiles);
     }
 
@@ -50,7 +52,7 @@ public class ProfilesController : BaseApiController
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<UserProfileDto>> GetById(string id)
     {
-        var profile = await _profileService.GetByIdAsync(id);
+        var profile = await _mediator.QueryAsync(new GetProfileByIdQuery(id));
         return OkMapOrNotFound<UserProfileDto>(profile, $"Perfil com ID '{id}' não foi encontrado.");
     }
 
@@ -68,7 +70,7 @@ public class ProfilesController : BaseApiController
     public async Task<ActionResult<UserProfileDto>> Create(UserProfileDto profileDto)
     {
         var profile = Mapper.Map<UserProfile>(profileDto);
-        var created = await _profileService.CreateAsync(profile);
+        var created = await _mediator.SendAsync(new CreateProfileCommand(profile));
         return CreatedAtAction(nameof(GetById), new { id = created.Id }, Mapper.Map<UserProfileDto>(created));
     }
 
@@ -86,7 +88,7 @@ public class ProfilesController : BaseApiController
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Update(string id, UserProfileDto profileDto)
     {
-        var existing = await _profileService.GetByIdAsync(id);
+        var existing = await _mediator.QueryAsync(new GetProfileByIdQuery(id));
         if (existing is null)
         {
             throw new Exceptions.NotFoundException($"Perfil com ID '{id}' não foi encontrado para atualização.");
@@ -94,7 +96,7 @@ public class ProfilesController : BaseApiController
 
         var profile = Mapper.Map<UserProfile>(profileDto);
         profile.Id = id;
-        await _profileService.UpdateAsync(id, profile);
+        await _mediator.SendAsync(new UpdateProfileCommand(id, profile));
         return NoContent();
     }
 
@@ -111,12 +113,12 @@ public class ProfilesController : BaseApiController
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(string id)
     {
-        var existing = await _profileService.GetByIdAsync(id);
+        var existing = await _mediator.QueryAsync(new GetProfileByIdQuery(id));
         if (existing is null)
         {
             throw new Exceptions.NotFoundException($"Perfil com ID '{id}' não foi encontrado para exclusão.");
         }
-        await _profileService.DeleteAsync(id);
+        await _mediator.SendAsync(new DeleteProfileCommand(id));
         return NoContent();
     }
 }

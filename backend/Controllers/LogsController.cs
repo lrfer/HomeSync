@@ -2,6 +2,8 @@ using HomeSync.Api.Models;
 using HomeSync.Api.Services;
 using HomeSync.Api.DTOs.Requests;
 using HomeSync.Api.DTOs.Responses;
+using HomeSync.Api.Architecture.CQRS;
+using HomeSync.Api.Features.SystemLogs;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using System;
@@ -12,12 +14,12 @@ namespace HomeSync.Api.Controllers;
 
 public class LogsController : BaseApiController
 {
-    private readonly ISystemLogService _systemLogService;
+    private readonly IMediatorBus _mediator;
     private readonly IUserContext _userContext;
 
-    public LogsController(ISystemLogService systemLogService, IUserContext userContext)
+    public LogsController(IMediatorBus mediator, IUserContext userContext)
     {
-        _systemLogService = systemLogService;
+        _mediator = mediator;
         _userContext = userContext;
     }
 
@@ -32,7 +34,7 @@ public class LogsController : BaseApiController
         var userAgent = Request.Headers["User-Agent"].ToString();
         var requestingUserId = _userContext.UserId;
 
-        await _systemLogService.LogClientErrorAsync(request, userAgent, requestingUserId);
+        await _mediator.SendAsync(new LogClientErrorCommand(request, userAgent, requestingUserId));
         return Ok(new { success = true });
     }
 
@@ -57,7 +59,7 @@ public class LogsController : BaseApiController
             throw new Exceptions.ForbiddenException("Apenas administradores do sistema podem visualizar os logs.");
         }
 
-        var (logs, totalItems, totalPages) = await _systemLogService.GetLogsAsync(level, source, search, from, to, page, pageSize);
+        var (logs, totalItems, totalPages) = await _mediator.QueryAsync(new GetSystemLogsQuery(level, source, search, from, to, page, pageSize));
 
         return Ok(new
         {
@@ -81,7 +83,7 @@ public class LogsController : BaseApiController
             throw new Exceptions.ForbiddenException("Apenas administradores do sistema podem limpar os logs.");
         }
 
-        await _systemLogService.ClearLogsAsync();
+        await _mediator.SendAsync(new ClearSystemLogsCommand());
         return Ok(new { success = true, message = "Todos os logs foram excluídos com sucesso." });
     }
 
@@ -98,7 +100,7 @@ public class LogsController : BaseApiController
             throw new Exceptions.ForbiddenException("Apenas administradores do sistema podem visualizar as estatísticas.");
         }
 
-        var stats = await _systemLogService.GetDbStatsAsync();
+        var stats = await _mediator.QueryAsync(new GetDbStatsQuery());
         return Ok(stats);
     }
 
@@ -115,7 +117,7 @@ public class LogsController : BaseApiController
             throw new Exceptions.ForbiddenException("Apenas administradores do sistema podem visualizar coleções do banco.");
         }
 
-        var collections = await _systemLogService.GetDbCollectionsAsync();
+        var collections = await _mediator.QueryAsync(new GetDbCollectionsQuery());
         return Ok(collections);
     }
 
@@ -137,7 +139,7 @@ public class LogsController : BaseApiController
             throw new Exceptions.ForbiddenException("Apenas administradores do sistema podem visualizar registros do banco.");
         }
 
-        var (items, totalItems, totalPages) = await _systemLogService.GetCollectionDataAsync(collectionName, page, pageSize);
+        var (items, totalItems, totalPages) = await _mediator.QueryAsync(new GetCollectionDataQuery(collectionName, page, pageSize));
 
         return Ok(new
         {
@@ -168,7 +170,7 @@ public class LogsController : BaseApiController
             throw new Exceptions.BadRequestException("Título do bug é obrigatório.");
         }
 
-        var result = await _systemLogService.ReportBugAsync(request);
+        var result = await _mediator.SendAsync(new ReportBugCommand(request));
         return Ok(result);
     }
 }

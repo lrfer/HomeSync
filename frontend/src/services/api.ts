@@ -286,7 +286,7 @@ async function request<T = any>(endpoint: string, options: CustomRequestInit = {
       throw new Error('Acesso negado: você não tem permissão para acessar esta funcionalidade.');
     }
     const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.message || `HTTP ${response.status}`);
+    throw new Error(errorData.message || errorData.detail || errorData.title || `HTTP ${response.status}`);
   }
 
   if (response.status === 204) return null as any;
@@ -344,7 +344,15 @@ export const pantryApi = {
     const formData = new FormData();
     formData.append('file', file);
     return request('/pantry/parse-product-ocr', { method: 'POST', body: formData });
-  }
+  },
+  lookupNutrition: (barcode?: string, name?: string): Promise<any> => {
+    const params = new URLSearchParams();
+    if (barcode) params.append('barcode', barcode);
+    if (name) params.append('name', name);
+    return request(`/pantry/lookup-nutrition?${params.toString()}`);
+  },
+  crowdsource: (data: { barcode: string; name: string; brand: string; calories: number; carbs: number; proteins: number; fats: number; fiber: number; sodium: number }): Promise<any> =>
+    request('/pantry/crowdsource', { method: 'POST', body: data })
 };
 
 // === Diet API ===

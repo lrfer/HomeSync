@@ -1,0 +1,95 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using HomeSync.Api.Architecture.CQRS;
+using HomeSync.Api.Models;
+using HomeSync.Api.Repositories;
+using HomeSync.Api.Services;
+
+namespace HomeSync.Api.Features.Diet;
+
+// --- Commands ---
+
+public record UpsertDietLogCommand(DietLog DietLog) : ICommand<DietLog>;
+
+public record AddDietLogEntryCommand(DateTime Date, DietEntry Entry) : ICommand<DietLog>;
+
+public record DeleteDietLogCommand(string Id) : ICommand;
+
+// --- Handlers ---
+
+public class UpsertDietLogCommandHandler : ICommandHandler<UpsertDietLogCommand, DietLog>
+{
+    private readonly IDietLogRepository _dietLogRepository;
+    private readonly IUserContext _userContext;
+
+    public UpsertDietLogCommandHandler(IDietLogRepository dietLogRepository, IUserContext userContext)
+    {
+        _dietLogRepository = dietLogRepository;
+        _userContext = userContext;
+    }
+
+    public async Task<DietLog> HandleAsync(UpsertDietLogCommand command, CancellationToken cancellationToken = default)
+    {
+        var dietLog = command.DietLog;
+        var profileId = _userContext.ActiveProfileId;
+        dietLog.ProfileId = profileId;
+        var startOfDay = dietLog.Date.Date;
+        var endOfDay = startOfDay.AddDays(1);
+
+        var existing = await _dietLogRepository.FindOneAsync(d => 
+            d.Date >= startOfDay && 
+            d.Date < endOfDay && 
+            (string.IsNullOrEmpty(profileId) || d.ProfileId == profileId));
+
+        if (existing != null)
+        {
+            dietLog.Id = existing.Id;
+            await _dietLogRepository.UpdateAsync(existing.Id!, dietLog);
+        }
+        else
+        {
+            await _dietLogRepository.CreateAsync(dietLog);
+        }
+        return dietLog;
+    }
+}
+
+public class AddDietLogEntryCommandHandler : ICommandHandler<AddDietLogEntryCommand, DietLog>
+{
+    private readonly IMediatorBus _mediator;
+    private readonly IUserContext _userContext;
+
+    public AddDietLogEntryCommandHandler(IMediatorBus mediator, IUserContext userContext)
+    {
+        _mediator = mediator;
+        _userContext = userContext;
+    }
+
+    public async Task<DietLog> HandleAsync(AddDietLogEntryCommand command, CancellationToken cancellationToken = default)
+    {
+        var profileId = _userContext.ActiveProfileId;
+        var log = await _mediator.QueryAsync(new GetDietLogByDateQuery(command.Date)) ?? new DietLog
+        {
+            Date = command.Date.Date,
+            ProfileId = profileId
+        };
+        log.AddEntry(command.Entry);
+        return await _mediator.SendAsync(new UpsertDietLogCommand(log));
+    }
+}
+
+public class DeleteDietLogCommandHandler : ICommandHandler<DeleteDietLogCommand>
+{
+    private readonly IDietLogRepository _dietLogRepository;
+
+    public DeleteDietLogCommandHandler(IDietLogRepository dietLogRepository)
+    {
+        _dietLogRepository = dietLogRepository;
+    }
+
+    public async Task HandleAsync(DeleteDietLogCommand command, CancellationToken cancellationToken = default)
+    {
+        await _dietLogRepository.DeleteAsync(command.Id);
+    }
+}

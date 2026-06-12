@@ -3,46 +3,40 @@ using HomeSync.Api.Services;
 using HomeSync.Api.DTOs.Requests;
 using HomeSync.Api.DTOs.Responses;
 using HomeSync.Api.Repositories;
+using HomeSync.Api.Architecture.CQRS;
+using HomeSync.Api.Features.Auth;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Hosting;
 using Microsoft.AspNetCore.Authorization;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
 
 namespace HomeSync.Api.Controllers;
 
 public class AuthController : BaseApiController
 {
-    private readonly IAuthService _authService;
+    private readonly IMediatorBus _mediator;
     private readonly IMemoryCache _memoryCache;
     private readonly ITokenService _tokenService;
     private readonly IWebHostEnvironment _env;
     private readonly IUserContext _userContext;
-    private readonly IRepository<Recipe> _recipeRepository;
-    private readonly IRepository<PantryItem> _pantryRepository;
-    private readonly IRepository<ShoppingItem> _shoppingRepository;
-    private readonly IRepository<DietLog> _dietLogRepository;
 
     public AuthController(
-        IAuthService authService, 
+        IMediatorBus mediator, 
         IMemoryCache memoryCache,
         ITokenService tokenService,
-        IWebHostEnvironment _env_param,
-        IUserContext userContext,
-        IRepository<Recipe> recipeRepository,
-        IRepository<PantryItem> pantryRepository,
-        IRepository<ShoppingItem> shoppingRepository,
-        IRepository<DietLog> dietLogRepository)
+        IWebHostEnvironment env_param,
+        IUserContext userContext)
     {
-        _authService = authService;
+        _mediator = mediator;
         _memoryCache = memoryCache;
         _tokenService = tokenService;
-        _env = _env_param;
+        _env = env_param;
         _userContext = userContext;
-        _recipeRepository = recipeRepository;
-        _pantryRepository = pantryRepository;
-        _shoppingRepository = shoppingRepository;
-        _dietLogRepository = dietLogRepository;
     }
 
     /// <summary>
@@ -66,11 +60,10 @@ public class AuthController : BaseApiController
         }
 
         var cleanEmail = request.Email.ToLowerInvariant().Trim();
-        var user = await _authService.AuthenticateAsync(cleanEmail, request.Password);
+        var user = await _mediator.SendAsync(new AuthenticateUserCommand(cleanEmail, request.Password));
 
         if (user == null)
         {
-            // Retorna Unauthorized diretamente (401)
             return Unauthorized(new { message = "E-mail ou senha incorretos." });
         }
 
@@ -100,7 +93,7 @@ public class AuthController : BaseApiController
         }
 
         var cleanEmail = request.Email.ToLowerInvariant().Trim();
-        var existingUser = await _authService.GetUserByEmailAsync(cleanEmail);
+        var existingUser = await _mediator.QueryAsync(new GetUserByEmailQuery(cleanEmail));
         if (existingUser != null)
         {
             throw new Exceptions.ConflictException("Este e-mail já está cadastrado no sistema.");
@@ -109,8 +102,7 @@ public class AuthController : BaseApiController
         string? familyId = null;
         if (!string.IsNullOrEmpty(request.FamilyCode))
         {
-            var families = await _authService.GetAllFamiliesAsync();
-            var matchedFamily = families.FirstOrDefault(f => f.FamilyCode.Equals(request.FamilyCode.Trim(), StringComparison.OrdinalIgnoreCase));
+            var matchedFamily = await _mediator.QueryAsync(new GetFamilyByCodeQuery(request.FamilyCode.Trim()));
             if (matchedFamily == null)
             {
                 throw new Exceptions.BadRequestException("Código de família inválido.");
@@ -129,7 +121,7 @@ public class AuthController : BaseApiController
             FamilyId = familyId,
             AllowedTabs = new List<string> { AllowedTabs.Recipes, AllowedTabs.Shopping, AllowedTabs.Pantry, AllowedTabs.Diet, AllowedTabs.Dashboard }
         };
-        await _authService.CreateUserAsync(user);
+        await _mediator.SendAsync(new CreateUserCommand(user));
 
         var token = _tokenService.GenerateToken(user);
         var userDto = Mapper.Map<UserDto>(user);
@@ -221,8 +213,8 @@ public class AuthController : BaseApiController
             throw new Exceptions.BadRequestException("Nome da família e ID do criador são obrigatórios.");
         }
 
-        var family = await _authService.CreateFamilyAsync(request.Name, request.CreatorUserId);
-        var creator = await _authService.GetUserByIdAsync(request.CreatorUserId);
+        var family = await _mediator.SendAsync(new CreateFamilyCommand(request.Name, request.CreatorUserId));
+        var creator = await _mediator.QueryAsync(new GetUserByIdQuery(request.CreatorUserId));
         if (creator != null)
         {
             var cacheEntryOptions = new MemoryCacheEntryOptions()
@@ -248,13 +240,13 @@ public class AuthController : BaseApiController
             throw new Exceptions.BadRequestException("Código da família e ID do usuário são obrigatórios.");
         }
 
-        var success = await _authService.JoinFamilyAsync(request.UserId, request.FamilyCode);
+        var success = await _mediator.SendAsync(new JoinFamilyCommand(request.UserId, request.FamilyCode));
         if (!success)
         {
             throw new Exceptions.BadRequestException("Código de família inválido ou usuário não encontrado.");
         }
 
-        var user = await _authService.GetUserByIdAsync(request.UserId);
+        var user = await _mediator.QueryAsync(new GetUserByIdQuery(request.UserId));
         if (user != null)
         {
             var cacheEntryOptions = new MemoryCacheEntryOptions()
@@ -274,7 +266,7 @@ public class AuthController : BaseApiController
     [ProducesResponseType(typeof(List<UserDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<List<UserDto>>> GetFamilyMembers(string familyId)
     {
-        var members = await _authService.GetFamilyMembersAsync(familyId);
+        var members = await _mediator.QueryAsync(new GetFamilyMembersQuery(familyId));
         return OkMap<List<UserDto>>(members);
     }
 
@@ -294,7 +286,7 @@ public class AuthController : BaseApiController
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> UpdateMemberRole(string id, [FromBody] UpdateMemberRequest request)
     {
-        await _authService.UpdateMemberRoleAsync(_userContext.UserId!, id, request);
+        await _mediator.SendAsync(new UpdateMemberRoleCommand(_userContext.UserId!, id, request));
         return NoContent();
     }
 
@@ -309,7 +301,7 @@ public class AuthController : BaseApiController
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<UserDto>> GetUser(string id)
     {
-        var user = await _authService.GetUserByIdAsync(id);
+        var user = await _mediator.QueryAsync(new GetUserByIdQuery(id));
         return OkMapOrNotFound<UserDto>(user, "Usuário não encontrado.");
     }
 
@@ -324,7 +316,7 @@ public class AuthController : BaseApiController
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<FamilyDto>> GetFamily(string familyId)
     {
-        var family = await _authService.GetFamilyByIdAsync(familyId);
+        var family = await _mediator.QueryAsync(new GetFamilyByIdQuery(familyId));
         return OkMapOrNotFound<FamilyDto>(family, "Família não encontrada.");
     }
 
@@ -339,13 +331,13 @@ public class AuthController : BaseApiController
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<List<UserDto>>> GetAllUsers([FromQuery] string requestingUserId)
     {
-        var requester = await _authService.GetUserByIdAsync(requestingUserId);
+        var requester = await _mediator.QueryAsync(new GetUserByIdQuery(requestingUserId));
         if (requester == null || requester.Role != Roles.SystemAdmin)
         {
             throw new Exceptions.ForbiddenException("Apenas Administradores do Sistema têm acesso global.");
         }
 
-        var users = await _authService.GetAllUsersAsync();
+        var users = await _mediator.QueryAsync(new GetAllUsersQuery());
         return OkMap<List<UserDto>>(users);
     }
 
@@ -360,13 +352,13 @@ public class AuthController : BaseApiController
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<List<FamilyDto>>> GetAllFamilies([FromQuery] string requestingUserId)
     {
-        var requester = await _authService.GetUserByIdAsync(requestingUserId);
+        var requester = await _mediator.QueryAsync(new GetUserByIdQuery(requestingUserId));
         if (requester == null || requester.Role != Roles.SystemAdmin)
         {
             throw new Exceptions.ForbiddenException("Apenas Administradores do Sistema têm acesso global.");
         }
 
-        var families = await _authService.GetAllFamiliesAsync();
+        var families = await _mediator.QueryAsync(new GetAllFamiliesQuery());
         return OkMap<List<FamilyDto>>(families);
     }
 
@@ -384,19 +376,19 @@ public class AuthController : BaseApiController
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> DeleteUser(string id, [FromQuery] string requestingUserId)
     {
-        var requester = await _authService.GetUserByIdAsync(requestingUserId);
+        var requester = await _mediator.QueryAsync(new GetUserByIdQuery(requestingUserId));
         if (requester == null || requester.Role != Roles.SystemAdmin)
         {
             throw new Exceptions.ForbiddenException("Apenas Administradores do Sistema podem excluir usuários.");
         }
 
-        var user = await _authService.GetUserByIdAsync(id);
+        var user = await _mediator.QueryAsync(new GetUserByIdQuery(id));
         if (user == null)
         {
             throw new Exceptions.NotFoundException("Usuário alvo não encontrado.");
         }
 
-        await _authService.DeleteUserAsync(id);
+        await _mediator.SendAsync(new DeleteUserCommand(id));
         _memoryCache.Remove(CacheKeys.GetUserPermissionsKey(id));
 
         return NoContent();
@@ -416,7 +408,7 @@ public class AuthController : BaseApiController
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> RemoveFromFamily(string id, [FromQuery] string requestingUserId)
     {
-        var requester = await _authService.GetUserByIdAsync(requestingUserId);
+        var requester = await _mediator.QueryAsync(new GetUserByIdQuery(requestingUserId));
         if (requester == null)
         {
             throw new Exceptions.NotFoundException("Usuário solicitante não encontrado.");
@@ -429,7 +421,7 @@ public class AuthController : BaseApiController
         }
         else if (requester.Role == Roles.FamilyAdmin && requester.AllowedTabs.Contains(AllowedTabs.RemoveMember))
         {
-            var targetUser = await _authService.GetUserByIdAsync(id);
+            var targetUser = await _mediator.QueryAsync(new GetUserByIdQuery(id));
             if (targetUser != null && targetUser.FamilyId == requester.FamilyId)
             {
                 isAllowed = true;
@@ -441,7 +433,7 @@ public class AuthController : BaseApiController
             throw new Exceptions.ForbiddenException("Apenas Administradores do Sistema ou Administradores da Família com a permissão específica podem remover membros.");
         }
 
-        var user = await _authService.GetUserByIdAsync(id);
+        var user = await _mediator.QueryAsync(new GetUserByIdQuery(id));
         if (user == null)
         {
             throw new Exceptions.NotFoundException("Usuário alvo não encontrado.");
@@ -449,7 +441,7 @@ public class AuthController : BaseApiController
 
         user.FamilyId = null;
         user.Role = Roles.Member;
-        await _authService.UpdateUserAsync(id, user);
+        await _mediator.SendAsync(new UpdateUserCommand(id, user));
 
         var cacheEntryOptions = new MemoryCacheEntryOptions()
             .SetAbsoluteExpiration(TimeSpan.FromMinutes(30));
@@ -478,7 +470,7 @@ public class AuthController : BaseApiController
             throw new Exceptions.BadRequestException("Identificação do solicitante é necessária.");
         }
 
-        var user = await _authService.GetUserByIdAsync(requestingUserId);
+        var user = await _mediator.QueryAsync(new GetUserByIdQuery(requestingUserId));
         if (user == null)
         {
             throw new Exceptions.NotFoundException("Usuário não encontrado.");
@@ -490,7 +482,7 @@ public class AuthController : BaseApiController
         }
 
         user.PasswordHash = Helpers.PasswordHasher.HashPassword(request.NewPassword);
-        await _authService.UpdateUserAsync(requestingUserId, user);
+        await _mediator.SendAsync(new UpdateUserCommand(requestingUserId, user));
 
         return Ok(new { success = true, message = "Senha alterada com sucesso." });
     }
@@ -513,19 +505,13 @@ public class AuthController : BaseApiController
             throw new Exceptions.BadRequestException("Identificação do usuário é necessária.");
         }
 
-        var user = await _authService.GetUserByIdAsync(userId);
+        var user = await _mediator.QueryAsync(new GetUserByIdQuery(userId));
         if (user == null)
         {
             throw new Exceptions.NotFoundException("Usuário não encontrado.");
         }
 
-        await _recipeRepository.DeleteManyAsync(r => r.ProfileId == userId);
-        await _pantryRepository.DeleteManyAsync(p => p.ProfileId == userId);
-        await _shoppingRepository.DeleteManyAsync(s => s.ProfileId == userId);
-        await _dietLogRepository.DeleteManyAsync(d => d.ProfileId == userId);
-
-        await _authService.DeleteUserAsync(userId);
-        _memoryCache.Remove(CacheKeys.GetUserPermissionsKey(userId));
+        await _mediator.SendAsync(new DeleteUserAccountCommand(userId));
 
         return NoContent();
     }
@@ -548,34 +534,7 @@ public class AuthController : BaseApiController
             throw new Exceptions.BadRequestException("Identificação do usuário é necessária.");
         }
 
-        var user = await _authService.GetUserByIdAsync(userId);
-        if (user == null)
-        {
-            throw new Exceptions.NotFoundException("Usuário não encontrado.");
-        }
-
-        var recipes = await _recipeRepository.FindAsync(r => r.ProfileId == userId);
-        var pantryItems = await _pantryRepository.FindAsync(p => p.ProfileId == userId);
-        var shoppingItems = await _shoppingRepository.FindAsync(s => s.ProfileId == userId);
-        var dietLogs = await _dietLogRepository.FindAsync(d => d.ProfileId == userId);
-
-        var exportPackage = new
-        {
-            User = new
-            {
-                user.Id,
-                user.Email,
-                user.Name,
-                user.Role,
-                user.FamilyId,
-                user.CreatedAt
-            },
-            Recipes = recipes,
-            PantryItems = pantryItems,
-            ShoppingItems = shoppingItems,
-            DietLogs = dietLogs
-        };
-
+        var exportPackage = await _mediator.QueryAsync(new ExportUserDataQuery(userId));
         return Ok(exportPackage);
     }
 
@@ -597,7 +556,7 @@ public class AuthController : BaseApiController
             throw new Exceptions.BadRequestException("Identificação do usuário é necessária.");
         }
 
-        var user = await _authService.GetUserByIdAsync(userId);
+        var user = await _mediator.QueryAsync(new GetUserByIdQuery(userId));
         if (user == null)
         {
             throw new Exceptions.NotFoundException("Usuário não encontrado.");
@@ -607,7 +566,7 @@ public class AuthController : BaseApiController
         user.Role = Roles.Member;
         user.AllowedTabs = new List<string> { AllowedTabs.Recipes, AllowedTabs.Shopping, AllowedTabs.Pantry, AllowedTabs.Diet, AllowedTabs.Dashboard };
 
-        await _authService.UpdateUserAsync(userId, user);
+        await _mediator.SendAsync(new UpdateUserCommand(userId, user));
         _memoryCache.Remove(CacheKeys.GetUserPermissionsKey(userId));
 
         return OkMap<UserDto>(user);

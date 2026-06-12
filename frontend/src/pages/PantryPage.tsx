@@ -32,6 +32,7 @@ export default function PantryPage({ profileId }: PantryPageProps) {
   const [showAddForm, setShowAddForm] = useState(false);
   const [isOcrModalOpen, setIsOcrModalOpen] = useState(false);
   const [ocrLoading, setOcrLoading] = useState(false);
+  const [isGenericMacros, setIsGenericMacros] = useState(false);
 
   useEffect(() => {
     loadPantry();
@@ -102,6 +103,29 @@ export default function PantryPage({ profileId }: PantryPageProps) {
     setOcrLoading(false);
   }
 
+  async function handleBarcodeBlur() {
+    if (!barcode.trim()) return;
+    try {
+      const result = await pantryApi.lookupNutrition(barcode.trim(), name.trim());
+      if (result) {
+        if (result.name && !name) setName(result.name);
+        setCalories(String(result.calories || ''));
+        setCarbs(String(result.carbs || ''));
+        setProteins(String(result.proteins || ''));
+        setFats(String(result.fats || ''));
+        setIsGenericMacros(result.isGeneric);
+        setShowMacros(true);
+        if (result.source !== 'GenericFallback') {
+          showSnackbar(`Macronutrientes importados via ${result.source}!`, 'success');
+        } else {
+          showSnackbar('Usando macros estimados genéricos. Fotografar rótulo se desejar precisão.', 'info');
+        }
+      }
+    } catch (err: any) {
+      console.error('Erro ao consultar macros:', err);
+    }
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!name || !quantity) return;
@@ -115,17 +139,38 @@ export default function PantryPage({ profileId }: PantryPageProps) {
       barcode: barcode.trim() || undefined,
       matchPatterns: matchPatternsInput ? matchPatternsInput.split(',').map(x => x.trim().toLowerCase()).filter(Boolean) : [],
       type: type,
-      macronutrients: showMacros ? {
+      macrosPer100: showMacros ? {
         calories: parseFloat(calories) || 0,
         carbs: parseFloat(carbs) || 0,
-        fat: parseFloat(fats) || 0,
-        protein: parseFloat(proteins) || 0
+        fats: parseFloat(fats) || 0,
+        proteins: parseFloat(proteins) || 0
       } : undefined,
+      isGenericMacros: type === 'Food' ? isGenericMacros : false,
       profileId: profileId || undefined
     };
 
     try {
       await pantryApi.create(payload);
+
+      // Crowdsource product to the global PostgreSQL catalog
+      if (type === 'Food' && barcode.trim() && showMacros && !isGenericMacros) {
+        try {
+          await pantryApi.crowdsource({
+            barcode: barcode.trim(),
+            name: name.trim(),
+            brand: 'Importado',
+            calories: parseFloat(calories) || 0,
+            carbs: parseFloat(carbs) || 0,
+            proteins: parseFloat(proteins) || 0,
+            fats: parseFloat(fats) || 0,
+            fiber: 0,
+            sodium: 0
+          });
+        } catch (crowdErr) {
+          console.warn('Erro ao compartilhar tabela nutricional globalmente:', crowdErr);
+        }
+      }
+
       loadPantry();
       
       // Reset form
@@ -141,6 +186,7 @@ export default function PantryPage({ profileId }: PantryPageProps) {
       setMatchPatternsInput('');
       setType('Food');
       setShowMacros(false);
+      setIsGenericMacros(false);
       setShowAddForm(false);
     } catch (err: any) {
       showSnackbar('Erro ao adicionar item: ' + err.message, 'error');
@@ -263,7 +309,7 @@ export default function PantryPage({ profileId }: PantryPageProps) {
               <div className="grid grid-2" style={{ gap: 'var(--space-sm)' }}>
                 <div>
                   <label className="form-label">Código de Barras</label>
-                  <input type="text" placeholder="Ex: 7891234567890" value={barcode} onChange={(e) => setBarcode(e.target.value)} />
+                  <input type="text" placeholder="Ex: 7891234567890" value={barcode} onChange={(e) => setBarcode(e.target.value)} onBlur={handleBarcodeBlur} />
                 </div>
                 <div>
                   <label className="form-label">Palavras-chave Mapeamento (Nota)</label>
@@ -326,9 +372,31 @@ export default function PantryPage({ profileId }: PantryPageProps) {
                 return (
                   <div key={item.id} className="flex justify-between items-center" style={{ padding: '10px 0', borderBottom: '1px solid var(--border-color)' }}>
                     <div>
-                      <h4 style={{ margin: 0, display: 'flex', alignItems: 'center' }}>
+                      <h4 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                         {item.name}
-                        {isExpiringSoon && <span style={{ color: 'var(--accent-danger)', fontSize: '0.8rem', marginLeft: 8 }}>⚠️ Próximo ao vencimento!</span>}
+                        {isExpiringSoon && <span style={{ color: 'var(--accent-danger)', fontSize: '0.8rem' }}>⚠️ Próximo ao vencimento!</span>}
+                        {item.type === 'Food' && item.isGenericMacros && (
+                          <span 
+                            style={{ 
+                              color: '#d48a08', 
+                              background: 'rgba(243, 156, 18, 0.15)',
+                              padding: '2px 8px',
+                              borderRadius: '4px',
+                              border: '1px solid #f39c12',
+                              fontSize: '0.78rem',
+                              cursor: 'pointer',
+                              fontWeight: '600'
+                            }}
+                            title="Utilizando macros genéricos. Clique para fotografar a tabela nutricional deste produto!"
+                            onClick={() => {
+                              setBarcode(item.barcode || '');
+                              setName(item.name);
+                              setIsOcrModalOpen(true);
+                            }}
+                          >
+                            ⚠️ Macros Genéricos (Corrigir)
+                          </span>
+                        )}
                       </h4>
                       <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: 4 }}>
                         Quantidade: {item.quantity} {item.unit}

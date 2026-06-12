@@ -26,7 +26,7 @@ public class GlobalExceptionMiddleware
         _env = env;
     }
 
-    public async Task InvokeAsync(HttpContext context, ISystemLogService logService)
+    public async Task InvokeAsync(HttpContext context, HomeSync.Api.Architecture.CQRS.IMediatorBus mediator)
     {
         try
         {
@@ -48,7 +48,7 @@ public class GlobalExceptionMiddleware
         catch (Exception ex)
         {
             _logger.LogError(ex, "Erro não tratado: {Message}", ex.Message);
-            await logService.LogExceptionAsync(ex, context);
+            await mediator.SendAsync(new HomeSync.Api.Features.SystemLogs.LogExceptionCommand(ex, context));
             await HandleExceptionAsync(context, ex);
         }
     }

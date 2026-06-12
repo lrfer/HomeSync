@@ -1,11 +1,11 @@
 using HomeSync.Api.Models;
-using MongoDB.Driver;
+using HomeSync.Api.Repositories.Sqlite;
 
 namespace HomeSync.Api.Repositories;
 
-public class DietLogRepository : MongoRepository<DietLog>, IDietLogRepository
+public class DietLogRepository : SqlRepository<DietLog>, IDietLogRepository
 {
-    public DietLogRepository(IMongoDatabase database) : base(database)
+    public DietLogRepository(AppDbContext context) : base(context)
     {
     }
 }
