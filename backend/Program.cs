@@ -13,6 +13,9 @@ using System.Threading.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using HomeSync.Api.Models;
+using Swashbuckle.AspNetCore.SwaggerGen;
+using Microsoft.OpenApi.Models;
+using Scalar.AspNetCore;
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -96,7 +99,6 @@ builder.Services.AddAuthentication(options =>
     };
 });
 
-
 // === AutoMapper & FluentValidation ===
 builder.Services.AddAutoMapper(cfg => {}, typeof(Program));
 builder.Services.AddValidatorsFromAssemblyContaining<Program>();
@@ -117,19 +119,27 @@ builder.Services.AddRateLimiter(options =>
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 });
 
-// === Controllers e Swagger ===
+// === Controllers e OpenAPI ===
 builder.Services.AddControllers(options =>
 {
     options.Filters.Add<ValidationFilterAttribute>();
 });
 builder.Services.AddEndpointsApiExplorer();
+
+// === OpenAPI Generation (Swashbuckle) - Scalar irá consumir o JSON ===
 builder.Services.AddSwaggerGen(c =>
 {
     c.SwaggerDoc("v1", new()
     {
-        Title = "Chef Minimalista API",
+        Title = "HomeSync API",
         Version = "v1",
-        Description = "API do Livro de Receitas com suporte a Dispensa, Dieta e Planejamento Semanal."
+        Description = "API do HomeSync"
+    });
+    
+    c.MapType<Microsoft.AspNetCore.Http.IFormFile>(() => new OpenApiSchema
+    {
+        Type = "string",
+        Format = "binary"
     });
 });
 
@@ -188,14 +198,6 @@ catch (Exception ex)
 // === Middleware de Erros Global ===
 app.UseMiddleware<GlobalExceptionMiddleware>();
 
-// === Swagger (disponível em todos os ambientes) ===
-app.UseSwagger();
-app.UseSwaggerUI(c =>
-{
-    c.SwaggerEndpoint("/swagger/v1/swagger.json", "Chef Minimalista API v1");
-    c.RoutePrefix = "swagger";
-});
-
 // === CORS ===
 app.UseCors("AllowFrontend");
 
@@ -207,9 +209,20 @@ app.UseAuthorization();
 // === Permission Middleware ===
 app.UseMiddleware<PermissionMiddleware>();
 
+// === Mapear Controllers (DEVE SER ANTES de UseSwagger para descobrir endpoints) ===
 app.MapControllers();
 
 // === Mapear SignalR Hubs ===
 app.MapHub<SyncHub>("/api/sync-hub");
+
+// === OpenAPI JSON Endpoint (usado pelo Scalar) ===
+app.UseSwagger();
+
+// === Scalar UI - Documentação OpenAPI ===
+app.MapScalarApiReference(options =>
+{
+    // Ensina o Scalar a procurar o JSON gerado pelo Swashbuckle
+    options.WithOpenApiRoutePattern("/swagger/v1/swagger.json");
+});
 
 app.Run();

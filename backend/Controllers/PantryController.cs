@@ -120,7 +120,7 @@ public class PantryController : BaseApiController
     }
 
     [HttpPost("parse-product-ocr")]
-    public async Task<IActionResult> ParseProductOcr([FromForm] IFormFile file)
+    public async Task<IActionResult> ParseProductOcr(IFormFile file)
     {
         if (file == null || file.Length == 0)
         {

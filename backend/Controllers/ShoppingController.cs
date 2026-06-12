@@ -202,7 +202,7 @@ public class ShoppingController : BaseApiController
     }
 
     [HttpPost("parse-receipt-ocr")]
-    public async Task<IActionResult> ParseReceiptOcr([FromForm] IFormFile file)
+    public async Task<IActionResult> ParseReceiptOcr(IFormFile file)
     {
         if (file == null || file.Length == 0)
         {
