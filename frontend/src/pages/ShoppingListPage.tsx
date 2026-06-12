@@ -119,10 +119,12 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [name, setName] = useState('');
   const [quantity, setQuantity] = useState('1');
-  const [unit, setUnit] = useState('g');
+  const [unit, setUnit] = useState('un'); // trava em 'un' como default
   const [price, setPrice] = useState('');
-  const [tagsInput, setTagsInput] = useState('');
+  const [tagsInput, setTagsInput] = useState('geral');
   const [lastPriceHint, setLastPriceHint] = useState<number | null>(null);
+  const [showFinancialDetails, setShowFinancialDetails] = useState(false);
+  const nameInputRef = useRef<HTMLInputElement>(null);
 
   // NFC-e Scanner State
   const [isNfceModalOpen, setIsNfceModalOpen] = useState(false);
@@ -277,14 +279,18 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
 
     try {
       await shoppingApi.create(payload);
-      setIsModalOpen(false);
+      alert('Item adicionado com sucesso!');
       
       setName('');
       setQuantity('1');
-      setUnit('g');
+      setUnit('un');
       setPrice('');
-      setTagsInput('');
       setLastPriceHint(null);
+      setShowFinancialDetails(false);
+
+      setTimeout(() => {
+        nameInputRef.current?.focus();
+      }, 50);
 
       loadShoppingList();
     } catch (err: any) {
@@ -1005,6 +1011,7 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
               <div>
                 <label className="form-label">Nome do Item</label>
                 <input
+                  ref={nameInputRef}
                   type="text"
                   placeholder="Ex: banana"
                   value={name}
@@ -1033,79 +1040,102 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
                 <div>
                   <label className="form-label">Unidade</label>
                   <select value={unit} onChange={(e) => setUnit(e.target.value)}>
+                    <option value="un">un (unidade)</option>
                     <option value="g">g</option>
                     <option value="ml">ml</option>
-                    <option value="unidade">unidade(s)</option>
                     <option value="colher de sopa">colher(es) de sopa</option>
                     <option value="xícara">xícara(s)</option>
                   </select>
                 </div>
               </div>
 
-              <div>
-                <label className="form-label">Preço Pago (Opcional - R$)</label>
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  placeholder="Ex: 5,50"
-                  value={price}
-                  onChange={(e) => setPrice(e.target.value)}
-                />
+              {/* Botões de atalho de unidade para Fricção Zero */}
+              <div style={{ display: 'flex', gap: 6, marginTop: -4 }}>
+                {['un', 'g', 'ml'].map(u => (
+                  <button
+                    key={u}
+                    type="button"
+                    onClick={() => setUnit(u)}
+                    style={{
+                      padding: '4px 10px',
+                      fontSize: '0.75rem',
+                      borderRadius: 12,
+                      background: unit === u ? 'var(--accent-primary)' : 'var(--bg-secondary)',
+                      color: unit === u ? '#fff' : 'var(--text-secondary)',
+                      border: '1px solid var(--border-color)',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    {u}
+                  </button>
+                ))}
               </div>
 
               <div>
-                <label className="form-label">Tags / Categorias (separadas por vírgula)</label>
-                <input
-                  type="text"
-                  placeholder="Ex: supermercado, frutas, doces"
-                  value={tagsInput}
-                  onChange={(e) => setTagsInput(e.target.value)}
-                />
-                {(() => {
-                  const combinedTags = Array.from(new Set([...allTags, 'supermercado', 'hortifruti', 'laticínios', 'suplementos', 'geral', "d'ville"]));
-                  return (
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
-                      <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', alignSelf: 'center', marginRight: 4 }}>Sugestões:</span>
-                      {combinedTags.map(tag => {
-                        const currentTags = tagsInput.split(',').map(t => t.trim().toLowerCase()).filter(Boolean);
-                        const isSelected = currentTags.includes(tag.toLowerCase());
-                        return (
-                          <span
-                            key={tag}
-                            onClick={() => {
-                              const list = tagsInput.split(',').map(t => t.trim()).filter(Boolean);
-                              if (isSelected) {
-                                const updated = list.filter(t => t.toLowerCase() !== tag.toLowerCase());
-                                setTagsInput(updated.join(', '));
-                              } else {
-                                list.push(tag);
-                                setTagsInput(list.join(', '));
-                              }
-                            }}
-                            style={{
-                              fontSize: '0.72rem',
-                              padding: '3px 8px',
-                              borderRadius: 12,
-                              background: isSelected ? 'var(--accent-primary)' : 'var(--bg-secondary)',
-                              color: isSelected ? '#fff' : 'var(--text-secondary)',
-                              cursor: 'pointer',
-                              border: isSelected ? '1px solid var(--accent-primary)' : '1px solid var(--border-color)',
-                              transition: 'all 0.2s',
-                              userSelect: 'none'
-                            }}
-                          >
-                            {tag} {isSelected ? '✓' : '＋'}
-                          </span>
-                        );
-                      })}
-                    </div>
-                  );
-                })()}
+                <label className="form-label">Corredor / Categoria</label>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
+                  {['Hortifruti', 'Açougue', 'Laticínios', 'Limpeza', 'Mercearia', 'Padaria', 'Outros'].map(corridor => {
+                    const isSelected = tagsInput.toLowerCase() === corridor.toLowerCase();
+                    return (
+                      <span
+                        key={corridor}
+                        onClick={() => setTagsInput(corridor.toLowerCase())}
+                        style={{
+                          fontSize: '0.75rem',
+                          padding: '4px 10px',
+                          borderRadius: 12,
+                          background: isSelected ? 'var(--accent-primary)' : 'var(--bg-secondary)',
+                          color: isSelected ? '#fff' : 'var(--text-secondary)',
+                          cursor: 'pointer',
+                          border: isSelected ? '1px solid var(--accent-primary)' : '1px solid var(--border-color)',
+                          transition: 'all 0.2s'
+                        }}
+                      >
+                        {corridor} {isSelected ? '✓' : ''}
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Ocultar preço pago por padrão */}
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setShowFinancialDetails(!showFinancialDetails)}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    color: 'var(--accent-primary)',
+                    fontSize: '0.85rem',
+                    cursor: 'pointer',
+                    padding: '4px 0',
+                    fontWeight: '600',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 4
+                  }}
+                >
+                  {showFinancialDetails ? '− Ocultar Detalhes Financeiros' : '＋ Adicionar Detalhes Financeiros'}
+                </button>
+                {showFinancialDetails && (
+                  <div style={{ marginTop: 8 }}>
+                    <label className="form-label">Preço Pago (Opcional - R$)</label>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      placeholder="Ex: 5,50"
+                      value={price}
+                      onChange={(e) => setPrice(e.target.value)}
+                      style={{ width: '100%', padding: '8px' }}
+                    />
+                  </div>
+                )}
               </div>
 
               <div className="flex gap-md" style={{ marginTop: 'var(--space-md)' }}>
                 <button type="button" className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setIsModalOpen(false)}>
-                  Cancelar
+                  Fechar
                 </button>
                 <button type="submit" className="btn btn-primary" style={{ flex: 1 }}>
                   Adicionar Item
@@ -1186,7 +1216,24 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
 
                 <div className="flex flex-col gap-sm" style={{ maxHeight: '35vh', overflowY: 'auto', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 'var(--border-radius-md)', padding: '8px' }}>
                   {nfceItems.map((item, idx) => (
-                    <div key={idx} className="flex flex-col gap-xs" style={{ borderBottom: '1px solid rgba(255,255,255,0.05)', paddingBottom: '8px', marginBottom: '8px' }}>
+                    <div
+                      key={idx}
+                      className="flex flex-col gap-xs"
+                      style={{
+                        borderBottom: '1px solid rgba(255,255,255,0.05)',
+                        paddingBottom: '8px',
+                        marginBottom: '8px',
+                        border: item.requiresManualReview ? '1px solid var(--accent-danger)' : 'none',
+                        padding: item.requiresManualReview ? '8px' : '0',
+                        borderRadius: item.requiresManualReview ? 'var(--border-radius-sm)' : '0',
+                        background: item.requiresManualReview ? 'rgba(239, 68, 68, 0.05)' : 'transparent'
+                      }}
+                    >
+                      {item.requiresManualReview && (
+                        <div style={{ fontSize: '0.75rem', color: 'var(--accent-danger)', fontWeight: 'bold', marginBottom: '4px' }}>
+                          ⚠️ Revisão manual obrigatória: quantidade ou unidade inválida
+                        </div>
+                      )}
                       <div className="flex items-center gap-sm">
                         <input
                           type="checkbox"

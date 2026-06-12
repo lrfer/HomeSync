@@ -31,6 +31,11 @@ public class NfceItem
     /// Tags ou categorias inferidas para o item.
     /// </summary>
     public List<string> Tags { get; set; } = new();
+
+    /// <summary>
+    /// Sinaliza se o item necessita de revisão manual pelo usuário.
+    /// </summary>
+    public bool RequiresManualReview { get; set; }
 }
 
 /// <summary>

@@ -65,6 +65,7 @@ builder.Services.AddSingleton<IAuthService, AuthService>();
 builder.Services.AddSingleton<ITokenService, TokenService>();
 builder.Services.AddSingleton<ISystemLogService, SystemLogService>();
 builder.Services.AddSingleton<UnitConverterService>();
+builder.Services.AddScoped<IOcrSanitizerService, OcrSanitizerService>();
 builder.Services.AddTransient<IIAService, GeminiService>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddTransient<IUserContext, UserContext>();

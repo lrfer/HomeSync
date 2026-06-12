@@ -21,19 +21,22 @@ public class ShoppingController : BaseApiController
     private readonly IRepository<FamilyAuditLog> _auditLogRepository;
     private readonly IIAService _iaService;
     private readonly IUserContext _userContext;
+    private readonly IOcrSanitizerService _ocrSanitizerService;
 
     public ShoppingController(
         IShoppingService shoppingService,
         IHubContext<SyncHub> hubContext,
         IRepository<FamilyAuditLog> auditLogRepository,
         IIAService iaService,
-        IUserContext userContext)
+        IUserContext userContext,
+        IOcrSanitizerService ocrSanitizerService)
     {
         _shoppingService = shoppingService;
         _hubContext = hubContext;
         _auditLogRepository = auditLogRepository;
         _iaService = iaService;
         _userContext = userContext;
+        _ocrSanitizerService = ocrSanitizerService;
     }
 
     private async Task BroadcastChangeAsync()
@@ -313,18 +316,34 @@ public class ShoppingController : BaseApiController
         string base64Image = Convert.ToBase64String(fileBytes);
 
         var parsedItems = await _iaService.ParseReceiptOcrAsync(base64Image);
+        var sanitizedItems = new List<DTOs.Responses.NfceItem>();
         double total = 0;
+
+        var profileId = _userContext.ActiveProfileId;
 
         foreach (var item in parsedItems)
         {
-            total += item.Price * item.Quantity;
+            var sanitized = await _ocrSanitizerService.SanitiseAsync(item.Name, item.Price, profileId);
+            
+            var sanitizedItem = new DTOs.Responses.NfceItem
+            {
+                Name = sanitized.Name,
+                Quantity = sanitized.Quantity,
+                Unit = sanitized.Unit,
+                Price = sanitized.Price ?? 0,
+                Tags = item.Tags,
+                RequiresManualReview = sanitized.RequiresManualReview
+            };
+            
+            sanitizedItems.Add(sanitizedItem);
+            total += sanitizedItem.Price * sanitizedItem.Quantity;
         }
 
         return Ok(new
         {
             success = true,
             total = total,
-            items = parsedItems
+            items = sanitizedItems
         });
     }
 }
