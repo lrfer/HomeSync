@@ -141,6 +141,13 @@ builder.Services.AddSwaggerGen(c =>
         Type = "string",
         Format = "binary"
     });
+
+    var xmlFile = $"{System.Reflection.Assembly.GetExecutingAssembly().GetName().Name}.xml";
+    var xmlPath = Path.Combine(AppContext.BaseDirectory, xmlFile);
+    if (File.Exists(xmlPath))
+    {
+        c.IncludeXmlComments(xmlPath);
+    }
 });
 
 // === CORS (permitir chamadas do frontend React e SignalR Credentials) ===
@@ -170,7 +177,7 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
-// === Configurar Índices do MongoDB ===
+// === Configurar Índices e Auto-Seed do MongoDB ===
 try
 {
     var database = app.Services.GetRequiredService<IMongoDatabase>();
@@ -189,10 +196,27 @@ try
             new CreateIndexOptions { Unique = true, Background = true }
         )
     );
+
+    // Auto-seed do superadmin se ele não existir
+    var cleanEmail = "lr_fernando@hotmail.com";
+    var adminUser = await (await usersCollection.FindAsync(u => u.Email == cleanEmail)).FirstOrDefaultAsync();
+    if (adminUser == null)
+    {
+        adminUser = new User
+        {
+            Email = cleanEmail,
+            Name = "Admin",
+            Role = "SystemAdmin",
+            PasswordHash = HomeSync.Api.Helpers.PasswordHasher.HashPassword("85245613zaQ*"),
+            AllowedTabs = new List<string> { "recipes", "shopping", "pantry", "diet", "dashboard" }
+        };
+        await usersCollection.InsertOneAsync(adminUser);
+        Console.WriteLine($"[MongoDB Startup] Superadmin '{cleanEmail}' criado com sucesso.");
+    }
 }
 catch (Exception ex)
 {
-    Console.WriteLine($"[MongoDB Startup] Aviso ao criar índices: {ex.Message}");
+    Console.WriteLine($"[MongoDB Startup] Aviso ao configurar banco de dados: {ex.Message}");
 }
 
 // === Middleware de Erros Global ===

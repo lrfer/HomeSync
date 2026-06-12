@@ -12,6 +12,9 @@ public class UserProfile : IDocument
     [BsonRepresentation(BsonType.ObjectId)]
     public string? Id { get; set; }
 
+    public int Version { get; set; }
+
+
     public string Name { get; set; } = string.Empty;
 
     /// <summary>URL ou base64 do avatar.</summary>

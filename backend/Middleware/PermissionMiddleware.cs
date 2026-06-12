@@ -30,11 +30,11 @@ public class PermissionMiddleware
             return;
         }
 
-        // Buscar ID do usuário a partir dos claims da autenticação JWT
+        // Buscar ID do usuário a partir dos claims da autenticação JWT ou fallbacks
         var userId = userContext.UserId;
         if (!string.IsNullOrEmpty(userId))
         {
-            var cacheKey = $"UserPerms_{userId}";
+            var cacheKey = CacheKeys.GetUserPermissionsKey(userId);
             
             // Tenta obter do cache em memória
             if (!memoryCache.TryGetValue(cacheKey, out (string Role, List<string> AllowedTabs) cachedPerms))
@@ -64,7 +64,7 @@ public class PermissionMiddleware
             context.Response.Headers.Append("X-User-Role", cachedPerms.Role);
 
             // SystemAdmin tem acesso irrestrito
-            if (cachedPerms.Role == "SystemAdmin")
+            if (cachedPerms.Role == Roles.SystemAdmin)
             {
                 await _next(context);
                 return;
@@ -75,19 +75,19 @@ public class PermissionMiddleware
 
             if (path.Contains("/recipes") || path.Contains("/recipe"))
             {
-                isAllowed = cachedPerms.AllowedTabs.Contains("recipes");
+                isAllowed = cachedPerms.AllowedTabs.Contains(AllowedTabs.Recipes);
             }
             else if (path.Contains("/shopping"))
             {
-                isAllowed = cachedPerms.AllowedTabs.Contains("shopping");
+                isAllowed = cachedPerms.AllowedTabs.Contains(AllowedTabs.Shopping);
             }
             else if (path.Contains("/pantry"))
             {
-                isAllowed = cachedPerms.AllowedTabs.Contains("pantry");
+                isAllowed = cachedPerms.AllowedTabs.Contains(AllowedTabs.Pantry);
             }
             else if (path.Contains("/diet"))
             {
-                isAllowed = cachedPerms.AllowedTabs.Contains("diet");
+                isAllowed = cachedPerms.AllowedTabs.Contains(AllowedTabs.Diet);
             }
 
             if (!isAllowed)
@@ -102,3 +102,4 @@ public class PermissionMiddleware
         await _next(context);
     }
 }
+

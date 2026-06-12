@@ -25,7 +25,12 @@ public class SeedController : ControllerBase
         _profileService = profileService;
     }
 
+    /// <summary>
+    /// Alimenta (seeds) o banco de dados MongoDB com registros mock de exemplo para perfis, despensa, receitas e diário de dieta.
+    /// </summary>
+    /// <response code="200">Banco de dados populado com sucesso.</response>
     [HttpPost]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> Seed()
     {
         // 1. Criar Perfil de Exemplo se não houver
@@ -190,3 +195,4 @@ public class SeedController : ControllerBase
         return Ok(new { Message = "Banco de dados MongoDB populado com dados mocks de teste com sucesso!" });
     }
 }
+

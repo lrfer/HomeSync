@@ -14,6 +14,22 @@ export default function Layout({ isOnline, currentUser, handleLogout }: LayoutPr
   const location = useLocation();
   const isNative = (window as any).Capacitor && (window as any).Capacitor.getPlatform() !== 'web';
   const [pendingSyncCount, setPendingSyncCount] = useState(0);
+  const [isLight, setIsLight] = useState(() => {
+    return document.documentElement.classList.contains('light-theme');
+  });
+
+  const handleToggleTheme = () => {
+    const nextLight = !isLight;
+    if (nextLight) {
+      document.documentElement.classList.add('light-theme');
+      localStorage.setItem('theme', 'light');
+    } else {
+      document.documentElement.classList.remove('light-theme');
+      localStorage.setItem('theme', 'dark');
+    }
+    setIsLight(nextLight);
+    window.dispatchEvent(new Event('theme-changed'));
+  };
 
   const updateQueueCount = async () => {
     try {
@@ -27,13 +43,19 @@ export default function Layout({ isOnline, currentUser, handleLogout }: LayoutPr
   useEffect(() => {
     updateQueueCount();
     window.addEventListener('offline-queue-changed', updateQueueCount);
-    // Also update on connection restore
     window.addEventListener('online', updateQueueCount);
+    
+    const syncTheme = () => {
+      setIsLight(document.documentElement.classList.contains('light-theme'));
+    };
+    window.addEventListener('theme-changed', syncTheme);
+
     return () => {
       window.removeEventListener('offline-queue-changed', updateQueueCount);
       window.removeEventListener('online', updateQueueCount);
+      window.removeEventListener('theme-changed', syncTheme);
     };
-  }, []);
+  }, [isLight]);
 
   const allowedTabs = currentUser?.allowedTabs || ["recipes", "shopping", "pantry", "diet", "dashboard"];
   const hasAccess = (tab: string) => allowedTabs.includes(tab);
@@ -154,6 +176,28 @@ export default function Layout({ isOnline, currentUser, handleLogout }: LayoutPr
           }}>
             {isOnline ? '🟢' : '🟡'} {isOnline ? 'Online' : 'Offline'}
           </span>
+          <button 
+            className="btn btn-secondary btn-sm"
+            onClick={handleToggleTheme}
+            style={{
+              padding: '4px 8px',
+              fontSize: '0.9rem',
+              display: 'inline-flex',
+              alignItems: 'center',
+              background: 'rgba(255, 255, 255, 0.04)',
+              border: '1px solid rgba(255, 255, 255, 0.08)',
+              cursor: 'pointer',
+              borderRadius: 'var(--border-radius-sm)',
+              transition: 'all var(--transition-fast)',
+              color: 'var(--text-primary)',
+              width: '32px',
+              height: '28px',
+              justifyContent: 'center'
+            }}
+            title={isLight ? "Ativar Modo Escuro" : "Ativar Modo Claro"}
+          >
+            {isLight ? "🌙" : "☀️"}
+          </button>
         </div>
       </header>
 

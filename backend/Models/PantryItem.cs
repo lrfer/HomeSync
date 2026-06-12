@@ -12,6 +12,9 @@ public class PantryItem : IDocument
     [BsonRepresentation(BsonType.ObjectId)]
     public string? Id { get; set; }
 
+    public int Version { get; set; }
+
+
     /// <summary>Nome padronizado do ingrediente (ex: "leite condensado").</summary>
     public string Name { get; set; } = string.Empty;
 

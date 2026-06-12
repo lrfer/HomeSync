@@ -33,6 +33,9 @@ public class MealPlan : IDocument
     [BsonRepresentation(BsonType.ObjectId)]
     public string? Id { get; set; }
 
+    public int Version { get; set; }
+
+
     /// <summary>Data de início da semana planejada (segunda-feira).</summary>
     public DateTime WeekStartDate { get; set; }
 

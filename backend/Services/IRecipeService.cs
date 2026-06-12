@@ -15,4 +15,5 @@ public interface IRecipeService
     Task<Recipe> CreateAsync(Recipe recipe);
     Task UpdateAsync(string id, Recipe recipe);
     Task DeleteAsync(string id);
+    Task<List<string>> CookRecipeAsync(string id, int servings);
 }

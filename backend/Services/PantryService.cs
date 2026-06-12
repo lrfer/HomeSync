@@ -54,16 +54,35 @@ public class PantryService : IPantryService
         await _pantryRepository.UpdateAsync(id, item);
     }
 
-    /// <summary>Reduz a quantidade de um item da dispensa (ex: ao consumir um alimento isolado na dieta).</summary>
+    /// <summary>Reduz a quantidade de um item da dispensa garantindo atomicidade e concorrência.</summary>
     public async Task DeductQuantityAsync(string id, double quantityUsed)
     {
-        var update = Builders<PantryItem>.Update
-            .Inc(p => p.Quantity, -quantityUsed)
-            .Set(p => p.UpdatedAt, DateTime.UtcNow);
-        
-        var filter = Builders<PantryItem>.Filter.Eq(p => p.Id, id);
-        await _pantryRepository.UpdateOneAsync(filter, update);
+        var item = await _pantryRepository.GetByIdAsync(id);
+        if (item != null)
+        {
+            var deduct = Math.Min(item.Quantity, quantityUsed);
+            if (deduct > 0)
+            {
+                var filter = Builders<PantryItem>.Filter.And(
+                    Builders<PantryItem>.Filter.Eq(p => p.Id, id),
+                    Builders<PantryItem>.Filter.Eq(p => p.Version, item.Version)
+                );
+                
+                var update = Builders<PantryItem>.Update
+                    .Inc(p => p.Quantity, -deduct)
+                    .Inc(p => p.Version, 1)
+                    .Set(p => p.UpdatedAt, DateTime.UtcNow);
+
+                var result = await _pantryRepository.Collection.UpdateOneAsync(filter, update);
+                if (result.ModifiedCount == 0)
+                {
+                    // Concorrência detectada: tentar novamente com o estado mais recente
+                    await DeductQuantityAsync(id, quantityUsed);
+                }
+            }
+        }
     }
+
 
     public async Task DeleteAsync(string id) =>
         await _pantryRepository.DeleteAsync(id);

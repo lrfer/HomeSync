@@ -11,11 +11,22 @@ public class RecipeService : IRecipeService
 {
     private readonly IRecipeRepository _recipeRepository;
     private readonly IUserContext _userContext;
+    private readonly IPantryService _pantryService;
+    private readonly IRepository<FamilyAuditLog> _auditLogRepository;
+    private readonly UnitConverterService _unitConverterService;
 
-    public RecipeService(IRecipeRepository recipeRepository, IUserContext userContext)
+    public RecipeService(
+        IRecipeRepository recipeRepository, 
+        IUserContext userContext,
+        IPantryService pantryService,
+        IRepository<FamilyAuditLog> auditLogRepository,
+        UnitConverterService unitConverterService)
     {
         _recipeRepository = recipeRepository;
         _userContext = userContext;
+        _pantryService = pantryService;
+        _auditLogRepository = auditLogRepository;
+        _unitConverterService = unitConverterService;
     }
 
     public async Task<List<Recipe>> GetAllAsync()
@@ -109,4 +120,68 @@ public class RecipeService : IRecipeService
 
     public async Task DeleteAsync(string id) =>
         await _recipeRepository.DeleteAsync(id);
+
+    public async Task<List<string>> CookRecipeAsync(string id, int servings)
+    {
+        var recipe = await GetByIdAsync(id);
+        if (recipe is null)
+        {
+            throw new KeyNotFoundException("Receita não encontrada.");
+        }
+
+        var profileId = _userContext.ActiveProfileId;
+        var pantryItems = await _pantryService.GetAllAsync();
+        double multiplier = (double)servings / Math.Max(recipe.Servings, 1);
+        var actionsLog = new List<string>();
+
+        foreach (var ing in recipe.Ingredients)
+        {
+            var requiredQty = ing.Quantity * multiplier;
+            var cleanIngName = ing.Name.ToLowerInvariant().Trim();
+
+            var matchedItem = pantryItems.FirstOrDefault(p => p.Name.ToLowerInvariant().Trim() == cleanIngName)
+                ?? pantryItems.FirstOrDefault(p => p.MatchPatterns != null && p.MatchPatterns.Any(pat => pat.ToLowerInvariant().Trim() == cleanIngName));
+
+            if (matchedItem != null && matchedItem.Id != null)
+            {
+                double finalRequiredQty = requiredQty;
+                if (!string.Equals(ing.Unit, matchedItem.Unit, StringComparison.OrdinalIgnoreCase))
+                {
+                    finalRequiredQty = _unitConverterService.Convert(ing.Name, requiredQty, ing.Unit, matchedItem.Unit);
+                }
+
+                double deductQty = Math.Min(matchedItem.Quantity, finalRequiredQty);
+                if (deductQty > 0)
+                {
+                    await _pantryService.DeductQuantityAsync(matchedItem.Id, deductQty);
+                    actionsLog.Add($"{deductQty} {matchedItem.Unit} de {matchedItem.Name}");
+                }
+            }
+        }
+
+        if (!string.IsNullOrEmpty(profileId))
+        {
+            string actionText = $"cozinhou a receita '{recipe.Title}' ({servings} porção/porções)";
+            if (actionsLog.Count > 0)
+            {
+                actionText += $", dando baixa em: {string.Join(", ", actionsLog)}";
+            }
+            
+            var actionUserId = _userContext.UserId;
+            if (!string.IsNullOrEmpty(actionUserId))
+            {
+                var actionUserName = _userContext.UserName ?? _userContext.UserEmail ?? "Usuário";
+                await _auditLogRepository.CreateAsync(new FamilyAuditLog
+                {
+                    FamilyId = profileId,
+                    UserId = actionUserId,
+                    UserName = actionUserName,
+                    Action = actionText,
+                    CreatedAt = DateTime.UtcNow
+                });
+            }
+        }
+
+        return actionsLog;
+    }
 }

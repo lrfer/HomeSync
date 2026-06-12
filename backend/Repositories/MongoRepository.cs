@@ -69,8 +69,21 @@ public class MongoRepository<T> : IRepository<T> where T : class, IDocument
         }
     }
 
-    public async Task UpdateAsync(string id, T document) =>
-        await _collection.ReplaceOneAsync(doc => doc.Id == id, document);
+    public async Task UpdateAsync(string id, T document)
+    {
+        var currentVersion = document.Version;
+        document.Version++;
+        var result = await _collection.ReplaceOneAsync(
+            doc => doc.Id == id && doc.Version == currentVersion,
+            document
+        );
+        if (result.MatchedCount == 0)
+        {
+            document.Version = currentVersion; // Restaura a versão anterior
+            throw new InvalidOperationException("Erro de concorrência: O registro foi modificado ou excluído por outro usuário.");
+        }
+    }
+
 
     public async Task UpdateOneAsync(FilterDefinition<T> filter, UpdateDefinition<T> update) =>
         await _collection.UpdateOneAsync(filter, update);

@@ -26,7 +26,7 @@ export default function App() {
   const [emailInput, setEmailInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
   const [loginError, setLoginError] = useState('');
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'users' | 'families' | 'logs'>('users'); // Start directly at users to show table
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'users' | 'families' | 'logs' | 'database'>('users'); // Start directly at users to show table
   const [isRegisterMode, setIsRegisterMode] = useState(false);
 
   // Backend data states
@@ -52,6 +52,27 @@ export default function App() {
   // Editing state
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [deletingUser, setDeletingUser] = useState<User | null>(null);
+
+  // Bug Report states
+  const [isBugReportOpen, setIsBugReportOpen] = useState(false);
+  const [bugTitle, setBugTitle] = useState('');
+  const [bugDescription, setBugDescription] = useState('');
+  const [bugLogId, setBugLogId] = useState<string | null>(null);
+  const [isSendingBugReport, setIsSendingBugReport] = useState(false);
+  const [bugReportResult, setBugReportResult] = useState<{ success: boolean; message: string; issueUrl?: string; issueNumber?: number } | null>(null);
+
+  // Database Manager states
+  const [collections, setCollections] = useState<string[]>([]);
+  const [selectedCollection, setSelectedCollection] = useState<string>('');
+  const [collectionData, setCollectionData] = useState<any[]>([]);
+  const [dbPage, setDbPage] = useState(1);
+  const [dbTotalPages, setDbTotalPages] = useState(1);
+  const [dbTotalItems, setDbTotalItems] = useState(0);
+  const [isDbLoading, setIsDbLoading] = useState(false);
+  const [selectedDbDoc, setSelectedDbDoc] = useState<any>(null);
+
+  // Recent logs state for Bug Report modal dropdown picker
+  const [recentErrorLogs, setRecentErrorLogs] = useState<SystemLog[]>([]);
 
   // Search/Filters states
   const [searchTerm, setSearchTerm] = useState('');
@@ -134,6 +155,69 @@ export default function App() {
       fetchLogs();
     }
   }, [currentUser, activeTab, logsCurrentPage, logsFilterLevel, logsFilterSource, logsFilterSearch, logsFilterFrom, logsFilterTo]);
+
+  const fetchCollections = async () => {
+    if (!currentUser) return;
+    try {
+      const res = await fetch(`${API_BASE}/logs/db-collections?requestingUserId=${currentUser.id}`);
+      if (!res.ok) throw new Error('Não foi possível carregar as coleções.');
+      const data = await res.json();
+      setCollections(data);
+      if (data.length > 0 && !selectedCollection) {
+        setSelectedCollection(data[0]);
+      }
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Erro ao carregar coleções.');
+    }
+  };
+
+  const fetchCollectionData = async (collName: string, pageNum: number) => {
+    if (!currentUser || !collName) return;
+    setIsDbLoading(true);
+    try {
+      const res = await fetch(`${API_BASE}/logs/db-collections/${collName}?requestingUserId=${currentUser.id}&page=${pageNum}&pageSize=10`);
+      if (!res.ok) throw new Error('Não foi possível carregar os registros.');
+      const data = await res.json();
+      setCollectionData(data.items || []);
+      setDbTotalPages(data.totalPages || 1);
+      setDbTotalItems(data.totalItems || 0);
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Erro ao carregar registros.');
+    } finally {
+      setIsDbLoading(false);
+    }
+  };
+
+  const fetchRecentErrorLogs = async () => {
+    if (!currentUser) return;
+    try {
+      const res = await fetch(`${API_BASE}/logs?requestingUserId=${currentUser.id}&level=all&pageSize=30`);
+      if (res.ok) {
+        const data = await res.json();
+        setRecentErrorLogs(data.logs || []);
+      }
+    } catch (e) {
+      // Silent error
+    }
+  };
+
+  useEffect(() => {
+    if (currentUser && activeTab === 'database') {
+      fetchCollections();
+    }
+  }, [currentUser, activeTab]);
+
+  useEffect(() => {
+    if (currentUser && activeTab === 'database' && selectedCollection) {
+      fetchCollectionData(selectedCollection, dbPage);
+    }
+  }, [currentUser, activeTab, selectedCollection, dbPage]);
+
+  useEffect(() => {
+    if (currentUser && isBugReportOpen) {
+      fetchRecentErrorLogs();
+    }
+  }, [currentUser, isBugReportOpen]);
 
   const handleClearLogs = async () => {
     if (!currentUser) return;
@@ -252,6 +336,44 @@ export default function App() {
       setDeletingUser(null);
     } catch (err: any) {
       alert(err.message || 'Erro ao excluir.');
+    }
+  };
+
+  const handleSendBugReport = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!bugTitle.trim() || !currentUser) return;
+    setIsSendingBugReport(true);
+    setBugReportResult(null);
+
+    try {
+      const res = await fetch(`${API_BASE}/logs/report-bug?requestingUserId=${currentUser.id}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: bugTitle.trim(),
+          description: bugDescription,
+          logId: bugLogId
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.message || 'Erro ao enviar relato de bug.');
+      }
+
+      setBugReportResult({
+        success: true,
+        message: data.message,
+        issueUrl: data.issueUrl,
+        issueNumber: data.issueNumber
+      });
+    } catch (err: any) {
+      setBugReportResult({
+        success: false,
+        message: err.message || 'Erro de conexão.'
+      });
+    } finally {
+      setIsSendingBugReport(false);
     }
   };
 
@@ -395,6 +517,15 @@ export default function App() {
           >
             🏠 Controle de Famílias
           </button>
+          <button
+            onClick={() => {
+              setActiveTab('database');
+              setDbPage(1);
+            }}
+            className={`nav-link ${activeTab === 'database' ? 'active' : ''}`}
+          >
+            🗄️ Database Manager
+          </button>
         </nav>
 
         <div style={{ fontSize: '11px', fontWeight: 600, color: '#525252', letterSpacing: '1px', textTransform: 'uppercase', marginTop: '20px', marginBottom: '10px' }}>Sistema</div>
@@ -432,15 +563,26 @@ export default function App() {
               {activeTab === 'users' && 'Lista de Usuários'}
               {activeTab === 'families' && 'Famílias Registradas'}
               {activeTab === 'logs' && 'Logs de Auditoria & Erros'}
+              {activeTab === 'database' && 'Database Manager'}
             </h2>
             <p className="page-subtitle">
               {activeTab === 'dashboard' && 'Monitore a integridade, volumes de dados e chaves do banco de dados.'}
               {activeTab === 'users' && 'Visualize permissões, modifique acessos, adicione ou remova permissões de exclusão.'}
               {activeTab === 'families' && 'Controle e gerencie os núcleos de famílias cadastrados e chaves de convite.'}
               {activeTab === 'logs' && 'Audite logs de ações, erros do sistema e logs de travamento/crash do app móvel.'}
+              {activeTab === 'database' && 'Gerencie e inspecione as coleções brutas do MongoDB.'}
             </p>
           </div>
           <div style={{ display: 'flex', gap: '12px' }}>
+            <button className="btn btn-primary" onClick={() => {
+              setBugTitle('');
+              setBugDescription('');
+              setBugLogId(null);
+              setBugReportResult(null);
+              setIsBugReportOpen(true);
+            }} style={{ backgroundColor: '#ea580c', borderColor: '#ea580c', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <span>🐛</span> Reportar Bug
+            </button>
             {activeTab === 'logs' && (
               <button className="btn btn-danger" onClick={handleClearLogs} disabled={isLoading || isClearingLogs}>
                 🗑️ Limpar Logs
@@ -911,6 +1053,155 @@ export default function App() {
             )}
           </div>
         )}
+
+        {/* Database Manager Tab */}
+        {activeTab === 'database' && (
+          <div className="animate-fade-in" style={{ display: 'flex', gap: '24px', minHeight: '60vh', flexWrap: 'wrap' }}>
+            {/* Left Sidebar: Collections list */}
+            <div style={{ flex: '1 1 250px', backgroundColor: 'hsla(220, 20%, 98%, 0.02)', border: '1px solid hsl(var(--border-subtle))', borderRadius: '12px', padding: '16px' }}>
+              <h3 style={{ fontSize: '15px', fontWeight: 600, marginBottom: '12px', color: 'hsl(var(--text-muted))', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                🗄️ Coleções MongoDB
+              </h3>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                {collections.map(collName => (
+                  <button
+                    key={collName}
+                    onClick={() => {
+                      setSelectedCollection(collName);
+                      setDbPage(1);
+                    }}
+                    style={{
+                      textAlign: 'left',
+                      padding: '10px 14px',
+                      borderRadius: '8px',
+                      border: 'none',
+                      backgroundColor: selectedCollection === collName ? 'hsla(24, 95%, 53%, 0.15)' : 'transparent',
+                      color: selectedCollection === collName ? '#f97316' : 'inherit',
+                      fontWeight: selectedCollection === collName ? 600 : 500,
+                      cursor: 'pointer',
+                      transition: 'all 0.2s',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between'
+                    }}
+                  >
+                    <span>📄 {collName}</span>
+                    <span style={{ fontSize: '11px', opacity: 0.6 }}>➔</span>
+                  </button>
+                ))}
+                {collections.length === 0 && (
+                  <p style={{ fontSize: '13px', color: 'hsl(var(--text-dim))', fontStyle: 'italic' }}>Carregando coleções...</p>
+                )}
+              </div>
+            </div>
+
+            {/* Right Side: Data view */}
+            <div className="table-container" style={{ flex: '3 1 600px', display: 'flex', flexDirection: 'column' }}>
+              <div className="table-header-toolbar" style={{ backgroundColor: 'hsla(224, 18%, 15%, 0.2)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ fontWeight: 600, fontSize: '15px' }}>
+                  Coleção: <code style={{ color: '#22d3ee', fontSize: '16px' }}>{selectedCollection || 'Nenhuma'}</code>
+                </div>
+                <div style={{ fontSize: '13px', color: 'hsl(var(--text-muted))' }}>
+                  Total de registros: <strong>{dbTotalItems}</strong>
+                </div>
+              </div>
+
+              {isDbLoading ? (
+                <div style={{ padding: '60px', textAlign: 'center', color: 'hsl(var(--text-dim))' }}>
+                  <div className="spinner" style={{ border: '4px solid rgba(255,255,255,0.1)', width: '36px', height: '36px', borderRadius: '50%', borderLeftColor: '#f97316', animation: 'spin 1s linear infinite', margin: '0 auto 12px auto' }}></div>
+                  Carregando registros...
+                </div>
+              ) : (
+                <>
+                  <div style={{ overflowX: 'auto', width: '100%' }}>
+                    <table className="admin-table">
+                      <thead>
+                        <tr>
+                          <th style={{ width: '80px' }}>Index</th>
+                          <th style={{ width: '220px' }}>ID do Documento</th>
+                          <th>Resumo dos Dados</th>
+                          <th style={{ width: '120px', textAlign: 'center' }}>Ações</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {collectionData.map((doc, idx) => {
+                          const docId = doc._id?.$oid || doc._id || doc.Id || doc.id || 'N/A';
+                          
+                          // Criar um resumo descritivo excluindo id e campos gigantes
+                          const summaryFields = Object.entries(doc)
+                            .filter(([k]) => k !== '_id' && k !== 'id' && k !== 'passwordHash' && k !== 'stackTrace')
+                            .slice(0, 4)
+                            .map(([k, v]) => {
+                              const valStr = typeof v === 'object' ? JSON.stringify(v) : String(v);
+                              const truncatedVal = valStr.length > 30 ? valStr.substring(0, 30) + '...' : valStr;
+                              return `${k}: ${truncatedVal}`;
+                            })
+                            .join(' | ');
+
+                          return (
+                            <tr key={docId}>
+                              <td style={{ color: 'hsl(var(--text-muted))', fontWeight: 600 }}>
+                                {(dbPage - 1) * 10 + idx + 1}
+                              </td>
+                              <td>
+                                <code style={{ fontSize: '12px', color: '#a78bfa', fontFamily: 'monospace' }}>{docId}</code>
+                              </td>
+                              <td>
+                                <div style={{ fontSize: '13px', color: 'hsl(var(--text-muted))', maxWidth: '450px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={summaryFields}>
+                                  {summaryFields || <span style={{ fontStyle: 'italic', opacity: 0.5 }}>Documento vazio</span>}
+                                </div>
+                              </td>
+                              <td style={{ textAlign: 'center' }}>
+                                <button
+                                  className="btn-action"
+                                  title="Ver JSON Completo"
+                                  onClick={() => setSelectedDbDoc(doc)}
+                                  style={{ padding: '6px 12px', fontSize: '13px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                                >
+                                  <span>🔍</span> Exibir
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                        {collectionData.length === 0 && (
+                          <tr>
+                            <td colSpan={4} style={{ textAlign: 'center', color: 'hsl(var(--text-dim))', padding: '40px' }}>
+                              Nenhum registro encontrado nesta coleção.
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Pagination */}
+                  {dbTotalPages > 1 && (
+                    <div style={{ padding: '16px 24px', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px', borderTop: '1px solid hsl(var(--border-subtle))' }}>
+                      <button
+                        onClick={() => setDbPage(p => Math.max(1, p - 1))}
+                        disabled={dbPage === 1}
+                        className="btn btn-secondary"
+                        style={{ padding: '6px 12px', fontSize: '12px', opacity: dbPage === 1 ? 0.4 : 1 }}
+                      >
+                        Anterior
+                      </button>
+                      <span style={{ fontSize: '13px' }}>Página {dbPage} de {dbTotalPages}</span>
+                      <button
+                        onClick={() => setDbPage(p => Math.min(dbTotalPages, p + 1))}
+                        disabled={dbPage === dbTotalPages}
+                        className="btn btn-secondary"
+                        style={{ padding: '6px 12px', fontSize: '12px', opacity: dbPage === dbTotalPages ? 0.4 : 1 }}
+                      >
+                        Próximo
+                      </button>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        )}
       </main>
 
       {/* Edit User Modal */}
@@ -1111,8 +1402,201 @@ export default function App() {
                 </div>
               )}
             </div>
-            <div className="modal-footer">
+            <div className="modal-footer" style={{ display: 'flex', justifyContent: 'space-between', width: '100%' }}>
+              <button type="button" className="btn btn-primary" style={{ backgroundColor: '#ea580c', borderColor: '#ea580c', display: 'flex', alignItems: 'center', gap: '6px' }} onClick={() => {
+                setBugTitle(`[BUG] ${selectedLog.level} - ${selectedLog.message.substring(0, 50)}${selectedLog.message.length > 50 ? '...' : ''}`);
+                setBugDescription(`Ocorrência no componente:\n\n* **Mensagem:** ${selectedLog.message}\n* **Fonte:** ${selectedLog.source}`);
+                setBugLogId(selectedLog.id || null);
+                setBugReportResult(null);
+                setIsBugReportOpen(true);
+                setSelectedLog(null);
+              }}>
+                <span>🐞</span> Reportar no GitHub
+              </button>
               <button type="button" className="btn btn-secondary" onClick={() => setSelectedLog(null)}>
+                Fechar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Bug Report Modal */}
+      {isBugReportOpen && (
+        <div className="modal-overlay" style={{ display: 'flex' }}>
+          <div className="modal-content" style={{ maxWidth: '600px', width: '90%' }}>
+            <div className="modal-header">
+              <h3 className="modal-title">🐛 Reportar Bug no GitHub</h3>
+              <button className="btn-close-modal" onClick={() => setIsBugReportOpen(false)}>✕</button>
+            </div>
+            <form onSubmit={handleSendBugReport}>
+              <div className="modal-body" style={{ textAlign: 'left' }}>
+                {bugReportResult && (
+                  <div className={`alert-${bugReportResult.success ? 'success' : 'error'}`} style={{ marginBottom: '16px' }}>
+                    {bugReportResult.message}
+                    {bugReportResult.success && bugReportResult.issueUrl && (
+                      <div style={{ marginTop: '8px' }}>
+                        <a 
+                          href={bugReportResult.issueUrl} 
+                          target="_blank" 
+                          rel="noopener noreferrer" 
+                          style={{ color: '#22d3ee', textDecoration: 'underline', fontWeight: 600 }}
+                        >
+                          Ver Issue #{bugReportResult.issueNumber} no GitHub ↗
+                        </a>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="form-group">
+                  <label className="form-label" htmlFor="bug-log-select">Vincular Log de Erro Recente (Opcional)</label>
+                  <select
+                    id="bug-log-select"
+                    className="filter-select"
+                    style={{ width: '100%', paddingLeft: '10px' }}
+                    value={bugLogId || ''}
+                    onChange={e => {
+                      const val = e.target.value;
+                      setBugLogId(val || null);
+                      if (val) {
+                        const foundLog = recentErrorLogs.find(l => l.id === val);
+                        if (foundLog) {
+                          setBugTitle(`[BUG] ${foundLog.level} - ${foundLog.message.substring(0, 50)}${foundLog.message.length > 50 ? '...' : ''}`);
+                          setBugDescription(`Ocorrência no componente:\n\n* **Mensagem:** ${foundLog.message}\n* **Fonte:** ${foundLog.source}`);
+                        }
+                      }
+                    }}
+                    disabled={isSendingBugReport}
+                  >
+                    <option value="">-- Selecione um log para anexar (opcional) --</option>
+                    {recentErrorLogs.map(l => (
+                      <option key={l.id} value={l.id}>
+                        [{new Date(l.createdAt).toLocaleTimeString()}] {l.level} | {l.source} - {l.message.substring(0, 65)}...
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label" htmlFor="bug-title">Título do Bug / Issue</label>
+                  <input
+                    id="bug-title"
+                    type="text"
+                    className="search-input"
+                    style={{ paddingLeft: '16px' }}
+                    placeholder="Ex: [BUG] Falha na sincronização do painel"
+                    value={bugTitle}
+                    onChange={e => setBugTitle(e.target.value)}
+                    required
+                    disabled={isSendingBugReport}
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label" htmlFor="bug-desc">Descrição / Comentários adicionais</label>
+                  <textarea
+                    id="bug-desc"
+                    className="search-input"
+                    style={{ 
+                      padding: '12px 16px', 
+                      height: '120px', 
+                      resize: 'vertical', 
+                      fontFamily: 'inherit',
+                      backgroundColor: 'rgba(0,0,0,0.2)',
+                      border: '1px solid hsl(var(--border-subtle))',
+                      borderRadius: '6px',
+                      color: 'inherit',
+                      width: '100%'
+                    }}
+                    placeholder="Descreva o que ocorreu ou passos para reproduzir..."
+                    value={bugDescription}
+                    onChange={e => setBugDescription(e.target.value)}
+                    disabled={isSendingBugReport}
+                  />
+                </div>
+
+                {bugLogId && (
+                  <div style={{ 
+                    fontSize: '11px', 
+                    color: 'hsl(var(--text-muted))', 
+                    backgroundColor: 'rgba(255,255,255,0.03)', 
+                    padding: '8px 12px', 
+                    borderRadius: '4px',
+                    border: '1px solid rgba(255,255,255,0.05)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px'
+                  }}>
+                    <span>📎</span>
+                    <span>Log de erro ID <code>{bugLogId}</code> será anexado automaticamente a esta Issue.</span>
+                  </div>
+                )}
+              </div>
+              <div className="modal-footer">
+                <button 
+                  type="button" 
+                  className="btn btn-secondary" 
+                  onClick={() => setIsBugReportOpen(false)}
+                  disabled={isSendingBugReport}
+                >
+                  Fechar
+                </button>
+                <button 
+                  type="submit" 
+                  className="btn btn-primary" 
+                  style={{ backgroundColor: '#ea580c', borderColor: '#ea580c' }}
+                  disabled={isSendingBugReport || !bugTitle.trim()}
+                >
+                  {isSendingBugReport ? 'Enviando...' : 'Enviar para o GitHub'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* DB Document JSON Viewer Modal */}
+      {selectedDbDoc && (
+        <div className="modal-overlay" style={{ display: 'flex' }}>
+          <div className="modal-content" style={{ maxWidth: '750px', width: '90%' }}>
+            <div className="modal-header">
+              <h3 className="modal-title">📄 Documento MongoDB Bruto</h3>
+              <button className="btn-close-modal" onClick={() => setSelectedDbDoc(null)}>✕</button>
+            </div>
+            <div className="modal-body" style={{ maxHeight: '70vh', overflowY: 'auto' }}>
+              <pre style={{ 
+                backgroundColor: 'rgba(0, 0, 0, 0.4)', 
+                padding: '16px', 
+                borderRadius: '6px', 
+                fontFamily: 'Consolas, monospace', 
+                fontSize: '12px', 
+                overflowX: 'auto', 
+                whiteSpace: 'pre-wrap', 
+                border: '1px solid rgba(255,255,255,0.05)', 
+                color: '#e5e7eb',
+                textAlign: 'left'
+              }}>
+                {JSON.stringify(selectedDbDoc, null, 2)}
+              </pre>
+            </div>
+            <div className="modal-footer" style={{ display: 'flex', justifyContent: 'space-between', width: '100%' }}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                style={{ backgroundColor: '#ea580c', borderColor: '#ea580c', display: 'flex', alignItems: 'center', gap: '6px' }}
+                onClick={() => {
+                  const docId = selectedDbDoc._id?.$oid || selectedDbDoc._id || selectedDbDoc.id || 'N/A';
+                  setBugTitle(`[BUG] Coleção: ${selectedCollection} - Doc ID: ${docId}`);
+                  setBugDescription(`Inspecionei o documento na coleção \`${selectedCollection}\` e encontrei comportamento anômalo:\n\n\`\`\`json\n${JSON.stringify(selectedDbDoc, null, 2)}\n\`\`\``);
+                  setBugLogId(null);
+                  setBugReportResult(null);
+                  setIsBugReportOpen(true);
+                  setSelectedDbDoc(null);
+                }}
+              >
+                <span>🐞</span> Reportar Bug Deste Documento
+              </button>
+              <button type="button" className="btn btn-secondary" onClick={() => setSelectedDbDoc(null)}>
                 Fechar
               </button>
             </div>

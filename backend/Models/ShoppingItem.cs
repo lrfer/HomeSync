@@ -9,6 +9,9 @@ public class ShoppingItem : IDocument
     [BsonRepresentation(BsonType.ObjectId)]
     public string? Id { get; set; }
 
+    public int Version { get; set; }
+
+
     public string Name { get; set; } = string.Empty;
     public double Quantity { get; set; }
     public string Unit { get; set; } = "g";

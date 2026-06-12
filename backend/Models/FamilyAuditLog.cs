@@ -10,6 +10,9 @@ public class FamilyAuditLog : IDocument
     [BsonRepresentation(BsonType.ObjectId)]
     public string? Id { get; set; }
 
+    public int Version { get; set; }
+
+
     public string FamilyId { get; set; } = string.Empty;
     public string UserId { get; set; } = string.Empty;
     public string UserName { get; set; } = string.Empty;

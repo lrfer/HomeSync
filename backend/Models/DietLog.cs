@@ -39,6 +39,9 @@ public class DietLog : IDocument
     [BsonRepresentation(BsonType.ObjectId)]
     public string? Id { get; set; }
 
+    public int Version { get; set; }
+
+
     /// <summary>Data do registro (apenas data, sem hora).</summary>
     public DateTime Date { get; set; }
 

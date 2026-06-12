@@ -47,14 +47,33 @@ public class PantryController : BaseApiController
         }
     }
 
+    /// <summary>
+    /// Retorna todos os itens disponíveis na despensa da família.
+    /// </summary>
+    /// <returns>Uma lista contendo os itens da despensa.</returns>
+    /// <response code="200">Retorna a lista de itens com sucesso.</response>
+    /// <response code="401">Usuário não autenticado.</response>
     [HttpGet]
+    [ProducesResponseType(typeof(List<PantryItemDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<List<PantryItemDto>>> GetAll()
     {
         var items = await _pantryService.GetAllAsync();
         return Ok(_mapper.Map<List<PantryItemDto>>(items));
     }
 
+    /// <summary>
+    /// Retorna detalhes de um item de despensa específico pelo ID.
+    /// </summary>
+    /// <param name="id">O identificador único do item de despensa.</param>
+    /// <returns>O item de despensa correspondente ao ID.</returns>
+    /// <response code="200">Retorna o item de despensa solicitado.</response>
+    /// <response code="401">Usuário não autenticado.</response>
+    /// <response code="404">Se o item não for encontrado.</response>
     [HttpGet("{id}")]
+    [ProducesResponseType(typeof(PantryItemDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<PantryItemDto>> GetById(string id)
     {
         var item = await _pantryService.GetByIdAsync(id);
@@ -62,14 +81,32 @@ public class PantryController : BaseApiController
         return Ok(_mapper.Map<PantryItemDto>(item));
     }
 
+    /// <summary>
+    /// Filtra itens da despensa próximos da data de vencimento.
+    /// </summary>
+    /// <param name="days">Número de dias limite para o vencimento (padrão: 3).</param>
+    /// <response code="200">Retorna itens próximos da data de vencimento.</response>
+    /// <response code="401">Usuário não autenticado.</response>
     [HttpGet("expiring")]
+    [ProducesResponseType(typeof(List<PantryItemDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<List<PantryItemDto>>> GetExpiring([FromQuery] int days = 3)
     {
         var items = await _pantryService.GetExpiringAsync(days);
         return Ok(_mapper.Map<List<PantryItemDto>>(items));
     }
 
+    /// <summary>
+    /// Cria e adiciona um novo item à despensa.
+    /// </summary>
+    /// <param name="itemDto">Dados do item a ser criado.</param>
+    /// <response code="201">Item criado com sucesso.</response>
+    /// <response code="400">Dados inválidos enviados.</response>
+    /// <response code="401">Usuário não autenticado.</response>
     [HttpPost]
+    [ProducesResponseType(typeof(PantryItemDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<PantryItemDto>> Create(PantryItemDto itemDto)
     {
         var item = _mapper.Map<PantryItem>(itemDto);
@@ -80,7 +117,20 @@ public class PantryController : BaseApiController
         return CreatedAtAction(nameof(GetById), new { id = created.Id }, _mapper.Map<PantryItemDto>(created));
     }
 
+    /// <summary>
+    /// Atualiza dados de um item de despensa existente.
+    /// </summary>
+    /// <param name="id">ID do item de despensa.</param>
+    /// <param name="itemDto">Novos dados do item.</param>
+    /// <response code="204">Item atualizado com sucesso.</response>
+    /// <response code="400">Dados inválidos ou ID não coincidente.</response>
+    /// <response code="401">Usuário não autenticado.</response>
+    /// <response code="404">Item não encontrado no banco.</response>
     [HttpPut("{id}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Update(string id, PantryItemDto itemDto)
     {
         var existing = await _pantryService.GetByIdAsync(id);
@@ -95,7 +145,18 @@ public class PantryController : BaseApiController
         return NoContent();
     }
 
+    /// <summary>
+    /// Deduz uma quantidade específica de um item da despensa.
+    /// </summary>
+    /// <param name="id">ID do item de despensa.</param>
+    /// <param name="quantity">Quantidade a ser deduzida.</param>
+    /// <response code="204">Quantidade deduzida com sucesso.</response>
+    /// <response code="401">Usuário não autenticado.</response>
+    /// <response code="404">Item não encontrado.</response>
     [HttpPatch("{id}/deduct")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Deduct(string id, [FromQuery] double quantity)
     {
         var existing = await _pantryService.GetByIdAsync(id);
@@ -107,7 +168,17 @@ public class PantryController : BaseApiController
         return NoContent();
     }
 
+    /// <summary>
+    /// Remove um item de despensa por ID.
+    /// </summary>
+    /// <param name="id">ID do item de despensa a ser removido.</param>
+    /// <response code="204">Item removido com sucesso.</response>
+    /// <response code="401">Usuário não autenticado.</response>
+    /// <response code="404">Item não encontrado.</response>
     [HttpDelete("{id}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(string id)
     {
         var existing = await _pantryService.GetByIdAsync(id);
@@ -119,7 +190,17 @@ public class PantryController : BaseApiController
         return NoContent();
     }
 
+    /// <summary>
+    /// Processa a imagem de uma tabela nutricional utilizando OCR e IA para extrair dados do ingrediente.
+    /// </summary>
+    /// <param name="file">O arquivo de imagem da tabela nutricional.</param>
+    /// <response code="200">Processamento concluído com sucesso.</response>
+    /// <response code="400">Nenhum arquivo enviado ou inválido.</response>
+    /// <response code="401">Usuário não autenticado.</response>
     [HttpPost("parse-product-ocr")]
+    [ProducesResponseType(typeof(PantryOcrResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> ParseProductOcr(IFormFile file)
     {
         if (file == null || file.Length == 0)
@@ -140,3 +221,4 @@ public class PantryController : BaseApiController
         return Ok(new { success = true, data = result });
     }
 }
+

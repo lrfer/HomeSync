@@ -6,9 +6,15 @@ using HomeSync.Api.Models;
 using HomeSync.Api.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Http;
 
 namespace HomeSync.Api.Controllers;
 
+/// <summary>
+/// Controlador para gerenciamento de perfis de usuário individuais na conta da família.
+/// </summary>
 [ApiController]
 [Route("api/v1/[controller]")]
 [Authorize]
@@ -25,21 +31,48 @@ public class ProfilesController : ControllerBase
         _mapper = mapper;
     }
 
+    /// <summary>
+    /// Retorna todos os perfis da família do usuário logado.
+    /// </summary>
+    /// <response code="200">Lista de perfis retornada com sucesso.</response>
+    /// <response code="401">Usuário não autenticado.</response>
     [HttpGet]
+    [ProducesResponseType(typeof(List<UserProfileDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<List<UserProfileDto>>> GetAll()
     {
         var profiles = await _profileService.GetAllAsync();
         return Ok(_mapper.Map<List<UserProfileDto>>(profiles));
     }
 
+    /// <summary>
+    /// Retorna os detalhes de um perfil específico pelo ID.
+    /// </summary>
+    /// <param name="id">ID do perfil de usuário.</param>
+    /// <response code="200">Perfil retornado com sucesso.</response>
+    /// <response code="401">Usuário não autenticado.</response>
+    /// <response code="404">Perfil não encontrado.</response>
     [HttpGet("{id}")]
+    [ProducesResponseType(typeof(UserProfileDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<UserProfileDto>> GetById(string id)
     {
         var profile = await _profileService.GetByIdAsync(id);
         return profile is null ? NotFound() : Ok(_mapper.Map<UserProfileDto>(profile));
     }
 
+    /// <summary>
+    /// Cria e adiciona um novo perfil de usuário.
+    /// </summary>
+    /// <param name="profileDto">Dados do novo perfil.</param>
+    /// <response code="201">Perfil criado com sucesso.</response>
+    /// <response code="400">Dados inválidos fornecidos.</response>
+    /// <response code="401">Usuário não autenticado.</response>
     [HttpPost]
+    [ProducesResponseType(typeof(UserProfileDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<UserProfileDto>> Create(UserProfileDto profileDto)
     {
         var profile = _mapper.Map<UserProfile>(profileDto);
@@ -47,7 +80,18 @@ public class ProfilesController : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id = created.Id }, _mapper.Map<UserProfileDto>(created));
     }
 
+    /// <summary>
+    /// Atualiza os dados de um perfil de usuário existente.
+    /// </summary>
+    /// <param name="id">ID do perfil a ser atualizado.</param>
+    /// <param name="profileDto">Novos dados do perfil.</param>
+    /// <response code="204">Perfil atualizado com sucesso.</response>
+    /// <response code="401">Usuário não autenticado.</response>
+    /// <response code="404">Perfil não encontrado.</response>
     [HttpPut("{id}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Update(string id, UserProfileDto profileDto)
     {
         var existing = await _profileService.GetByIdAsync(id);
@@ -59,7 +103,17 @@ public class ProfilesController : ControllerBase
         return NoContent();
     }
 
+    /// <summary>
+    /// Remove um perfil de usuário por ID.
+    /// </summary>
+    /// <param name="id">ID do perfil a ser removido.</param>
+    /// <response code="204">Perfil removido com sucesso.</response>
+    /// <response code="401">Usuário não autenticado.</response>
+    /// <response code="404">Perfil não encontrado.</response>
     [HttpDelete("{id}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(string id)
     {
         var existing = await _profileService.GetByIdAsync(id);
@@ -68,3 +122,4 @@ public class ProfilesController : ControllerBase
         return NoContent();
     }
 }
+

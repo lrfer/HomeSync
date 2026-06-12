@@ -195,6 +195,15 @@ function AppContent() {
       });
     }
 
+    let lastNotificationTime = 0;
+    const triggerPermissionsNotification = () => {
+      const now = Date.now();
+      if (now - lastNotificationTime > 2000) {
+        showSnackbar('Suas permissões de acesso foram atualizadas!', 'info');
+        lastNotificationTime = now;
+      }
+    };
+
     // Função para buscar permissões atualizadas do backend
     const checkPermissions = async () => {
       const u = localStorage.getItem('currentUser');
@@ -212,7 +221,7 @@ function AppContent() {
               if (roleChanged || permsChanged) {
                 localStorage.setItem('currentUser', JSON.stringify(updated));
                 setCurrentUser(updated);
-                showSnackbar('Suas permissões de acesso foram atualizadas!', 'info');
+                triggerPermissionsNotification();
               }
             }
           }
@@ -228,7 +237,7 @@ function AppContent() {
       if (u) {
         const parsed = JSON.parse(u);
         setCurrentUser(parsed);
-        showSnackbar('Suas permissões de acesso foram atualizadas!', 'info');
+        triggerPermissionsNotification();
       }
     };
 

@@ -18,4 +18,5 @@ public interface IAuthService
     Task<List<User>> GetAllUsersAsync();
     Task<List<Family>> GetAllFamiliesAsync();
     Task DeleteUserAsync(string id);
+    Task<User?> AuthenticateAsync(string email, string password);
 }

@@ -42,35 +42,76 @@ public class RecipesController : BaseApiController
 
 
 
+    /// <summary>
+    /// Retorna todas as receitas cadastradas da família.
+    /// </summary>
+    /// <response code="200">Lista de receitas retornada com sucesso.</response>
+    /// <response code="401">Usuário não autenticado.</response>
     [HttpGet]
+    [ProducesResponseType(typeof(List<RecipeDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<List<RecipeDto>>> GetAll()
     {
         var recipes = await _recipeService.GetAllAsync();
         return Ok(_mapper.Map<List<RecipeDto>>(recipes));
     }
 
+    /// <summary>
+    /// Retorna os detalhes de uma receita específica pelo ID.
+    /// </summary>
+    /// <param name="id">ID da receita culinária.</param>
+    /// <response code="200">Receita retornada com sucesso.</response>
+    /// <response code="401">Usuário não autenticado.</response>
+    /// <response code="404">Receita não encontrada.</response>
     [HttpGet("{id}")]
+    [ProducesResponseType(typeof(RecipeDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<RecipeDto>> GetById(string id)
     {
         var recipe = await _recipeService.GetByIdAsync(id);
         return recipe is null ? NotFound() : Ok(_mapper.Map<RecipeDto>(recipe));
     }
 
+    /// <summary>
+    /// Pesquisa receitas pelo título ou descrição.
+    /// </summary>
+    /// <param name="q">Termo de pesquisa (ex: bolo, frango).</param>
+    /// <response code="200">Lista de receitas correspondentes retornada com sucesso.</response>
+    /// <response code="401">Usuário não autenticado.</response>
     [HttpGet("search")]
+    [ProducesResponseType(typeof(List<RecipeDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<List<RecipeDto>>> Search([FromQuery] string q)
     {
         var recipes = await _recipeService.SearchAsync(q);
         return Ok(_mapper.Map<List<RecipeDto>>(recipes));
     }
 
+    /// <summary>
+    /// Retorna todas as receitas pertencentes a uma categoria específica.
+    /// </summary>
+    /// <param name="category">Nome da categoria (ex: Almoço, Sobremesa).</param>
+    /// <response code="200">Lista de receitas da categoria retornada com sucesso.</response>
+    /// <response code="401">Usuário não autenticado.</response>
     [HttpGet("category/{category}")]
+    [ProducesResponseType(typeof(List<RecipeDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<List<RecipeDto>>> GetByCategory(string category)
     {
         var recipes = await _recipeService.GetByCategoryAsync(category);
         return Ok(_mapper.Map<List<RecipeDto>>(recipes));
     }
 
+    /// <summary>
+    /// Retorna todas as receitas correspondentes a um conjunto de tags.
+    /// </summary>
+    /// <param name="tags">Lista de tags para filtragem (ex: Vegano, Rápido).</param>
+    /// <response code="200">Lista de receitas filtradas retornada com sucesso.</response>
+    /// <response code="401">Usuário não autenticado.</response>
     [HttpGet("tags")]
+    [ProducesResponseType(typeof(List<RecipeDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<List<RecipeDto>>> GetByTags([FromQuery] List<string> tags)
     {
         var recipes = await _recipeService.GetByTagsAsync(tags);
@@ -78,9 +119,14 @@ public class RecipesController : BaseApiController
     }
 
     /// <summary>
-    /// Filtra receitas por ingredientes disponíveis na dispensa do usuário.
+    /// Filtra receitas por ingredientes disponíveis na despensa da família.
     /// </summary>
+    /// <param name="exactMatch">Se true, retorna apenas receitas em que o usuário possui todos os ingredientes em quantidade suficiente.</param>
+    /// <response code="200">Lista de receitas sugeridas com sucesso.</response>
+    /// <response code="401">Usuário não autenticado.</response>
     [HttpGet("available")]
+    [ProducesResponseType(typeof(List<RecipeDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<List<RecipeDto>>> GetAvailable([FromQuery] bool exactMatch = false)
     {
         var pantryItems = await _pantryService.GetAllAsync();
@@ -88,7 +134,17 @@ public class RecipesController : BaseApiController
         return Ok(_mapper.Map<List<RecipeDto>>(recipes));
     }
 
+    /// <summary>
+    /// Cria e adiciona uma nova receita.
+    /// </summary>
+    /// <param name="recipeDto">Dados da nova receita.</param>
+    /// <response code="201">Receita criada com sucesso.</response>
+    /// <response code="400">Dados inválidos fornecidos.</response>
+    /// <response code="401">Usuário não autenticado.</response>
     [HttpPost]
+    [ProducesResponseType(typeof(RecipeDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<RecipeDto>> Create(RecipeDto recipeDto)
     {
         var recipe = _mapper.Map<Recipe>(recipeDto);
@@ -96,7 +152,18 @@ public class RecipesController : BaseApiController
         return CreatedAtAction(nameof(GetById), new { id = created.Id }, _mapper.Map<RecipeDto>(created));
     }
 
+    /// <summary>
+    /// Atualiza uma receita existente pelo ID.
+    /// </summary>
+    /// <param name="id">ID da receita a ser atualizada.</param>
+    /// <param name="recipeDto">Novos dados da receita.</param>
+    /// <response code="204">Receita atualizada com sucesso.</response>
+    /// <response code="401">Usuário não autenticado.</response>
+    /// <response code="404">Receita não encontrada.</response>
     [HttpPut("{id}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Update(string id, RecipeDto recipeDto)
     {
         var existing = await _recipeService.GetByIdAsync(id);
@@ -108,7 +175,17 @@ public class RecipesController : BaseApiController
         return NoContent();
     }
 
+    /// <summary>
+    /// Remove uma receita por ID.
+    /// </summary>
+    /// <param name="id">ID da receita a ser removida.</param>
+    /// <response code="204">Receita removida com sucesso.</response>
+    /// <response code="401">Usuário não autenticado.</response>
+    /// <response code="404">Receita não encontrada.</response>
     [HttpDelete("{id}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(string id)
     {
         var existing = await _recipeService.GetByIdAsync(id);
@@ -117,67 +194,37 @@ public class RecipesController : BaseApiController
         return NoContent();
     }
 
+    /// <summary>
+    /// Realiza a preparação de uma receita, deduzindo proporcionalmente os ingredientes consumidos da despensa.
+    /// </summary>
+    /// <param name="id">ID da receita a ser preparada.</param>
+    /// <param name="servings">Quantidade de porções a preparar.</param>
+    /// <response code="200">Receita preparada com sucesso. Retorna logs da dedução de ingredientes.</response>
+    /// <response code="401">Usuário não autenticado.</response>
+    /// <response code="440">Ingrediente em estoque insuficiente ou não encontrado.</response>
+    /// <response code="404">Receita não encontrada.</response>
     [HttpPost("{id}/cook")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Cook(string id, [FromQuery] int servings = 1)
     {
-        var recipe = await _recipeService.GetByIdAsync(id);
-        if (recipe is null) return NotFound();
-
-        var profileId = _userContext.ActiveProfileId;
-        var pantryItems = await _pantryService.GetAllAsync();
-        double multiplier = (double)servings / Math.Max(recipe.Servings, 1);
-        var actionsLog = new List<string>();
-
-        foreach (var ing in recipe.Ingredients)
+        try
         {
-            var requiredQty = ing.Quantity * multiplier;
-            var cleanIngName = ing.Name.ToLowerInvariant().Trim();
-
-            var matchedItem = pantryItems.FirstOrDefault(p => p.Name.ToLowerInvariant().Trim() == cleanIngName)
-                ?? pantryItems.FirstOrDefault(p => p.MatchPatterns != null && p.MatchPatterns.Any(pat => pat.ToLowerInvariant().Trim() == cleanIngName));
-
-            if (matchedItem != null && matchedItem.Id != null)
-            {
-                double finalRequiredQty = requiredQty;
-                if (!string.Equals(ing.Unit, matchedItem.Unit, StringComparison.OrdinalIgnoreCase))
-                {
-                    finalRequiredQty = _unitConverterService.Convert(ing.Name, requiredQty, ing.Unit, matchedItem.Unit);
-                }
-
-                double deductQty = Math.Min(matchedItem.Quantity, finalRequiredQty);
-                if (deductQty > 0)
-                {
-                    await _pantryService.DeductQuantityAsync(matchedItem.Id, deductQty);
-                    actionsLog.Add($"{deductQty} {matchedItem.Unit} de {matchedItem.Name}");
-                }
-            }
-        }
-
-        if (!string.IsNullOrEmpty(profileId))
-        {
-            await _hubContext.Clients.Group(profileId).SendAsync("PantryUpdated");
-
-            string actionText = $"cozinhou a receita '{recipe.Title}' ({servings} porção/porções)";
-            if (actionsLog.Count > 0)
-            {
-                actionText += $", dando baixa em: {string.Join(", ", actionsLog)}";
-            }
+            var actionsLog = await _recipeService.CookRecipeAsync(id, servings);
             
-            var actionUserId = _userContext.UserId ?? Request.Headers["X-User-Id"].ToString();
-            if (!string.IsNullOrEmpty(actionUserId))
+            var profileId = _userContext.ActiveProfileId;
+            if (!string.IsNullOrEmpty(profileId))
             {
-                var actionUserName = _userContext.UserName ?? _userContext.UserEmail ?? "Usuário";
-                await _auditLogRepository.CreateAsync(new FamilyAuditLog
-                {
-                    FamilyId = profileId,
-                    UserId = actionUserId,
-                    UserName = actionUserName,
-                    Action = actionText,
-                    CreatedAt = DateTime.UtcNow
-                });
+                await _hubContext.Clients.Group(profileId).SendAsync("PantryUpdated");
             }
-        }
 
-        return Ok(new { success = true, deducted = actionsLog });
+            return Ok(new { success = true, deducted = actionsLog });
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { message = ex.Message });
+        }
     }
 }
+
