@@ -1,0 +1,28 @@
+# === General ===
+.DS_Store
+.env
+.env.*
+*.log
+
+# === Node / Frontend ===
+node_modules/
+dist/
+build/
+.svelte-kit/
+.next/
+.nuxt/
+out/
+.yarn/
+.pnp.*
+
+# === .NET / Backend ===
+bin/
+obj/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.vs/
+.idea/
+.vscode/
+appsettings.Development.json

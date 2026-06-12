@@ -1,0 +1,222 @@
+import { useEffect, useState } from 'react';
+import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
+import { User } from '../types';
+import { getSyncQueue } from '../services/offlineSync';
+
+interface LayoutProps {
+  isOnline: boolean;
+  currentUser: User | null;
+  handleLogout: () => void;
+}
+
+export default function Layout({ isOnline, currentUser, handleLogout }: LayoutProps) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const isNative = (window as any).Capacitor && (window as any).Capacitor.getPlatform() !== 'web';
+  const [pendingSyncCount, setPendingSyncCount] = useState(0);
+
+  const updateQueueCount = async () => {
+    try {
+      const queue = await getSyncQueue();
+      setPendingSyncCount(queue.length);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  useEffect(() => {
+    updateQueueCount();
+    window.addEventListener('offline-queue-changed', updateQueueCount);
+    // Also update on connection restore
+    window.addEventListener('online', updateQueueCount);
+    return () => {
+      window.removeEventListener('offline-queue-changed', updateQueueCount);
+      window.removeEventListener('online', updateQueueCount);
+    };
+  }, []);
+
+  const allowedTabs = currentUser?.allowedTabs || ["recipes", "shopping", "pantry", "diet", "dashboard"];
+  const hasAccess = (tab: string) => allowedTabs.includes(tab);
+
+  // Determinar a página com a maior prioridade de acesso permitida
+  const getFallbackRoute = (): string => {
+    const priority = ["dashboard", "recipes", "pantry", "diet", "shopping"];
+    for (const tab of priority) {
+      if (hasAccess(tab)) {
+        if (tab === "dashboard") return "/dashboard";
+        if (tab === "recipes") return isNative ? "/" : "/recipes";
+        if (tab === "pantry") return "/pantry";
+        if (tab === "diet") return "/diet";
+        if (tab === "shopping") return "/shoppinglist";
+      }
+    }
+    return "/settings";
+  };
+
+  useEffect(() => {
+    const path = location.pathname;
+    let isPathBlocked = false;
+
+    // Verificar se a rota atual está bloqueada
+    if (path.startsWith('/recipes') && !hasAccess('recipes')) isPathBlocked = true;
+    else if (path.startsWith('/pantry') && !hasAccess('pantry')) isPathBlocked = true;
+    else if (path.startsWith('/diet') && !hasAccess('diet')) isPathBlocked = true;
+    else if (path.startsWith('/shoppinglist') && !hasAccess('shopping')) isPathBlocked = true;
+    else if (path.startsWith('/dashboard') && !hasAccess('dashboard')) isPathBlocked = true;
+    else if (path === '/') {
+      // Se estiver na Home ("/"), verifica se tem acesso à visualização padrão
+      const defaultTab = isNative ? 'recipes' : 'dashboard';
+      if (!hasAccess(defaultTab)) {
+        isPathBlocked = true;
+      }
+    }
+
+    if (isPathBlocked) {
+      const fallback = getFallbackRoute();
+      navigate(fallback);
+    }
+  }, [location.pathname, currentUser?.allowedTabs, navigate]);
+
+  const showRecipeFab = hasAccess("recipes") && (isNative ? location.pathname === '/' : location.pathname === '/recipes');
+
+  return (
+    <div className="app-layout">
+      <style>{`
+        @keyframes sync-pulse {
+          0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
+          70% { transform: scale(1.03); box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
+          100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+      `}</style>
+      {/* Header */}
+      <header className="app-header">
+        <a href="/" className="app-logo" onClick={(e) => { e.preventDefault(); navigate('/'); }}>
+          <span className="app-logo-icon">🏡</span>
+          HomeSync
+        </a>
+        <div className="header-actions" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          {currentUser && (
+            <>
+              <span className="hide-mobile" style={{ fontSize: '0.8rem', marginRight: 10, color: 'var(--text-secondary)' }}>
+                👤 {currentUser.name} ({currentUser.role === 'SystemAdmin' ? 'SysAdmin' : currentUser.role === 'FamilyAdmin' ? 'Admin Família' : 'Membro'})
+              </span>
+              <button 
+                className="btn btn-secondary btn-sm"
+                onClick={handleLogout}
+                style={{
+                  padding: '4px 10px',
+                  fontSize: '0.75rem',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  background: 'rgba(239, 68, 68, 0.1)',
+                  border: '1px solid rgba(239, 68, 68, 0.2)',
+                  color: 'var(--danger)',
+                  cursor: 'pointer',
+                  borderRadius: 'var(--border-radius-sm)',
+                  fontWeight: '600',
+                  transition: 'all var(--transition-fast)'
+                }}
+                title="Sair do Usuário"
+              >
+                🚪 Sair
+              </button>
+            </>
+          )}
+          {pendingSyncCount > 0 && (
+            <span style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              fontSize: '0.75rem',
+              color: '#fff',
+              padding: '4px 10px',
+              borderRadius: 'var(--border-radius-full)',
+              background: 'rgba(239, 68, 68, 0.85)',
+              border: '1px solid rgba(239, 68, 68, 0.95)',
+              animation: 'sync-pulse 2s infinite',
+              fontWeight: '600',
+              cursor: 'pointer'
+            }} title={`${pendingSyncCount} alterações pendentes para sincronizar`}>
+              ⏳ {pendingSyncCount} Salvo{pendingSyncCount > 1 ? 's' : ''}
+            </span>
+          )}
+          <span style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px',
+            fontSize: '0.75rem',
+            color: isOnline ? 'var(--success)' : 'var(--warning)',
+            padding: '4px 10px',
+            borderRadius: 'var(--border-radius-full)',
+            background: isOnline ? 'rgba(52,211,153,0.1)' : 'rgba(251,191,36,0.1)',
+            border: `1px solid ${isOnline ? 'rgba(52,211,153,0.2)' : 'rgba(251,191,36,0.2)'}`,
+          }}>
+            {isOnline ? '🟢' : '🟡'} {isOnline ? 'Online' : 'Offline'}
+          </span>
+        </div>
+      </header>
+
+      {/* Conteúdo Principal */}
+      <main className="main-content">
+        <Outlet />
+      </main>
+
+      {/* Navegação Inferior (Mobile) / Lateral (Desktop) */}
+      <nav className="bottom-nav">
+        {!isNative ? (
+          <>
+            {hasAccess("dashboard") && (
+              <NavLink to="/" end className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+                <span className="nav-icon">📊</span>
+                <span>Dashboard</span>
+              </NavLink>
+            )}
+            {hasAccess("recipes") && (
+              <NavLink to="/recipes" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+                <span className="nav-icon">🍔</span>
+                <span>Receitas</span>
+              </NavLink>
+            )}
+          </>
+        ) : (
+          hasAccess("recipes") && (
+            <NavLink to="/" end className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+              <span className="nav-icon">🍔</span>
+              <span>Receitas</span>
+            </NavLink>
+          )
+        )}
+        {hasAccess("pantry") && (
+          <NavLink to="/pantry" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+            <span className="nav-icon">🧊</span>
+            <span>Dispensa</span>
+          </NavLink>
+        )}
+        {hasAccess("diet") && (
+          <NavLink to="/diet" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+            <span className="nav-icon">🍎</span>
+            <span>Dieta</span>
+          </NavLink>
+        )}
+        {hasAccess("shopping") && (
+          <NavLink to="/shoppinglist" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+            <span className="nav-icon">🛒</span>
+            <span>Compras</span>
+          </NavLink>
+        )}
+        <NavLink to="/settings" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+          <span className="nav-icon">⚙️</span>
+          <span>Config</span>
+        </NavLink>
+      </nav>
+
+      {/* FAB: Adicionar Receita */}
+      {showRecipeFab && (
+        <button className="fab" onClick={() => navigate('/recipe/new')} title="Adicionar Receita">
+          ＋
+        </button>
+      )}
+    </div>
+  );
+}

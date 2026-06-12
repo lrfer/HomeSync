@@ -1,0 +1,117 @@
+using HomeSync.Api.Models;
+using HomeSync.Api.Repositories;
+using MongoDB.Driver;
+
+namespace HomeSync.Api.Services;
+
+public class AuthService : IAuthService
+{
+    private readonly IRepository<User> _userRepository;
+    private readonly IRepository<Family> _familyRepository;
+
+    public AuthService(IRepository<User> userRepository, IRepository<Family> familyRepository)
+    {
+        _userRepository = userRepository;
+        _familyRepository = familyRepository;
+    }
+
+    public async Task<User?> GetUserByIdAsync(string id) =>
+        await _userRepository.GetByIdAsync(id);
+
+    public async Task<User?> GetUserByEmailAsync(string email)
+    {
+        var cleanEmail = email.ToLowerInvariant().Trim();
+        var filter = Builders<User>.Filter.Regex(u => u.Email, new MongoDB.Bson.BsonRegularExpression($"^{System.Text.RegularExpressions.Regex.Escape(cleanEmail)}$", "i"));
+        return await _userRepository.FindOneAsync(filter);
+    }
+
+    public async Task<User> CreateUserAsync(User user)
+    {
+        user.Email = user.Email.ToLowerInvariant().Trim();
+        user.CreatedAt = DateTime.UtcNow;
+        return await _userRepository.CreateAsync(user);
+    }
+
+    public async Task UpdateUserAsync(string id, User user) =>
+        await _userRepository.UpdateAsync(id, user);
+
+    public async Task<List<User>> GetFamilyMembersAsync(string familyId) =>
+        await _userRepository.FindAsync(u => u.FamilyId == familyId);
+
+    public async Task<Family?> GetFamilyByIdAsync(string id) =>
+        await _familyRepository.GetByIdAsync(id);
+
+    public async Task<Family?> GetFamilyByCodeAsync(string code) =>
+        await _familyRepository.FindOneAsync(f => f.FamilyCode == code.ToUpperInvariant().Trim());
+
+    public async Task<Family> CreateFamilyAsync(string name, string creatorUserId)
+    {
+        string code;
+        do
+        {
+            code = GenerateRandomCode();
+        } while (await GetFamilyByCodeAsync(code) != null);
+
+        var family = new Family
+        {
+            Name = name,
+            CreatorUserId = creatorUserId,
+            FamilyCode = code,
+            CreatedAt = DateTime.UtcNow
+        };
+        await _familyRepository.CreateAsync(family);
+        
+        // Update creator's family membership and role
+        var creator = await GetUserByIdAsync(creatorUserId);
+        if (creator != null)
+        {
+            creator.FamilyId = family.Id;
+            creator.Role = "FamilyAdmin";
+            if (creator.AllowedTabs == null)
+            {
+                creator.AllowedTabs = new List<string>();
+            }
+            if (!creator.AllowedTabs.Contains("remove_member"))
+            {
+                creator.AllowedTabs.Add("remove_member");
+            }
+            await UpdateUserAsync(creatorUserId, creator);
+        }
+
+        return family;
+    }
+
+    public async Task<bool> JoinFamilyAsync(string userId, string code)
+    {
+        var family = await GetFamilyByCodeAsync(code);
+        if (family == null) return false;
+
+        var user = await GetUserByIdAsync(userId);
+        if (user == null) return false;
+
+        user.FamilyId = family.Id;
+        user.Role = "Member";
+        await UpdateUserAsync(userId, user);
+        return true;
+    }
+
+    public async Task<List<User>> GetAllUsersAsync() =>
+        await _userRepository.GetAllAsync();
+
+    public async Task<List<Family>> GetAllFamiliesAsync() =>
+        await _familyRepository.GetAllAsync();
+
+    public async Task DeleteUserAsync(string id) =>
+        await _userRepository.DeleteAsync(id);
+
+    private string GenerateRandomCode()
+    {
+        const string chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+        var result = new char[6];
+        for (int i = 0; i < 6; i++)
+        {
+            result[i] = chars[System.Security.Cryptography.RandomNumberGenerator.GetInt32(chars.Length)];
+        }
+        return new string(result);
+    }
+}

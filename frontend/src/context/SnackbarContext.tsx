@@ -1,0 +1,63 @@
+import React, { createContext, useContext, useState, useCallback } from 'react';
+
+type SnackbarType = 'success' | 'error' | 'warning' | 'info';
+
+interface SnackbarMessage {
+  id: string;
+  message: string;
+  type: SnackbarType;
+}
+
+interface SnackbarContextProps {
+  showSnackbar: (message: string, type?: SnackbarType) => void;
+}
+
+const SnackbarContext = createContext<SnackbarContextProps | undefined>(undefined);
+
+export function SnackbarProvider({ children }: { children: React.ReactNode }) {
+  const [snackbars, setSnackbars] = useState<SnackbarMessage[]>([]);
+
+  const showSnackbar = useCallback((message: string, type: SnackbarType = 'info') => {
+    const id = Math.random().toString(36).substring(2, 9);
+    setSnackbars((prev) => [...prev, { id, message, type }]);
+
+    // Auto-dismiss after 4 seconds
+    setTimeout(() => {
+      setSnackbars((prev) => prev.filter((item) => item.id !== id));
+    }, 4000);
+  }, []);
+
+  const removeSnackbar = useCallback((id: string) => {
+    setSnackbars((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  return (
+    <SnackbarContext.Provider value={{ showSnackbar }}>
+      {children}
+      <div className="snackbar-container">
+        {snackbars.map((item) => (
+          <div key={item.id} className={`snackbar snackbar-${item.type}`}>
+            <span className="snackbar-icon">
+              {item.type === 'success' && '🟢'}
+              {item.type === 'error' && '🔴'}
+              {item.type === 'warning' && '🟡'}
+              {item.type === 'info' && '🔵'}
+            </span>
+            <span className="snackbar-message">{item.message}</span>
+            <button className="snackbar-close" onClick={() => removeSnackbar(item.id)}>
+              ✕
+            </button>
+          </div>
+        ))}
+      </div>
+    </SnackbarContext.Provider>
+  );
+}
+
+export function useSnackbar() {
+  const context = useContext(SnackbarContext);
+  if (!context) {
+    throw new Error('useSnackbar deve ser utilizado dentro de um SnackbarProvider');
+  }
+  return context;
+}

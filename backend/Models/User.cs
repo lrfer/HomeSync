@@ -1,0 +1,30 @@
+using MongoDB.Bson;
+using MongoDB.Bson.Serialization.Attributes;
+
+namespace HomeSync.Api.Models;
+
+public class User : IDocument
+{
+    [BsonId]
+    [BsonRepresentation(BsonType.ObjectId)]
+    public string? Id { get; set; }
+
+    public string Email { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string? PictureUrl { get; set; }
+    public string? FamilyId { get; set; }
+    public string? PasswordHash { get; set; }
+    
+    /// <summary>
+    /// Roles: "SystemAdmin" | "FamilyAdmin" | "Member"
+    /// </summary>
+    public string Role { get; set; } = "Member";
+
+    /// <summary>
+    /// Permissões de telas/abas visíveis.
+    /// Ex: ["recipes", "shopping", "pantry", "diet", "dashboard"]
+    /// </summary>
+    public List<string> AllowedTabs { get; set; } = new() { "recipes", "shopping", "pantry", "diet", "dashboard" };
+
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}

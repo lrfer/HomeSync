@@ -1,0 +1,153 @@
+export interface SyncAction {
+  dbId?: number;
+  type: string;
+  id?: string;
+  data?: any;
+  timestamp?: number;
+}
+
+const DB_NAME = 'homesync_offline_db';
+const DB_VERSION = 1;
+const QUEUE_STORE = 'sync_queue';
+const RECIPES_STORE = 'recipes';
+const PANTRY_STORE = 'pantry';
+const SHOPPING_STORE = 'shopping';
+
+function openDB(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => resolve(request.result);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(QUEUE_STORE)) {
+        db.createObjectStore(QUEUE_STORE, { keyPath: 'dbId', autoIncrement: true });
+      }
+      if (!db.objectStoreNames.contains(RECIPES_STORE)) {
+        db.createObjectStore(RECIPES_STORE, { keyPath: 'id' });
+      }
+      if (!db.objectStoreNames.contains(PANTRY_STORE)) {
+        db.createObjectStore(PANTRY_STORE, { keyPath: 'id' });
+      }
+      if (!db.objectStoreNames.contains(SHOPPING_STORE)) {
+        db.createObjectStore(SHOPPING_STORE, { keyPath: 'id' });
+      }
+    };
+  });
+}
+
+// === Sync Queue Methods ===
+
+export async function getSyncQueue(): Promise<SyncAction[]> {
+  try {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const transaction = db.transaction(QUEUE_STORE, 'readonly');
+      const store = transaction.objectStore(QUEUE_STORE);
+      const request = store.getAll();
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => resolve(request.result);
+    });
+  } catch (err) {
+    console.error('Failed to get offline queue from IndexedDB', err);
+    return [];
+  }
+}
+
+export async function addToSyncQueue(action: SyncAction): Promise<void> {
+  try {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const transaction = db.transaction(QUEUE_STORE, 'readwrite');
+      const store = transaction.objectStore(QUEUE_STORE);
+      const request = store.add({ ...action, timestamp: Date.now() });
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => resolve();
+    });
+  } catch (err) {
+    console.error('Failed to add to offline queue in IndexedDB', err);
+  }
+}
+
+export async function deleteFromSyncQueue(dbId: number): Promise<void> {
+  try {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const transaction = db.transaction(QUEUE_STORE, 'readwrite');
+      const store = transaction.objectStore(QUEUE_STORE);
+      const request = store.delete(dbId);
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => resolve();
+    });
+  } catch (err) {
+    console.error('Failed to delete from offline queue in IndexedDB', err);
+  }
+}
+
+export async function clearSyncQueue(): Promise<void> {
+  try {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const transaction = db.transaction(QUEUE_STORE, 'readwrite');
+      const store = transaction.objectStore(QUEUE_STORE);
+      const request = store.clear();
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => resolve();
+    });
+  } catch (err) {
+    console.error('Failed to clear offline queue in IndexedDB', err);
+  }
+}
+
+// === Cache Storage Methods ===
+
+export async function getCacheData(storeName: string): Promise<any[]> {
+  try {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const transaction = db.transaction(storeName, 'readonly');
+      const store = transaction.objectStore(storeName);
+      const request = store.getAll();
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => resolve(request.result);
+    });
+  } catch (err) {
+    console.error(`Failed to get cache data for ${storeName}`, err);
+    return [];
+  }
+}
+
+export async function setCacheData(storeName: string, items: any[]): Promise<void> {
+  try {
+    const db = await openDB();
+    return new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction(storeName, 'readwrite');
+      const store = transaction.objectStore(storeName);
+      
+      const clearRequest = store.clear();
+      clearRequest.onerror = () => reject(clearRequest.error);
+      
+      clearRequest.onsuccess = () => {
+        let count = 0;
+        if (items.length === 0) {
+          resolve();
+          return;
+        }
+        for (const item of items) {
+          // Fallback ID if object lacks it
+          const id = item.id || item._id || Math.random().toString(36).substring(2);
+          const putRequest = store.put({ ...item, id });
+          putRequest.onerror = () => reject(putRequest.error);
+          putRequest.onsuccess = () => {
+            count++;
+            if (count === items.length) {
+              resolve();
+            }
+          };
+        }
+      };
+    });
+  } catch (err) {
+    console.error(`Failed to set cache data for ${storeName}`, err);
+  }
+}

@@ -1,0 +1,322 @@
+import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { shoppingApi, pantryApi } from '../services/api';
+import { PantryItem, ShoppingItem } from '../types';
+
+interface DashboardPageProps {
+  profileId: string | null;
+}
+
+export default function DashboardPage({ profileId }: DashboardPageProps) {
+  const navigate = useNavigate();
+  const [loading, setLoading] = useState(true);
+  const [totalSpent, setTotalSpent] = useState(0);
+  const [recentExpenses, setRecentExpenses] = useState<ShoppingItem[]>([]);
+  const [pantryItems, setPantryItems] = useState<PantryItem[]>([]);
+  const [expiringItems, setExpiringItems] = useState<PantryItem[]>([]);
+  const [shoppingList, setShoppingList] = useState<ShoppingItem[]>([]);
+  const [activeTagIndex, setActiveTagIndex] = useState<number | null>(null);
+
+  useEffect(() => {
+    loadDashboardData();
+  }, [profileId]);
+
+  async function loadDashboardData() {
+    setLoading(true);
+    try {
+      const today = new Date().toISOString().split('T')[0];
+      const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+
+      // 1. Carrega despesas dos últimos 30 dias
+      const expenseData = await shoppingApi.getExpenses(thirtyDaysAgo, today);
+      setTotalSpent(expenseData?.totalSpent || 0);
+      setRecentExpenses(expenseData?.items || []);
+
+      // 2. Carrega itens da dispensa
+      const pantryData = await pantryApi.getAll();
+      setPantryItems(pantryData || []);
+
+      // 3. Carrega itens prestes a expirar
+      const expiring = await pantryApi.getExpiring(7);
+      setExpiringItems(expiring || []);
+
+      // 4. Carrega lista de compras
+      const shopData = await shoppingApi.getAll();
+      setShoppingList(shopData || []);
+
+    } catch (err) {
+      console.error('Erro ao carregar dados do dashboard:', err);
+    }
+    setLoading(false);
+  }
+
+  // Cálculos de Estatísticas
+  const pantryTotalValue = pantryItems.reduce((acc, curr) => acc + (curr.price || 0), 0);
+  const wastedValue = expiringItems.reduce((acc, curr) => acc + (curr.price || 0), 0);
+  
+  // Próxima compra estimada
+  const estimatedNextPurchase = shoppingList
+    .filter(item => !item.isChecked)
+    .reduce((acc, curr) => acc + (curr.price || 0) * (curr.quantity || 1), 0);
+
+  // Agrupar gastos recentes por tags para o gráfico de Rosca
+  const expensesByTag: Record<string, number> = {};
+  recentExpenses.forEach(item => {
+    const tags = item.tags && item.tags.length > 0 ? item.tags : ['Outros'];
+    tags.forEach(tag => {
+      expensesByTag[tag] = (expensesByTag[tag] || 0) + (item.price || 0);
+    });
+  });
+
+  const totalTagSpent = Object.values(expensesByTag).reduce((a, b) => a + b, 0) || 1;
+  const tagPercentages = Object.entries(expensesByTag).map(([tag, val]) => ({
+    name: tag,
+    value: val,
+    percent: (val / totalTagSpent) * 100
+  })).sort((a, b) => b.value - a.value);
+
+  // Agrupar despesas por semanas para o gráfico de barras
+  const weeklyExpenses = [0, 0, 0, 0]; // 4 semanas
+  recentExpenses.forEach(item => {
+    if (item.checkedAt) {
+      const daysAgo = Math.floor((Date.now() - new Date(item.checkedAt).getTime()) / (24 * 60 * 60 * 1000));
+      const weekIndex = Math.min(3, Math.floor(daysAgo / 7));
+      weeklyExpenses[3 - weekIndex] += item.price || 0; // Inverte para mostrar cronologicamente (semana antiga -> semana atual)
+    }
+  });
+
+  const maxWeeklySpent = Math.max(...weeklyExpenses) || 1;
+
+  if (loading) {
+    return (
+      <div style={{ padding: 'var(--space-lg)' }}>
+        <h1 className="section-title">Carregando Dashboard...</h1>
+        <div className="skeleton" style={{ height: 120, width: '100%', marginBottom: 'var(--space-md)' }} />
+        <div className="skeleton" style={{ height: 350, width: '100%' }} />
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-lg)' }}>
+      <div>
+        <h1 className="section-title" style={{ margin: 0 }}>
+          <span className="text-gradient">Painel de Gastos & Economia</span>
+        </h1>
+        <p className="section-subtitle" style={{ margin: '4px 0 0 0' }}>Acompanhamento financeiro da sua dispensa e compras de mantimentos</p>
+      </div>
+
+      {/* Grid de Cards de Métricas */}
+      <div className="grid grid-4" style={{ gap: 'var(--space-md)' }}>
+        <div className="glass-card" style={{ padding: 'var(--space-md)' }}>
+          <div style={{ fontSize: '1.8rem', marginBottom: '8px' }}>💸</div>
+          <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Gasto (Últimos 30d)</span>
+          <h2 style={{ color: 'var(--accent-primary)', marginTop: '4px' }}>R$ {totalSpent.toFixed(2).replace('.', ',')}</h2>
+        </div>
+
+        <div className="glass-card" style={{ padding: 'var(--space-md)' }}>
+          <div style={{ fontSize: '1.8rem', marginBottom: '8px' }}>🧊</div>
+          <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Valor na Dispensa</span>
+          <h2 style={{ color: 'var(--success)', marginTop: '4px' }}>R$ {pantryTotalValue.toFixed(2).replace('.', ',')}</h2>
+        </div>
+
+        <div className="glass-card" style={{ padding: 'var(--space-md)' }}>
+          <div style={{ fontSize: '1.8rem', marginBottom: '8px' }}>⚠️</div>
+          <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Risco de Desperdício</span>
+          <h2 style={{ color: 'var(--warning)', marginTop: '4px' }}>R$ {wastedValue.toFixed(2).replace('.', ',')}</h2>
+        </div>
+
+        <div className="glass-card" style={{ padding: 'var(--space-md)' }}>
+          <div style={{ fontSize: '1.8rem', marginBottom: '8px' }}>🛒</div>
+          <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Próxima Compra (Est.)</span>
+          <h2 style={{ color: 'var(--info)', marginTop: '4px' }}>R$ {estimatedNextPurchase.toFixed(2).replace('.', ',')}</h2>
+        </div>
+      </div>
+
+      {/* Seção Principal de Gráficos */}
+      <div className="grid grid-2" style={{ gap: 'var(--space-lg)' }}>
+        {/* Gráfico de Barras - Histórico Semanal */}
+        <div className="glass-card" style={{ padding: 'var(--space-lg)', minHeight: '320px', display: 'flex', flexDirection: 'column' }}>
+          <h3 style={{ marginBottom: 'var(--space-lg)' }}>📊 Evolução de Gastos (Semanal)</h3>
+          <div style={{ flex: 1, display: 'flex', alignItems: 'flex-end', justifyContent: 'space-around', height: '180px', paddingBottom: '20px', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
+            {weeklyExpenses.map((value, i) => {
+              const heightPercent = Math.min(100, (value / maxWeeklySpent) * 100);
+              return (
+                <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '45px', gap: '8px' }}>
+                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>R$ {Math.round(value)}</span>
+                  <div style={{
+                    width: '100%',
+                    height: `${heightPercent}px`,
+                    minHeight: value > 0 ? '4px' : '0px',
+                    background: 'var(--gradient-accent)',
+                    borderRadius: '4px 4px 0 0',
+                    transition: 'height 0.5s ease-out'
+                  }} />
+                  <span style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)', whiteSpace: 'nowrap' }}>Semana {i + 1}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Gráfico de Pizza/Rosca - Divisão por Categoria */}
+        <div className="glass-card" style={{ padding: 'var(--space-lg)', minHeight: '320px', display: 'flex', flexDirection: 'column' }}>
+          <h3 style={{ marginBottom: 'var(--space-lg)' }}>🍕 Gastos por Categoria (Tags)</h3>
+          
+          {tagPercentages.length > 0 ? (
+            <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 'var(--space-lg)', flexWrap: 'wrap' }}>
+              {/* Gráfico de Donut SVG */}
+              <div style={{ position: 'relative', width: '130px', height: '130px', flexShrink: 0 }}>
+                <svg viewBox="0 0 42 42" width="100%" height="100%">
+                  <circle cx="21" cy="21" r="15.915" fill="transparent" stroke="rgba(255,255,255,0.05)" strokeWidth="4" />
+                  {(() => {
+                    let accumulatedPercent = 0;
+                    const colors = ['#8b5cf6', '#06b6d4', '#ec4899', '#34d399', '#60a5fa'];
+                    return tagPercentages.map((item, idx) => {
+                      const color = colors[idx % colors.length];
+                      const strokeDasharray = `${item.percent} ${100 - item.percent}`;
+                      const strokeDashoffset = 100 - accumulatedPercent + 25; // +25 para iniciar do topo (12 horas)
+                      accumulatedPercent += item.percent;
+                      return (
+                        <circle
+                          key={idx}
+                          cx="21"
+                          cy="21"
+                          r="15.915"
+                          fill="transparent"
+                          stroke={color}
+                          strokeWidth={activeTagIndex === idx ? "5.5" : "4"}
+                          strokeDasharray={strokeDasharray}
+                          strokeDashoffset={strokeDashoffset}
+                          style={{ cursor: 'pointer', transition: 'stroke-width 0.2s ease' }}
+                          onMouseEnter={() => setActiveTagIndex(idx)}
+                          onMouseLeave={() => setActiveTagIndex(null)}
+                          onTouchStart={() => setActiveTagIndex(idx)}
+                        />
+                      );
+                    });
+                  })()}
+                </svg>
+                <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', pointerEvents: 'none' }}>
+                  {activeTagIndex !== null && tagPercentages[activeTagIndex] ? (
+                    <>
+                      <span style={{ fontSize: '0.75rem', color: 'var(--accent-primary)', fontWeight: 'bold', textTransform: 'capitalize' }}>
+                        {tagPercentages[activeTagIndex].name}
+                      </span>
+                      <span style={{ fontSize: '0.85rem', fontWeight: 'bold' }}>
+                        {Math.round(tagPercentages[activeTagIndex].percent)}%
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Tags</span>
+                      <span style={{ fontSize: '1rem', fontWeight: 'bold' }}>{tagPercentages.length}</span>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              {/* Legenda das Tags */}
+              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '8px', minWidth: '150px' }}>
+                {tagPercentages.slice(0, 4).map((item, idx) => {
+                  const colors = ['#8b5cf6', '#06b6d4', '#ec4899', '#34d399', '#60a5fa'];
+                  const color = colors[idx % colors.length];
+                  return (
+                    <div 
+                      key={idx} 
+                      className="flex justify-between items-center" 
+                      style={{ 
+                        fontSize: '0.85rem', 
+                        cursor: 'pointer', 
+                        padding: '4px 8px', 
+                        borderRadius: '6px',
+                        background: activeTagIndex === idx ? 'rgba(255,255,255,0.05)' : 'transparent',
+                        transition: 'background 0.2s ease'
+                      }}
+                      onMouseEnter={() => setActiveTagIndex(idx)}
+                      onMouseLeave={() => setActiveTagIndex(null)}
+                    >
+                      <span className="flex items-center gap-sm">
+                        <span style={{ width: 10, height: 10, borderRadius: '50%', background: color, display: 'inline-block' }} />
+                        <span style={{ textTransform: 'capitalize' }}>{item.name}</span>
+                      </span>
+                      <strong style={{ color: 'var(--text-primary)' }}>R$ {item.value.toFixed(2).replace('.', ',')} ({Math.round(item.percent)}%)</strong>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <div className="empty-state" style={{ flex: 1, padding: 0 }}>
+              <div className="empty-state-icon">🛒</div>
+              <p>Nenhuma compra recente registrada para categorizar.</p>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Alertas Rápidos e Itens Críticos */}
+      <div className="grid grid-2" style={{ gap: 'var(--space-lg)' }}>
+        {/* Desperdício e Próximos de Vencer */}
+        <div className="glass-card" style={{ padding: 'var(--space-md)' }}>
+          <h3>⏰ Consumir Urgente (Validade)</h3>
+          {expiringItems.length > 0 ? (
+            <div style={{ marginTop: 'var(--space-md)' }}>
+              {expiringItems.slice(0, 4).map(item => (
+                <div key={item.id} className="flex justify-between items-center" style={{ padding: '8px 0', borderBottom: '1px solid var(--border-color)' }}>
+                  <div>
+                    <h4 style={{ margin: 0 }}>{item.name}</h4>
+                    <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                      Quantidade: {item.quantity} {item.unit} | Preço: R$ {(item.price || 0).toFixed(2).replace('.', ',')}
+                    </span>
+                  </div>
+                  <span style={{ fontSize: '0.8rem', padding: '2px 8px', borderRadius: 'var(--border-radius-full)', background: 'rgba(239,68,68,0.15)', color: 'var(--danger)', fontWeight: 'bold' }}>
+                    Vence {item.expirationDate ? new Date(item.expirationDate).toLocaleDateString('pt-BR') : ''}
+                  </span>
+                </div>
+              ))}
+              <button className="btn btn-secondary btn-sm" style={{ width: '100%', marginTop: 'var(--space-md)' }} onClick={() => navigate('/pantry')}>
+                Ir para a Dispensa
+              </button>
+            </div>
+          ) : (
+            <div className="empty-state" style={{ padding: 'var(--space-lg) 0' }}>
+              <div className="empty-state-icon">✅</div>
+              <p>Todos os itens da sua dispensa estão em dia!</p>
+            </div>
+          )}
+        </div>
+
+        {/* Itens em falta na dispensa */}
+        <div className="glass-card" style={{ padding: 'var(--space-md)' }}>
+          <h3>🛍️ Lista de Compras Pendente</h3>
+          {shoppingList.filter(x => !x.isChecked).length > 0 ? (
+            <div style={{ marginTop: 'var(--space-md)' }}>
+              {shoppingList.filter(x => !x.isChecked).slice(0, 4).map(item => (
+                <div key={item.id} className="flex justify-between items-center" style={{ padding: '8px 0', borderBottom: '1px solid var(--border-color)' }}>
+                  <div>
+                    <h4 style={{ margin: 0 }}>{item.name}</h4>
+                    <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                      Qtd Necessária: {item.quantity} {item.unit}
+                    </span>
+                  </div>
+                  <strong style={{ fontSize: '0.9rem', color: 'var(--info)' }}>
+                    {item.price && item.price > 0 ? `R$ ${(item.price * item.quantity).toFixed(2).replace('.', ',')}` : 'Sem preço'}
+                  </strong>
+                </div>
+              ))}
+              <button className="btn btn-secondary btn-sm" style={{ width: '100%', marginTop: 'var(--space-md)' }} onClick={() => navigate('/shoppinglist')}>
+                Ir para a Lista de Compras
+              </button>
+            </div>
+          ) : (
+            <div className="empty-state" style={{ padding: 'var(--space-lg) 0' }}>
+              <div className="empty-state-icon">🛒</div>
+              <p>Lista de compras vazia ou todos os itens comprados.</p>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

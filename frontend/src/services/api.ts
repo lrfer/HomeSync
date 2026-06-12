@@ -1,0 +1,477 @@
+import { User, Family, PantryItem, ShoppingItem, Recipe, DietLog, MealPlan } from '../types';
+import { isOnline, addToSyncQueue, getLocalRecipes, setLocalRecipes, getLocalPantry, setLocalPantry, getLocalShopping, setLocalShopping } from './offlineSync';
+
+function getApiBase(): string {
+  const isCapacitor = !!(window as any).Capacitor || 
+                      window.location.protocol === 'capacitor:' || 
+                      window.location.protocol === 'http-localhost:';
+
+  if (isCapacitor) {
+    return 'https://ea52-177-191-116-116.ngrok-free.app/api/v1';
+  }
+  if (import.meta.env.PROD) {
+    return '/api/v1';
+  }
+  return 'http://localhost:5046/api/v1';
+}
+
+/**
+ * Wrapper de fetch que lida com JSON automaticamente.
+ */
+interface CustomRequestInit extends Omit<RequestInit, 'body'> {
+  body?: any;
+}
+
+function extractId(endpoint: string): string {
+  const cleanEndpoint = endpoint.split('?')[0];
+  const parts = cleanEndpoint.split('/');
+  return parts[parts.length - 1];
+}
+
+async function handleOfflineMutation(endpoint: string, method: string, body: any): Promise<any> {
+  const cleanMethod = method.toUpperCase();
+  let type = '';
+  let id = '';
+
+  if (endpoint.startsWith('/recipes')) {
+    id = cleanMethod === 'POST' ? '' : extractId(endpoint);
+    type = cleanMethod === 'POST' ? 'CREATE_RECIPE' : cleanMethod === 'PUT' ? 'UPDATE_RECIPE' : 'DELETE_RECIPE';
+    
+    const cache = await getLocalRecipes();
+    if (cleanMethod === 'POST') {
+      const newId = 'temp_' + Math.random().toString(36).substring(2);
+      const newItem = { ...body, id: newId };
+      cache.push(newItem);
+      await setLocalRecipes(cache);
+      await addToSyncQueue({ type, data: newItem });
+      return newItem;
+    } else if (cleanMethod === 'PUT') {
+      const idx = cache.findIndex(r => r.id === id);
+      if (idx !== -1) {
+        cache[idx] = { ...cache[idx], ...body };
+        await setLocalRecipes(cache);
+      }
+      await addToSyncQueue({ type, id, data: body });
+      return body;
+    } else if (cleanMethod === 'DELETE') {
+      const filtered = cache.filter(r => r.id !== id);
+      await setLocalRecipes(filtered);
+      await addToSyncQueue({ type, id });
+      return null;
+    }
+  }
+
+  if (endpoint.startsWith('/pantry')) {
+    id = cleanMethod === 'POST' ? '' : extractId(endpoint);
+    type = cleanMethod === 'POST' ? 'CREATE_PANTRY' : (cleanMethod === 'PUT' || cleanMethod === 'PATCH') ? 'UPDATE_PANTRY' : 'DELETE_PANTRY';
+    
+    const cache = await getLocalPantry();
+    if (cleanMethod === 'POST') {
+      const newId = 'temp_' + Math.random().toString(36).substring(2);
+      const newItem = { ...body, id: newId };
+      cache.push(newItem);
+      await setLocalPantry(cache);
+      await addToSyncQueue({ type, data: newItem });
+      return newItem;
+    } else if (cleanMethod === 'PUT') {
+      const idx = cache.findIndex(p => p.id === id);
+      if (idx !== -1) {
+        cache[idx] = { ...cache[idx], ...body };
+        await setLocalPantry(cache);
+      }
+      await addToSyncQueue({ type, id, data: body });
+      return body;
+    } else if (cleanMethod === 'PATCH' && endpoint.includes('/deduct')) {
+      const urlParams = new URLSearchParams(endpoint.split('?')[1]);
+      const qtyStr = urlParams.get('quantity') || '0';
+      const qty = parseFloat(qtyStr);
+      const idx = cache.findIndex(p => p.id === id);
+      if (idx !== -1) {
+        cache[idx].quantity = Math.max(0, cache[idx].quantity - qty);
+        await setLocalPantry(cache);
+        await addToSyncQueue({ type: 'UPDATE_PANTRY', id, data: cache[idx] });
+      }
+      return null;
+    } else if (cleanMethod === 'DELETE') {
+      const filtered = cache.filter(p => p.id !== id);
+      await setLocalPantry(filtered);
+      await addToSyncQueue({ type, id });
+      return null;
+    }
+  }
+
+  if (endpoint.startsWith('/shopping')) {
+    id = cleanMethod === 'POST' ? '' : extractId(endpoint);
+    type = cleanMethod === 'POST' ? 'CREATE_SHOPPING' : cleanMethod === 'PUT' ? 'UPDATE_SHOPPING' : 'DELETE_SHOPPING';
+
+    const cache = await getLocalShopping();
+    if (cleanMethod === 'POST') {
+      if (endpoint.includes('/batch')) {
+        const newItems = (body as any[]).map(x => ({ ...x, id: 'temp_' + Math.random().toString(36).substring(2) }));
+        cache.push(...newItems);
+        await setLocalShopping(cache);
+        for (const item of newItems) {
+          await addToSyncQueue({ type: 'CREATE_SHOPPING', data: item });
+        }
+        return null;
+      } else {
+        const newId = 'temp_' + Math.random().toString(36).substring(2);
+        const newItem = { ...body, id: newId };
+        cache.push(newItem);
+        await setLocalShopping(cache);
+        await addToSyncQueue({ type, data: newItem });
+        return newItem;
+      }
+    } else if (cleanMethod === 'PUT') {
+      const idx = cache.findIndex(s => s.id === id);
+      if (idx !== -1) {
+        cache[idx] = { ...cache[idx], ...body };
+        await setLocalShopping(cache);
+      }
+      await addToSyncQueue({ type, id, data: body });
+      return body;
+    } else if (cleanMethod === 'DELETE') {
+      if (endpoint.includes('/completed')) {
+        const filtered = cache.filter(s => !s.isChecked);
+        await setLocalShopping(filtered);
+        const completed = cache.filter(s => s.isChecked);
+        for (const c of completed) {
+          if (c.id && !c.id.startsWith('temp_')) {
+            await addToSyncQueue({ type: 'DELETE_SHOPPING', id: c.id });
+          }
+        }
+        return null;
+      } else {
+        const filtered = cache.filter(s => s.id !== id);
+        await setLocalShopping(filtered);
+        await addToSyncQueue({ type, id });
+        return null;
+      }
+    }
+  }
+
+  return null;
+}
+
+async function request<T = any>(endpoint: string, options: CustomRequestInit = {}): Promise<T> {
+  const method = options.method || 'GET';
+  const isMutation = method !== 'GET';
+
+  // Interceptar requisições offline imediatamente
+  if (!isOnline()) {
+    if (isMutation) {
+      return await handleOfflineMutation(endpoint, method, options.body);
+    } else {
+      if (endpoint.startsWith('/recipes')) {
+        return await getLocalRecipes() as any;
+      }
+      if (endpoint.startsWith('/pantry')) {
+        return await getLocalPantry() as any;
+      }
+      if (endpoint.startsWith('/shopping')) {
+        return await getLocalShopping() as any;
+      }
+      throw new Error("Modo offline: este recurso não possui dados em cache.");
+    }
+  }
+
+  const apiBase = getApiBase();
+  const url = `${apiBase}${endpoint}`;
+  
+  const headers: Record<string, string> = { 
+    'ngrok-skip-browser-warning': 'true',
+    ...(options.headers as Record<string, string>)
+  };
+
+  const token = localStorage.getItem('jwtToken');
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+
+  try {
+    const u = localStorage.getItem('currentUser');
+    if (u) {
+      const user = JSON.parse(u);
+      if (user && user.id) {
+        headers['X-User-Id'] = user.id;
+      }
+    }
+  } catch (err) {
+    console.error('Erro ao ler currentUser para header X-User-Id:', err);
+  }
+
+  if (!(options.body instanceof FormData)) {
+    headers['Content-Type'] = 'application/json';
+  }
+
+  const config: RequestInit = {
+    ...options,
+    headers,
+  } as RequestInit;
+
+  if (config.body && typeof config.body === 'object' && !(config.body instanceof FormData)) {
+    config.body = JSON.stringify(config.body);
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(url, config);
+  } catch (fetchErr) {
+    // Se o fetch falhar devido a erro de rede (offline inesperado)
+    if (isMutation) {
+      return await handleOfflineMutation(endpoint, method, options.body);
+    } else {
+      if (endpoint.startsWith('/recipes')) {
+        return await getLocalRecipes() as any;
+      }
+      if (endpoint.startsWith('/pantry')) {
+        return await getLocalPantry() as any;
+      }
+      if (endpoint.startsWith('/shopping')) {
+        return await getLocalShopping() as any;
+      }
+      throw fetchErr;
+    }
+  }
+
+  // Sincronizar permissões a partir dos cabeçalhos de resposta
+  const allowedTabsHeader = response.headers.get('X-User-Allowed-Tabs');
+  const roleHeader = response.headers.get('X-User-Role');
+  if (allowedTabsHeader && roleHeader) {
+    try {
+      const u = localStorage.getItem('currentUser');
+      if (u) {
+        const currentUser = JSON.parse(u);
+        const nextTabs = allowedTabsHeader.split(',').filter(Boolean);
+        const currentAllowed = currentUser.allowedTabs || [];
+        const permsChanged = currentAllowed.length !== nextTabs.length || !currentAllowed.every((val: string) => nextTabs.includes(val));
+        const roleChanged = currentUser.role !== roleHeader;
+
+        if (permsChanged || roleChanged) {
+          const updatedUser = { ...currentUser, allowedTabs: nextTabs, role: roleHeader };
+          localStorage.setItem('currentUser', JSON.stringify(updatedUser));
+          window.dispatchEvent(new Event('user-permissions-changed'));
+        }
+      }
+    } catch (err) {
+      console.error('Erro ao sincronizar permissões via cabeçalhos:', err);
+    }
+  }
+
+  if (!response.ok) {
+    if (response.status === 401) {
+      localStorage.removeItem('currentUser');
+      localStorage.removeItem('jwtToken');
+      localStorage.removeItem('activeProfileId');
+      window.dispatchEvent(new Event('unauthorized-logout'));
+      throw new Error('Sessão expirada. Por favor, faça login novamente.');
+    }
+    if (response.status === 403) {
+      try {
+        const u = localStorage.getItem('currentUser');
+        if (u) {
+          const currentUser = JSON.parse(u);
+          const updated = await fetch(`${apiBase}/auth/user/${currentUser.id}`, {
+            headers: { 'ngrok-skip-browser-warning': 'true' }
+          }).then(r => r.json());
+          
+          if (updated && updated.allowedTabs) {
+            localStorage.setItem('currentUser', JSON.stringify(updated));
+            window.dispatchEvent(new Event('user-permissions-changed'));
+          }
+        }
+      } catch (err) {
+        console.error('Erro ao atualizar permissões localmente após 403:', err);
+      }
+      throw new Error('Acesso negado: você não tem permissão para acessar esta funcionalidade.');
+    }
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.message || `HTTP ${response.status}`);
+  }
+
+  if (response.status === 204) return null as any;
+  const result = await response.json();
+
+  // Alimentar o cache offline ao ler dados com sucesso
+  if (method === 'GET') {
+    const cleanEndpoint = endpoint.split('?')[0];
+    if (cleanEndpoint === '/recipes') {
+      await setLocalRecipes(result);
+    } else if (cleanEndpoint === '/pantry') {
+      await setLocalPantry(result);
+    } else if (cleanEndpoint === '/shopping') {
+      await setLocalShopping(result);
+    }
+  }
+
+  return result;
+}
+
+// === Recipes API ===
+export const recipesApi = {
+  getAll: (): Promise<Recipe[]> =>
+    request('/recipes'),
+  getById: (id: string): Promise<Recipe> => request(`/recipes/${id}`),
+  search: (q: string): Promise<Recipe[]> =>
+    request(`/recipes/search?q=${encodeURIComponent(q)}`),
+  getByCategory: (category: string): Promise<Recipe[]> =>
+    request(`/recipes/category/${encodeURIComponent(category)}`),
+  getByTags: (tags: string[]): Promise<Recipe[]> => {
+    const params = tags.map(t => `tags=${encodeURIComponent(t)}`).join('&');
+    return request(`/recipes/tags?${params}`);
+  },
+  getAvailable: (exactMatch: boolean = false): Promise<Recipe[]> =>
+    request(`/recipes/available?exactMatch=${exactMatch}`),
+  create: (recipe: Recipe): Promise<Recipe> => request('/recipes', { method: 'POST', body: recipe as any }),
+  update: (id: string, recipe: Recipe): Promise<void> => request(`/recipes/${id}`, { method: 'PUT', body: recipe as any }),
+  delete: (id: string): Promise<void> => request(`/recipes/${id}`, { method: 'DELETE' }),
+  cook: (id: string, servings: number): Promise<any> =>
+    request(`/recipes/${id}/cook?servings=${servings}`, { method: 'POST' })
+};
+
+// === Pantry API ===
+export const pantryApi = {
+  getAll: (): Promise<PantryItem[]> =>
+    request('/pantry'),
+  getById: (id: string): Promise<PantryItem> => request(`/pantry/${id}`),
+  getExpiring: (days: number = 3): Promise<PantryItem[]> =>
+    request(`/pantry/expiring?days=${days}`),
+  create: (item: PantryItem): Promise<PantryItem> => request('/pantry', { method: 'POST', body: item as any }),
+  update: (id: string, item: PantryItem): Promise<void> => request(`/pantry/${id}`, { method: 'PUT', body: item as any }),
+  deduct: (id: string, quantity: number): Promise<void> => request(`/pantry/${id}/deduct?quantity=${quantity}`, { method: 'PATCH' }),
+  delete: (id: string): Promise<void> => request(`/pantry/${id}`, { method: 'DELETE' }),
+  parseProductOcr: (file: File): Promise<any> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return request('/pantry/parse-product-ocr', { method: 'POST', body: formData });
+  }
+};
+
+// === Diet API ===
+export const dietApi = {
+  getByDate: (date: string): Promise<DietLog> =>
+    request(`/diet/${date}`),
+  getByRange: (from: string, to: string): Promise<DietLog[]> =>
+    request(`/diet/range?from=${from}&to=${to}`),
+  addEntry: (date: string, entry: any): Promise<DietLog> =>
+    request(`/diet/${date}/entries`, { method: 'POST', body: entry }),
+  upsert: (dietLog: DietLog): Promise<DietLog> => request('/diet', { method: 'PUT', body: dietLog as any }),
+  delete: (id: string): Promise<void> => request(`/diet/${id}`, { method: 'DELETE' }),
+};
+
+// === Meal Plan API (rotas unificadas em api/diet/plan/*) ===
+export const mealPlanApi = {
+  getByWeek: (weekStart: string): Promise<MealPlan> =>
+    request(`/diet/plan/${weekStart}`),
+  upsert: (plan: MealPlan): Promise<MealPlan> => request('/diet/plan', { method: 'PUT', body: plan as any }),
+  getShoppingList: (weekStart: string): Promise<any[]> =>
+    request(`/diet/plan/${weekStart}/shopping-list`),
+  generateWeeklyPlan: (weekStart: string): Promise<MealPlan> =>
+    request(`/diet/plan/${weekStart}/generate-ai`, { method: 'POST' }),
+  delete: (id: string): Promise<void> => request(`/diet/plan/${id}`, { method: 'DELETE' }),
+};
+
+// === Shopping API ===
+export const shoppingApi = {
+  getAll: (): Promise<ShoppingItem[]> =>
+    request('/shopping'),
+  create: (item: ShoppingItem): Promise<ShoppingItem> => request('/shopping', { method: 'POST', body: item as any }),
+  createBatch: (items: ShoppingItem[]): Promise<void> => request('/shopping/batch', { method: 'POST', body: items as any }),
+  update: (id: string, item: ShoppingItem): Promise<void> => request(`/shopping/${id}`, { method: 'PUT', body: item as any }),
+  delete: (id: string): Promise<void> => request(`/shopping/${id}`, { method: 'DELETE' }),
+  getLastPrice: (name: string): Promise<number | null> =>
+    request(`/shopping/last-price?name=${encodeURIComponent(name)}`),
+  getExpenses: (from: string, to: string): Promise<{ totalSpent: number, items: ShoppingItem[] }> =>
+    request(`/shopping/expenses?from=${from}&to=${to}`),
+  clearCompleted: (): Promise<void> =>
+    request('/shopping/completed', { method: 'DELETE' }),
+  parseReceiptOcr: (file: File): Promise<any> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return request('/shopping/parse-receipt-ocr', { method: 'POST', body: formData });
+  },
+  getFamilyLogs: (familyId: string): Promise<any[]> => request(`/shopping/family-logs?familyId=${familyId}`)
+};
+
+// === Profiles API ===
+export const profilesApi = {
+  getAll: (): Promise<any[]> => request('/profiles'),
+  getById: (id: string): Promise<any> => request(`/profiles/${id}`),
+  create: (profile: any): Promise<any> => request('/profiles', { method: 'POST', body: profile }),
+  update: (id: string, profile: any): Promise<void> => request(`/profiles/${id}`, { method: 'PUT', body: profile }),
+  delete: (id: string): Promise<void> => request(`/profiles/${id}`, { method: 'DELETE' }),
+};
+
+// === Auth API ===
+export const authApi = {
+  login: async (email: string, password?: string | null): Promise<User> => {
+    const res = await request<{ user: User, token: string }>('/auth/login', { method: 'POST', body: { email, password } });
+    if (!res) {
+      throw new Error('Não foi possível conectar ao servidor. Verifique sua conexão de rede ou tente novamente mais tarde.');
+    }
+    if (res.token) {
+      localStorage.setItem('jwtToken', res.token);
+    }
+    return res.user;
+  },
+  register: async (email: string, password?: string | null, name?: string | null, familyCode?: string | null): Promise<User> => {
+    const res = await request<{ user: User, token: string }>('/auth/register', { method: 'POST', body: { email, password, name, familyCode } });
+    if (!res) {
+      throw new Error('Não foi possível registrar a conta. O servidor não respondeu ou está inacessível.');
+    }
+    if (res.token) {
+      localStorage.setItem('jwtToken', res.token);
+    }
+    return res.user;
+  },
+  forgotPassword: async (email: string): Promise<{ message: string }> => {
+    const res = await request<{ message: string }>('/auth/forgot-password', { method: 'POST', body: { email } });
+    if (!res) {
+      throw new Error('Não foi possível processar a redefinição de senha. O servidor não respondeu.');
+    }
+    return res;
+  },
+  loginBasic: async (email: string, name: string | null, password?: string | null, familyCode?: string | null): Promise<User> => {
+    const res = await request<{ user: User, token: string }>('/auth/login-basic', { method: 'POST', body: { email, name, password, familyCode } });
+    if (!res) {
+      throw new Error('Não foi possível realizar o acesso. O servidor está offline ou inacessível.');
+    }
+    if (res.token) {
+      localStorage.setItem('jwtToken', res.token);
+    }
+    return res.user;
+  },
+  googleLogin: async (idToken: string, email: string, name: string): Promise<User> => {
+    const res = await request<{ user: User, token: string }>('/auth/google-login', { method: 'POST', body: { idToken, email, name } });
+    if (!res) {
+      throw new Error('Não foi possível realizar o login com o Google. O servidor está offline ou inacessível.');
+    }
+    if (res.token) {
+      localStorage.setItem('jwtToken', res.token);
+    }
+    return res.user;
+  },
+  createFamily: (name: string, creatorUserId: string): Promise<Family> => request('/auth/create-family', { method: 'POST', body: { name, creatorUserId } }),
+  joinFamily: (familyCode: string, userId: string): Promise<User> => request('/auth/join-family', { method: 'POST', body: { familyCode, userId } }),
+  getFamilyMembers: (familyId: string): Promise<User[]> => request(`/auth/family-members/${familyId}`),
+  updateMemberRole: (id: string, role: string, allowedTabs: string[]): Promise<void> => request(`/auth/update-member-role/${id}`, { method: 'PUT', body: { role, allowedTabs } }),
+  getAllUsers: (requestingUserId: string): Promise<User[]> => request(`/auth/users?requestingUserId=${requestingUserId}`),
+  getFamily: (familyId: string): Promise<Family> => request(`/auth/family/${familyId}`),
+  getUser: (id: string): Promise<User> => request(`/auth/user/${id}`),
+  removeFromFamily: (id: string, requestingUserId: string): Promise<void> => request(`/auth/remove-from-family/${id}?requestingUserId=${requestingUserId}`, { method: 'PUT' }),
+  changePassword: (currentPassword: string, newPassword: string): Promise<{ success: boolean, message: string }> => request('/auth/change-password', { method: 'PUT', body: { currentPassword, newPassword } }),
+  deleteAccount: (): Promise<void> => request('/auth/delete-account', { method: 'DELETE' }),
+  exportData: async (): Promise<void> => {
+    const data = await request('/auth/export-data');
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `homesync-user-data-${new Date().toISOString().split('T')[0]}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.URL.revokeObjectURL(url);
+  },
+  leaveFamily: (): Promise<User> => request('/auth/leave-family', { method: 'PUT' })
+};

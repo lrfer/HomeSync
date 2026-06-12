@@ -1,0 +1,70 @@
+using HomeSync.Api.Models;
+using HomeSync.Api.Repositories;
+using MongoDB.Driver;
+
+namespace HomeSync.Api.Services;
+
+/// <summary>
+/// Serviço CRUD para itens da dispensa no MongoDB.
+/// </summary>
+public class PantryService : IPantryService
+{
+    private readonly IRepository<PantryItem> _pantryRepository;
+    private readonly IUserContext _userContext;
+
+    public PantryService(IRepository<PantryItem> pantryRepository, IUserContext userContext)
+    {
+        _pantryRepository = pantryRepository;
+        _userContext = userContext;
+    }
+
+    public async Task<List<PantryItem>> GetAllAsync()
+    {
+        var profileId = _userContext.ActiveProfileId;
+        var spec = new Repositories.Specifications.PantryItemsByProfileSpec(profileId);
+        var items = await _pantryRepository.FindAsync(spec);
+        return items.OrderBy(p => p.Name).ToList();
+    }
+
+    public async Task<PantryItem?> GetByIdAsync(string id) =>
+        await _pantryRepository.GetByIdAsync(id);
+
+    /// <summary>Retorna itens que vencem nos próximos N dias.</summary>
+    public async Task<List<PantryItem>> GetExpiringAsync(int days)
+    {
+        var profileId = _userContext.ActiveProfileId;
+        var spec = new Repositories.Specifications.PantryItemsExpiringSpec(days, profileId);
+        var items = await _pantryRepository.FindAsync(spec);
+        return items.OrderBy(p => p.ExpirationDate).ToList();
+    }
+
+    public async Task<PantryItem> CreateAsync(PantryItem item)
+    {
+        item.ProfileId = _userContext.ActiveProfileId;
+        item.CreatedAt = DateTime.UtcNow;
+        item.UpdatedAt = DateTime.UtcNow;
+        await _pantryRepository.CreateAsync(item);
+        return item;
+    }
+
+    public async Task UpdateAsync(string id, PantryItem item)
+    {
+        item.ProfileId = _userContext.ActiveProfileId;
+        item.UpdatedAt = DateTime.UtcNow;
+        await _pantryRepository.UpdateAsync(id, item);
+    }
+
+    /// <summary>Reduz a quantidade de um item da dispensa (ex: ao consumir um alimento isolado na dieta).</summary>
+    public async Task DeductQuantityAsync(string id, double quantityUsed)
+    {
+        var update = Builders<PantryItem>.Update
+            .Inc(p => p.Quantity, -quantityUsed)
+            .Set(p => p.UpdatedAt, DateTime.UtcNow);
+        
+        var filter = Builders<PantryItem>.Filter.Eq(p => p.Id, id);
+        await _pantryRepository.UpdateOneAsync(filter, update);
+    }
+
+    public async Task DeleteAsync(string id) =>
+        await _pantryRepository.DeleteAsync(id);
+}
