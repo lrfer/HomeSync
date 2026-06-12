@@ -62,4 +62,29 @@ public class DietLog : IDocument
 
     /// <summary>ID do perfil/usuário.</summary>
     public string? ProfileId { get; set; }
+
+    public void AddEntry(DietEntry entry)
+    {
+        if (entry.Quantity <= 0)
+        {
+            throw new ArgumentException("A quantidade consumida deve ser maior que zero.");
+        }
+        Entries.Add(entry);
+    }
+
+    public Macros GetTotalConsumedMacros()
+    {
+        var total = new Macros();
+        foreach (var entry in Entries)
+        {
+            if (entry.Macros != null)
+            {
+                total.Calories += entry.Macros.Calories;
+                total.Proteins += entry.Macros.Proteins;
+                total.Carbs += entry.Macros.Carbs;
+                total.Fats += entry.Macros.Fats;
+            }
+        }
+        return total;
+    }
 }

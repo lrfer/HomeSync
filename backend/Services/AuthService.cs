@@ -163,8 +163,7 @@ public class AuthService : IAuthService
 
         if (requester.Role == Roles.SystemAdmin)
         {
-            user.Role = request.Role;
-            user.AllowedTabs = request.AllowedTabs;
+            user.UpdatePrivileges(request.Role, request.AllowedTabs);
         }
         else if (requester.Role == Roles.FamilyAdmin)
         {
@@ -203,8 +202,7 @@ public class AuthService : IAuthService
                 }
             }
 
-            user.Role = request.Role;
-            user.AllowedTabs = nextTabs;
+            user.UpdatePrivileges(request.Role, nextTabs);
         }
         else
         {

@@ -50,4 +50,22 @@ public class Recipe : IDocument
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+
+    public void RecalculateMacrosFromIngredients()
+    {
+        var total = new Macros();
+        foreach (var ing in Ingredients)
+        {
+            if (ing.MacrosPer100 != null)
+            {
+                var factor = ing.Quantity / 100.0;
+                total.Calories += ing.MacrosPer100.Calories * factor;
+                total.Proteins += ing.MacrosPer100.Proteins * factor;
+                total.Carbs += ing.MacrosPer100.Carbs * factor;
+                total.Fats += ing.MacrosPer100.Fats * factor;
+            }
+        }
+        Macros = total;
+        UpdatedAt = DateTime.UtcNow;
+    }
 }

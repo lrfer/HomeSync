@@ -1,15 +1,18 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Hosting;
 
 namespace HomeSync.Api.Services;
 
 public class UserContext : IUserContext
 {
     private readonly IHttpContextAccessor _httpContextAccessor;
+    private readonly IHostEnvironment _env;
 
-    public UserContext(IHttpContextAccessor httpContextAccessor)
+    public UserContext(IHttpContextAccessor httpContextAccessor, IHostEnvironment env)
     {
         _httpContextAccessor = httpContextAccessor;
+        _env = env;
     }
 
     private ClaimsPrincipal? User => _httpContextAccessor.HttpContext?.User;
@@ -21,17 +24,21 @@ public class UserContext : IUserContext
             var id = User?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             if (!string.IsNullOrEmpty(id)) return id;
 
-            var httpContext = _httpContextAccessor.HttpContext;
-            if (httpContext != null)
+            // Permitir cabeçalhos e query string apenas em ambiente de Desenvolvimento/Teste local
+            if (_env.IsDevelopment())
             {
-                var headerVal = httpContext.Request.Headers["X-User-Id"].ToString();
-                if (!string.IsNullOrEmpty(headerVal)) return headerVal;
+                var httpContext = _httpContextAccessor.HttpContext;
+                if (httpContext != null)
+                {
+                    var headerVal = httpContext.Request.Headers["X-User-Id"].ToString();
+                    if (!string.IsNullOrEmpty(headerVal)) return headerVal;
 
-                var queryVal = httpContext.Request.Query["requestingUserId"].ToString();
-                if (!string.IsNullOrEmpty(queryVal)) return queryVal;
+                    var queryVal = httpContext.Request.Query["requestingUserId"].ToString();
+                    if (!string.IsNullOrEmpty(queryVal)) return queryVal;
 
-                var queryVal2 = httpContext.Request.Query["userId"].ToString();
-                if (!string.IsNullOrEmpty(queryVal2)) return queryVal2;
+                    var queryVal2 = httpContext.Request.Query["userId"].ToString();
+                    if (!string.IsNullOrEmpty(queryVal2)) return queryVal2;
+                }
             }
 
             return null;
@@ -45,11 +52,15 @@ public class UserContext : IUserContext
             var famId = User?.FindFirst("FamilyId")?.Value;
             if (!string.IsNullOrEmpty(famId)) return famId;
 
-            var httpContext = _httpContextAccessor.HttpContext;
-            if (httpContext != null)
+            // Permitir cabeçalhos apenas em ambiente de Desenvolvimento
+            if (_env.IsDevelopment())
             {
-                var headerVal = httpContext.Request.Headers["X-Family-Id"].ToString();
-                if (!string.IsNullOrEmpty(headerVal)) return headerVal;
+                var httpContext = _httpContextAccessor.HttpContext;
+                if (httpContext != null)
+                {
+                    var headerVal = httpContext.Request.Headers["X-Family-Id"].ToString();
+                    if (!string.IsNullOrEmpty(headerVal)) return headerVal;
+                }
             }
 
             return null;
@@ -67,11 +78,15 @@ public class UserContext : IUserContext
             var role = User?.FindFirst(ClaimTypes.Role)?.Value;
             if (!string.IsNullOrEmpty(role)) return role;
 
-            var httpContext = _httpContextAccessor.HttpContext;
-            if (httpContext != null)
+            // Permitir cabeçalhos apenas em ambiente de Desenvolvimento
+            if (_env.IsDevelopment())
             {
-                var headerVal = httpContext.Request.Headers["X-User-Role"].ToString();
-                if (!string.IsNullOrEmpty(headerVal)) return headerVal;
+                var httpContext = _httpContextAccessor.HttpContext;
+                if (httpContext != null)
+                {
+                    var headerVal = httpContext.Request.Headers["X-User-Role"].ToString();
+                    if (!string.IsNullOrEmpty(headerVal)) return headerVal;
+                }
             }
 
             return null;

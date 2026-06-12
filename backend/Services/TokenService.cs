@@ -22,8 +22,11 @@ public class TokenService : ITokenService
     {
         var tokenHandler = new JwtSecurityTokenHandler();
         
-        // Obter chave secreta da configuração ou usar fallback seguro de desenvolvimento
-        var secret = _configuration["Jwt:Secret"] ?? "SuperSecretKeyForHomeSyncDevelopmentPhaseOnly2026!";
+        var secret = _configuration["Jwt:Secret"];
+        if (string.IsNullOrEmpty(secret))
+        {
+            throw new InvalidOperationException("A configuração 'Jwt:Secret' é obrigatória e está ausente ou vazia.");
+        }
         var key = Encoding.ASCII.GetBytes(secret);
 
         var claims = new List<Claim>

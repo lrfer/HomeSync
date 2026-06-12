@@ -83,7 +83,7 @@ public class DietService : IDietService
             Date = date.Date,
             ProfileId = profileId
         };
-        log.Entries.Add(entry);
+        log.AddEntry(entry);
         return await UpsertAsync(log);
     }
 

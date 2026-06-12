@@ -22,4 +22,10 @@ public class ShoppingItem : IDocument
     public string ListName { get; set; } = "Geral";
     public DateTime? CheckedAt { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+    public void ToggleChecked(bool isChecked)
+    {
+        IsChecked = isChecked;
+        CheckedAt = isChecked ? DateTime.UtcNow : null;
+    }
 }

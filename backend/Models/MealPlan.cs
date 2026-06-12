@@ -46,4 +46,40 @@ public class MealPlan : IDocument
     public string? ProfileId { get; set; }
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+    public void AddOrUpdateEntry(int dayOfWeek, string mealType, string recipeId, string recipeTitle, int servings)
+    {
+        if (dayOfWeek < 0 || dayOfWeek > 6)
+        {
+            throw new ArgumentOutOfRangeException(nameof(dayOfWeek), "Dia da semana deve ser entre 0 e 6.");
+        }
+        if (servings <= 0)
+        {
+            throw new ArgumentException("A quantidade de porções deve ser maior que zero.", nameof(servings));
+        }
+
+        var existing = Entries.FirstOrDefault(e => e.DayOfWeek == dayOfWeek && e.MealType == mealType);
+        if (existing != null)
+        {
+            existing.RecipeId = recipeId;
+            existing.RecipeTitle = recipeTitle;
+            existing.Servings = servings;
+        }
+        else
+        {
+            Entries.Add(new MealPlanEntry
+            {
+                DayOfWeek = dayOfWeek,
+                MealType = mealType,
+                RecipeId = recipeId,
+                RecipeTitle = recipeTitle,
+                Servings = servings
+            });
+        }
+    }
+
+    public void RemoveEntry(int dayOfWeek, string mealType)
+    {
+        Entries.RemoveAll(e => e.DayOfWeek == dayOfWeek && e.MealType == mealType);
+    }
 }

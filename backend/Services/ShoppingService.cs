@@ -53,6 +53,16 @@ public class ShoppingService : IShoppingService
     public async Task UpdateAsync(string id, ShoppingItem item)
     {
         item.ProfileId = _userContext.ActiveProfileId;
+        var existing = await _shoppingItemRepository.GetByIdAsync(id);
+        if (existing != null)
+        {
+            if (existing.IsChecked != item.IsChecked)
+            {
+                existing.ToggleChecked(item.IsChecked);
+                item.IsChecked = existing.IsChecked;
+                item.CheckedAt = existing.CheckedAt;
+            }
+        }
         await _shoppingItemRepository.UpdateAsync(id, item);
     }
 

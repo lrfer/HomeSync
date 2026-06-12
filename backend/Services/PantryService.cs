@@ -66,7 +66,7 @@ public class PantryService : IPantryService
                 return;
             }
 
-            var deduct = Math.Min(item.Quantity, quantityUsed);
+            var deduct = item.DeductQuantity(quantityUsed);
             if (deduct <= 0)
             {
                 return;
@@ -78,9 +78,9 @@ public class PantryService : IPantryService
             );
             
             var update = Builders<PantryItem>.Update
-                .Inc(p => p.Quantity, -deduct)
+                .Set(p => p.Quantity, item.Quantity)
                 .Inc(p => p.Version, 1)
-                .Set(p => p.UpdatedAt, DateTime.UtcNow);
+                .Set(p => p.UpdatedAt, item.UpdatedAt);
 
             var result = await _pantryRepository.Collection.UpdateOneAsync(filter, update);
             if (result.ModifiedCount > 0)

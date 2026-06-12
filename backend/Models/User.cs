@@ -30,4 +30,14 @@ public class User : IDocument
     public List<string> AllowedTabs { get; set; } = new() { "recipes", "shopping", "pantry", "diet", "dashboard" };
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+    public void UpdatePrivileges(string role, List<string> allowedTabs)
+    {
+        if (role != "SystemAdmin" && role != "FamilyAdmin" && role != "Member")
+        {
+            throw new ArgumentException("Cargo/Role inválido.");
+        }
+        Role = role;
+        AllowedTabs = allowedTabs ?? new List<string>();
+    }
 }

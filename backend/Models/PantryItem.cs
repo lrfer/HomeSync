@@ -47,4 +47,17 @@ public class PantryItem : IDocument
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+
+    /// <summary>Reduz a quantidade de forma segura respeitando as regras do domínio.</summary>
+    public double DeductQuantity(double quantityUsed)
+    {
+        if (quantityUsed < 0)
+        {
+            throw new ArgumentException("A quantidade a ser deduzida não pode ser negativa.");
+        }
+        var deduct = Math.Min(Quantity, quantityUsed);
+        Quantity -= deduct;
+        UpdatedAt = DateTime.UtcNow;
+        return deduct;
+    }
 }

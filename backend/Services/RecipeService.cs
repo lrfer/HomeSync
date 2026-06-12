@@ -105,8 +105,7 @@ public class RecipeService : IRecipeService
     public async Task<Recipe> CreateAsync(Recipe recipe)
     {
         recipe.ProfileId = _userContext.ActiveProfileId;
-        recipe.CreatedAt = DateTime.UtcNow;
-        recipe.UpdatedAt = DateTime.UtcNow;
+        recipe.RecalculateMacrosFromIngredients();
         await _recipeRepository.CreateAsync(recipe);
         return recipe;
     }
@@ -114,7 +113,7 @@ public class RecipeService : IRecipeService
     public async Task UpdateAsync(string id, Recipe recipe)
     {
         recipe.ProfileId = _userContext.ActiveProfileId;
-        recipe.UpdatedAt = DateTime.UtcNow;
+        recipe.RecalculateMacrosFromIngredients();
         await _recipeRepository.UpdateAsync(id, recipe);
     }
 
