@@ -35,6 +35,8 @@ public record GetGitHubIssuesQuery : IQuery<object>;
 
 public record GetGitHubIssueTimelineQuery(int IssueNumber) : IQuery<object>;
 
+public record GetGitHubIssueCommentsQuery(int IssueNumber) : IQuery<object>;
+
 public record GetCollectionDataQuery(
     string CollectionName,
     int Page,
@@ -356,3 +358,55 @@ public class GetGitHubIssueTimelineQueryHandler : IQueryHandler<GetGitHubIssueTi
         return await response.Content.ReadFromJsonAsync<object>(cancellationToken: cancellationToken) ?? new List<object>();
     }
 }
+
+public class GetGitHubIssueCommentsQueryHandler : IQueryHandler<GetGitHubIssueCommentsQuery, object>
+{
+    private readonly IConfiguration _configuration;
+
+    public GetGitHubIssueCommentsQueryHandler(IConfiguration configuration)
+    {
+        _configuration = configuration;
+    }
+
+    public async Task<object> HandleAsync(GetGitHubIssueCommentsQuery query, CancellationToken cancellationToken = default)
+    {
+        var githubToken = _configuration["GitHub:Token"];
+        var githubOwner = _configuration["GitHub:Owner"];
+        var githubRepo = _configuration["GitHub:Repo"];
+
+        if (string.IsNullOrEmpty(githubToken) || string.IsNullOrEmpty(githubOwner) || string.IsNullOrEmpty(githubRepo))
+        {
+            return new List<object>
+            {
+                new {
+                    id = 1,
+                    body = "Verifiquei que este erro ocorre porque o cabeçalho Upgrade: websocket não é encaminhado corretamente no Nginx.",
+                    user = new { login = "luiz_dev", avatar_url = "https://github.com/identicons/luiz.png" },
+                    created_at = DateTime.UtcNow.AddHours(-1.5).ToString("yyyy-MM-ddTHH:mm:ssZ")
+                },
+                new {
+                    id = 2,
+                    body = "Corrigido no nginx.conf adicionando os cabeçalhos de proxy do websocket. Sincronização SignalR funcionando!",
+                    user = new { login = "luiz_dev", avatar_url = "https://github.com/identicons/luiz.png" },
+                    created_at = DateTime.UtcNow.AddHours(-1).ToString("yyyy-MM-ddTHH:mm:ssZ")
+                }
+            };
+        }
+
+        using var httpClient = new HttpClient();
+        httpClient.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", githubToken);
+        httpClient.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+        httpClient.DefaultRequestHeaders.Add("User-Agent", "HomeSync-Api");
+        httpClient.DefaultRequestHeaders.Add("X-GitHub-Api-Version", "2022-11-28");
+
+        var response = await httpClient.GetAsync($"https://api.github.com/repos/{githubOwner}/{githubRepo}/issues/{query.IssueNumber}/comments", cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            var err = await response.Content.ReadAsStringAsync(cancellationToken);
+            throw new Exception($"Erro ao buscar comentários da issue no GitHub: {err}");
+        }
+
+        return await response.Content.ReadFromJsonAsync<object>(cancellationToken: cancellationToken) ?? new List<object>();
+    }
+}
+

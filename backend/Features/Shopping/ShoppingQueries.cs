@@ -117,8 +117,8 @@ public class GetShoppingExpensesQueryHandler : IQueryHandler<GetShoppingExpenses
     public async Task<(double TotalSpent, List<ShoppingItem> Items)> HandleAsync(GetShoppingExpensesQuery query, CancellationToken cancellationToken = default)
     {
         var profileId = _userContext.ActiveProfileId;
-        var start = query.From.Date;
-        var end = query.To.Date.AddDays(1).AddTicks(-1);
+        var start = DateTime.SpecifyKind(query.From.Date, DateTimeKind.Utc);
+        var end = DateTime.SpecifyKind(query.To.Date.AddDays(1).AddTicks(-1), DateTimeKind.Utc);
 
         var items = await _shoppingItemRepository.FindAsync(s => 
             s.CheckedAt >= start && 

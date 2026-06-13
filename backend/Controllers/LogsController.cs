@@ -224,4 +224,44 @@ public class LogsController : BaseApiController
         var result = await _mediator.SendAsync(new CloseGitHubIssueCommand(issueNumber, stateReason));
         return Ok(result);
     }
+
+    /// <summary>
+    /// Retorna os comentários de uma issue específica do GitHub.
+    /// </summary>
+    [HttpGet("github-issues/{issueNumber}/comments")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> GetGitHubIssueComments(int issueNumber, [FromQuery] string requestingUserId)
+    {
+        if (!User.IsInRole(Roles.SystemAdmin))
+        {
+            throw new Exceptions.ForbiddenException("Apenas administradores do sistema podem visualizar os comentários das issues.");
+        }
+
+        var comments = await _mediator.QueryAsync(new GetGitHubIssueCommentsQuery(issueNumber));
+        return Ok(comments);
+    }
+
+    /// <summary>
+    /// Adiciona um novo comentário em uma issue específica do GitHub.
+    /// </summary>
+    [HttpPost("github-issues/{issueNumber}/comments")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> CreateGitHubIssueComment(int issueNumber, [FromBody] CreateCommentRequestDto request, [FromQuery] string requestingUserId)
+    {
+        if (!User.IsInRole(Roles.SystemAdmin))
+        {
+            throw new Exceptions.ForbiddenException("Apenas administradores do sistema podem comentar nas issues.");
+        }
+
+        if (request == null || string.IsNullOrWhiteSpace(request.Body))
+        {
+            throw new Exceptions.BadRequestException("O corpo do comentário é obrigatório.");
+        }
+
+        var result = await _mediator.SendAsync(new CreateGitHubIssueCommentCommand(issueNumber, request.Body));
+        return Ok(result);
+    }
 }
