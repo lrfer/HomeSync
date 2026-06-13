@@ -1,5 +1,7 @@
 import { User, Family, PantryItem, ShoppingItem, Recipe, DietLog, MealPlan } from '../types';
 import { isOnline, addToSyncQueue, getLocalRecipes, setLocalRecipes, getLocalPantry, setLocalPantry, getLocalShopping, setLocalShopping } from './offlineSync';
+import { sendLog } from './logger';
+
 
 export function getApiBase(): string {
   const isCapacitor = ((window as any).Capacitor && (window as any).Capacitor.isNative) || 
@@ -291,10 +293,38 @@ async function request<T = any>(endpoint: string, options: CustomRequestInit = {
       errorMsg = errorData.message || errorData.detail || errorData.title || errorMsg;
     } catch {
       const text = await response.text().catch(() => "");
-      if (text.includes("<!DOCTYPE") || text.includes("<html") || text.includes("ngrok")) {
+      const lowerText = text.toLowerCase();
+      if (lowerText.includes("<!doctype") || lowerText.includes("<html") || lowerText.includes("ngrok")) {
         errorMsg = "O servidor retornou uma resposta inválida (HTML). Verifique se o ngrok está ativo e se a URL da API está correta.";
       }
     }
+
+    // Transmitir erro para o system-admin
+    const userAgent = navigator.userAgent;
+    const isCapacitorDevice = ((window as any).Capacitor && (window as any).Capacitor.isNative);
+    const source = isCapacitorDevice ? 'Frontend-Mobile' : 'Frontend-Web';
+    let userId = '';
+    let userEmail = '';
+    try {
+      const u = localStorage.getItem('currentUser');
+      if (u) {
+        const user = JSON.parse(u);
+        userId = user.id || '';
+        userEmail = user.email || '';
+      }
+    } catch {}
+
+    sendLog({
+      level: 'Error',
+      source,
+      message: `Erro HTTP ${response.status} em ${method} ${endpoint}: ${errorMsg}`,
+      userId,
+      userEmail,
+      userAgent,
+      requestPath: endpoint,
+      requestMethod: method
+    }).catch(() => {});
+
     throw new Error(errorMsg);
   }
 
@@ -305,10 +335,39 @@ async function request<T = any>(endpoint: string, options: CustomRequestInit = {
     result = await response.json();
   } catch (jsonErr: any) {
     const text = await response.text().catch(() => "");
-    if (text.includes("<!DOCTYPE") || text.includes("<html") || text.includes("ngrok")) {
-      throw new Error("O servidor retornou uma resposta inválida (HTML). Verifique se o ngrok está ativo e se a URL da API está correta.");
+    const lowerText = text.toLowerCase();
+    let errorMsg = `Falha ao ler dados da resposta: ${jsonErr.message}`;
+    if (lowerText.includes("<!doctype") || lowerText.includes("<html") || lowerText.includes("ngrok")) {
+      errorMsg = "O servidor retornou uma resposta inválida (HTML). Verifique se o ngrok está ativo e se a URL da API está correta.";
     }
-    throw new Error(`Falha ao ler dados da resposta: ${jsonErr.message}`);
+
+    // Transmitir erro para o system-admin
+    const userAgent = navigator.userAgent;
+    const isCapacitorDevice = ((window as any).Capacitor && (window as any).Capacitor.isNative);
+    const source = isCapacitorDevice ? 'Frontend-Mobile' : 'Frontend-Web';
+    let userId = '';
+    let userEmail = '';
+    try {
+      const u = localStorage.getItem('currentUser');
+      if (u) {
+        const user = JSON.parse(u);
+        userId = user.id || '';
+        userEmail = user.email || '';
+      }
+    } catch {}
+
+    sendLog({
+      level: 'Error',
+      source,
+      message: `Erro de parsing na resposta de ${method} ${endpoint}: ${errorMsg}`,
+      userId,
+      userEmail,
+      userAgent,
+      requestPath: endpoint,
+      requestMethod: method
+    }).catch(() => {});
+
+    throw new Error(errorMsg);
   }
 
   // Alimentar o cache offline ao ler dados com sucesso

@@ -2,19 +2,8 @@ import { HubConnectionBuilder, HubConnection, HttpTransportType } from '@microso
 
 let connection: HubConnection | null = null;
 
-function getApiBase(): string {
-  const isCapacitor = ((window as any).Capacitor && (window as any).Capacitor.isNative) || 
-                      window.location.protocol === 'capacitor:' || 
-                      window.location.protocol === 'http-localhost:';
+import { getApiBase } from './api';
 
-  if (isCapacitor) {
-    return 'http://192.168.100.8:5046/api/v1';
-  }
-  if (window.location.port === '3000' || import.meta.env.PROD) {
-    return '/api/v1';
-  }
-  return 'http://localhost:5046/api/v1';
-}
 
 export function startSyncConnection(familyId: string, onUpdate: (type: 'pantry' | 'shopping') => void) {
   if (connection) {
