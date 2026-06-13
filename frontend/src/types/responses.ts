@@ -1,8 +1,8 @@
 export interface MacrosDto {
   calories: number;
   carbs: number;
-  proteins: number;
-  fats: number;
+  proteins?: number;
+  fats?: number;
   fiber?: number;
   sodium?: number;
 
@@ -41,8 +41,8 @@ export interface PantryItemDto {
   price?: number | null;
   expirationDate?: string | null;
   barcode?: string;
-  matchPatterns: string[];
-  type: 'Food' | 'Hygiene' | 'Cleaning' | 'Others';
+  matchPatterns?: string[];
+  type?: 'Food' | 'Hygiene' | 'Cleaning' | 'Others';
   macrosPer100?: MacrosDto | null;
   isGenericMacros?: boolean;
   profileId?: string;
@@ -93,13 +93,13 @@ export interface RecipeDto {
   id?: string;
   title: string;
   description: string;
-  category: string;
+  category?: string;
   tags: string[];
   ingredients: IngredientDto[];
   macros?: MacrosDto | null;
-  steps: string[];
-  stepTimers: (number | null)[];
-  prepTime: number;
+  steps?: string[];
+  stepTimers?: (number | null)[];
+  prepTime?: number;
   servings: number;
   imageUrl?: string;
   profileId?: string;
@@ -158,6 +158,14 @@ export interface MealPlanDto {
   weekStartDate: string;
   entries: MealPlanEntryDto[];
   profileId?: string;
+  monday?: any;
+  tuesday?: any;
+  wednesday?: any;
+  thursday?: any;
+  friday?: any;
+  saturday?: any;
+  sunday?: any;
+  [key: string]: any;
 }
 export type MealPlan = MealPlanDto;
 

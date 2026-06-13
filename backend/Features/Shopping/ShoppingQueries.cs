@@ -7,6 +7,8 @@ using HomeSync.Api.Architecture.CQRS;
 using HomeSync.Api.Models;
 using HomeSync.Api.Repositories;
 using HomeSync.Api.Services;
+using HomeSync.Api.DTOs.Responses;
+using Microsoft.EntityFrameworkCore;
 
 namespace HomeSync.Api.Features.Shopping;
 
@@ -21,6 +23,8 @@ public record GetLastShoppingItemPriceQuery(string Name) : IQuery<double?>;
 public record GetShoppingExpensesQuery(DateTime From, DateTime To) : IQuery<(double TotalSpent, List<ShoppingItem> Items)>;
 
 public record GetFamilyAuditLogsQuery(string FamilyId) : IQuery<List<FamilyAuditLog>>;
+
+public record GetShoppingSuggestionsQuery(string Query) : IQuery<List<SuggestionDto>>;
 
 // --- Handlers ---
 
@@ -141,5 +145,186 @@ public class GetFamilyAuditLogsQueryHandler : IQueryHandler<GetFamilyAuditLogsQu
     public async Task<List<FamilyAuditLog>> HandleAsync(GetFamilyAuditLogsQuery query, CancellationToken cancellationToken = default)
     {
         return await _auditLogRepository.FindAsync(l => l.FamilyId == query.FamilyId);
+    }
+}
+
+public class GetShoppingSuggestionsQueryHandler : IQueryHandler<GetShoppingSuggestionsQuery, List<SuggestionDto>>
+{
+    private readonly HomeSync.Api.Repositories.Sqlite.AppDbContext _dbContext;
+    private readonly IUserContext _userContext;
+
+    public GetShoppingSuggestionsQueryHandler(
+        HomeSync.Api.Repositories.Sqlite.AppDbContext dbContext,
+        IUserContext userContext)
+    {
+        _dbContext = dbContext;
+        _userContext = userContext;
+    }
+
+    public async Task<List<SuggestionDto>> HandleAsync(GetShoppingSuggestionsQuery query, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrEmpty(query.Query) || query.Query.Trim().Length < 2)
+        {
+            return new List<SuggestionDto>();
+        }
+
+        var queryClean = query.Query.Trim().ToLowerInvariant();
+        var activeProfileId = _userContext.ActiveProfileId;
+
+        // Estrutura para rastrear pontuações de relevância
+        var scores = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+
+        void AddScore(string name, double score)
+        {
+            if (string.IsNullOrWhiteSpace(name)) return;
+            var norm = name.Trim();
+            if (norm.ToLowerInvariant().Contains(queryClean))
+            {
+                if (scores.ContainsKey(norm))
+                {
+                    scores[norm] += score;
+                }
+                else
+                {
+                    scores[norm] = score;
+                }
+            }
+        }
+
+        var now = DateTime.UtcNow;
+
+        // 1. Catálogo local de IngredientesBases e Sinonimos
+        var baseIngredients = _dbContext.IngredientesBases
+            .Where(i => i.Name.ToLower().Contains(queryClean))
+            .ToList();
+        foreach (var i in baseIngredients)
+        {
+            AddScore(i.Name, 100.0 + (i.FrequenciaUso * 10.0));
+        }
+
+        var synonyms = _dbContext.Sinonimos
+            .Include(s => s.IngredienteBase)
+            .Where(s => s.Termo.ToLower().Contains(queryClean))
+            .ToList();
+        foreach (var s in synonyms)
+        {
+            if (s.IngredienteBase != null)
+            {
+                AddScore(s.IngredienteBase.Name, 80.0 + (s.IngredienteBase.FrequenciaUso * 10.0));
+            }
+        }
+
+        // 2. Histórico de compras (PurchaseHistories) - Peso maior, amortecido por recência (time-decay)
+        var histories = _dbContext.PurchaseHistories
+            .Where(h => h.ProfileId == activeProfileId && h.Name.ToLower().Contains(queryClean))
+            .Select(h => new { h.Name, h.TimesBought, h.LastBoughtAt })
+            .ToList();
+        foreach (var h in histories)
+        {
+            double days = (now - h.LastBoughtAt.ToUniversalTime()).TotalDays;
+            days = Math.Max(0.0, days);
+            double recencyWeight = 15.0 / (1.0 + days);
+            double freqWeight = h.TimesBought * 5.0;
+            AddScore(h.Name, freqWeight + recencyWeight);
+        }
+
+        // 3. Itens na lista de compras (ShoppingItems) - peso médio amortecido por data
+        var shoppingItems = _dbContext.ShoppingItems
+            .Where(s => s.ProfileId == activeProfileId && s.Name.ToLower().Contains(queryClean))
+            .Select(s => new { s.Name, s.CreatedAt })
+            .ToList();
+        foreach (var s in shoppingItems)
+        {
+            double days = (now - s.CreatedAt.ToUniversalTime()).TotalDays;
+            days = Math.Max(0.0, days);
+            AddScore(s.Name, 5.0 / (1.0 + days));
+        }
+
+        // 4. Itens na dispensa (PantryItems) - peso médio amortecido por data
+        var pantryItems = _dbContext.PantryItems
+            .Where(p => p.ProfileId == activeProfileId && p.Name.ToLower().Contains(queryClean))
+            .Select(p => new { p.Name, p.UpdatedAt })
+            .ToList();
+        foreach (var p in pantryItems)
+        {
+            var updatedAt = p.UpdatedAt;
+            double days = (now - updatedAt.ToUniversalTime()).TotalDays;
+            days = Math.Max(0.0, days);
+            AddScore(p.Name, 5.0 / (1.0 + days));
+        }
+
+        // 5. Nomes de receitas (Recipes) - peso fixo baixo
+        var recipeTitles = _dbContext.Recipes
+            .Where(r => r.ProfileId == activeProfileId && r.Title.ToLower().Contains(queryClean))
+            .Select(r => r.Title)
+            .ToList();
+        foreach (var title in recipeTitles)
+        {
+            AddScore(title, 2.0);
+        }
+
+        // 6. Catálogos do SQLite local e global
+        var localComerciaisList = _dbContext.ProdutosComerciais
+            .Where(p => p.Name.ToLower().Contains(queryClean))
+            .Select(p => p.Name)
+            .ToList();
+        foreach (var name in localComerciaisList)
+        {
+            AddScore(name, 0.1);
+        }
+
+        var globalProductsList = _dbContext.GlobalProducts
+            .Where(g => g.Name.ToLower().Contains(queryClean))
+            .Select(g => g.Name)
+            .ToList();
+        foreach (var name in globalProductsList)
+        {
+            AddScore(name, 0.1);
+        }
+
+        // Carrega todos os IngredientesBases relevantes do banco para resolver unidades padrão em memória
+        var allIngredients = _dbContext.IngredientesBases.ToList();
+
+        // Processamento final das sugestões
+        var sortedSuggestions = scores.Keys
+            .Select(name => {
+                var norm = name.ToLowerInvariant();
+                var index = norm.IndexOf(queryClean);
+                
+                double matchBonus = 0.0;
+                if (index == 0)
+                {
+                    matchBonus = 1000.0; // Começa exatamente com a busca
+                }
+                else if (index > 0 && norm[index - 1] == ' ')
+                {
+                    matchBonus = 500.0;  // Começa no início de uma palavra interna
+                }
+                else
+                {
+                    matchBonus = 100.0;  // Contido no meio
+                }
+
+                // Penalidade por comprimento
+                double lengthPenalty = name.Length * 0.5;
+
+                // Tenta associar a unidade padrão se existir o IngredienteBase
+                var matchingIngredient = allIngredients.FirstOrDefault(i => i.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+                var unit = matchingIngredient?.UnidadePadrao;
+
+                return new
+                {
+                    Name = name,
+                    Unit = unit,
+                    TotalScore = matchBonus + scores[name] - lengthPenalty
+                };
+            })
+            .OrderByDescending(x => x.TotalScore)
+            .ThenBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(x => new SuggestionDto(x.Name, x.Unit))
+            .Take(10)
+            .ToList();
+
+        return sortedSuggestions;
     }
 }

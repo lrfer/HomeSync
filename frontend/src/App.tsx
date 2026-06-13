@@ -1,15 +1,16 @@
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import Layout from './components/Layout';
-import HomePage from './pages/HomePage';
-import RecipeDetailPage from './pages/RecipeDetailPage';
-import RecipeFormPage from './pages/RecipeFormPage';
-import PantryPage from './pages/PantryPage';
-import DietPage from './pages/DietPage';
-import ShoppingListPage from './pages/ShoppingListPage';
-import SettingsPage from './pages/SettingsPage';
-import CookingMode from './components/CookingMode';
-import DashboardPage from './pages/DashboardPage';
-import { useState, useEffect } from 'react';
+
+const HomePage = lazy(() => import('./pages/HomePage'));
+const RecipeDetailPage = lazy(() => import('./pages/RecipeDetailPage'));
+const RecipeFormPage = lazy(() => import('./pages/RecipeFormPage'));
+const PantryPage = lazy(() => import('./pages/PantryPage'));
+const DietPage = lazy(() => import('./pages/DietPage'));
+const ShoppingListPage = lazy(() => import('./pages/ShoppingListPage'));
+const SettingsPage = lazy(() => import('./pages/SettingsPage'));
+const CookingMode = lazy(() => import('./components/CookingMode'));
+const DashboardPage = lazy(() => import('./pages/DashboardPage'));
 import { setupOnlineListener, syncOfflineData } from './services/offlineSync';
 import { startSyncConnection } from './services/signalr';
 import { App as CapApp } from '@capacitor/app';
@@ -102,6 +103,22 @@ function BackButtonHandler() {
 
 import { SnackbarProvider, useSnackbar } from './context/SnackbarContext';
 
+function PageLoader() {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '50vh', gap: '16px' }}>
+      <div style={{
+        border: '3px solid rgba(255, 255, 255, 0.05)',
+        width: '36px',
+        height: '36px',
+        borderRadius: '50%',
+        borderLeftColor: 'var(--accent-primary)',
+        animation: 'spin 0.8s linear infinite'
+      }} />
+      <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 500 }}>Carregando...</span>
+    </div>
+  );
+}
+
 function HomeRouter({ profileId }: { profileId: string | null }) {
   const isNative = (window as any).Capacitor && (window as any).Capacitor.getPlatform() !== 'web';
   return isNative ? (
@@ -139,6 +156,7 @@ function AppContent() {
   const [loginEmail, setLoginEmail] = useState('');
   const [loginName, setLoginName] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loginFamilyCode, setLoginFamilyCode] = useState('');
   const [isRegister, setIsRegister] = useState(false);
   const [isForgotPassword, setIsForgotPassword] = useState(false);
@@ -415,14 +433,38 @@ function AppContent() {
 
               <div>
                 <label className="form-label">Senha</label>
-                <input 
-                  type="password" 
-                  placeholder="Sua senha" 
-                  value={loginPassword} 
-                  onChange={(e) => setLoginPassword(e.target.value)} 
-                  required 
-                  style={{ width: '100%', padding: '10px', background: 'var(--bg-primary)', border: '1px solid var(--border-color)', borderRadius: 'var(--border-radius-md)', color: 'var(--text-primary)', outline: 'none' }}
-                />
+                <div style={{ position: 'relative' }}>
+                  <input 
+                    type={showPassword ? 'text' : 'password'} 
+                    placeholder="Sua senha" 
+                    value={loginPassword} 
+                    onChange={(e) => setLoginPassword(e.target.value)} 
+                    required 
+                    style={{ width: '100%', padding: '10px 40px 10px 10px', background: 'var(--bg-primary)', border: '1px solid var(--border-color)', borderRadius: 'var(--border-radius-md)', color: 'var(--text-primary)', outline: 'none' }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    style={{
+                      position: 'absolute',
+                      right: '10px',
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      background: 'none',
+                      border: 'none',
+                      color: 'var(--text-secondary)',
+                      cursor: 'pointer',
+                      fontSize: '0.9rem',
+                      padding: '4px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center'
+                    }}
+                    title={showPassword ? "Ocultar Senha" : "Mostrar Senha"}
+                  >
+                    {showPassword ? "👁️" : "🙈"}
+                  </button>
+                </div>
               </div>
               
               {!isRegister && (
@@ -544,47 +586,49 @@ function AppContent() {
           ✓ Sincronizado & Online
         </div>
       )}
-      <Routes>
-        <Route path="/" element={<Layout isOnline={isOnline} currentUser={currentUser} handleLogout={handleLogout} />}>
-          <Route index element={<HomeRouter profileId={activeProfile} />} />
-          
-          {hasAccess("recipes") && (
-            <>
-              <Route path="recipes" element={<HomePage profileId={activeProfile} />} />
-              <Route path="recipe/:id" element={<RecipeDetailPage profileId={activeProfile} />} />
-              <Route path="recipe/new" element={<RecipeFormPage profileId={activeProfile} />} />
-              <Route path="recipe/edit/:id" element={<RecipeFormPage profileId={activeProfile} />} />
-            </>
-          )}
+      <Suspense fallback={<PageLoader />}>
+        <Routes>
+          <Route path="/" element={<Layout isOnline={isOnline} currentUser={currentUser} handleLogout={handleLogout} />}>
+            <Route index element={<HomeRouter profileId={activeProfile} />} />
+            
+            {hasAccess("recipes") && (
+              <>
+                <Route path="recipes" element={<HomePage profileId={activeProfile} />} />
+                <Route path="recipe/:id" element={<RecipeDetailPage profileId={activeProfile} />} />
+                <Route path="recipe/new" element={<RecipeFormPage profileId={activeProfile} />} />
+                <Route path="recipe/edit/:id" element={<RecipeFormPage profileId={activeProfile} />} />
+              </>
+            )}
 
-          {hasAccess("dashboard") && (
-            <Route path="dashboard" element={<DashboardPage profileId={activeProfile} />} />
-          )}
-          
-          {hasAccess("pantry") && (
-            <Route path="pantry" element={<PantryPage profileId={activeProfile} />} />
-          )}
-          
-          {hasAccess("diet") && (
-            <Route path="diet" element={<DietPage profileId={activeProfile} />} />
-          )}
-          
-          {hasAccess("shopping") && (
-            <Route path="shoppinglist" element={<ShoppingListPage profileId={activeProfile} />} />
-          )}
+            {hasAccess("dashboard") && (
+              <Route path="dashboard" element={<DashboardPage profileId={activeProfile} />} />
+            )}
+            
+            {hasAccess("pantry") && (
+              <Route path="pantry" element={<PantryPage profileId={activeProfile} />} />
+            )}
+            
+            {hasAccess("diet") && (
+              <Route path="diet" element={<DietPage profileId={activeProfile} />} />
+            )}
+            
+            {hasAccess("shopping") && (
+              <Route path="shoppinglist" element={<ShoppingListPage profileId={activeProfile} />} />
+            )}
 
-          <Route path="settings" element={
-            <SettingsPage 
-              activeProfile={activeProfile} 
-              setActiveProfile={setActiveProfile} 
-              currentUser={currentUser} 
-              setCurrentUser={setCurrentUser} 
-              handleLogout={handleLogout} 
-            />
-          } />
-        </Route>
-        <Route path="cooking/:id" element={<CookingMode />} />
-      </Routes>
+            <Route path="settings" element={
+              <SettingsPage 
+                activeProfile={activeProfile} 
+                setActiveProfile={setActiveProfile} 
+                currentUser={currentUser} 
+                setCurrentUser={setCurrentUser} 
+                handleLogout={handleLogout} 
+              />
+            } />
+          </Route>
+          <Route path="cooking/:id" element={<CookingMode />} />
+        </Routes>
+      </Suspense>
     </BrowserRouter>
   );
 }

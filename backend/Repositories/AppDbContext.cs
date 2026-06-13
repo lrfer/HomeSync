@@ -14,6 +14,7 @@ public class AppDbContext : DbContext
     // SQLite local reference catalog
     public DbSet<IngredienteBase> IngredientesBases { get; set; } = null!;
     public DbSet<ProdutoComercial> ProdutosComerciais { get; set; } = null!;
+    public DbSet<Sinonimo> Sinonimos { get; set; } = null!;
 
     // Unified operational entities (previously on MongoDB)
     public DbSet<User> Users { get; set; } = null!;
@@ -27,6 +28,7 @@ public class AppDbContext : DbContext
     public DbSet<UserProfile> UserProfiles { get; set; } = null!;
     public DbSet<SystemLog> SystemLogs { get; set; } = null!;
     public DbSet<GlobalProduct> GlobalProducts { get; set; } = null!;
+    public DbSet<PurchaseHistory> PurchaseHistories { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -41,6 +43,9 @@ public class AppDbContext : DbContext
             .HasIndex(p => p.Barcode)
             .IsUnique();
 
+        modelBuilder.Entity<Sinonimo>()
+            .HasIndex(s => s.Termo);
+
         // --- Concurrency Checks (OCC) for SQL ---
         modelBuilder.Entity<User>().Property(x => x.Version).IsConcurrencyToken();
         modelBuilder.Entity<Family>().Property(x => x.Version).IsConcurrencyToken();
@@ -53,6 +58,7 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<UserProfile>().Property(x => x.Version).IsConcurrencyToken();
         modelBuilder.Entity<SystemLog>().Property(x => x.Version).IsConcurrencyToken();
         modelBuilder.Entity<GlobalProduct>().Property(x => x.Version).IsConcurrencyToken();
+        modelBuilder.Entity<PurchaseHistory>().Property(x => x.Version).IsConcurrencyToken();
 
         // --- JSON Value Converters for SQLite Compatibility ---
         
@@ -109,12 +115,19 @@ public class AppDbContext : DbContext
 
         // --- Seed data for IngredienteBase ---
         modelBuilder.Entity<IngredienteBase>().HasData(
-            new IngredienteBase { Id = 1, Name = "arroz integral", Calories = 124, Carbs = 25.8, Proteins = 2.6, Fats = 1.0, Fiber = 1.8, Sodium = 1 },
-            new IngredienteBase { Id = 2, Name = "peito de frango", Calories = 159, Carbs = 0, Proteins = 32.0, Fats = 2.5, Fiber = 0, Sodium = 50 },
-            new IngredienteBase { Id = 3, Name = "feijao carioca", Calories = 76, Carbs = 13.6, Proteins = 4.8, Fats = 0.5, Fiber = 8.5, Sodium = 2 },
-            new IngredienteBase { Id = 4, Name = "leite integral", Calories = 60, Carbs = 4.7, Proteins = 3.0, Fats = 3.3, Fiber = 0, Sodium = 50 },
-            new IngredienteBase { Id = 5, Name = "banana prata", Calories = 98, Carbs = 26.0, Proteins = 1.3, Fats = 0.3, Fiber = 2.0, Sodium = 0 },
-            new IngredienteBase { Id = 6, Name = "ovo cozido", Calories = 155, Carbs = 1.1, Proteins = 13.0, Fats = 11.0, Fiber = 0, Sodium = 124 }
+            new IngredienteBase { Id = 1, Name = "arroz integral", Calories = 124, Carbs = 25.8, Proteins = 2.6, Fats = 1.0, Fiber = 1.8, Sodium = 1, UnidadePadrao = "kg", FrequenciaUso = 10 },
+            new IngredienteBase { Id = 2, Name = "peito de frango", Calories = 159, Carbs = 0, Proteins = 32.0, Fats = 2.5, Fiber = 0, Sodium = 50, UnidadePadrao = "kg", FrequenciaUso = 25 },
+            new IngredienteBase { Id = 3, Name = "feijao carioca", Calories = 76, Carbs = 13.6, Proteins = 4.8, Fats = 0.5, Fiber = 8.5, Sodium = 2, UnidadePadrao = "kg", FrequenciaUso = 8 },
+            new IngredienteBase { Id = 4, Name = "leite integral", Calories = 60, Carbs = 4.7, Proteins = 3.0, Fats = 3.3, Fiber = 0, Sodium = 50, UnidadePadrao = "L", FrequenciaUso = 15 },
+            new IngredienteBase { Id = 5, Name = "banana prata", Calories = 98, Carbs = 26.0, Proteins = 1.3, Fats = 0.3, Fiber = 2.0, Sodium = 0, UnidadePadrao = "un", FrequenciaUso = 12 },
+            new IngredienteBase { Id = 6, Name = "ovo cozido", Calories = 155, Carbs = 1.1, Proteins = 13.0, Fats = 11.0, Fiber = 0, Sodium = 124, UnidadePadrao = "un", FrequenciaUso = 20 },
+            new IngredienteBase { Id = 7, Name = "mandioca", Calories = 160, Carbs = 38.0, Proteins = 1.3, Fats = 0.3, Fiber = 1.8, Sodium = 2, UnidadePadrao = "kg", FrequenciaUso = 5 }
+        );
+
+        // --- Seed data for Sinonimo ---
+        modelBuilder.Entity<Sinonimo>().HasData(
+            new Sinonimo { Id = 1, Termo = "macaxeira", IngredienteBaseId = 7 },
+            new Sinonimo { Id = 2, Termo = "aipim", IngredienteBaseId = 7 }
         );
 
         // --- Seed data for ProdutoComercial (popular products) ---

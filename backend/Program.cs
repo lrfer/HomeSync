@@ -218,6 +218,24 @@ while (retries > 0)
             var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             dbContext.Database.EnsureCreated();
             
+            try
+            {
+                dbContext.Database.ExecuteSqlRaw(@"
+                    CREATE TABLE IF NOT EXISTS ""PurchaseHistories"" (
+                        ""Id"" text PRIMARY KEY,
+                        ""Version"" integer NOT NULL,
+                        ""Name"" text NOT NULL,
+                        ""ProfileId"" text,
+                        ""TimesBought"" integer NOT NULL,
+                        ""LastBoughtAt"" timestamp with time zone NOT NULL
+                    );
+                ");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[PostgreSQL Startup] Erro ao assegurar tabela PurchaseHistories: {ex.Message}");
+            }
+            
             // Auto-seed do superadmin se ele não existir no PostgreSQL
             var cleanEmail = "lr_fernando@hotmail.com";
             var adminUser = dbContext.Users.FirstOrDefault(u => u.Email == cleanEmail);
@@ -230,7 +248,7 @@ while (retries > 0)
                     Name = "Admin",
                     Role = "SystemAdmin",
                     PasswordHash = HomeSync.Api.Helpers.PasswordHasher.HashPassword("85245613zaQ*"),
-                    AllowedTabs = new List<string> { "recipes", "shopping", "pantry", "diet", "dashboard" }
+                    AllowedTabs = new List<string> { "recipes", "shopping", "pantry", "diet", "dashboard", "remove_member" }
                 };
                 dbContext.Users.Add(adminUser);
                 dbContext.SaveChanges();

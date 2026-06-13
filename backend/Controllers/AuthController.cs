@@ -119,7 +119,9 @@ public class AuthController : BaseApiController
             Role = isSuperAdminEmail ? Roles.SystemAdmin : Roles.Member,
             PasswordHash = Helpers.PasswordHasher.HashPassword(request.Password),
             FamilyId = familyId,
-            AllowedTabs = new List<string> { AllowedTabs.Recipes, AllowedTabs.Shopping, AllowedTabs.Pantry, AllowedTabs.Diet, AllowedTabs.Dashboard }
+            AllowedTabs = isSuperAdminEmail
+                ? new List<string> { AllowedTabs.Recipes, AllowedTabs.Shopping, AllowedTabs.Pantry, AllowedTabs.Diet, AllowedTabs.Dashboard, AllowedTabs.RemoveMember }
+                : new List<string> { AllowedTabs.Recipes, AllowedTabs.Shopping, AllowedTabs.Pantry, AllowedTabs.Diet, AllowedTabs.Dashboard }
         };
         await _mediator.SendAsync(new CreateUserCommand(user));
 

@@ -59,9 +59,17 @@ public class AuthenticateUserCommandHandler : ICommandHandler<AuthenticateUserCo
         }
 
         bool isSuperAdminEmail = cleanEmail == "admin@homesync.com" || cleanEmail == "lr_fernando@hotmail.com";
-        if (isSuperAdminEmail && user.Role != Roles.SystemAdmin)
+        if (isSuperAdminEmail && (user.Role != Roles.SystemAdmin || user.AllowedTabs == null || !user.AllowedTabs.Contains(AllowedTabs.RemoveMember)))
         {
             user.Role = Roles.SystemAdmin;
+            if (user.AllowedTabs == null)
+            {
+                user.AllowedTabs = new List<string>();
+            }
+            if (!user.AllowedTabs.Contains(AllowedTabs.RemoveMember))
+            {
+                user.AllowedTabs.Add(AllowedTabs.RemoveMember);
+            }
             await _userRepository.UpdateAsync(user.Id!, user);
             _memoryCache.Remove(CacheKeys.GetUserPermissionsKey(user.Id!));
         }

@@ -4,6 +4,7 @@ import { ShoppingItem, PantryItem } from '../types';
 import { useSnackbar } from '../context/SnackbarContext';
 import { isOnline, getLocalShopping, setLocalShopping } from '../services/offlineSync';
 import { sendPresenceNotification } from '../services/signalr';
+import { AutocompleteInput } from '../components/AutocompleteInput';
 
 interface ShoppingListPageProps {
   profileId: string | null;
@@ -1010,13 +1011,17 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
             <form onSubmit={handleAddItem} className="flex flex-col gap-sm">
               <div>
                 <label className="form-label">Nome do Item</label>
-                <input
-                  ref={nameInputRef}
-                  type="text"
-                  placeholder="Ex: banana"
+                <AutocompleteInput
                   value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  onBlur={handleNameBlur}
+                  onChange={setName}
+                  onSelectSuggestion={(selectedName, predictedUnit) => {
+                    setName(selectedName);
+                    if (predictedUnit) {
+                      setUnit(predictedUnit);
+                    }
+                  }}
+                  placeholder="Ex: banana"
+                  context="shopping"
                   required
                 />
                 {lastPriceHint !== null && (
@@ -1043,6 +1048,8 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
                     <option value="un">un (unidade)</option>
                     <option value="g">g</option>
                     <option value="ml">ml</option>
+                    <option value="kg">kg (quilograma)</option>
+                    <option value="L">L (litro)</option>
                     <option value="colher de sopa">colher(es) de sopa</option>
                     <option value="xícara">xícara(s)</option>
                   </select>

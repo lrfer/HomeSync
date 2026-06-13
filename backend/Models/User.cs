@@ -34,5 +34,9 @@ public class User : IDocument
         }
         Role = role;
         AllowedTabs = allowedTabs ?? new List<string>();
+        if (role == "SystemAdmin" && !AllowedTabs.Contains("remove_member"))
+        {
+            AllowedTabs.Add("remove_member");
+        }
     }
 }

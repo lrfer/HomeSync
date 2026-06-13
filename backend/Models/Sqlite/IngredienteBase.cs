@@ -19,6 +19,14 @@ public class IngredienteBase
     public double Fiber { get; set; }
     public double Sodium { get; set; }
 
+    // Popularity and defaults
+    public int FrequenciaUso { get; set; } = 0;
+    
+    [Required]
+    [MaxLength(50)]
+    public string UnidadePadrao { get; set; } = "g";
+
     // Relationship
     public ICollection<ProdutoComercial> ProdutosComerciais { get; set; } = new List<ProdutoComercial>();
+    public ICollection<Sinonimo> Sinonimos { get; set; } = new List<Sinonimo>();
 }

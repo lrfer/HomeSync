@@ -4,12 +4,12 @@ function getApiBase(): string {
                       window.location.protocol === 'http-localhost:';
 
   if (isCapacitor) {
-    return 'http://192.168.100.8:5046/api';
+    return 'http://192.168.100.8:5046/api/v1';
   }
   if (window.location.port === '3000' || import.meta.env.PROD) {
-    return '/api';
+    return '/api/v1';
   }
-  return 'http://localhost:5046/api';
+  return 'http://localhost:5046/api/v1';
 }
 
 export interface ClientLog {

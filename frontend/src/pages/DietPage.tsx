@@ -363,6 +363,7 @@ export default function DietPage({ profileId }: DietPageProps) {
       id: weeklyPlan?.id || undefined,
       weekStartDate: weekStart,
       profileId: profileId || '',
+      entries: filtered,
       monday: (weeklyPlan?.monday || {}) as any,
       tuesday: (weeklyPlan?.tuesday || {}) as any,
       wednesday: (weeklyPlan?.wednesday || {}) as any,
@@ -371,7 +372,6 @@ export default function DietPage({ profileId }: DietPageProps) {
       saturday: (weeklyPlan?.saturday || {}) as any,
       sunday: (weeklyPlan?.sunday || {}) as any
     };
-    (payload as any).entries = filtered;
 
     try {
       await mealPlanApi.upsert(payload);
@@ -406,6 +406,7 @@ export default function DietPage({ profileId }: DietPageProps) {
       id: weeklyPlan.id || undefined,
       weekStartDate: weekStart,
       profileId: profileId || '',
+      entries: filtered,
       monday: (weeklyPlan.monday || {}) as any,
       tuesday: (weeklyPlan.tuesday || {}) as any,
       wednesday: (weeklyPlan.wednesday || {}) as any,
@@ -414,7 +415,6 @@ export default function DietPage({ profileId }: DietPageProps) {
       saturday: (weeklyPlan.saturday || {}) as any,
       sunday: (weeklyPlan.sunday || {}) as any
     };
-    (payload as any).entries = filtered;
 
     try {
       await mealPlanApi.upsert(payload);

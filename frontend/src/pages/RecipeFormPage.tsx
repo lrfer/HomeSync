@@ -4,6 +4,7 @@ import { recipesApi, pantryApi } from '../services/api';
 import { conversions } from '../services/conversions';
 import { Recipe, PantryItem } from '../types';
 import { useSnackbar } from '../context/SnackbarContext';
+import { AutocompleteInput } from '../components/AutocompleteInput';
 
 interface RecipeFormPageProps {
   profileId: string | null;
@@ -529,11 +530,17 @@ export default function RecipeFormPage({ profileId }: RecipeFormPageProps) {
             <div className="grid grid-3" style={{ gap: 'var(--space-sm)' }}>
               <div>
                 <label className="form-label">Nome do Ingrediente</label>
-                <input
-                  type="text"
-                  placeholder="Ex: Leite"
+                <AutocompleteInput
                   value={ingName}
-                  onChange={(e) => setIngName(e.target.value)}
+                  onChange={setIngName}
+                  onSelectSuggestion={(selectedName, predictedUnit) => {
+                    setIngName(selectedName);
+                    if (predictedUnit) {
+                      setIngUnit(predictedUnit);
+                    }
+                  }}
+                  placeholder="Ex: Leite"
+                  context="recipe"
                 />
               </div>
               <div>

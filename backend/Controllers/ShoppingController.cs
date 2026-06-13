@@ -3,7 +3,9 @@ using HomeSync.Api.DTOs.Requests;
 using HomeSync.Api.DTOs.Responses;
 using HomeSync.Api.Hubs;
 using HomeSync.Api.Models;
+using HomeSync.Api.Models.Sqlite;
 using HomeSync.Api.Repositories;
+using HomeSync.Api.Repositories.Sqlite;
 using HomeSync.Api.Services;
 using HomeSync.Api.Architecture.CQRS;
 using HomeSync.Api.Features.Shopping;
@@ -220,6 +222,19 @@ public class ShoppingController : BaseApiController
         await _mediator.SendAsync(new ClearCompletedShoppingItemsCommand());
         await BroadcastChangeAsync();
         return NoContent();
+    }
+
+    /// <summary>
+    /// Retorna sugestões de nomes de produtos com base no histórico de compras e base de dados.
+    /// </summary>
+    /// <param name="q">Termo de busca.</param>
+    [HttpGet("suggestions")]
+    [ProducesResponseType(typeof(List<SuggestionDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<List<SuggestionDto>>> GetSuggestions([FromQuery] string q)
+    {
+        var suggestions = await _mediator.QueryAsync(new GetShoppingSuggestionsQuery(q));
+        return Ok(suggestions);
     }
 
     /// <summary>

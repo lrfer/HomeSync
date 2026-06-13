@@ -775,6 +775,7 @@ button, input, select, textarea {
 
 /* === CUSTOM CHECKBOX STYLING === */
 .custom-checkbox-container {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;

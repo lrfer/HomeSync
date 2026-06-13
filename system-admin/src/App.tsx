@@ -1213,7 +1213,7 @@ export default function App() {
               <button className="btn-close-modal" onClick={() => setEditingUser(null)}>✕</button>
             </div>
             <form onSubmit={handleSaveUserPermissions}>
-              <div className="modal-body">
+              <div className="modal-body" style={{ maxHeight: '70vh', overflowY: 'auto' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '10px' }}>
                   <div className="user-avatar" style={{ width: '48px', height: '48px', fontSize: '16px', background: 'linear-gradient(135deg, #f97316, #ea580c)' }}>
                     {editingUser.name ? editingUser.name.substring(0, 2).toUpperCase() : 'US'}
@@ -1242,7 +1242,7 @@ export default function App() {
 
                 <div className="form-group">
                   <label className="form-label">Abas Permitidas no Aplicativo</label>
-                  <div className="tabs-checkbox-grid" style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '8px', background: 'none', border: 'none', padding: 0 }}>
+                  <div className="tabs-checkbox-grid">
                     <label className="custom-checkbox-container">
                       <input
                         type="checkbox"

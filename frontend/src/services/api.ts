@@ -388,7 +388,7 @@ export const shoppingApi = {
   update: (id: string, item: ShoppingItem): Promise<void> => request(`/shopping/${id}`, { method: 'PUT', body: item as any }),
   delete: (id: string): Promise<void> => request(`/shopping/${id}`, { method: 'DELETE' }),
   getLastPrice: (name: string): Promise<number | null> =>
-    request(`/shopping/last-price?name=${encodeURIComponent(name)}`),
+    request(`/shopping/suggested-price?name=${encodeURIComponent(name)}`),
   getExpenses: (from: string, to: string): Promise<{ totalSpent: number, items: ShoppingItem[] }> =>
     request(`/shopping/expenses?from=${from}&to=${to}`),
   clearCompleted: (): Promise<void> =>
@@ -398,7 +398,8 @@ export const shoppingApi = {
     formData.append('file', file);
     return request('/shopping/parse-receipt-ocr', { method: 'POST', body: formData });
   },
-  getFamilyLogs: (familyId: string): Promise<any[]> => request(`/shopping/family-logs?familyId=${familyId}`)
+  getFamilyLogs: (familyId: string): Promise<any[]> => request(`/shopping/family-logs?familyId=${familyId}`),
+  getSuggestions: (q: string): Promise<{ name: string; unit?: string }[]> => request(`/shopping/suggestions?q=${encodeURIComponent(q)}`)
 };
 
 // === Profiles API ===

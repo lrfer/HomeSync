@@ -3,6 +3,7 @@ import { pantryApi } from '../services/api';
 import { isOnline, getLocalPantry, setLocalPantry } from '../services/offlineSync';
 import { PantryItem } from '../types';
 import { useSnackbar } from '../context/SnackbarContext';
+import { AutocompleteInput } from '../components/AutocompleteInput';
 
 interface PantryPageProps {
   profileId: string | null;
@@ -268,7 +269,23 @@ export default function PantryPage({ profileId }: PantryPageProps) {
             <form onSubmit={handleSubmit} className="flex flex-col gap-sm" style={{ marginTop: 'var(--space-md)' }}>
               <div>
                 <label className="form-label">Nome do Produto</label>
-                <input type="text" placeholder="Ex: Leite Integral" value={name} onChange={(e) => setName(e.target.value)} required />
+                <AutocompleteInput
+                  value={name}
+                  onChange={setName}
+                  onSelectSuggestion={(selectedName, predictedUnit) => {
+                    setName(selectedName);
+                    if (predictedUnit) {
+                      if (predictedUnit === 'un') {
+                        setUnit('unidade');
+                      } else {
+                        setUnit(predictedUnit);
+                      }
+                    }
+                  }}
+                  placeholder="Ex: Leite Integral"
+                  context="pantry"
+                  required
+                />
               </div>
 
               <div className="grid grid-3" style={{ gap: 'var(--space-sm)' }}>
@@ -282,6 +299,8 @@ export default function PantryPage({ profileId }: PantryPageProps) {
                     <option value="g">g</option>
                     <option value="ml">ml</option>
                     <option value="unidade">unidade(s)</option>
+                    <option value="kg">kg</option>
+                    <option value="L">L</option>
                   </select>
                 </div>
                 <div>
