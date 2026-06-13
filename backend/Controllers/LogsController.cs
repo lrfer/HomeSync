@@ -226,6 +226,23 @@ public class LogsController : BaseApiController
     }
 
     /// <summary>
+    /// Reabre uma issue específica no GitHub.
+    /// </summary>
+    [HttpPatch("github-issues/{issueNumber}/reopen")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> ReopenGitHubIssue(int issueNumber, [FromQuery] string requestingUserId)
+    {
+        if (!User.IsInRole(Roles.SystemAdmin))
+        {
+            throw new Exceptions.ForbiddenException("Apenas administradores do sistema podem reabrir as issues.");
+        }
+
+        var result = await _mediator.SendAsync(new ReopenGitHubIssueCommand(issueNumber));
+        return Ok(result);
+    }
+
+    /// <summary>
     /// Retorna os comentários de uma issue específica do GitHub.
     /// </summary>
     [HttpGet("github-issues/{issueNumber}/comments")]

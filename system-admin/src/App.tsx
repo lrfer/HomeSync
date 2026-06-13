@@ -36,6 +36,7 @@ export default function App() {
   const [issueTimeline, setIssueTimeline] = useState<any[]>([]);
   const [isTimelineLoading, setIsTimelineLoading] = useState(false);
   const [isClosingIssue, setIsClosingIssue] = useState(false);
+  const [isReopeningIssue, setIsReopeningIssue] = useState(false);
 
   // Issues Filters & Comments Drawer States
   const [issuesSearch, setIssuesSearch] = useState('');
@@ -280,6 +281,34 @@ export default function App() {
       setErrorMsg(err.message || 'Erro ao fechar issue.');
     } finally {
       setIsClosingIssue(false);
+    }
+  };
+
+  const handleReopenIssue = async (issueNumber: number) => {
+    if (!currentUser) return;
+    setIsReopeningIssue(true);
+    try {
+      const res = await fetch(`${API_BASE}/logs/github-issues/${issueNumber}/reopen?requestingUserId=${currentUser.id}`, {
+        method: 'PATCH'
+      });
+      if (!res.ok) throw new Error('Erro ao reabrir a issue.');
+      await res.json();
+      
+      // Update local issues list state
+      setGithubIssues(prev => prev.map(issue => 
+        issue.number === issueNumber ? { ...issue, state: 'open', state_reason: null } : issue
+      ));
+      
+      if (selectedIssue && selectedIssue.number === issueNumber) {
+        setSelectedIssue((prev: any) => ({ ...prev, state: 'open', state_reason: null }));
+      }
+      
+      // Reload timeline
+      await fetchIssueTimeline(issueNumber);
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Erro ao reabrir issue.');
+    } finally {
+      setIsReopeningIssue(false);
     }
   };
 
@@ -1562,7 +1591,7 @@ export default function App() {
                           💬 Comentários {selectedIssue.comments !== undefined ? `(${selectedIssue.comments})` : ''}
                         </button>
 
-                        {selectedIssue.state === 'open' && (
+                        {selectedIssue.state === 'open' ? (
                           <>
                             <button
                               className="btn btn-primary"
@@ -1581,6 +1610,15 @@ export default function App() {
                               Ignorar
                             </button>
                           </>
+                        ) : (
+                          <button
+                            className="btn btn-primary"
+                            onClick={() => handleReopenIssue(selectedIssue.number)}
+                            disabled={isReopeningIssue}
+                            style={{ backgroundColor: '#f97316', borderColor: '#f97316', fontSize: '13px', padding: '6px 12px' }}
+                          >
+                            {isReopeningIssue ? 'Processando...' : '↺ Reabrir Issue'}
+                          </button>
                         )}
                       </div>
                     </div>
