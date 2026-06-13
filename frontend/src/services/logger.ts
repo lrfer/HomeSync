@@ -1,16 +1,4 @@
-function getApiBase(): string {
-  const isCapacitor = ((window as any).Capacitor && (window as any).Capacitor.isNative) || 
-                      window.location.protocol === 'capacitor:' || 
-                      window.location.protocol === 'http-localhost:';
-
-  if (isCapacitor) {
-    return 'http://192.168.100.8:5046/api/v1';
-  }
-  if (window.location.port === '3000' || import.meta.env.PROD) {
-    return '/api/v1';
-  }
-  return 'http://localhost:5046/api/v1';
-}
+import { getApiBase } from './api';
 
 export interface ClientLog {
   level: 'Info' | 'Warning' | 'Error' | 'Fatal';

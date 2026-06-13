@@ -1,7 +1,7 @@
 import { User, Family, PantryItem, ShoppingItem, Recipe, DietLog, MealPlan } from '../types';
 import { isOnline, addToSyncQueue, getLocalRecipes, setLocalRecipes, getLocalPantry, setLocalPantry, getLocalShopping, setLocalShopping } from './offlineSync';
 
-function getApiBase(): string {
+export function getApiBase(): string {
   const isCapacitor = ((window as any).Capacitor && (window as any).Capacitor.isNative) || 
                       window.location.protocol === 'capacitor:' || 
                       window.location.protocol === 'http-localhost:';
@@ -285,12 +285,31 @@ async function request<T = any>(endpoint: string, options: CustomRequestInit = {
       }
       throw new Error('Acesso negado: você não tem permissão para acessar esta funcionalidade.');
     }
-    const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.message || errorData.detail || errorData.title || `HTTP ${response.status}`);
+    let errorMsg = `Erro no servidor (HTTP ${response.status})`;
+    try {
+      const errorData = await response.json();
+      errorMsg = errorData.message || errorData.detail || errorData.title || errorMsg;
+    } catch {
+      const text = await response.text().catch(() => "");
+      if (text.includes("<!DOCTYPE") || text.includes("<html") || text.includes("ngrok")) {
+        errorMsg = "O servidor retornou uma resposta inválida (HTML). Verifique se o ngrok está ativo e se a URL da API está correta.";
+      }
+    }
+    throw new Error(errorMsg);
   }
 
   if (response.status === 204) return null as any;
-  const result = await response.json();
+
+  let result;
+  try {
+    result = await response.json();
+  } catch (jsonErr: any) {
+    const text = await response.text().catch(() => "");
+    if (text.includes("<!DOCTYPE") || text.includes("<html") || text.includes("ngrok")) {
+      throw new Error("O servidor retornou uma resposta inválida (HTML). Verifique se o ngrok está ativo e se a URL da API está correta.");
+    }
+    throw new Error(`Falha ao ler dados da resposta: ${jsonErr.message}`);
+  }
 
   // Alimentar o cache offline ao ler dados com sucesso
   if (method === 'GET') {
