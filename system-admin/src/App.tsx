@@ -26,8 +26,16 @@ export default function App() {
   const [emailInput, setEmailInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
   const [loginError, setLoginError] = useState('');
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'users' | 'families' | 'logs' | 'database'>('users'); // Start directly at users to show table
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'users' | 'families' | 'logs' | 'database' | 'issues'>('users'); // Start directly at users to show table
   const [isRegisterMode, setIsRegisterMode] = useState(false);
+
+  // GitHub Issues States
+  const [githubIssues, setGithubIssues] = useState<any[]>([]);
+  const [isIssuesLoading, setIsIssuesLoading] = useState(false);
+  const [selectedIssue, setSelectedIssue] = useState<any | null>(null);
+  const [issueTimeline, setIssueTimeline] = useState<any[]>([]);
+  const [isTimelineLoading, setIsTimelineLoading] = useState(false);
+  const [isClosingIssue, setIsClosingIssue] = useState(false);
 
   // Backend data states
   const [users, setUsers] = useState<User[]>([]);
@@ -105,6 +113,10 @@ export default function App() {
     try {
       if (activeTab === 'logs') {
         await fetchLogs();
+        return;
+      }
+      if (activeTab === 'issues') {
+        await fetchIssues();
         return;
       }
       
@@ -200,6 +212,71 @@ export default function App() {
       // Silent error
     }
   };
+
+  const fetchIssues = async () => {
+    if (!currentUser) return;
+    setIsIssuesLoading(true);
+    setErrorMsg('');
+    try {
+      const res = await fetch(`${API_BASE}/logs/github-issues?requestingUserId=${currentUser.id}`);
+      if (!res.ok) throw new Error('Não foi possível carregar as issues do GitHub.');
+      const data = await res.json();
+      setGithubIssues(data);
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Erro ao buscar issues.');
+    } finally {
+      setIsIssuesLoading(false);
+    }
+  };
+
+  const fetchIssueTimeline = async (issueNumber: number) => {
+    if (!currentUser) return;
+    setIsTimelineLoading(true);
+    try {
+      const res = await fetch(`${API_BASE}/logs/github-issues/${issueNumber}/timeline?requestingUserId=${currentUser.id}`);
+      if (!res.ok) throw new Error('Não foi possível carregar a linha do tempo da issue.');
+      const data = await res.json();
+      setIssueTimeline(data);
+    } catch (err: any) {
+      console.error('Erro ao buscar timeline:', err);
+    } finally {
+      setIsTimelineLoading(false);
+    }
+  };
+
+  const handleCloseIssue = async (issueNumber: number, reason: string = 'completed') => {
+    if (!currentUser) return;
+    setIsClosingIssue(true);
+    try {
+      const res = await fetch(`${API_BASE}/logs/github-issues/${issueNumber}/close?stateReason=${reason}&requestingUserId=${currentUser.id}`, {
+        method: 'PATCH'
+      });
+      if (!res.ok) throw new Error('Erro ao fechar a issue.');
+      await res.json();
+      
+      // Update local issues list state
+      setGithubIssues(prev => prev.map(issue => 
+        issue.number === issueNumber ? { ...issue, state: 'closed', state_reason: reason } : issue
+      ));
+      
+      if (selectedIssue && selectedIssue.number === issueNumber) {
+        setSelectedIssue((prev: any) => ({ ...prev, state: 'closed', state_reason: reason }));
+      }
+      
+      // Reload timeline
+      await fetchIssueTimeline(issueNumber);
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Erro ao fechar issue.');
+    } finally {
+      setIsClosingIssue(false);
+    }
+  };
+
+  useEffect(() => {
+    if (currentUser && activeTab === 'issues') {
+      fetchIssues();
+    }
+  }, [currentUser, activeTab]);
 
   useEffect(() => {
     if (currentUser && activeTab === 'database') {
@@ -536,6 +613,12 @@ export default function App() {
           >
             📂 Logs de Auditoria
           </button>
+          <button
+            onClick={() => setActiveTab('issues')}
+            className={`nav-link ${activeTab === 'issues' ? 'active' : ''}`}
+          >
+            🐛 GitHub Issues
+          </button>
           <div className="nav-link" style={{ cursor: 'default', opacity: 0.6 }}>⚙️ Configurações</div>
         </div>
 
@@ -564,6 +647,7 @@ export default function App() {
               {activeTab === 'families' && 'Famílias Registradas'}
               {activeTab === 'logs' && 'Logs de Auditoria & Erros'}
               {activeTab === 'database' && 'Database Manager'}
+              {activeTab === 'issues' && 'GitHub Issues'}
             </h2>
             <p className="page-subtitle">
               {activeTab === 'dashboard' && 'Monitore a integridade, volumes de dados e chaves do banco de dados.'}
@@ -571,6 +655,7 @@ export default function App() {
               {activeTab === 'families' && 'Controle e gerencie os núcleos de famílias cadastrados e chaves de convite.'}
               {activeTab === 'logs' && 'Audite logs de ações, erros do sistema e logs de travamento/crash do app móvel.'}
               {activeTab === 'database' && 'Gerencie e inspecione as coleções brutas do MongoDB.'}
+              {activeTab === 'issues' && 'Visualize, gerencie, acompanhe commits/branches e finalize tarefas do repositório.'}
             </p>
           </div>
           <div style={{ display: 'flex', gap: '12px' }}>
@@ -1200,6 +1285,267 @@ export default function App() {
                 </>
               )}
             </div>
+          </div>
+        )}
+
+        {/* GitHub Issues Tab */}
+        {activeTab === 'issues' && (
+          <div className="animate-fade-in" style={{ display: 'flex', gap: '24px', minHeight: '65vh', flexWrap: 'wrap', alignItems: 'stretch' }}>
+            
+            {/* Left Side: Issues List */}
+            <div className="table-container" style={{ flex: '1 1 350px', display: 'flex', flexDirection: 'column', maxHeight: '70vh', overflowY: 'auto' }}>
+              <div className="table-header-toolbar" style={{ backgroundColor: 'hsla(224, 18%, 15%, 0.2)', padding: '16px' }}>
+                <span style={{ fontWeight: 600, fontSize: '15px' }}>📋 Tarefas e Issues ({githubIssues.length})</span>
+              </div>
+              
+              {isIssuesLoading ? (
+                <div style={{ padding: '40px', textAlign: 'center', color: 'hsl(var(--text-dim))' }}>
+                  <div className="spinner" style={{ border: '4px solid rgba(255,255,255,0.1)', width: '32px', height: '32px', borderRadius: '50%', borderLeftColor: '#f97316', animation: 'spin 1s linear infinite', margin: '0 auto 12px auto' }}></div>
+                  Sincronizando com GitHub...
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1px', backgroundColor: 'hsl(var(--border-subtle))' }}>
+                  {githubIssues.map(issue => {
+                    const isSelected = selectedIssue?.number === issue.number;
+                    const dateStr = new Date(issue.created_at).toLocaleDateString('pt-BR');
+                    return (
+                      <div
+                        key={issue.number}
+                        onClick={() => {
+                          setSelectedIssue(issue);
+                          fetchIssueTimeline(issue.number);
+                        }}
+                        style={{
+                          padding: '16px',
+                          backgroundColor: isSelected ? 'hsla(24, 95%, 53%, 0.08)' : 'hsla(224, 15%, 12%, 0.4)',
+                          borderLeft: isSelected ? '4px solid #f97316' : '4px solid transparent',
+                          cursor: 'pointer',
+                          transition: 'all 0.2s',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '8px'
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px' }}>
+                          <span style={{ fontSize: '14px', fontWeight: 600, color: isSelected ? '#f97316' : 'hsl(var(--text-primary))', lineHeight: '1.3' }}>
+                            #{issue.number} - {issue.title}
+                          </span>
+                          <span className={`badge ${issue.state === 'open' ? 'member' : 'system-admin'}`} style={{ fontSize: '9px', textTransform: 'uppercase', padding: '2px 6px' }}>
+                            {issue.state}
+                          </span>
+                        </div>
+
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                          {issue.labels?.map((label: any) => (
+                            <span 
+                              key={label.name} 
+                              style={{ 
+                                fontSize: '10px', 
+                                padding: '1px 6px', 
+                                borderRadius: '4px', 
+                                border: '1px solid hsla(0,0%,100%,0.08)',
+                                backgroundColor: `#${label.color}18`, 
+                                color: `#${label.color}`,
+                                fontWeight: 500
+                              }}
+                            >
+                              {label.name}
+                            </span>
+                          ))}
+                        </div>
+
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11px', color: 'hsl(var(--text-muted))', marginTop: '4px' }}>
+                          <span>Criado em: {dateStr}</span>
+                          {issue.assignee && (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                              <img 
+                                src={issue.assignee.avatar_url} 
+                                alt={issue.assignee.login} 
+                                style={{ width: '16px', height: '16px', borderRadius: '50%', border: '1px solid rgba(255,255,255,0.2)' }} 
+                              />
+                              <span>{issue.assignee.login}</span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                  {githubIssues.length === 0 && (
+                    <div style={{ padding: '40px', textAlign: 'center', color: 'hsl(var(--text-dim))', backgroundColor: 'hsla(224, 15%, 12%, 0.4)' }}>
+                      Nenhuma issue encontrada no repositório.
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Right Side: Issue Details Panel */}
+            <div className="table-container" style={{ flex: '2 1 500px', padding: '24px', display: 'flex', flexDirection: 'column', gap: '20px', minHeight: '60vh' }}>
+              {selectedIssue ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                  
+                  {/* Title and State Action */}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px', borderBottom: '1px solid hsl(var(--border-subtle))', paddingBottom: '16px' }}>
+                    <div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+                        <span style={{ fontSize: '12px', color: 'hsl(var(--text-muted))', fontFamily: 'monospace' }}>ISSUE #{selectedIssue.number}</span>
+                        <span className={`badge ${selectedIssue.state === 'open' ? 'member' : 'system-admin'}`} style={{ textTransform: 'uppercase', fontSize: '10px' }}>
+                          {selectedIssue.state}
+                        </span>
+                        {selectedIssue.state_reason && (
+                          <span style={{ fontSize: '11px', color: 'hsl(var(--text-muted))', fontStyle: 'italic' }}>
+                            ({selectedIssue.state_reason})
+                          </span>
+                        )}
+                      </div>
+                      <h3 style={{ fontSize: '20px', fontWeight: 700, color: 'hsl(var(--text-primary))' }}>{selectedIssue.title}</h3>
+                    </div>
+
+                    {selectedIssue.state === 'open' && (
+                      <div style={{ display: 'flex', gap: '8px' }}>
+                        <button
+                          className="btn btn-primary"
+                          onClick={() => handleCloseIssue(selectedIssue.number, 'completed')}
+                          disabled={isClosingIssue}
+                          style={{ backgroundColor: '#10b981', borderColor: '#10b981', fontSize: '13px', padding: '6px 12px' }}
+                        >
+                          {isClosingIssue ? 'Processando...' : '✓ Marcar como Concluída'}
+                        </button>
+                        <button
+                          className="btn btn-secondary"
+                          onClick={() => handleCloseIssue(selectedIssue.number, 'not_planned')}
+                          disabled={isClosingIssue}
+                          style={{ fontSize: '13px', padding: '6px 12px' }}
+                        >
+                          Ignorar / Cancelar
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Description */}
+                  <div>
+                    <h4 style={{ fontSize: '14px', fontWeight: 600, color: 'hsl(var(--text-muted))', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Descrição</h4>
+                    <div style={{ 
+                      backgroundColor: 'rgba(0,0,0,0.15)', 
+                      padding: '16px', 
+                      borderRadius: '8px', 
+                      border: '1px solid hsl(var(--border-subtle))', 
+                      fontSize: '13.5px', 
+                      lineHeight: '1.6',
+                      color: 'hsl(var(--text-muted))',
+                      whiteSpace: 'pre-wrap'
+                    }}>
+                      {selectedIssue.body || <span style={{ fontStyle: 'italic', opacity: 0.5 }}>Sem descrição fornecida.</span>}
+                    </div>
+                  </div>
+
+                  {/* GitHub Info Grid */}
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
+                    <div style={{ backgroundColor: 'hsla(220, 20%, 98%, 0.02)', padding: '12px', borderRadius: '8px', border: '1px solid hsl(var(--border-subtle))' }}>
+                      <span style={{ fontSize: '11px', color: 'hsl(var(--text-muted))' }}>Link Externo</span>
+                      <div style={{ marginTop: '4px' }}>
+                        <a href={selectedIssue.html_url} target="_blank" rel="noopener noreferrer" style={{ color: '#f97316', fontSize: '13px', fontWeight: 500, textDecoration: 'underline' }}>
+                          Abrir no GitHub ↗
+                        </a>
+                      </div>
+                    </div>
+                    <div style={{ backgroundColor: 'hsla(220, 20%, 98%, 0.02)', padding: '12px', borderRadius: '8px', border: '1px solid hsl(var(--border-subtle))' }}>
+                      <span style={{ fontSize: '11px', color: 'hsl(var(--text-muted))' }}>Responsável</span>
+                      <div style={{ marginTop: '4px', fontSize: '13px', fontWeight: 500, display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        {selectedIssue.assignee ? (
+                          <>
+                            <img src={selectedIssue.assignee.avatar_url} alt="" style={{ width: '18px', height: '18px', borderRadius: '50%' }} />
+                            <span>{selectedIssue.assignee.login}</span>
+                          </>
+                        ) : (
+                          <span style={{ color: 'hsl(var(--text-dim))', fontStyle: 'italic' }}>Não atribuído</span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Timeline / Correction History */}
+                  <div style={{ borderTop: '1px solid hsl(var(--border-subtle))', paddingTop: '20px' }}>
+                    <h4 style={{ fontSize: '14px', fontWeight: 600, color: 'hsl(var(--text-muted))', marginBottom: '16px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                      🛠️ Linha do Tempo e Correções (Branches / Commits)
+                    </h4>
+                    
+                    {isTimelineLoading ? (
+                      <div style={{ padding: '20px', textAlign: 'center', color: 'hsl(var(--text-dim))' }}>
+                        <div className="spinner" style={{ border: '3px solid rgba(255,255,255,0.1)', width: '24px', height: '24px', borderRadius: '50%', borderLeftColor: '#f97316', animation: 'spin 1s linear infinite', margin: '0 auto 8px auto' }}></div>
+                        Buscando referências do Git...
+                      </div>
+                    ) : (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', paddingLeft: '8px' }}>
+                        {issueTimeline.filter(event => event.event === 'referenced' || event.event === 'closed').map((event, idx) => {
+                          const isCommit = event.event === 'referenced' && event.commit_id;
+                          return (
+                            <div key={idx} style={{ display: 'flex', gap: '12px', position: 'relative' }}>
+                              {/* Connector line */}
+                              {idx < issueTimeline.filter(e => e.event === 'referenced' || e.event === 'closed').length - 1 && (
+                                <div style={{ position: 'absolute', left: '7px', top: '16px', bottom: '-20px', width: '2px', backgroundColor: 'hsl(var(--border-subtle))' }} />
+                              )}
+                              
+                              <div style={{ 
+                                width: '16px', 
+                                height: '16px', 
+                                borderRadius: '50%', 
+                                backgroundColor: isCommit ? '#10b981' : '#ef4444', 
+                                display: 'flex', 
+                                alignItems: 'center', 
+                                justifyContent: 'center',
+                                fontSize: '8px',
+                                color: '#fff',
+                                zIndex: 2,
+                                marginTop: '4px'
+                              }}>
+                                {isCommit ? '✓' : '✖'}
+                              </div>
+
+                              <div style={{ flexGrow: 1 }}>
+                                <div style={{ fontSize: '13px', color: 'hsl(var(--text-primary))' }}>
+                                  <strong>{event.actor?.login}</strong> {isCommit ? 'vinculou um commit de correção' : 'encerrou a issue'}
+                                </div>
+                                {isCommit && (
+                                  <div style={{ 
+                                    marginTop: '6px', 
+                                    padding: '8px 12px', 
+                                    backgroundColor: 'rgba(0,0,0,0.1)', 
+                                    border: '1px solid rgba(255,255,255,0.04)', 
+                                    borderRadius: '6px',
+                                    fontFamily: 'monospace',
+                                    fontSize: '12px'
+                                  }}>
+                                    <span style={{ color: '#38bdf8' }}>[{event.commit_id.substring(0, 7)}]</span> {event.message || 'Sem mensagem de commit'}
+                                  </div>
+                                )}
+                                <div style={{ fontSize: '11px', color: 'hsl(var(--text-muted))', marginTop: '4px' }}>
+                                  {new Date(event.created_at).toLocaleString('pt-BR')}
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+
+                        {issueTimeline.filter(e => e.event === 'referenced' || e.event === 'closed').length === 0 && (
+                          <div style={{ fontSize: '13px', color: 'hsl(var(--text-dim))', fontStyle: 'italic', padding: '10px 0' }}>
+                            Nenhum commit, branch ou pull request foi associado a esta issue ainda.
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                </div>
+              ) : (
+                <div style={{ margin: 'auto', textAlign: 'center', color: 'hsl(var(--text-dim))', padding: '40px' }}>
+                  <span style={{ fontSize: '48px', display: 'block', marginBottom: '16px' }}>👈</span>
+                  Selecione uma issue ao lado para visualizar os detalhes, commits vinculados, branches correlacionadas e histórico de fechamento.
+                </div>
+              )}
+            </div>
+
           </div>
         )}
       </main>

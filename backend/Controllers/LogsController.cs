@@ -173,4 +173,55 @@ public class LogsController : BaseApiController
         var result = await _mediator.SendAsync(new ReportBugCommand(request));
         return Ok(result);
     }
+
+    /// <summary>
+    /// Retorna a lista de issues do GitHub.
+    /// </summary>
+    [HttpGet("github-issues")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> GetGitHubIssues([FromQuery] string requestingUserId)
+    {
+        if (!User.IsInRole(Roles.SystemAdmin))
+        {
+            throw new Exceptions.ForbiddenException("Apenas administradores do sistema podem visualizar as issues.");
+        }
+
+        var issues = await _mediator.QueryAsync(new GetGitHubIssuesQuery());
+        return Ok(issues);
+    }
+
+    /// <summary>
+    /// Retorna a linha do tempo (timeline) de uma issue específica do GitHub.
+    /// </summary>
+    [HttpGet("github-issues/{issueNumber}/timeline")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> GetGitHubIssueTimeline(int issueNumber, [FromQuery] string requestingUserId)
+    {
+        if (!User.IsInRole(Roles.SystemAdmin))
+        {
+            throw new Exceptions.ForbiddenException("Apenas administradores do sistema podem visualizar a linha do tempo das issues.");
+        }
+
+        var timeline = await _mediator.QueryAsync(new GetGitHubIssueTimelineQuery(issueNumber));
+        return Ok(timeline);
+    }
+
+    /// <summary>
+    /// Fecha/finaliza uma issue específica no GitHub.
+    /// </summary>
+    [HttpPatch("github-issues/{issueNumber}/close")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> CloseGitHubIssue(int issueNumber, [FromQuery] string? stateReason, [FromQuery] string requestingUserId)
+    {
+        if (!User.IsInRole(Roles.SystemAdmin))
+        {
+            throw new Exceptions.ForbiddenException("Apenas administradores do sistema podem fechar as issues.");
+        }
+
+        var result = await _mediator.SendAsync(new CloseGitHubIssueCommand(issueNumber, stateReason));
+        return Ok(result);
+    }
 }

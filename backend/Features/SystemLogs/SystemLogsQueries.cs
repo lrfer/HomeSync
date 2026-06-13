@@ -9,6 +9,9 @@ using HomeSync.Api.Models;
 using HomeSync.Api.Repositories;
 using HomeSync.Api.Repositories.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using System.Net.Http;
+using System.Net.Http.Json;
 
 namespace HomeSync.Api.Features.SystemLogs;
 
@@ -27,6 +30,10 @@ public record GetSystemLogsQuery(
 public record GetDbStatsQuery : IQuery<object>;
 
 public record GetDbCollectionsQuery : IQuery<List<string>>;
+
+public record GetGitHubIssuesQuery : IQuery<object>;
+
+public record GetGitHubIssueTimelineQuery(int IssueNumber) : IQuery<object>;
 
 public record GetCollectionDataQuery(
     string CollectionName,
@@ -235,5 +242,117 @@ public class GetCollectionDataQueryHandler : IQueryHandler<GetCollectionDataQuer
                 await connection.CloseAsync();
             }
         }
+    }
+}
+
+public class GetGitHubIssuesQueryHandler : IQueryHandler<GetGitHubIssuesQuery, object>
+{
+    private readonly IConfiguration _configuration;
+
+    public GetGitHubIssuesQueryHandler(IConfiguration configuration)
+    {
+        _configuration = configuration;
+    }
+
+    public async Task<object> HandleAsync(GetGitHubIssuesQuery query, CancellationToken cancellationToken = default)
+    {
+        var githubToken = _configuration["GitHub:Token"];
+        var githubOwner = _configuration["GitHub:Owner"];
+        var githubRepo = _configuration["GitHub:Repo"];
+
+        if (string.IsNullOrEmpty(githubToken) || string.IsNullOrEmpty(githubOwner) || string.IsNullOrEmpty(githubRepo))
+        {
+            return new List<object>
+            {
+                new {
+                    number = 1,
+                    title = "Erro de WebSocket no SignalR",
+                    state = "open",
+                    created_at = DateTime.UtcNow.AddHours(-2).ToString("yyyy-MM-ddTHH:mm:ssZ"),
+                    body = "O cliente não consegue conectar ao hub de sincronização devido a cabeçalhos ausentes no Nginx.",
+                    html_url = "https://github.com/simulado/mock-repo/issues/1",
+                    labels = new List<object> { new { name = "bug", color = "d73a4a" } },
+                    assignee = new { login = "luiz_dev", avatar_url = "https://github.com/identicons/luiz.png" },
+                    comments = 2
+                },
+                new {
+                    number = 2,
+                    title = "Autocomplete de produtos desalinhado",
+                    state = "closed",
+                    created_at = DateTime.UtcNow.AddDays(-1).ToString("yyyy-MM-ddTHH:mm:ssZ"),
+                    body = "O dropdown de autocomplete está empurrando itens de forma desordenada e com bolinhas de lista.",
+                    html_url = "https://github.com/simulado/mock-repo/issues/2",
+                    labels = new List<object> { new { name = "ui-ux", color = "0075ca" } },
+                    assignee = new { login = "luiz_dev", avatar_url = "https://github.com/identicons/luiz.png" },
+                    comments = 5
+                }
+            };
+        }
+
+        using var httpClient = new HttpClient();
+        httpClient.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", githubToken);
+        httpClient.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+        httpClient.DefaultRequestHeaders.Add("User-Agent", "HomeSync-Api");
+        httpClient.DefaultRequestHeaders.Add("X-GitHub-Api-Version", "2022-11-28");
+
+        var response = await httpClient.GetAsync($"https://api.github.com/repos/{githubOwner}/{githubRepo}/issues?state=all&per_page=100", cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            var err = await response.Content.ReadAsStringAsync(cancellationToken);
+            throw new Exception($"Erro ao buscar issues no GitHub: {err}");
+        }
+
+        return await response.Content.ReadFromJsonAsync<object>(cancellationToken: cancellationToken) ?? new List<object>();
+    }
+}
+
+public class GetGitHubIssueTimelineQueryHandler : IQueryHandler<GetGitHubIssueTimelineQuery, object>
+{
+    private readonly IConfiguration _configuration;
+
+    public GetGitHubIssueTimelineQueryHandler(IConfiguration configuration)
+    {
+        _configuration = configuration;
+    }
+
+    public async Task<object> HandleAsync(GetGitHubIssueTimelineQuery query, CancellationToken cancellationToken = default)
+    {
+        var githubToken = _configuration["GitHub:Token"];
+        var githubOwner = _configuration["GitHub:Owner"];
+        var githubRepo = _configuration["GitHub:Repo"];
+
+        if (string.IsNullOrEmpty(githubToken) || string.IsNullOrEmpty(githubOwner) || string.IsNullOrEmpty(githubRepo))
+        {
+            if (query.IssueNumber == 1)
+            {
+                return new List<object>
+                {
+                    new {
+                        @event = "referenced",
+                        actor = new { login = "luiz_dev", avatar_url = "https://github.com/identicons/luiz.png" },
+                        created_at = DateTime.UtcNow.AddHours(-1).ToString("yyyy-MM-ddTHH:mm:ssZ"),
+                        commit_id = "f6a8e3d2",
+                        commit_url = "https://github.com/simulado/mock-repo/commit/f6a8e3d2",
+                        message = "fix: add connection upgrading headers in nginx config for signalr"
+                    }
+                };
+            }
+            return new List<object>();
+        }
+
+        using var httpClient = new HttpClient();
+        httpClient.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", githubToken);
+        httpClient.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+        httpClient.DefaultRequestHeaders.Add("User-Agent", "HomeSync-Api");
+        httpClient.DefaultRequestHeaders.Add("X-GitHub-Api-Version", "2022-11-28");
+
+        var response = await httpClient.GetAsync($"https://api.github.com/repos/{githubOwner}/{githubRepo}/issues/{query.IssueNumber}/timeline", cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            var err = await response.Content.ReadAsStringAsync(cancellationToken);
+            throw new Exception($"Erro ao buscar timeline da issue no GitHub: {err}");
+        }
+
+        return await response.Content.ReadFromJsonAsync<object>(cancellationToken: cancellationToken) ?? new List<object>();
     }
 }
