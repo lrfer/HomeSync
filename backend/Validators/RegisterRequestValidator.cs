@@ -16,7 +16,7 @@ public class RegisterRequestValidator : AbstractValidator<RegisterRequest>
             .MinimumLength(8).WithMessage("Senha deve ter no mínimo 8 caracteres.")
             .Matches(@"[A-Z]").WithMessage("Senha deve conter pelo menos uma letra maiúscula.")
             .Matches(@"[0-9]").WithMessage("Senha deve conter pelo menos um número.")
-            .Matches(@"[!@#$%^&*(),.?\"":{}|<>]").WithMessage("Senha deve conter pelo menos um caractere especial.");
+            .Matches(@"[^a-zA-Z0-9]").WithMessage("Senha deve conter pelo menos um caractere especial (!@#$%...).");
 
         RuleFor(x => x.Name)
             .NotEmpty().WithMessage("Nome é obrigatório.")

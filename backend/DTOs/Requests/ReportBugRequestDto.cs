@@ -16,7 +16,7 @@ public class ReportBugRequestDto
     public string? Description { get; set; }
 
     /// <summary>
-    /// ID opcional do log de erro registrado no MongoDB.
+    /// ID opcional do log de erro associado ao relatório.
     /// </summary>
     public string? LogId { get; set; }
 }

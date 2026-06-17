@@ -11,8 +11,13 @@ public class AuthResponseDto
     public UserDto User { get; set; } = null!;
 
     /// <summary>
-    /// Token JWT gerado para autorização de requisições subsequentes.
+    /// Token JWT gerado para autorização de requisições subsequentes (expira em 1h).
     /// </summary>
     public string Token { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Token opaco de longa duração para renovar o access token sem novo login (expira em 30 dias).
+    /// </summary>
+    public string? RefreshToken { get; set; }
 }
 

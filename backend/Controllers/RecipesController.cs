@@ -16,6 +16,7 @@ using System.Threading.Tasks;
 
 namespace HomeSync.Api.Controllers;
 
+[Authorize(Policy = "RequiresRecipes")]
 public class RecipesController : BaseApiController
 {
     private readonly IHubContext<SyncHub> _hubContext;

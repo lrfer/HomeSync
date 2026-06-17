@@ -14,6 +14,7 @@ using System.Threading.Tasks;
 
 namespace HomeSync.Api.Controllers;
 
+[Authorize(Policy = "RequiresDiet")]
 public class DietController : BaseApiController
 {
     private readonly IMediatorBus _mediator;

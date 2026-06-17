@@ -16,6 +16,7 @@ using System.Collections.Generic;
 
 namespace HomeSync.Api.Controllers;
 
+[Authorize(Policy = "RequiresPantry")]
 public class PantryController : BaseApiController
 {
     private readonly IMediatorBus _mediator;
@@ -246,7 +247,7 @@ public class PantryController : BaseApiController
     }
 
     /// <summary>
-    /// Envia e salva a tabela nutricional do produto via Crowdsourcing (MongoDB e SQLite).
+    /// Envia e salva a tabela nutricional do produto via Crowdsourcing (PostgreSQL e SQLite).
     /// </summary>
     /// <param name="request">Dados do produto e macros.</param>
     [HttpPost("crowdsource")]

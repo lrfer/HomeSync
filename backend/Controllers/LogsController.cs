@@ -27,8 +27,10 @@ public class LogsController : BaseApiController
     /// Grava logs enviados do frontend web ou mobile (crash reports).
     /// </summary>
     [HttpPost("client")]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("LogsClientPolicy")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> LogClientError([FromBody] CreateClientLogDto request)
     {
         var userAgent = Request.Headers["User-Agent"].ToString();
@@ -45,7 +47,6 @@ public class LogsController : BaseApiController
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetLogs(
-        [FromQuery] string requestingUserId,
         [FromQuery] string? level = null,
         [FromQuery] string? source = null,
         [FromQuery] string? search = null,
@@ -76,7 +77,7 @@ public class LogsController : BaseApiController
     [HttpDelete]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> ClearLogs([FromQuery] string requestingUserId)
+    public async Task<IActionResult> ClearLogs()
     {
         if (!User.IsInRole(Roles.SystemAdmin))
         {
@@ -93,7 +94,7 @@ public class LogsController : BaseApiController
     [HttpGet("db-stats")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> GetDbStats([FromQuery] string requestingUserId)
+    public async Task<IActionResult> GetDbStats()
     {
         if (!User.IsInRole(Roles.SystemAdmin))
         {
@@ -105,16 +106,16 @@ public class LogsController : BaseApiController
     }
 
     /// <summary>
-    /// Retorna a lista de coleções no banco de dados MongoDB.
+    /// Retorna a lista de tabelas do banco de dados.
     /// </summary>
     [HttpGet("db-collections")]
     [ProducesResponseType(typeof(List<string>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> GetDbCollections([FromQuery] string requestingUserId)
+    public async Task<IActionResult> GetDbCollections()
     {
         if (!User.IsInRole(Roles.SystemAdmin))
         {
-            throw new Exceptions.ForbiddenException("Apenas administradores do sistema podem visualizar coleções do banco.");
+            throw new Exceptions.ForbiddenException("Apenas administradores do sistema podem visualizar as tabelas do banco.");
         }
 
         var collections = await _mediator.QueryAsync(new GetDbCollectionsQuery());
@@ -122,7 +123,7 @@ public class LogsController : BaseApiController
     }
 
     /// <summary>
-    /// Retorna dados brutos formatados em JSON de uma coleção MongoDB específica.
+    /// Retorna dados brutos formatados em JSON de uma tabela do banco de dados.
     /// </summary>
     [HttpGet("db-collections/{collectionName}")]
     [ProducesResponseType(StatusCodes.Status200OK)]
@@ -130,7 +131,6 @@ public class LogsController : BaseApiController
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     public async Task<IActionResult> GetCollectionData(
         string collectionName,
-        [FromQuery] string requestingUserId,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 10)
     {
@@ -180,7 +180,7 @@ public class LogsController : BaseApiController
     [HttpGet("github-issues")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> GetGitHubIssues([FromQuery] string requestingUserId)
+    public async Task<IActionResult> GetGitHubIssues()
     {
         if (!User.IsInRole(Roles.SystemAdmin))
         {
@@ -197,7 +197,7 @@ public class LogsController : BaseApiController
     [HttpGet("github-issues/{issueNumber}/timeline")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> GetGitHubIssueTimeline(int issueNumber, [FromQuery] string requestingUserId)
+    public async Task<IActionResult> GetGitHubIssueTimeline(int issueNumber)
     {
         if (!User.IsInRole(Roles.SystemAdmin))
         {
@@ -214,7 +214,7 @@ public class LogsController : BaseApiController
     [HttpPatch("github-issues/{issueNumber}/close")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> CloseGitHubIssue(int issueNumber, [FromQuery] string? stateReason, [FromQuery] string requestingUserId)
+    public async Task<IActionResult> CloseGitHubIssue(int issueNumber, [FromQuery] string? stateReason)
     {
         if (!User.IsInRole(Roles.SystemAdmin))
         {
@@ -231,7 +231,7 @@ public class LogsController : BaseApiController
     [HttpPatch("github-issues/{issueNumber}/reopen")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> ReopenGitHubIssue(int issueNumber, [FromQuery] string requestingUserId)
+    public async Task<IActionResult> ReopenGitHubIssue(int issueNumber)
     {
         if (!User.IsInRole(Roles.SystemAdmin))
         {
@@ -248,7 +248,7 @@ public class LogsController : BaseApiController
     [HttpGet("github-issues/{issueNumber}/comments")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> GetGitHubIssueComments(int issueNumber, [FromQuery] string requestingUserId)
+    public async Task<IActionResult> GetGitHubIssueComments(int issueNumber)
     {
         if (!User.IsInRole(Roles.SystemAdmin))
         {
@@ -266,7 +266,7 @@ public class LogsController : BaseApiController
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> CreateGitHubIssueComment(int issueNumber, [FromBody] CreateCommentRequestDto request, [FromQuery] string requestingUserId)
+    public async Task<IActionResult> CreateGitHubIssueComment(int issueNumber, [FromBody] CreateCommentRequestDto request)
     {
         if (!User.IsInRole(Roles.SystemAdmin))
         {

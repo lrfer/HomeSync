@@ -1,11 +1,9 @@
 using HomeSync.Api.Middleware;
 using HomeSync.Api.Services;
-using HomeSync.Api.Settings;
 using HomeSync.Api.Repositories;
 using HomeSync.Api.Hubs;
 using HomeSync.Api.Filters;
 using FluentValidation;
-using Microsoft.Extensions.Options;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.RateLimiting;
 using System.Threading.RateLimiting;
@@ -45,8 +43,6 @@ builder.Services.AddScoped<HomeSync.Api.Architecture.Events.IDomainEventHandler<
 builder.Services.AddScoped<HomeSync.Api.Architecture.Events.IDomainEventHandler<HomeSync.Api.DomainEvents.ShoppingItemDeletedEvent>>(sp => sp.GetRequiredService<HomeSync.Api.DomainEvents.ShoppingEventsHandler>());
 builder.Services.AddScoped<HomeSync.Api.Architecture.Events.IDomainEventHandler<HomeSync.Api.DomainEvents.ShoppingItemsClearedEvent>>(sp => sp.GetRequiredService<HomeSync.Api.DomainEvents.ShoppingEventsHandler>());
 builder.Services.AddScoped<HomeSync.Api.Architecture.Events.IDomainEventHandler<HomeSync.Api.DomainEvents.ShoppingItemsBatchImportedEvent>>(sp => sp.GetRequiredService<HomeSync.Api.DomainEvents.ShoppingEventsHandler>());
-builder.Services.AddScoped<HomeSync.Api.Architecture.CQRS.ICommandHandler<HomeSync.Api.Commands.CookRecipeCommand, List<string>>, HomeSync.Api.Commands.CookRecipeCommandHandler>();
-
 // === Automatic registration of CQRS Handlers ===
 var assemblies = new[] { typeof(Program).Assembly };
 foreach (var assembly in assemblies)
@@ -95,7 +91,7 @@ if (builder.Environment.IsProduction() && string.IsNullOrEmpty(secret))
     throw new InvalidOperationException("Chave secreta JWT (Jwt:Secret) não está configurada para o ambiente de produção!");
 }
 secret ??= "SuperSecretKeyForHomeSyncDevelopmentPhaseOnly2026!";
-var key = Encoding.ASCII.GetBytes(secret);
+var key = Encoding.UTF8.GetBytes(secret);
 
 builder.Services.AddAuthentication(options =>
 {
@@ -110,8 +106,10 @@ builder.Services.AddAuthentication(options =>
     {
         ValidateIssuerSigningKey = true,
         IssuerSigningKey = new SymmetricSecurityKey(key),
-        ValidateIssuer = false,
-        ValidateAudience = false,
+        ValidateIssuer = true,
+        ValidIssuer = "homesync-api",
+        ValidateAudience = true,
+        ValidAudience = "homesync-app",
         ClockSkew = TimeSpan.Zero
     };
     options.Events = new JwtBearerEvents
@@ -129,6 +127,16 @@ builder.Services.AddAuthentication(options =>
     };
 });
 
+// === Autorização com Políticas de Tab ===
+builder.Services.AddScoped<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, HomeSync.Api.Authorization.TabAuthorizationHandler>();
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("RequiresRecipes",  p => p.Requirements.Add(new HomeSync.Api.Authorization.TabRequirement(HomeSync.Api.Models.AllowedTabs.Recipes)));
+    options.AddPolicy("RequiresShopping", p => p.Requirements.Add(new HomeSync.Api.Authorization.TabRequirement(HomeSync.Api.Models.AllowedTabs.Shopping)));
+    options.AddPolicy("RequiresPantry",   p => p.Requirements.Add(new HomeSync.Api.Authorization.TabRequirement(HomeSync.Api.Models.AllowedTabs.Pantry)));
+    options.AddPolicy("RequiresDiet",     p => p.Requirements.Add(new HomeSync.Api.Authorization.TabRequirement(HomeSync.Api.Models.AllowedTabs.Diet)));
+});
+
 // === AutoMapper & FluentValidation ===
 builder.Services.AddAutoMapper(cfg => {}, typeof(Program));
 builder.Services.AddValidatorsFromAssemblyContaining<Program>();
@@ -143,6 +151,13 @@ builder.Services.AddRateLimiter(options =>
     {
         opt.Window = TimeSpan.FromMinutes(1);
         opt.PermitLimit = 10;
+        opt.QueueLimit = 0;
+        opt.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
+    });
+    options.AddFixedWindowLimiter("LogsClientPolicy", opt =>
+    {
+        opt.Window = TimeSpan.FromMinutes(1);
+        opt.PermitLimit = 20;
         opt.QueueLimit = 0;
         opt.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
     });
@@ -235,6 +250,19 @@ while (retries > 0)
                 ");
                 dbContext.Database.ExecuteSqlRaw(@"
                     ALTER TABLE ""UserProfiles"" ADD COLUMN IF NOT EXISTS ""OwnerId"" text;
+                ");
+                dbContext.Database.ExecuteSqlRaw(@"
+                    CREATE TABLE IF NOT EXISTS ""RefreshTokens"" (
+                        ""Id"" text PRIMARY KEY,
+                        ""Version"" integer NOT NULL DEFAULT 0,
+                        ""UserId"" text NOT NULL,
+                        ""Token"" text NOT NULL,
+                        ""ExpiresAt"" timestamp with time zone NOT NULL,
+                        ""IsRevoked"" boolean NOT NULL DEFAULT false,
+                        ""CreatedAt"" timestamp with time zone NOT NULL
+                    );
+                    CREATE UNIQUE INDEX IF NOT EXISTS ""IX_RefreshTokens_Token"" ON ""RefreshTokens"" (""Token"");
+                    CREATE INDEX IF NOT EXISTS ""IX_RefreshTokens_UserId"" ON ""RefreshTokens"" (""UserId"");
                 ");
             }
             catch (Exception ex)

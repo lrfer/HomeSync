@@ -11,6 +11,6 @@ public class ProductNutritionDto
     public double Fats { get; set; }
     public double Fiber { get; set; }
     public double Sodium { get; set; }
-    public string Source { get; set; } = string.Empty; // LocalSqlite, OpenFoodFacts, GlobalMongo, GenericFallback
+    public string Source { get; set; } = string.Empty; // LocalSqlite, OpenFoodFacts, GlobalProduct, GenericFallback
     public bool IsGeneric { get; set; }
 }

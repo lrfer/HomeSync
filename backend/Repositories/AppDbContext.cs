@@ -29,6 +29,7 @@ public class AppDbContext : DbContext
     public DbSet<SystemLog> SystemLogs { get; set; } = null!;
     public DbSet<GlobalProduct> GlobalProducts { get; set; } = null!;
     public DbSet<PurchaseHistory> PurchaseHistories { get; set; } = null!;
+    public DbSet<RefreshToken> RefreshTokens { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -59,6 +60,9 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<SystemLog>().Property(x => x.Version).IsConcurrencyToken();
         modelBuilder.Entity<GlobalProduct>().Property(x => x.Version).IsConcurrencyToken();
         modelBuilder.Entity<PurchaseHistory>().Property(x => x.Version).IsConcurrencyToken();
+        modelBuilder.Entity<RefreshToken>().Property(x => x.Version).IsConcurrencyToken();
+        modelBuilder.Entity<RefreshToken>().HasIndex(rt => rt.Token).IsUnique();
+        modelBuilder.Entity<RefreshToken>().HasIndex(rt => rt.UserId);
 
         // --- JSON Value Converters for SQLite Compatibility ---
         
@@ -68,7 +72,11 @@ public class AppDbContext : DbContext
             v => JsonSerializer.Deserialize<List<string>>(v, (JsonSerializerOptions)null!) ?? new List<string>()
         );
 
-        // Macros serialization
+        // Macros serialization — nullable variant (PantryItem, Recipe) and non-nullable (GlobalProduct)
+        var macrosNullableConverter = new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<Macros?, string>(
+            v => JsonSerializer.Serialize(v, (JsonSerializerOptions)null!),
+            v => JsonSerializer.Deserialize<Macros>(v, (JsonSerializerOptions)null!)
+        );
         var macrosConverter = new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<Macros, string>(
             v => JsonSerializer.Serialize(v, (JsonSerializerOptions)null!),
             v => JsonSerializer.Deserialize<Macros>(v, (JsonSerializerOptions)null!) ?? new Macros()
@@ -104,8 +112,8 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<ShoppingItem>().Property(e => e.Tags).HasConversion(stringListConverter);
 
         // Apply macros converters
-        modelBuilder.Entity<PantryItem>().Property(e => e.MacrosPer100).HasConversion(macrosConverter);
-        modelBuilder.Entity<Recipe>().Property(e => e.Macros).HasConversion(macrosConverter);
+        modelBuilder.Entity<PantryItem>().Property(e => e.MacrosPer100).HasConversion(macrosNullableConverter);
+        modelBuilder.Entity<Recipe>().Property(e => e.Macros).HasConversion(macrosNullableConverter);
         modelBuilder.Entity<GlobalProduct>().Property(e => e.MacrosPer100).HasConversion(macrosConverter);
 
         // Apply nested complex objects list converters

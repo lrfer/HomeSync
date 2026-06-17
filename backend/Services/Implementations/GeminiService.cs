@@ -35,15 +35,7 @@ public class GeminiService : IIAService
     private string GetApiKey()
     {
         string apiKey = Environment.GetEnvironmentVariable("GOOGLE_API_KEY") ?? _config["Google:ApiKey"] ?? "";
-        if (string.IsNullOrWhiteSpace(apiKey) || apiKey == "YOUR_API_KEY_HERE")
-        {
-            apiKey = "";
-        }
-        if (!string.IsNullOrEmpty(apiKey) && !apiKey.StartsWith("AIzaSy"))
-        {
-            apiKey = "AIzaSy" + apiKey;
-        }
-        return apiKey;
+        return (string.IsNullOrWhiteSpace(apiKey) || apiKey == "YOUR_API_KEY_HERE") ? "" : apiKey;
     }
 
     private async Task<HttpResponseMessage> PostWithRetryAsync(HttpClient client, string url, string jsonBody)
@@ -137,9 +129,11 @@ public class GeminiService : IIAService
                 };
 
                 string jsonBody = JsonSerializer.Serialize(geminiRequest);
-                var url = $"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key={apiKey}";
-                
-                var geminiResponse = await PostWithRetryAsync(client, url, jsonBody);
+                const string geminiUrl = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent";
+                client.DefaultRequestHeaders.Remove("x-goog-api-key");
+                client.DefaultRequestHeaders.Add("x-goog-api-key", apiKey);
+
+                var geminiResponse = await PostWithRetryAsync(client, geminiUrl, jsonBody);
 
                 if (geminiResponse.IsSuccessStatusCode)
                 {
@@ -234,9 +228,11 @@ public class GeminiService : IIAService
                 };
 
                 string jsonBody = JsonSerializer.Serialize(geminiRequest);
-                var url = $"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key={apiKey}";
+                const string geminiUrl = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent";
+                client.DefaultRequestHeaders.Remove("x-goog-api-key");
+                client.DefaultRequestHeaders.Add("x-goog-api-key", apiKey);
 
-                var geminiResponse = await PostWithRetryAsync(client, url, jsonBody);
+                var geminiResponse = await PostWithRetryAsync(client, geminiUrl, jsonBody);
 
                 if (geminiResponse.IsSuccessStatusCode)
                 {
@@ -350,9 +346,11 @@ public class GeminiService : IIAService
                 };
 
                 string jsonBody = JsonSerializer.Serialize(geminiRequest);
-                var url = $"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key={apiKey}";
+                const string geminiUrl = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent";
+                client.DefaultRequestHeaders.Remove("x-goog-api-key");
+                client.DefaultRequestHeaders.Add("x-goog-api-key", apiKey);
 
-                var geminiResponse = await PostWithRetryAsync(client, url, jsonBody);
+                var geminiResponse = await PostWithRetryAsync(client, geminiUrl, jsonBody);
 
                 if (geminiResponse.IsSuccessStatusCode)
                 {

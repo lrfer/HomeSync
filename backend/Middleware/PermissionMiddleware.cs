@@ -88,40 +88,7 @@ public class PermissionMiddleware
             context.Response.Headers.Append("X-User-Allowed-Tabs", string.Join(",", cachedPerms.AllowedTabs));
             context.Response.Headers.Append("X-User-Role", cachedPerms.Role);
 
-            // SystemAdmin tem acesso irrestrito
-            if (cachedPerms.Role == Roles.SystemAdmin)
-            {
-                await _next(context);
-                return;
-            }
-
-            // Verificar acesso baseado no path da requisição
-            bool isAllowed = true;
-
-            if (path.Contains("/recipes") || path.Contains("/recipe"))
-            {
-                isAllowed = cachedPerms.AllowedTabs.Contains(AllowedTabs.Recipes);
-            }
-            else if (path.Contains("/shopping"))
-            {
-                isAllowed = cachedPerms.AllowedTabs.Contains(AllowedTabs.Shopping);
-            }
-            else if (path.Contains("/pantry"))
-            {
-                isAllowed = cachedPerms.AllowedTabs.Contains(AllowedTabs.Pantry);
-            }
-            else if (path.Contains("/diet"))
-            {
-                isAllowed = cachedPerms.AllowedTabs.Contains(AllowedTabs.Diet);
-            }
-
-            if (!isAllowed)
-            {
-                context.Response.StatusCode = StatusCodes.Status403Forbidden;
-                context.Response.ContentType = "application/json";
-                await context.Response.WriteAsJsonAsync(new { message = "Acesso negado: você não tem permissão para acessar esta funcionalidade." });
-                return;
-            }
+            // Verificação de permissão de aba delegada a políticas ASP.NET por controller ([Authorize(Policy = "RequiresX")])
         }
 
         await _next(context);

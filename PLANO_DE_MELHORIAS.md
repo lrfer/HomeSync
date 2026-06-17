@@ -49,7 +49,7 @@
 
 ---
 
-## 🔴 FASE 2 — Segurança Complementar (Próxima)
+## ✅ FASE 2 — Concluída (2026-06-17)
 
 ### 2.1 Fortalecer JWT
 **Arquivos:** `backend/Program.cs`, `backend/Services/Implementations/TokenService.cs`
@@ -89,43 +89,49 @@
 
 ---
 
-## 🟡 FASE 3 — Qualidade / Bad Smells (Refatoração)
+## 🟡 FASE 3 — Qualidade / Bad Smells (Próxima)
+
+### ✅ 3.2 Remover parâmetros mortos do LogsController — FEITO
+`[FromQuery] string requestingUserId` removido de 11 endpoints; auth real é via `User.IsInRole`.
+
+### ✅ 3.3 Unificar registro de handlers no DI — FEITO
+Registro manual redundante de `CookRecipeCommandHandler` removido do `Program.cs`.
+
+### ✅ 3.7 Limpar resíduos da migração Mongo→Postgres (parcial) — FEITO
+- `MongoDbSettings.cs` deletado (classe morta, pasta `Settings/` removida)
+- `using HomeSync.Api.Settings` + `using Microsoft.Extensions.Options` removidos do `Program.cs`
+- Todos os comentários XML com referência a "MongoDB" atualizados nos controllers/DTOs/middleware
+- **Pendente:** Renomear `IDocument` → `IEntity` (cosmético, baixo risco)
+
+---
 
 ### 3.1 Migrar schema para EF Core Migrations
-**Arquivo:** `backend/Program.cs` (linhas 211-283)
-- Remover `EnsureCreated()` + `ExecuteSqlRaw` manuais de startup
+**Arquivo:** `backend/Program.cs`
+- Remover `EnsureCreated()` + `ExecuteSqlRaw` manuais de startup (incluindo bloco de criação da tabela `RefreshTokens` adicionado na Fase 2)
 - `dotnet ef migrations add InitialCreate`
 - Substituir loop de retry por health check
 
-### 3.2 Remover parâmetros mortos do LogsController
-**Arquivo:** `backend/Controllers/LogsController.cs`
-- Remover `[FromQuery] string requestingUserId` de todos os endpoints (não é usado — auth real é via `User.IsInRole`)
-
-### 3.3 Unificar registro de handlers no DI
-**Arquivo:** `backend/Program.cs` (linhas 40-48)
-- Remover registros manuais redundantes — o auto-registro por reflection (linhas 50-78) já os cobre
-
 ### 3.4 Substituir Console.WriteLine por ILogger
 **Arquivo:** `backend/Program.cs`
-- Usar `app.Logger` para os ~8 `Console.WriteLine` do bloco de startup
+- Usar `app.Logger` para os 5 `Console.WriteLine` do bloco de startup
 
 ### 3.5 Refatorar `request()` no frontend
 **Arquivo:** `frontend/src/services/api.ts`
 - Extrair helper `logApiError(...)` — elimina 3 blocos de ~15 linhas duplicadas de `sendLog`
 - Remover URL ngrok hardcoded (linhas 16/21) — usar só `VITE_API_BASE_URL` com fallback `/api/v1`
 - Corrigir bloco 403 (linha 306): faz fetch sem `Authorization` header → sempre retorna 401
+- **Atenção:** O frontend ainda envia `token` (access token de 1h) — adicionar lógica de refresh automático usando o novo `POST /auth/refresh` quando receber 401
 
 ### 3.6 Corrigir LoginBasic
-**Arquivo:** `backend/Controllers/AuthController.cs` (linha 170-185)
+**Arquivo:** `backend/Controllers/AuthController.cs` (linhas ~170-185)
 - Substituir detecção de `ConflictObjectResult` por reflection por uma query direta
 
-### 3.7 Limpar resíduos da migração Mongo→Postgres
-- Renomear comentários que citam "MongoDB"/"coleções"
-- Endpoints `db-collections` e `db-collections/{name}` em LogsController — adaptar para tabelas Postgres ou remover
-- Renomear `IDocument` para `IEntity`
+### 3.7b Renomear `IDocument` → `IEntity`
+**Arquivo:** `backend/Models/IDocument.cs` + todas as implementações
+- Renomear interface e usos para `IEntity` (remove jargão Mongo)
 
 ### 3.8 Renomear parâmetro feio
-**Arquivo:** `backend/Controllers/AuthController.cs:34`
+**Arquivo:** `backend/Controllers/AuthController.cs` (construtor)
 - `env_param` → `env`
 
 ---
@@ -170,10 +176,14 @@ Cole este bloco no início da conversa:
 
 ```
 Projeto: HomeSync (gerenciamento doméstico)
-Stack: ASP.NET Core 8 + PostgreSQL + EF Core (backend), React + Vite + Capacitor (frontend mobile/web), React + Vite (system-admin)
+Stack: ASP.NET Core 10 + PostgreSQL + EF Core (backend), React + Vite + Capacitor (frontend mobile/web), React + Vite (system-admin)
 Arquitetura: CQRS caseiro (MediatorBus), IRepository<T>, IUserContext com JWT claims, PermissionMiddleware
 
-Fase 1 do plano de melhorias já foi implementada (segredos removidos do appsettings.json, IDOR de família/perfil corrigido com OwnerId em UserProfile, endpoints de auth com checks de ownership, middleware validando X-Active-Profile-Id).
+Estado atual (2026-06-17):
+- Fase 1 concluída: segredos removidos, IDOR corrigido com OwnerId em UserProfile, ownership checks nos endpoints e middleware
+- Fase 2 concluída: JWT UTF8 + issuer/audience + 1h expiry, RefreshToken (model + tabela + endpoints POST /auth/refresh e /auth/logout), PBKDF2 600k, policies ASP.NET por controller (RequiresRecipes/Shopping/Pantry/Diet), PII redact no GitHub, Gemini key → header, rate limit /logs/client, FluentValidation RegisterRequest
+- Limpeza de código morto: MongoDbSettings.cs deletado, Settings/ removida, requestingUserId morto removido do LogsController, DI duplicado removido, comentários MongoDB atualizados
 
-Estou continuando pela Fase [2/3/4] do arquivo PLANO_DE_MELHORIAS.md na raiz do projeto.
+Estou continuando pela Fase 3 do arquivo PLANO_DE_MELHORIAS.md na raiz do projeto.
+Os itens 3.2, 3.3 e parte do 3.7 já foram concluídos. Iniciar pelo 3.1 (EF Core Migrations) ou 3.4 (Console → ILogger).
 ```

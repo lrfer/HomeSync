@@ -11,7 +11,7 @@ using HomeSync.Api.Services;
 namespace HomeSync.Api.Middleware;
 
 /// <summary>
-/// Middleware global que captura exceções não tratadas, salva no MongoDB e retorna uma resposta JSON amigável.
+/// Middleware global que captura exceções não tratadas, registra no banco de dados e retorna uma resposta JSON amigável.
 /// </summary>
 public class GlobalExceptionMiddleware
 {

@@ -29,7 +29,7 @@ public class SeedController : BaseApiController
     }
 
     /// <summary>
-    /// Alimenta (seeds) o banco de dados MongoDB com registros mock de exemplo para perfis, despensa, receitas e diário de dieta.
+    /// Alimenta (seeds) o banco de dados com registros mock de exemplo para perfis, despensa, receitas e diário de dieta.
     /// </summary>
     /// <response code="200">Banco de dados populado com sucesso.</response>
     [HttpPost]
@@ -202,6 +202,6 @@ public class SeedController : BaseApiController
             }));
         }
 
-        return Ok(new { Message = "Banco de dados MongoDB populado com dados mocks de teste com sucesso!" });
+        return Ok(new { Message = "Banco de dados populado com dados mocks de teste com sucesso!" });
     }
 }

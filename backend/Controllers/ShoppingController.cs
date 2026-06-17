@@ -22,6 +22,7 @@ using Microsoft.AspNetCore.Authorization;
 
 namespace HomeSync.Api.Controllers;
 
+[Authorize(Policy = "RequiresShopping")]
 public class ShoppingController : BaseApiController
 {
     private readonly IMediatorBus _mediator;

@@ -111,6 +111,17 @@ public class ClearSystemLogsCommandHandler : ICommandHandler<ClearSystemLogsComm
 
 public class ReportBugCommandHandler : ICommandHandler<ReportBugCommand, object>
 {
+    private static string RedactEmail(string? email)
+    {
+        if (string.IsNullOrEmpty(email)) return "[sem e-mail]";
+        var atIndex = email.IndexOf('@');
+        if (atIndex <= 1) return "***@[redacted]";
+        return email[0] + new string('*', Math.Min(atIndex - 1, 4)) + email[atIndex..];
+    }
+
+    private static string TruncateId(string? id) =>
+        string.IsNullOrEmpty(id) ? "[sem id]" : (id.Length > 8 ? id[..8] + "…" : id);
+
     private readonly IRepository<SystemLog> _logsRepository;
     private readonly IConfiguration _configuration;
     private readonly IHttpClientFactory _httpClientFactory;
@@ -168,8 +179,8 @@ public class ReportBugCommandHandler : ICommandHandler<ReportBugCommand, object>
                                    $"* **Severidade:** `{log.Level}`\n" +
                                    $"* **Fonte:** `{log.Source}`\n" +
                                    $"* **Caminho da Requisição:** `{log.RequestMethod} {log.RequestPath}`\n" +
-                                   $"* **Dispositivo:** `{log.DeviceDetails}`\n" +
-                                   $"* **Usuário:** {log.UserEmail} (`{log.UserId}`)\n" +
+                                   $"* **Dispositivo:** `[redacted]`\n" +
+                                   $"* **Usuário:** {RedactEmail(log.UserEmail)} (`{TruncateId(log.UserId)}`)\n" +
                                    $"\n#### ❌ Mensagem de Erro\n```\n{log.Message}\n```\n" +
                                    innerExceptionDetails;
 
