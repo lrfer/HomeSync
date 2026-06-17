@@ -332,7 +332,10 @@ async function request<T = any>(endpoint: string, options: CustomRequestInit = {
       }
     }
 
-    logApiError('Error', `Erro HTTP ${response.status} em ${method} ${endpoint}: ${errorMsg}`, endpoint, method);
+    // 404 é uma resposta esperada (dado ainda não existe) — não logar como erro
+    if (response.status !== 404) {
+      logApiError('Error', `Erro HTTP ${response.status} em ${method} ${endpoint}: ${errorMsg}`, endpoint, method);
+    }
     throw new Error(errorMsg);
   }
 
