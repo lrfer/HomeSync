@@ -25,6 +25,11 @@ services:
       - ConnectionStrings__DefaultConnection=Host=db;Database=HomeSyncDb;Username=postgres;Password=postgres
       - ASPNETCORE_URLS=http://+:8080
       - ASPNETCORE_ENVIRONMENT=Development
+      - Jwt__Secret=${JWT_SECRET}
+      - AdminSeed__Email=${ADMIN_EMAIL}
+      - AdminSeed__Password=${ADMIN_PASSWORD}
+      - Google__ApiKey=${GOOGLE_API_KEY:-}
+      - GitHub__Token=${GITHUB_TOKEN:-}
     depends_on:
       - db
     restart: unless-stopped
