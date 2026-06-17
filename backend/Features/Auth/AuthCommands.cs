@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using HomeSync.Api.Architecture.CQRS;
 using HomeSync.Api.Models;
 using HomeSync.Api.Repositories;
 using HomeSync.Api.DTOs.Requests;
+using HomeSync.Api.Services;
 using Microsoft.Extensions.Caching.Memory;
 
 namespace HomeSync.Api.Features.Auth;
@@ -34,17 +36,28 @@ public record DeleteProfileCommand(string Id) : ICommand;
 
 public record DeleteUserAccountCommand(string UserId) : ICommand;
 
+/// <summary>
+/// Transfere o cargo de FamilyAdmin para outro membro da família quando o admin atual sai.
+/// Se não houver outros membros, deleta a família e seus logs de auditoria.
+/// </summary>
+public record HandleFamilyAdminTransferCommand(string LeavingUserId, string FamilyId) : ICommand;
+
 // --- Handlers ---
 
 public class AuthenticateUserCommandHandler : ICommandHandler<AuthenticateUserCommand, User?>
 {
     private readonly IRepository<User> _userRepository;
     private readonly IMemoryCache _memoryCache;
+    private readonly Microsoft.Extensions.Configuration.IConfiguration _configuration;
 
-    public AuthenticateUserCommandHandler(IRepository<User> userRepository, IMemoryCache memoryCache)
+    public AuthenticateUserCommandHandler(
+        IRepository<User> userRepository,
+        IMemoryCache memoryCache,
+        Microsoft.Extensions.Configuration.IConfiguration configuration)
     {
         _userRepository = userRepository;
         _memoryCache = memoryCache;
+        _configuration = configuration;
     }
 
     public async Task<User?> HandleAsync(AuthenticateUserCommand command, CancellationToken cancellationToken = default)
@@ -58,7 +71,10 @@ public class AuthenticateUserCommandHandler : ICommandHandler<AuthenticateUserCo
             return null;
         }
 
-        bool isSuperAdminEmail = cleanEmail == "admin@homesync.com" || cleanEmail == "lr_fernando@hotmail.com";
+        var superAdminEmails = _configuration.GetSection("SuperAdminEmails").Get<List<string>>()
+            ?? new List<string> { "admin@homesync.com" };
+        bool isSuperAdminEmail = superAdminEmails.Contains(cleanEmail, StringComparer.OrdinalIgnoreCase);
+
         if (isSuperAdminEmail && (user.Role != Roles.SystemAdmin || user.AllowedTabs == null || !user.AllowedTabs.Contains(AllowedTabs.RemoveMember)))
         {
             user.Role = Roles.SystemAdmin;
@@ -303,15 +319,18 @@ public class UpdateMemberRoleCommandHandler : ICommandHandler<UpdateMemberRoleCo
 public class CreateProfileCommandHandler : ICommandHandler<CreateProfileCommand, UserProfile>
 {
     private readonly IRepository<UserProfile> _profileRepository;
+    private readonly IUserContext _userContext;
 
-    public CreateProfileCommandHandler(IRepository<UserProfile> profileRepository)
+    public CreateProfileCommandHandler(IRepository<UserProfile> profileRepository, IUserContext userContext)
     {
         _profileRepository = profileRepository;
+        _userContext = userContext;
     }
 
     public async Task<UserProfile> HandleAsync(CreateProfileCommand command, CancellationToken cancellationToken = default)
     {
         var profile = command.Profile;
+        profile.OwnerId = _userContext.FamilyId ?? _userContext.UserId;
         profile.CreatedAt = DateTime.UtcNow;
         await _profileRepository.CreateAsync(profile);
         return profile;
@@ -348,6 +367,64 @@ public class DeleteProfileCommandHandler : ICommandHandler<DeleteProfileCommand>
     }
 }
 
+/// <summary>
+/// Transfere o cargo de FamilyAdmin para o próximo membro elegível quando o admin atual sai da família.
+/// Se não restar nenhum membro, deleta a família e seus logs de auditoria.
+/// </summary>
+public class HandleFamilyAdminTransferCommandHandler : ICommandHandler<HandleFamilyAdminTransferCommand>
+{
+    private readonly IRepository<User> _userRepository;
+    private readonly IRepository<Family> _familyRepository;
+    private readonly IRepository<FamilyAuditLog> _auditLogRepository;
+    private readonly IMemoryCache _memoryCache;
+
+    public HandleFamilyAdminTransferCommandHandler(
+        IRepository<User> userRepository,
+        IRepository<Family> familyRepository,
+        IRepository<FamilyAuditLog> auditLogRepository,
+        IMemoryCache memoryCache)
+    {
+        _userRepository = userRepository;
+        _familyRepository = familyRepository;
+        _auditLogRepository = auditLogRepository;
+        _memoryCache = memoryCache;
+    }
+
+    public async Task HandleAsync(HandleFamilyAdminTransferCommand command, CancellationToken cancellationToken = default)
+    {
+        // Obter membros restantes da família (excluindo o usuário que está saindo)
+        var remainingMembers = await _userRepository.FindAsync(
+            u => u.FamilyId == command.FamilyId && u.Id != command.LeavingUserId);
+
+        if (!remainingMembers.Any())
+        {
+            // Família ficou vazia — deletar família e seus logs de auditoria
+            await _auditLogRepository.DeleteManyAsync(l => l.FamilyId == command.FamilyId);
+            await _familyRepository.DeleteAsync(command.FamilyId);
+            return;
+        }
+
+        // Verificar se já existe outro FamilyAdmin — nenhuma ação necessária
+        bool hasOtherAdmin = remainingMembers.Any(m => m.Role == Roles.FamilyAdmin);
+        if (hasOtherAdmin) return;
+
+        // Promover o membro mais antigo (menor CreatedAt) para FamilyAdmin
+        var nextAdmin = remainingMembers.OrderBy(m => m.CreatedAt).First();
+        nextAdmin.Role = Roles.FamilyAdmin;
+        if (nextAdmin.AllowedTabs == null)
+        {
+            nextAdmin.AllowedTabs = new List<string> { AllowedTabs.Recipes, AllowedTabs.Shopping, AllowedTabs.Pantry, AllowedTabs.Diet, AllowedTabs.Dashboard };
+        }
+        if (!nextAdmin.AllowedTabs.Contains(AllowedTabs.RemoveMember))
+        {
+            nextAdmin.AllowedTabs.Add(AllowedTabs.RemoveMember);
+        }
+
+        await _userRepository.UpdateAsync(nextAdmin.Id!, nextAdmin);
+        _memoryCache.Remove(CacheKeys.GetUserPermissionsKey(nextAdmin.Id!));
+    }
+}
+
 public class DeleteUserAccountCommandHandler : ICommandHandler<DeleteUserAccountCommand>
 {
     private readonly IRepository<User> _userRepository;
@@ -355,7 +432,11 @@ public class DeleteUserAccountCommandHandler : ICommandHandler<DeleteUserAccount
     private readonly IRepository<PantryItem> _pantryRepository;
     private readonly IRepository<ShoppingItem> _shoppingRepository;
     private readonly IRepository<DietLog> _dietLogRepository;
+    private readonly IRepository<Models.MealPlan> _mealPlanRepository;
+    private readonly IRepository<UserProfile> _userProfileRepository;
+    private readonly IRepository<FamilyAuditLog> _auditLogRepository;
     private readonly IMemoryCache _memoryCache;
+    private readonly IMediatorBus _mediator;
 
     public DeleteUserAccountCommandHandler(
         IRepository<User> userRepository,
@@ -363,23 +444,48 @@ public class DeleteUserAccountCommandHandler : ICommandHandler<DeleteUserAccount
         IRepository<PantryItem> pantryRepository,
         IRepository<ShoppingItem> shoppingRepository,
         IRepository<DietLog> dietLogRepository,
-        IMemoryCache memoryCache)
+        IRepository<Models.MealPlan> mealPlanRepository,
+        IRepository<UserProfile> userProfileRepository,
+        IRepository<FamilyAuditLog> auditLogRepository,
+        IMemoryCache memoryCache,
+        IMediatorBus mediator)
     {
         _userRepository = userRepository;
         _recipeRepository = recipeRepository;
         _pantryRepository = pantryRepository;
         _shoppingRepository = shoppingRepository;
         _dietLogRepository = dietLogRepository;
+        _mealPlanRepository = mealPlanRepository;
+        _userProfileRepository = userProfileRepository;
+        _auditLogRepository = auditLogRepository;
         _memoryCache = memoryCache;
+        _mediator = mediator;
     }
 
     public async Task HandleAsync(DeleteUserAccountCommand command, CancellationToken cancellationToken = default)
     {
+        var user = await _userRepository.GetByIdAsync(command.UserId);
+        if (user == null) return;
+
+        // Se for FamilyAdmin, transferir o cargo antes de sair para não deixar a família sem gestão
+        if (!string.IsNullOrEmpty(user.FamilyId) && user.Role == Roles.FamilyAdmin)
+        {
+            await _mediator.SendAsync(new HandleFamilyAdminTransferCommand(command.UserId, user.FamilyId));
+        }
+
+        // Deletar dados pessoais do usuário (ProfileId = userId — criados antes/fora de família)
         await _recipeRepository.DeleteManyAsync(r => r.ProfileId == command.UserId);
         await _pantryRepository.DeleteManyAsync(p => p.ProfileId == command.UserId);
-        await _shoppingRepository.DeleteManyAsync(s => s.ProfileId == command.UserId);
         await _dietLogRepository.DeleteManyAsync(d => d.ProfileId == command.UserId);
+        await _mealPlanRepository.DeleteManyAsync(m => m.ProfileId == command.UserId);
 
+        // Itens de compra com ProfileId = userId (criados fora de família)
+        await _shoppingRepository.DeleteManyAsync(s => s.ProfileId == command.UserId);
+
+        // Remover logs de auditoria que referenciam este usuário
+        await _auditLogRepository.DeleteManyAsync(l => l.UserId == command.UserId);
+
+        // Deletar o usuário e limpar cache de permissões
         await _userRepository.DeleteAsync(command.UserId);
         _memoryCache.Remove(CacheKeys.GetUserPermissionsKey(command.UserId));
     }

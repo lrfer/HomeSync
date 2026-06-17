@@ -25,10 +25,15 @@ export default function SettingsPage({ activeProfile, setActiveProfile, currentU
   const [showLeaveFamilyModal, setShowLeaveFamilyModal] = useState(false);
   const [showDeleteAccountModal, setShowDeleteAccountModal] = useState(false);
   const [exportBeforeDelete, setExportBeforeDelete] = useState(true);
+  const [deletePasswordConfirm, setDeletePasswordConfirm] = useState('');
   const [deletingLoading, setDeletingLoading] = useState(false);
   const [leavingLoading, setLeavingLoading] = useState(false);
   const [createFamilyLoading, setCreateFamilyLoading] = useState(false);
   const [joinFamilyLoading, setJoinFamilyLoading] = useState(false);
+
+  // Derived: is this user the only FamilyAdmin in the family?
+  const isOnlyFamilyAdmin = currentUser.role === 'FamilyAdmin' &&
+    members.filter(m => m.role === 'FamilyAdmin').length <= 1;
 
   // Drawer state
   const [activeDrawer, setActiveDrawer] = useState<'family' | 'members' | 'password' | 'privacy' | null>(null);
@@ -61,6 +66,10 @@ export default function SettingsPage({ activeProfile, setActiveProfile, currentU
   }
 
   async function handleDeleteAccount() {
+    if (!deletePasswordConfirm.trim()) {
+      showSnackbar('Confirme sua senha atual para prosseguir com a exclusão.', 'error');
+      return;
+    }
     if (exportBeforeDelete) {
       try {
         await authApi.exportData();
@@ -73,6 +82,7 @@ export default function SettingsPage({ activeProfile, setActiveProfile, currentU
       await authApi.deleteAccount();
       showSnackbar('Sua conta e todos os dados foram excluídos permanentemente (LGPD).', 'info');
       setShowDeleteAccountModal(false);
+      setDeletePasswordConfirm('');
       handleLogout();
     } catch (err: any) {
       showSnackbar('Erro ao excluir conta: ' + err.message, 'error');
@@ -177,7 +187,7 @@ export default function SettingsPage({ activeProfile, setActiveProfile, currentU
       }
 
       if (currentUser?.role === 'SystemAdmin') {
-        const users = await authApi.getAllUsers(currentUser.id!);
+        const users = await authApi.getAllUsers();
         setAllUsers(users || []);
       }
     } catch (err) {
@@ -192,7 +202,7 @@ export default function SettingsPage({ activeProfile, setActiveProfile, currentU
 
     setCreateFamilyLoading(true);
     try {
-      const newFamily = await authApi.createFamily(familyName.trim(), currentUser.id!);
+      const newFamily = await authApi.createFamily(familyName.trim());
       // Fetch updated user details
       const updatedUser: User = { ...currentUser, familyId: newFamily.id, role: 'FamilyAdmin' };
       setCurrentUser(updatedUser);
@@ -213,7 +223,7 @@ export default function SettingsPage({ activeProfile, setActiveProfile, currentU
 
     setJoinFamilyLoading(true);
     try {
-      const updatedUser = await authApi.joinFamily(familyCode.trim().toUpperCase(), currentUser.id!);
+      const updatedUser = await authApi.joinFamily(familyCode.trim().toUpperCase());
       setCurrentUser(updatedUser);
       localStorage.setItem('currentUser', JSON.stringify(updatedUser));
       setActiveProfile(updatedUser.familyId || null);
@@ -239,7 +249,7 @@ export default function SettingsPage({ activeProfile, setActiveProfile, currentU
   async function handleRemoveFromFamily(memberId: string) {
     if (!window.confirm('Tem certeza de que deseja remover este membro da família?')) return;
     try {
-      await authApi.removeFromFamily(memberId, currentUser.id!);
+      await authApi.removeFromFamily(memberId);
       loadSettingsData(true);
       showSnackbar('Membro removido da família com sucesso!', 'success');
     } catch (err: any) {
@@ -753,8 +763,25 @@ export default function SettingsPage({ activeProfile, setActiveProfile, currentU
           <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ padding: 'var(--space-lg)', borderRadius: 'var(--border-radius-lg)', background: 'var(--bg-secondary)', border: 'var(--glass-border)', maxWidth: 400, textAlign: 'center', boxShadow: 'var(--shadow-lg)', width: '90%' }}>
             <div className="modal-handle" />
             <h3 style={{ marginBottom: 'var(--space-md)', color: 'var(--text-primary)' }}>Sair da Família?</h3>
+
+            {isOnlyFamilyAdmin && members.length > 1 && (
+              <div style={{ background: 'rgba(245, 158, 11, 0.1)', border: '1px solid rgba(245, 158, 11, 0.4)', borderRadius: 'var(--border-radius-md)', padding: '10px 14px', marginBottom: 'var(--space-md)', textAlign: 'left' }}>
+                <p style={{ color: '#f59e0b', fontSize: '0.82rem', margin: 0, lineHeight: 1.5 }}>
+                  ⚠️ <strong>Você é o único administrador</strong> desta família. Ao sair, o membro mais antigo será promovido automaticamente a administrador.
+                </p>
+              </div>
+            )}
+
+            {isOnlyFamilyAdmin && members.length === 1 && (
+              <div style={{ background: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239, 68, 68, 0.4)', borderRadius: 'var(--border-radius-md)', padding: '10px 14px', marginBottom: 'var(--space-md)', textAlign: 'left' }}>
+                <p style={{ color: 'var(--danger)', fontSize: '0.82rem', margin: 0, lineHeight: 1.5 }}>
+                  🗑️ <strong>Você é o único membro</strong> desta família. Ao sair, <strong>o grupo familiar será excluído permanentemente</strong>.
+                </p>
+              </div>
+            )}
+
             <p style={{ color: 'var(--text-secondary)', marginBottom: 'var(--space-lg)', fontSize: '0.9rem', lineHeight: '1.5' }}>
-              Tem certeza de que deseja sair do grupo familiar atual? Você perderá acesso à dispensa compartilhada, receitas e listas de compras da família.
+              Você perderá acesso à dispensa compartilhada, receitas e listas de compras da família. Seus dados pessoais criados fora da família serão mantidos.
             </p>
             <div className="flex gap-md">
               <button className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setShowLeaveFamilyModal(false)} disabled={leavingLoading}>
@@ -770,7 +797,7 @@ export default function SettingsPage({ activeProfile, setActiveProfile, currentU
 
       {/* Modal para Excluir Conta (LGPD) */}
       {showDeleteAccountModal && (
-        <div className="modal-overlay" style={{ display: 'flex', zIndex: 9999 }} onClick={() => setShowDeleteAccountModal(false)}>
+        <div className="modal-overlay" style={{ display: 'flex', zIndex: 9999 }} onClick={() => { setShowDeleteAccountModal(false); setDeletePasswordConfirm(''); }}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ padding: 'var(--space-lg)', borderRadius: 'var(--border-radius-lg)', background: 'var(--bg-secondary)', border: 'var(--glass-border)', maxWidth: 450, textAlign: 'center', boxShadow: 'var(--shadow-lg)', width: '90%' }}>
             <div className="modal-handle" />
             <h3 style={{ marginBottom: 'var(--space-md)', color: 'var(--danger)' }}>⚠️ Excluir Conta Permanentemente?</h3>
@@ -781,7 +808,22 @@ export default function SettingsPage({ activeProfile, setActiveProfile, currentU
               <li>Seu perfil de usuário (nome, e-mail, senha).</li>
               <li>Suas receitas e dietas individuais.</li>
               <li>Seus itens de dispensa e listas de compras pessoais.</li>
+              {currentUser.role === 'FamilyAdmin' && <li>Se for o único administrador da família, o cargo será transferido automaticamente.</li>}
             </ul>
+
+            {/* Confirmação de senha */}
+            <div style={{ textAlign: 'left', marginBottom: 'var(--space-md)' }}>
+              <label className="form-label" style={{ fontSize: '0.85rem' }}>Confirme sua senha para continuar</label>
+              <input
+                id="delete-account-password-confirm"
+                type="password"
+                placeholder="Sua senha atual"
+                value={deletePasswordConfirm}
+                onChange={(e) => setDeletePasswordConfirm(e.target.value)}
+                style={{ width: '100%', padding: '10px', background: 'var(--bg-primary)', border: '1px solid rgba(239,68,68,0.4)', borderRadius: 'var(--border-radius-sm)', color: 'var(--text-primary)', outline: 'none', boxSizing: 'border-box' }}
+                autoComplete="current-password"
+              />
+            </div>
             
             <div style={{ background: 'rgba(255,255,255,0.02)', padding: '12px', borderRadius: 'var(--border-radius-md)', border: '1px solid rgba(255,255,255,0.05)', marginBottom: 'var(--space-lg)', textAlign: 'left' }}>
               <label className="custom-checkbox-container" style={{ fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -796,10 +838,15 @@ export default function SettingsPage({ activeProfile, setActiveProfile, currentU
             </div>
 
             <div className="flex gap-md">
-              <button className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setShowDeleteAccountModal(false)} disabled={deletingLoading}>
+              <button className="btn btn-secondary" style={{ flex: 1 }} onClick={() => { setShowDeleteAccountModal(false); setDeletePasswordConfirm(''); }} disabled={deletingLoading}>
                 Cancelar
               </button>
-              <button className="btn btn-primary" style={{ flex: 1, background: 'var(--danger)', borderColor: 'var(--danger)', color: '#fff' }} onClick={handleDeleteAccount} disabled={deletingLoading}>
+              <button
+                className="btn btn-primary"
+                style={{ flex: 1, background: 'var(--danger)', borderColor: 'var(--danger)', color: '#fff' }}
+                onClick={handleDeleteAccount}
+                disabled={deletingLoading || !deletePasswordConfirm.trim()}
+              >
                 {deletingLoading ? 'Excluindo...' : 'Excluir Definitivamente'}
               </button>
             </div>

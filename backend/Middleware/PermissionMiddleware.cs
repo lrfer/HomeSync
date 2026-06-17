@@ -22,8 +22,8 @@ public class PermissionMiddleware
         var path = context.Request.Path.Value?.ToLowerInvariant() ?? "";
 
         // Ignorar caminhos públicos de autenticação e documentação
-        if (path.StartsWith("/swagger") || 
-            path.Contains("/auth/login-basic") || 
+        if (path.StartsWith("/swagger") ||
+            path.Contains("/auth/login-basic") ||
             path.Contains("/auth/google-login"))
         {
             await _next(context);
@@ -35,7 +35,7 @@ public class PermissionMiddleware
         if (!string.IsNullOrEmpty(userId))
         {
             var cacheKey = CacheKeys.GetUserPermissionsKey(userId);
-            
+
             // Tenta obter do cache em memória
             if (!memoryCache.TryGetValue(cacheKey, out (string Role, List<string> AllowedTabs) cachedPerms))
             {
@@ -54,6 +54,31 @@ public class PermissionMiddleware
                     context.Response.StatusCode = StatusCodes.Status401Unauthorized;
                     context.Response.ContentType = "application/json";
                     await context.Response.WriteAsJsonAsync(new { message = "Usuário não encontrado ou inativo." });
+                    return;
+                }
+            }
+
+            // Validar X-Active-Profile-Id: garantir que o perfil pertence ao usuário atual
+            var requestedProfileId = context.Request.Headers["X-Active-Profile-Id"].ToString();
+            if (!string.IsNullOrEmpty(requestedProfileId) && cachedPerms.Role != Roles.SystemAdmin)
+            {
+                var ownerId = userContext.FamilyId ?? userId;
+                var profileCacheKey = $"profile_owner_{requestedProfileId}";
+
+                if (!memoryCache.TryGetValue(profileCacheKey, out string? cachedOwnerId))
+                {
+                    var profile = await mediator.QueryAsync(new HomeSync.Api.Features.Auth.GetProfileByIdQuery(requestedProfileId));
+                    cachedOwnerId = profile?.OwnerId;
+                    // Perfis sem OwnerId são legados; aceitar (null = legado dev/teste)
+                    var opts = new MemoryCacheEntryOptions().SetAbsoluteExpiration(TimeSpan.FromMinutes(15));
+                    memoryCache.Set(profileCacheKey, cachedOwnerId, opts);
+                }
+
+                if (cachedOwnerId != null && cachedOwnerId != ownerId)
+                {
+                    context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    context.Response.ContentType = "application/json";
+                    await context.Response.WriteAsJsonAsync(new { message = "Acesso negado: este perfil não pertence à sua conta ou família." });
                     return;
                 }
             }
@@ -102,4 +127,3 @@ public class PermissionMiddleware
         await _next(context);
     }
 }
-

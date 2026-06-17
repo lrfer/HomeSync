@@ -18,5 +18,8 @@ public class UserProfile : IDocument
     /// <summary>PIN de segurança para modo somente leitura (opcional).</summary>
     public string? ReadOnlyPin { get; set; }
 
+    /// <summary>ID do dono deste perfil (FamilyId se em família, UserId caso contrário).</summary>
+    public string? OwnerId { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }

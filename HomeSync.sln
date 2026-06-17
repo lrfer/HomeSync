@@ -1,0 +1,29 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.5.2.0
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "backend", "backend", "{1AE8ACA6-933B-BF2A-3671-3E2EAC007D16}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HomeSync.Api", "backend\HomeSync.Api.csproj", "{F63B7F0F-4148-7A03-D022-B7A754EA6FE8}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{F63B7F0F-4148-7A03-D022-B7A754EA6FE8}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F63B7F0F-4148-7A03-D022-B7A754EA6FE8}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F63B7F0F-4148-7A03-D022-B7A754EA6FE8}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F63B7F0F-4148-7A03-D022-B7A754EA6FE8}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{F63B7F0F-4148-7A03-D022-B7A754EA6FE8} = {1AE8ACA6-933B-BF2A-3671-3E2EAC007D16}
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {419B91E5-FF1F-4655-8B1B-DE1C1B97139E}
+	EndGlobalSection
+EndGlobal

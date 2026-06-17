@@ -34,8 +34,9 @@ public class UpsertDietLogCommandHandler : ICommandHandler<UpsertDietLogCommand,
         var dietLog = command.DietLog;
         var profileId = _userContext.ActiveProfileId;
         dietLog.ProfileId = profileId;
-        var startOfDay = dietLog.Date.Date;
-        var endOfDay = startOfDay.AddDays(1);
+        dietLog.Date = DateTime.SpecifyKind(dietLog.Date.Date, DateTimeKind.Utc);
+        var startOfDay = dietLog.Date;
+        var endOfDay = DateTime.SpecifyKind(startOfDay.AddDays(1), DateTimeKind.Utc);
 
         var existing = await _dietLogRepository.FindOneAsync(d => 
             d.Date >= startOfDay && 
@@ -69,9 +70,10 @@ public class AddDietLogEntryCommandHandler : ICommandHandler<AddDietLogEntryComm
     public async Task<DietLog> HandleAsync(AddDietLogEntryCommand command, CancellationToken cancellationToken = default)
     {
         var profileId = _userContext.ActiveProfileId;
-        var log = await _mediator.QueryAsync(new GetDietLogByDateQuery(command.Date)) ?? new DietLog
+        var targetDate = DateTime.SpecifyKind(command.Date.Date, DateTimeKind.Utc);
+        var log = await _mediator.QueryAsync(new GetDietLogByDateQuery(targetDate)) ?? new DietLog
         {
-            Date = command.Date.Date,
+            Date = targetDate,
             ProfileId = profileId
         };
         log.AddEntry(command.Entry);

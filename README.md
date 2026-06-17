@@ -2,6 +2,8 @@
 
 O **HomeSync** é uma plataforma moderna e integrada de gestão residencial voltada para famílias. O ecossistema permite organizar rotinas diárias, planejar refeições (receitas e dietas), controlar a despensa de alimentos, gerenciar listas de compras coletivas e monitorar a integridade geral do sistema através de um painel de administração integrado.
 
+> **Status:** Fase 1 do [Plano de Melhorias](PLANO_DE_MELHORIAS.md) concluída (segurança emergencial). Veja `PLANO_DE_MELHORIAS.md` para roadmap completo.
+
 ---
 
 ## 🏗️ Arquitetura do Sistema
@@ -12,13 +14,16 @@ O projeto é dividido em três componentes principais:
 graph TD
     A[Frontend Web/Mobile - Capacitor/React] -->|API REST & SignalR| B[Backend API - C# .NET 8]
     C[Painel System Admin - React] -->|API REST| B
-    B -->|Persistência de Dados| D[(MongoDB)]
+    B -->|Persistência de Dados| D[(PostgreSQL + EF Core)]
     B -->|Integração de Issues| E[GitHub API]
+    B -->|OCR & IA| F[Gemini API]
 ```
 
-1. **`backend/`**: API REST desenvolvida em C# .NET 8. Utiliza MongoDB como banco de dados NoSQL para alta escalabilidade e flexibilidade de documentos, SignalR para comunicação em tempo real, políticas de rate limiting para segurança, e integração direta com a API do GitHub.
-2. **`frontend/`**: Aplicativo móvel e web desenvolvido em React, TypeScript e TailwindCSS. Utiliza Capacitor para empacotamento nativo em dispositivos móveis (Android/iOS).
-3. **`system-admin/`**: Painel administrativo web exclusivo para administradores do sistema (`SystemAdmin`). Permite monitorar logs em tempo real, gerenciar permissões de usuários por família, gerenciar bancos de dados brutos de forma visual e reportar bugs diretamente para o repositório do GitHub.
+1. **`backend/`**: API REST desenvolvida em C# .NET 8 com arquitetura CQRS caseiro (MediatorBus). Utiliza **PostgreSQL** com Entity Framework Core para persistência relacional, SignalR para sincronização em tempo real, FluentValidation para validação de requisições, policies de rate limiting para segurança, e integração com GitHub API e Gemini (OCR, geração de planos de refeição com IA).
+
+2. **`frontend/`**: Aplicativo móvel e web desenvolvido em React, TypeScript e TailwindCSS. Utiliza Capacitor para empacotamento nativo em dispositivos móveis (Android/iOS). Suporta sincronização offline via IndexedDB.
+
+3. **`system-admin/`**: Painel administrativo web exclusivo para administradores do sistema (`SystemAdmin`). Permite monitorar logs em tempo real, gerenciar usuários e famílias, visualizar timeline de issues no GitHub e reportar bugs diretamente para o repositório.
 
 ---
 
@@ -38,7 +43,7 @@ docker compose up -d --build
 ```
 
 Isso iniciará:
-- Um contêiner **MongoDB** exposto na porta `27017`.
+- Um contêiner **PostgreSQL** exposto na porta `5432`.
 - A API do **Backend** exposta na porta `5000` (mapeada internamente para a porta 8080 do contêiner).
 - O **Frontend** principal rodando sob um servidor Nginx exposto na porta `3000`.
 
@@ -46,19 +51,71 @@ Isso iniciará:
 
 ## 🛠️ Configuração de Variáveis de Ambiente & Chaves
 
-As configurações principais da API do backend podem ser definidas via arquivo `backend/appsettings.json` ou via variáveis de ambiente no `docker-compose.yml`.
+As configurações principais da API do backend podem ser definidas via arquivo `backend/appsettings.json` (não incluído no repositório por questões de segurança) ou via variáveis de ambiente no `docker-compose.yml`.
+
+> ⚠️ **Segurança:** `backend/appsettings.json` NÃO está versionado. Use `backend/appsettings.example.json` como template para criar o arquivo local com suas credenciais reais.
 
 ### Chaves Necessárias para o Sistema
 
-| Variável (appsettings.json) | Variável de Ambiente | Descrição | Valor Padrão / Exemplo |
+| Variável (appsettings.json) | Variável de Ambiente | Descrição | Obrigatório |
 | :--- | :--- | :--- | :--- |
-| `MongoDb:ConnectionString` | `MongoDb__ConnectionString` | Connection string do MongoDB | `mongodb://db:27017` (Docker) ou `mongodb://localhost:27017` (Local) |
-| `MongoDb:DatabaseName` | `MongoDb__DatabaseName` | Nome do banco de dados no MongoDB | `HomeSyncDb` |
-| `Jwt:Secret` | `Jwt__Secret` | Chave secreta de criptografia e assinatura de Tokens JWT | `SuperSecretKeyForHomeSyncDevelopmentPhaseOnly2026!` (min 256 bits) |
-| `Google:ApiKey` | `Google__ApiKey` | Chave de API do Google Gemini para OCR e inteligência artificial | *Sua chave de API do Gemini* |
-| `GitHub:Token` | `GitHub__Token` | Personal Access Token (PAT) com escopo `repo` para registrar issues | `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` |
-| `GitHub:Owner` | `GitHub__Owner` | Proprietário/Organização do repositório no GitHub | `lrfer` |
-| `GitHub:Repo` | `GitHub__Repo` | Nome do repositório correspondente no GitHub | `HomeSync` |
+| `ConnectionStrings:DefaultConnection` | `ConnectionStrings__DefaultConnection` | Connection string do PostgreSQL | ✅ Sim |
+| `Jwt:Secret` | `Jwt__Secret` | Chave secreta (mín. 32 caracteres) para assinatura de Tokens JWT | ✅ Sim |
+| `Google:ApiKey` | `Google__ApiKey` | Chave de API do Google Gemini para OCR de recibos e nutrição | ❌ Opcional (nécessária para OCR) |
+| `GitHub:Token` | `GitHub__Token` | Personal Access Token (PAT) com escopo `repo` para criar issues | ❌ Opcional (necessária para "Reportar Bug") |
+| `GitHub:Owner` | `GitHub__Owner` | Proprietário/Organização do repositório no GitHub | ❌ Opcional |
+| `GitHub:Repo` | `GitHub__Repo` | Nome do repositório correspondente no GitHub | ❌ Opcional |
+| `AdminSeed:Email` | `AdminSeed__Email` | E-mail do usuário admin inicial (seed) | ❌ Opcional (dev apenas) |
+| `AdminSeed:Password` | `AdminSeed__Password` | Senha do usuário admin inicial (seed) | ❌ Opcional (dev apenas) |
+| `SuperAdminEmails` | `SuperAdminEmails__0` | Lista de e-mails com role SystemAdmin no primeiro acesso | ✅ Sim (padrão: `admin@homesync.com`) |
+
+### Exemplo de `appsettings.json`
+
+Copie `appsettings.example.json` e preencha com suas credenciais:
+
+```json
+{
+  "ConnectionStrings": {
+    "DefaultConnection": "Host=localhost;Database=HomeSyncDb;Username=postgres;Password=SENHA_AQUI"
+  },
+  "Jwt": {
+    "Secret": "MinimoDe32CaracteresParaHmacSha256AqUi!"
+  },
+  "Google": {
+    "ApiKey": "AIzaSy..."
+  },
+  "GitHub": {
+    "Token": "ghp_...",
+    "Owner": "seu-usuario-github",
+    "Repo": "HomeSync"
+  },
+  "AdminSeed": {
+    "Email": "admin@seudominio.com",
+    "Password": "SenhaForteDoAdmin123!"
+  },
+  "SuperAdminEmails": ["admin@homesync.com"]
+}
+```
+
+---
+
+## 🔒 Segurança
+
+### Status Atual (Fase 1 — Concluída)
+
+A seguinte lista de melhorias de segurança foi implementada:
+
+- ✅ **Credenciais removidas do repositório:** `appsettings.json` não é mais versionado; use `appsettings.example.json` como template.
+- ✅ **IDOR corrigido:** Endpoints de família, perfil e itens agora validam pertencimento via `OwnerId` em `UserProfile`.
+- ✅ **X-Active-Profile-Id validado:** Middleware verifica se o perfil solicitado pertence ao usuário autenticado.
+- ✅ **Endpoints Auth endurecidos:** `CreateFamily` e `JoinFamily` usam userId do JWT, não do corpo da requisição.
+
+### Próximos Passos (Fases 2–4)
+
+Veja [PLANO_DE_MELHORIAS.md](PLANO_DE_MELHORIAS.md) para:
+- **Fase 2:** JWT com issuer/audience, refresh tokens, PBKDF2 com 600k iterações, sanitização de PII no GitHub, rate limit em `/logs/client`.
+- **Fase 3:** EF Core Migrations, refatoração de bad smells, políticas de autorização.
+- **Fase 4:** Recuperação de senha real, 2FA para admin, push notifications, relatórios inteligentes.
 
 ---
 
@@ -96,7 +153,7 @@ npm install
 npm run dev
 ```
 * O painel administrativo estará acessível em `http://localhost:5173` (ou porta alternativa se a 5173 estiver ocupada).
-* Para logar no painel, o usuário deve possuir a role `SystemAdmin` na base do MongoDB.
+* Para logar no painel, o usuário deve possuir a role `SystemAdmin` no banco de dados PostgreSQL.
 
 ---
 
@@ -165,13 +222,110 @@ Abaixo estão listados todos os endpoints da API estruturados por componente:
 * **`POST /api/v1/shopping/parse-receipt-ocr`**: Analisa a imagem de um cupom fiscal via OCR (Gemini), extrai produtos e preços e calcula o total gasto de forma inteligente.
 
 ### 6. Sistema e Auditoria (`api/v1/logs`)
-* **`POST /api/v1/logs/client`**: Recebe e armazena relatórios de erro e logs de travamento/crash vindos das aplicações cliente.
+* **`POST /api/v1/logs/client`**: Recebe e armazena relatórios de erro e logs de travamento/crash vindos das aplicações cliente. Rate-limitado para evitar abuso.
 * **`GET /api/v1/logs`** *(Apenas SystemAdmin)*: Retorna logs de auditoria do sistema com filtragem e paginação avançada.
 * **`DELETE /api/v1/logs`** *(Apenas SystemAdmin)*: Limpa todo o histórico de logs do banco de dados.
-* **`GET /api/v1/logs/db-stats`** *(Apenas SystemAdmin)*: Retorna o uso de disco das coleções no MongoDB e sinaliza alertas se exceder 80% do limite.
-* **`POST /api/v1/logs/report-bug`** *(Apenas SystemAdmin)*: Cria e publica uma issue diretamente no repositório GitHub configurado, aplicando auto-labeling de severidade e origem, além de extrair e formatar Inner Exceptions de logs.
-* **`GET /api/v1/logs/db-collections`** *(Apenas SystemAdmin)*: Lista todas as tabelas/coleções do MongoDB visualmente.
-* **`GET /api/v1/logs/db-collections/{collectionName}`** *(Apenas SystemAdmin)*: Inspeciona e retorna todos os documentos (JSON/BSON) contidos em uma tabela do MongoDB de forma dinâmica.
+* **`POST /api/v1/logs/report-bug`** *(Apenas SystemAdmin)*: Cria e publica uma issue diretamente no repositório GitHub configurado, aplicando auto-labeling de severidade e origem, com sanitização de PII (e-mail e UserId).
 
-### 7. Carga Inicial (`api/v1/seed`)
-* **`POST /api/v1/seed`**: Popula o banco de dados MongoDB com uma massa de dados mockados (receitas, dispensa, meta de dieta e diários de refeição) para fins de teste imediato da aplicação.
+### 7. Perfis (`api/v1/auth`)
+* **`GET /api/v1/auth/profiles`**: Retorna todos os perfis do usuário autenticado (filtrados por `OwnerId` para garantir segurança).
+* **`POST /api/v1/auth/profiles`**: Cria um novo perfil de usuário ou família.
+* **`DELETE /api/v1/auth/profiles/{id}`**: Exclui um perfil.
+
+> **Nota sobre segurança:** A validação de `X-Active-Profile-Id` é realizada no `PermissionMiddleware` — o perfil solicitado deve pertencer ao usuário/família autenticada (validação contra `UserProfile.OwnerId`).
+
+---
+
+## 🏛️ Padrões de Arquitetura
+
+### CQRS (Command Query Responsibility Segregation)
+
+O backend implementa CQRS com um `MediatorBus` caseiro:
+
+- **Commands:** Modelos que alteram estado (Create, Update, Delete). Implementam `ICommand<TResult>`.
+- **Queries:** Modelos que lêem estado sem efeitos colaterais. Implementam `IQuery<TResult>`.
+- **Handlers:** Localizados em `backend/Features/{Feature}/{FeatureName}Commands.cs` e `{FeatureName}Queries.cs`.
+
+Exemplo:
+```csharp
+// Command — alterar estado
+public class CreateProfileCommand : ICommand<UserProfile>
+{
+    public UserProfile Profile { get; set; }
+}
+
+// Query — ler estado
+public class GetAllProfilesQuery : IQuery<List<UserProfile>> { }
+```
+
+Handlers são auto-registrados no DI via reflection em `Program.cs` (linhas 50–78).
+
+### Validação e Autorização
+
+- **FluentValidation:** Validação de DTOs em cada comando.
+- **PermissionMiddleware:** Valida `AllowedTabs` por usuário e perfil ativo; valida `X-Active-Profile-Id` contra `UserProfile.OwnerId`.
+- **Ownership Scoping:** Queries e handlers injetam `IUserContext` para filtrar dados por `FamilyId ?? UserId`.
+
+### Segurança
+
+- **JWT Bearer:** Token com claims `sub` (UserId), `family_id`, `role`. Expiração padrão 7 dias (será reduzida para 1h com refresh token em Fase 2).
+- **Password Hashing:** PBKDF2-SHA256 com 10.000 iterações (será aumentado para 600.000 em Fase 2).
+- **Rate Limiting:** Aplicado globalmente e especificamente em `/logs/client`.
+
+### Data Access
+
+- **Entity Framework Core:** Todos os modelos em `backend/Models/` são entidades EF Core.
+- **Repository Pattern:** `IRepository<T>` abstrai acesso a dados; `SqlRepository<T>` implementa com LINQ.
+- **Schema Migration:** Executado em startup via `ExecuteSqlRaw` (será migrado para EF Core Migrations em Fase 3).
+
+---
+
+## 📚 Estrutura de Pastas
+
+```
+HomeSync/
+├── backend/
+│   ├── Controllers/           # Orquestração de requisições HTTP
+│   ├── Features/              # Lógica de negócio por feature (CQRS)
+│   │   ├── Auth/
+│   │   ├── Pantry/
+│   │   ├── Recipes/
+│   │   ├── Diet/
+│   │   └── Shopping/
+│   ├── Models/                # Entidades EF Core
+│   ├── Repositories/          # Data access
+│   ├── Middleware/            # PermissionMiddleware, etc.
+│   ├── Services/              # Serviços (UserContext, TokenService, etc.)
+│   ├── Exceptions/            # Exceções customizadas
+│   ├── DTOs/                  # Request/Response DTOs
+│   ├── Program.cs             # Configuração de DI e pipeline
+│   └── appsettings.example.json  # Template de configuração
+├── frontend/
+│   ├── src/
+│   │   ├── pages/             # React pages
+│   │   ├── components/        # React components
+│   │   ├── services/          # API client, logger
+│   │   ├── styles/            # TailwindCSS
+│   │   └── App.tsx
+│   └── package.json
+├── system-admin/              # Painel administrativo (React)
+├── docker-compose.yml         # Orquestração de serviços
+├── PLANO_DE_MELHORIAS.md      # Roadmap de 4 fases
+└── README.md                  # Este arquivo
+```
+
+---
+
+## 🤝 Contribuindo
+
+1. Leia [PLANO_DE_MELHORIAS.md](PLANO_DE_MELHORIAS.md) para entender o roadmap.
+2. Siga os padrões CQRS e Repository no backend.
+3. Use FluentValidation para validar requisições.
+4. Adicione ownership checks (injetar `IUserContext` e comparar contra `FamilyId ?? UserId`).
+5. Teste endpoints com [Scalar API Reference](http://localhost:5000/scalar/v1) em desenvolvimento.
+
+---
+
+## 📝 Licença
+
+MIT

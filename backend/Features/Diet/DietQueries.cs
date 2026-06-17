@@ -32,8 +32,8 @@ public class GetDietLogByDateQueryHandler : IQueryHandler<GetDietLogByDateQuery,
     public async Task<DietLog?> HandleAsync(GetDietLogByDateQuery query, CancellationToken cancellationToken = default)
     {
         var profileId = _userContext.ActiveProfileId;
-        var startOfDay = query.Date.Date;
-        var endOfDay = startOfDay.AddDays(1);
+        var startOfDay = DateTime.SpecifyKind(query.Date.Date, DateTimeKind.Utc);
+        var endOfDay = DateTime.SpecifyKind(startOfDay.AddDays(1), DateTimeKind.Utc);
         return await _dietLogRepository.FindOneAsync(d => 
             d.Date >= startOfDay && 
             d.Date < endOfDay && 
@@ -55,8 +55,8 @@ public class GetDietLogsByRangeQueryHandler : IQueryHandler<GetDietLogsByRangeQu
     public async Task<List<DietLog>> HandleAsync(GetDietLogsByRangeQuery query, CancellationToken cancellationToken = default)
     {
         var profileId = _userContext.ActiveProfileId;
-        var start = query.From.Date;
-        var end = query.To.Date;
+        var start = DateTime.SpecifyKind(query.From.Date, DateTimeKind.Utc);
+        var end = DateTime.SpecifyKind(query.To.Date, DateTimeKind.Utc);
         
         var items = await _dietLogRepository.FindAsync(d => 
             d.Date >= start && 

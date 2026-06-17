@@ -13,6 +13,49 @@ export interface ClientLog {
   deviceDetails?: string;
 }
 
+function queueOfflineLog(log: ClientLog) {
+  try {
+    const stored = localStorage.getItem('offline_logs');
+    const logs: ClientLog[] = stored ? JSON.parse(stored) : [];
+    logs.push(log);
+    localStorage.setItem('offline_logs', JSON.stringify(logs));
+  } catch (err) {
+    console.error('Erro ao enfileirar log offline:', err);
+  }
+}
+
+export async function syncOfflineLogs() {
+  if (!navigator.onLine) return;
+  try {
+    const stored = localStorage.getItem('offline_logs');
+    if (!stored) return;
+    const logs: ClientLog[] = JSON.parse(stored);
+    if (logs.length === 0) return;
+
+    console.log(`[Logger] Enviando ${logs.length} logs offline acumulados...`);
+    const apiBase = getApiBase();
+    localStorage.removeItem('offline_logs');
+
+    for (const log of logs) {
+      try {
+        await fetch(`${apiBase}/logs/client`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'ngrok-skip-browser-warning': 'true'
+          },
+          body: JSON.stringify(log)
+        });
+      } catch (err) {
+        console.error('Falha ao reenviar log offline:', err);
+        queueOfflineLog(log);
+      }
+    }
+  } catch (err) {
+    console.error('Erro ao sincronizar logs offline:', err);
+  }
+}
+
 export async function sendLog(log: ClientLog) {
   try {
     const apiBase = getApiBase();
@@ -26,6 +69,7 @@ export async function sendLog(log: ClientLog) {
     });
   } catch (err) {
     console.error('Falha ao transmitir log de erro para o servidor:', err);
+    queueOfflineLog(log);
   }
 }
 
@@ -94,4 +138,14 @@ export function setupGlobalErrorHandlers() {
 
     sendLog(log);
   });
+
+  // 3. Online event connection restoration trigger
+  window.addEventListener('online', () => {
+    syncOfflineLogs();
+  });
+
+  // Trigger sync on setup
+  setTimeout(() => {
+    syncOfflineLogs();
+  }, 3000);
 }

@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using HomeSync.Api.Architecture.CQRS;
 using HomeSync.Api.Models;
 using HomeSync.Api.Repositories;
+using HomeSync.Api.Services;
 
 namespace HomeSync.Api.Features.Auth;
 
@@ -143,15 +144,18 @@ public class GetAllFamiliesQueryHandler : IQueryHandler<GetAllFamiliesQuery, Lis
 public class GetAllProfilesQueryHandler : IQueryHandler<GetAllProfilesQuery, List<UserProfile>>
 {
     private readonly IRepository<UserProfile> _profileRepository;
+    private readonly IUserContext _userContext;
 
-    public GetAllProfilesQueryHandler(IRepository<UserProfile> profileRepository)
+    public GetAllProfilesQueryHandler(IRepository<UserProfile> profileRepository, IUserContext userContext)
     {
         _profileRepository = profileRepository;
+        _userContext = userContext;
     }
 
     public async Task<List<UserProfile>> HandleAsync(GetAllProfilesQuery query, CancellationToken cancellationToken = default)
     {
-        return await _profileRepository.GetAllAsync();
+        var ownerId = _userContext.FamilyId ?? _userContext.UserId;
+        return await _profileRepository.FindAsync(p => p.OwnerId == null || p.OwnerId == ownerId);
     }
 }
 

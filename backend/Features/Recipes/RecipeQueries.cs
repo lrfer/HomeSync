@@ -49,15 +49,26 @@ public class GetAllRecipesQueryHandler : IQueryHandler<GetAllRecipesQuery, List<
 public class GetRecipeByIdQueryHandler : IQueryHandler<GetRecipeByIdQuery, Recipe?>
 {
     private readonly IRecipeRepository _recipeRepository;
+    private readonly IUserContext _userContext;
 
-    public GetRecipeByIdQueryHandler(IRecipeRepository recipeRepository)
+    public GetRecipeByIdQueryHandler(IRecipeRepository recipeRepository, IUserContext userContext)
     {
         _recipeRepository = recipeRepository;
+        _userContext = userContext;
     }
 
     public async Task<Recipe?> HandleAsync(GetRecipeByIdQuery query, CancellationToken cancellationToken = default)
     {
-        return await _recipeRepository.GetByIdAsync(query.Id);
+        var recipe = await _recipeRepository.GetByIdAsync(query.Id);
+        if (recipe == null) return null;
+
+        var profileId = _userContext.ActiveProfileId;
+        if (!string.IsNullOrEmpty(profileId) && recipe.ProfileId != profileId)
+        {
+            throw new Exceptions.ForbiddenException("Acesso negado: esta receita não pertence ao seu perfil.");
+        }
+
+        return recipe;
     }
 }
 

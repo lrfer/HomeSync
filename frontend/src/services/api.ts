@@ -4,17 +4,21 @@ import { sendLog } from './logger';
 
 
 export function getApiBase(): string {
-  const isCapacitor = ((window as any).Capacitor && (window as any).Capacitor.isNative) || 
+  // URL de API configurada via variável de ambiente (prioridade máxima)
+  const envApiBase = import.meta.env.VITE_API_BASE_URL as string | undefined;
+
+  const isCapacitor = ((window as any).Capacitor) || 
                       window.location.protocol === 'capacitor:' || 
-                      window.location.protocol === 'http-localhost:';
+                      window.location.protocol === 'http-localhost:' ||
+                      (window.location.hostname === 'localhost' && window.location.port === '');
 
   if (isCapacitor) {
-    return 'http://192.168.100.8:5046/api/v1';
+    return envApiBase || 'https://f6f1-177-191-113-70.ngrok-free.app/api/v1';
   }
   if (window.location.port === '3000' || import.meta.env.PROD) {
     return '/api/v1';
   }
-  return 'http://localhost:5046/api/v1';
+  return envApiBase || 'https://f6f1-177-191-113-70.ngrok-free.app/api/v1';
 }
 
 /**
@@ -219,6 +223,32 @@ async function request<T = any>(endpoint: string, options: CustomRequestInit = {
   try {
     response = await fetch(url, config);
   } catch (fetchErr) {
+    // Transmitir erro de rede/conexão para o log
+    const userAgent = navigator.userAgent;
+    const isCapacitorDevice = ((window as any).Capacitor && (window as any).Capacitor.isNative);
+    const source = isCapacitorDevice ? 'Frontend-Mobile' : 'Frontend-Web';
+    let userId = '';
+    let userEmail = '';
+    try {
+      const u = localStorage.getItem('currentUser');
+      if (u) {
+        const user = JSON.parse(u);
+        userId = user.id || '';
+        userEmail = user.email || '';
+      }
+    } catch {}
+
+    sendLog({
+      level: 'Error',
+      source,
+      message: `Falha na conexão com o back end: ${(fetchErr as any)?.message || fetchErr || 'Erro de rede'} ao acessar ${method} ${endpoint}`,
+      userId,
+      userEmail,
+      userAgent,
+      requestPath: endpoint,
+      requestMethod: method
+    }).catch(() => {});
+
     // Se o fetch falhar devido a erro de rede (offline inesperado)
     if (isMutation) {
       return await handleOfflineMutation(endpoint, method, options.body);
@@ -288,11 +318,12 @@ async function request<T = any>(endpoint: string, options: CustomRequestInit = {
       throw new Error('Acesso negado: você não tem permissão para acessar esta funcionalidade.');
     }
     let errorMsg = `Erro no servidor (HTTP ${response.status})`;
+    const responseClone = response.clone();
     try {
       const errorData = await response.json();
       errorMsg = errorData.message || errorData.detail || errorData.title || errorMsg;
     } catch {
-      const text = await response.text().catch(() => "");
+      const text = await responseClone.text().catch(() => "");
       const lowerText = text.toLowerCase();
       if (lowerText.includes("<!doctype") || lowerText.includes("<html") || lowerText.includes("ngrok")) {
         errorMsg = "O servidor retornou uma resposta inválida (HTML). Verifique se o ngrok está ativo e se a URL da API está correta.";
@@ -331,10 +362,11 @@ async function request<T = any>(endpoint: string, options: CustomRequestInit = {
   if (response.status === 204) return null as any;
 
   let result;
+  const responseCloneForJson = response.clone();
   try {
     result = await response.json();
   } catch (jsonErr: any) {
-    const text = await response.text().catch(() => "");
+    const text = await responseCloneForJson.text().catch(() => "");
     const lowerText = text.toLowerCase();
     let errorMsg = `Falha ao ler dados da resposta: ${jsonErr.message}`;
     if (lowerText.includes("<!doctype") || lowerText.includes("<html") || lowerText.includes("ngrok")) {
@@ -538,14 +570,14 @@ export const authApi = {
     }
     return res.user;
   },
-  createFamily: (name: string, creatorUserId: string): Promise<Family> => request('/auth/create-family', { method: 'POST', body: { name, creatorUserId } }),
-  joinFamily: (familyCode: string, userId: string): Promise<User> => request('/auth/join-family', { method: 'POST', body: { familyCode, userId } }),
+  createFamily: (name: string): Promise<Family> => request('/auth/create-family', { method: 'POST', body: { name } }),
+  joinFamily: (familyCode: string): Promise<User> => request('/auth/join-family', { method: 'POST', body: { familyCode } }),
   getFamilyMembers: (familyId: string): Promise<User[]> => request(`/auth/family-members/${familyId}`),
   updateMemberRole: (id: string, role: string, allowedTabs: string[]): Promise<void> => request(`/auth/update-member-role/${id}`, { method: 'PUT', body: { role, allowedTabs } }),
-  getAllUsers: (requestingUserId: string): Promise<User[]> => request(`/auth/users?requestingUserId=${requestingUserId}`),
+  getAllUsers: (): Promise<User[]> => request(`/auth/users`),
   getFamily: (familyId: string): Promise<Family> => request(`/auth/family/${familyId}`),
   getUser: (id: string): Promise<User> => request(`/auth/user/${id}`),
-  removeFromFamily: (id: string, requestingUserId: string): Promise<void> => request(`/auth/remove-from-family/${id}?requestingUserId=${requestingUserId}`, { method: 'PUT' }),
+  removeFromFamily: (id: string): Promise<void> => request(`/auth/remove-from-family/${id}`, { method: 'PUT' }),
   changePassword: (currentPassword: string, newPassword: string): Promise<{ success: boolean, message: string }> => request('/auth/change-password', { method: 'PUT', body: { currentPassword, newPassword } }),
   deleteAccount: (): Promise<void> => request('/auth/delete-account', { method: 'DELETE' }),
   exportData: async (): Promise<void> => {

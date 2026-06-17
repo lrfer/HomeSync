@@ -26,3 +26,4 @@ obj/
 .idea/
 .vscode/
 appsettings.Development.json
+backend/appsettings.json

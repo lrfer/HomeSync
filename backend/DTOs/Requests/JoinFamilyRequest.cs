@@ -9,10 +9,4 @@ public class JoinFamilyRequest
     /// O código de convite da família.
     /// </summary>
     public string FamilyCode { get; set; } = string.Empty;
-
-    /// <summary>
-    /// ID do usuário que deseja entrar na família.
-    /// </summary>
-    public string UserId { get; set; } = string.Empty;
 }
-

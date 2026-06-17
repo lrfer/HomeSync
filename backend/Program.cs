@@ -230,33 +230,44 @@ while (retries > 0)
                         ""LastBoughtAt"" timestamp with time zone NOT NULL
                     );
                 ");
+                dbContext.Database.ExecuteSqlRaw(@"
+                    ALTER TABLE ""IngredientesBases"" ADD COLUMN IF NOT EXISTS ""FrequenciaUso"" integer NOT NULL DEFAULT 0;
+                ");
+                dbContext.Database.ExecuteSqlRaw(@"
+                    ALTER TABLE ""UserProfiles"" ADD COLUMN IF NOT EXISTS ""OwnerId"" text;
+                ");
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"[PostgreSQL Startup] Erro ao assegurar tabela PurchaseHistories: {ex.Message}");
+                Console.WriteLine($"[PostgreSQL Startup] Erro ao assegurar banco / colunas adicionais: {ex.Message}");
             }
             
             // Auto-seed do superadmin se ele não existir no PostgreSQL
-            var cleanEmail = "lr_fernando@hotmail.com";
-            var adminUser = dbContext.Users.FirstOrDefault(u => u.Email == cleanEmail);
-            if (adminUser == null)
+            var adminSeedEmail = builder.Configuration["AdminSeed:Email"];
+            var adminSeedPassword = builder.Configuration["AdminSeed:Password"];
+            if (!string.IsNullOrEmpty(adminSeedEmail) && !string.IsNullOrEmpty(adminSeedPassword))
             {
-                adminUser = new User
+                var cleanEmail = adminSeedEmail.ToLowerInvariant().Trim();
+                var adminUser = dbContext.Users.FirstOrDefault(u => u.Email == cleanEmail);
+                if (adminUser == null)
                 {
-                    Id = Guid.NewGuid().ToString(),
-                    Email = cleanEmail,
-                    Name = "Admin",
-                    Role = "SystemAdmin",
-                    PasswordHash = HomeSync.Api.Helpers.PasswordHasher.HashPassword("85245613zaQ*"),
-                    AllowedTabs = new List<string> { "recipes", "shopping", "pantry", "diet", "dashboard", "remove_member" }
-                };
-                dbContext.Users.Add(adminUser);
-                dbContext.SaveChanges();
-                Console.WriteLine($"[PostgreSQL Startup] Superadmin '{cleanEmail}' criado com sucesso.");
-            }
-            else
-            {
-                Console.WriteLine("[PostgreSQL Startup] Banco de dados PostgreSQL inicializado e populado com sucesso.");
+                    adminUser = new User
+                    {
+                        Id = Guid.NewGuid().ToString(),
+                        Email = cleanEmail,
+                        Name = "Admin",
+                        Role = "SystemAdmin",
+                        PasswordHash = HomeSync.Api.Helpers.PasswordHasher.HashPassword(adminSeedPassword),
+                        AllowedTabs = new List<string> { "recipes", "shopping", "pantry", "diet", "dashboard", "remove_member" }
+                    };
+                    dbContext.Users.Add(adminUser);
+                    dbContext.SaveChanges();
+                    Console.WriteLine($"[PostgreSQL Startup] Superadmin '{cleanEmail}' criado com sucesso.");
+                }
+                else
+                {
+                    Console.WriteLine("[PostgreSQL Startup] Banco de dados PostgreSQL inicializado e populado com sucesso.");
+                }
             }
         }
         break; // Sucesso, sai do loop de tentativas

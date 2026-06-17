@@ -43,15 +43,26 @@ public class GetPantryItemsQueryHandler : IQueryHandler<GetPantryItemsQuery, Lis
 public class GetPantryItemByIdQueryHandler : IQueryHandler<GetPantryItemByIdQuery, PantryItem?>
 {
     private readonly IRepository<PantryItem> _pantryRepository;
+    private readonly IUserContext _userContext;
 
-    public GetPantryItemByIdQueryHandler(IRepository<PantryItem> pantryRepository)
+    public GetPantryItemByIdQueryHandler(IRepository<PantryItem> pantryRepository, IUserContext userContext)
     {
         _pantryRepository = pantryRepository;
+        _userContext = userContext;
     }
 
     public async Task<PantryItem?> HandleAsync(GetPantryItemByIdQuery query, CancellationToken cancellationToken = default)
     {
-        return await _pantryRepository.GetByIdAsync(query.Id);
+        var item = await _pantryRepository.GetByIdAsync(query.Id);
+        if (item == null) return null;
+
+        var profileId = _userContext.ActiveProfileId;
+        if (!string.IsNullOrEmpty(profileId) && item.ProfileId != profileId)
+        {
+            throw new Exceptions.ForbiddenException("Acesso negado: este item não pertence ao seu perfil.");
+        }
+
+        return item;
     }
 }
 

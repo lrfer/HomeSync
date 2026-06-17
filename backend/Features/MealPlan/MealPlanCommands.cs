@@ -34,8 +34,9 @@ public class UpsertMealPlanCommandHandler : ICommandHandler<UpsertMealPlanComman
         var plan = command.Plan;
         var profileId = _userContext.ActiveProfileId;
         plan.ProfileId = profileId;
-        var start = plan.WeekStartDate.Date;
-        var end = start.AddDays(7);
+        plan.WeekStartDate = DateTime.SpecifyKind(plan.WeekStartDate.Date, DateTimeKind.Utc);
+        var start = plan.WeekStartDate;
+        var end = DateTime.SpecifyKind(start.AddDays(7), DateTimeKind.Utc);
 
         var existing = await _mealPlanRepository.FindOneAsync(m => 
             m.WeekStartDate >= start && 

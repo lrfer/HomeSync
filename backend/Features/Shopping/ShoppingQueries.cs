@@ -51,15 +51,26 @@ public class GetShoppingItemsQueryHandler : IQueryHandler<GetShoppingItemsQuery,
 public class GetShoppingItemByIdQueryHandler : IQueryHandler<GetShoppingItemByIdQuery, ShoppingItem?>
 {
     private readonly IRepository<ShoppingItem> _shoppingItemRepository;
+    private readonly IUserContext _userContext;
 
-    public GetShoppingItemByIdQueryHandler(IRepository<ShoppingItem> shoppingItemRepository)
+    public GetShoppingItemByIdQueryHandler(IRepository<ShoppingItem> shoppingItemRepository, IUserContext userContext)
     {
         _shoppingItemRepository = shoppingItemRepository;
+        _userContext = userContext;
     }
 
     public async Task<ShoppingItem?> HandleAsync(GetShoppingItemByIdQuery query, CancellationToken cancellationToken = default)
     {
-        return await _shoppingItemRepository.GetByIdAsync(query.Id);
+        var item = await _shoppingItemRepository.GetByIdAsync(query.Id);
+        if (item == null) return null;
+
+        var profileId = _userContext.ActiveProfileId;
+        if (!string.IsNullOrEmpty(profileId) && item.ProfileId != profileId)
+        {
+            throw new Exceptions.ForbiddenException("Acesso negado: este item não pertence ao seu perfil.");
+        }
+
+        return item;
     }
 }
 
