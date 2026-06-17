@@ -28,6 +28,7 @@ services:
       - Jwt__Secret=${JWT_SECRET}
       - AdminSeed__Email=${ADMIN_EMAIL}
       - AdminSeed__Password=${ADMIN_PASSWORD}
+      - SuperAdminEmails__0=${ADMIN_EMAIL}
       - Google__ApiKey=${GOOGLE_API_KEY:-}
       - GitHub__Token=${GITHUB_TOKEN:-}
     depends_on:
