@@ -5,7 +5,7 @@ using HomeSync.Api.Repositories.Sqlite;
 
 namespace HomeSync.Api.Repositories;
 
-public class SqlRepository<T> : IRepository<T> where T : class, IDocument
+public class SqlRepository<T> : IRepository<T> where T : class, IEntity
 {
     private readonly AppDbContext _context;
     private readonly DbSet<T> _dbSet;

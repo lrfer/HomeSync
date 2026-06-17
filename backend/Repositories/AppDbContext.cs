@@ -30,6 +30,7 @@ public class AppDbContext : DbContext
     public DbSet<GlobalProduct> GlobalProducts { get; set; } = null!;
     public DbSet<PurchaseHistory> PurchaseHistories { get; set; } = null!;
     public DbSet<RefreshToken> RefreshTokens { get; set; } = null!;
+    public DbSet<PasswordResetToken> PasswordResetTokens { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -64,15 +65,35 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<RefreshToken>().HasIndex(rt => rt.Token).IsUnique();
         modelBuilder.Entity<RefreshToken>().HasIndex(rt => rt.UserId);
 
-        // --- JSON Value Converters for SQLite Compatibility ---
-        
-        // List<string> serialization
+        modelBuilder.Entity<PasswordResetToken>().Property(x => x.Version).IsConcurrencyToken();
+        modelBuilder.Entity<PasswordResetToken>().HasIndex(t => t.TokenHash).IsUnique();
+        modelBuilder.Entity<PasswordResetToken>().HasIndex(t => t.UserId);
+
+        // --- JSON Value Converters + Comparers ---
+        // Converters serializam para texto; comparers garantem change tracking correto em coleções.
+
+        static Microsoft.EntityFrameworkCore.ChangeTracking.ValueComparer<List<T>> MakeListComparer<T>() =>
+            new(
+                (a, b) => JsonSerializer.Serialize(a) == JsonSerializer.Serialize(b),
+                c => JsonSerializer.Serialize(c).GetHashCode(),
+                c => JsonSerializer.Deserialize<List<T>>(JsonSerializer.Serialize(c))!
+            );
+
+        // List<string>
         var stringListConverter = new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<List<string>, string>(
             v => JsonSerializer.Serialize(v, (JsonSerializerOptions)null!),
             v => JsonSerializer.Deserialize<List<string>>(v, (JsonSerializerOptions)null!) ?? new List<string>()
         );
+        var stringListComparer = MakeListComparer<string>();
 
-        // Macros serialization — nullable variant (PantryItem, Recipe) and non-nullable (GlobalProduct)
+        // List<int?>
+        var intNullableListConverter = new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<List<int?>, string>(
+            v => JsonSerializer.Serialize(v, (JsonSerializerOptions)null!),
+            v => JsonSerializer.Deserialize<List<int?>>(v, (JsonSerializerOptions)null!) ?? new List<int?>()
+        );
+        var intNullableListComparer = MakeListComparer<int?>();
+
+        // Macros (nullable and non-nullable)
         var macrosNullableConverter = new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<Macros?, string>(
             v => JsonSerializer.Serialize(v, (JsonSerializerOptions)null!),
             v => JsonSerializer.Deserialize<Macros>(v, (JsonSerializerOptions)null!)
@@ -82,44 +103,40 @@ public class AppDbContext : DbContext
             v => JsonSerializer.Deserialize<Macros>(v, (JsonSerializerOptions)null!) ?? new Macros()
         );
 
-        // List<Ingredient> serialization
+        // List<Ingredient>
         var ingredientListConverter = new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<List<Ingredient>, string>(
             v => JsonSerializer.Serialize(v, (JsonSerializerOptions)null!),
             v => JsonSerializer.Deserialize<List<Ingredient>>(v, (JsonSerializerOptions)null!) ?? new List<Ingredient>()
         );
+        var ingredientListComparer = MakeListComparer<Ingredient>();
 
-        // List<DietEntry> serialization
+        // List<DietEntry>
         var dietEntryListConverter = new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<List<DietEntry>, string>(
             v => JsonSerializer.Serialize(v, (JsonSerializerOptions)null!),
             v => JsonSerializer.Deserialize<List<DietEntry>>(v, (JsonSerializerOptions)null!) ?? new List<DietEntry>()
         );
+        var dietEntryListComparer = MakeListComparer<DietEntry>();
 
-        // List<MealPlanEntry> serialization
+        // List<MealPlanEntry>
         var mealPlanEntryListConverter = new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<List<MealPlanEntry>, string>(
             v => JsonSerializer.Serialize(v, (JsonSerializerOptions)null!),
             v => JsonSerializer.Deserialize<List<MealPlanEntry>>(v, (JsonSerializerOptions)null!) ?? new List<MealPlanEntry>()
         );
+        var mealPlanEntryListComparer = MakeListComparer<MealPlanEntry>();
 
-        // Apply string list converters
-        modelBuilder.Entity<User>().Property(e => e.AllowedTabs).HasConversion(stringListConverter);
-        modelBuilder.Entity<PantryItem>().Property(e => e.MatchPatterns).HasConversion(stringListConverter);
-        modelBuilder.Entity<Recipe>().Property(e => e.Tags).HasConversion(stringListConverter);
-        modelBuilder.Entity<Recipe>().Property(e => e.Steps).HasConversion(stringListConverter);
-        modelBuilder.Entity<Recipe>().Property(e => e.StepTimers).HasConversion(new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<List<int?>, string>(
-            v => JsonSerializer.Serialize(v, (JsonSerializerOptions)null!),
-            v => JsonSerializer.Deserialize<List<int?>>(v, (JsonSerializerOptions)null!) ?? new List<int?>()
-        ));
-        modelBuilder.Entity<ShoppingItem>().Property(e => e.Tags).HasConversion(stringListConverter);
-
-        // Apply macros converters
+        // Apply converters + comparers
+        modelBuilder.Entity<User>().Property(e => e.AllowedTabs).HasConversion(stringListConverter, stringListComparer);
+        modelBuilder.Entity<PantryItem>().Property(e => e.MatchPatterns).HasConversion(stringListConverter, stringListComparer);
+        modelBuilder.Entity<Recipe>().Property(e => e.Tags).HasConversion(stringListConverter, stringListComparer);
+        modelBuilder.Entity<Recipe>().Property(e => e.Steps).HasConversion(stringListConverter, stringListComparer);
+        modelBuilder.Entity<Recipe>().Property(e => e.StepTimers).HasConversion(intNullableListConverter, intNullableListComparer);
+        modelBuilder.Entity<ShoppingItem>().Property(e => e.Tags).HasConversion(stringListConverter, stringListComparer);
         modelBuilder.Entity<PantryItem>().Property(e => e.MacrosPer100).HasConversion(macrosNullableConverter);
         modelBuilder.Entity<Recipe>().Property(e => e.Macros).HasConversion(macrosNullableConverter);
         modelBuilder.Entity<GlobalProduct>().Property(e => e.MacrosPer100).HasConversion(macrosConverter);
-
-        // Apply nested complex objects list converters
-        modelBuilder.Entity<Recipe>().Property(e => e.Ingredients).HasConversion(ingredientListConverter);
-        modelBuilder.Entity<DietLog>().Property(e => e.Entries).HasConversion(dietEntryListConverter);
-        modelBuilder.Entity<MealPlan>().Property(e => e.Entries).HasConversion(mealPlanEntryListConverter);
+        modelBuilder.Entity<Recipe>().Property(e => e.Ingredients).HasConversion(ingredientListConverter, ingredientListComparer);
+        modelBuilder.Entity<DietLog>().Property(e => e.Entries).HasConversion(dietEntryListConverter, dietEntryListComparer);
+        modelBuilder.Entity<MealPlan>().Property(e => e.Entries).HasConversion(mealPlanEntryListConverter, mealPlanEntryListComparer);
 
         // --- Seed data for IngredienteBase ---
         modelBuilder.Entity<IngredienteBase>().HasData(

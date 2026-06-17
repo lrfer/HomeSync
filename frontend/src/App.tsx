@@ -16,6 +16,7 @@ import { startSyncConnection } from './services/signalr';
 import { App as CapApp } from '@capacitor/app';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { authApi, recipesApi, pantryApi, shoppingApi } from './services/api';
+import { checkPantryExpiryNotifications } from './services/pantryNotifications';
 import { User } from './types';
 
 function BackButtonHandler() {
@@ -292,6 +293,23 @@ function AppContent() {
       return cleanup;
     }
   }, [currentUser, activeProfile]);
+
+  // Verificar itens vencendo ao entrar no app e ao retomar do background
+  useEffect(() => {
+    if (!currentUser) return;
+
+    checkPantryExpiryNotifications();
+
+    const isNativeApp = (window as any).Capacitor && (window as any).Capacitor.getPlatform() !== 'web';
+    if (!isNativeApp) return;
+
+    let appStateHandler: any;
+    CapApp.addListener('appStateChange', ({ isActive }) => {
+      if (isActive) checkPantryExpiryNotifications();
+    }).then(h => { appStateHandler = h; });
+
+    return () => { appStateHandler?.remove(); };
+  }, [currentUser]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();

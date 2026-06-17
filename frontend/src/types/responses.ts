@@ -109,6 +109,10 @@ export interface RecipeDto {
   prepTimeMinutes?: number;
   macronutrients?: MacrosDto | null;
   calories?: number;
+
+  // Scoring fields (populated by GET /recipes/available)
+  matchPercentage?: number;
+  urgencyScore?: number;
 }
 export type Recipe = RecipeDto;
 

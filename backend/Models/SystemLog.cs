@@ -3,7 +3,7 @@ namespace HomeSync.Api.Models;
 /// <summary>
 /// Representa um registro de log no sistema (banco de dados).
 /// </summary>
-public class SystemLog : IDocument
+public class SystemLog : IEntity
 {
     /// <summary>
     /// ID exclusivo do log.

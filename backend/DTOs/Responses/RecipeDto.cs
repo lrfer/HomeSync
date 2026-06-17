@@ -72,5 +72,15 @@ public class RecipeDto
     /// ID do perfil de usuário associado.
     /// </summary>
     public string? ProfileId { get; set; }
+
+    /// <summary>
+    /// Percentual de ingredientes disponíveis na dispensa (0–100). Populado apenas em GET /recipes/available.
+    /// </summary>
+    public double MatchPercentage { get; set; }
+
+    /// <summary>
+    /// Número de ingredientes da receita que estão prestes a vencer (≤ 3 dias). Populado apenas em GET /recipes/available.
+    /// </summary>
+    public int UrgencyScore { get; set; }
 }
 

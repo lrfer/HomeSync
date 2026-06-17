@@ -1,6 +1,6 @@
 namespace HomeSync.Api.Models;
 
-public class ShoppingItem : IDocument
+public class ShoppingItem : IEntity
 {
     public string? Id { get; set; }
 

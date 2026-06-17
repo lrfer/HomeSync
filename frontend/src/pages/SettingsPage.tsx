@@ -79,7 +79,7 @@ export default function SettingsPage({ activeProfile, setActiveProfile, currentU
     }
     setDeletingLoading(true);
     try {
-      await authApi.deleteAccount();
+      await authApi.deleteAccount(deletePasswordConfirm);
       showSnackbar('Sua conta e todos os dados foram excluídos permanentemente (LGPD).', 'info');
       setShowDeleteAccountModal(false);
       setDeletePasswordConfirm('');

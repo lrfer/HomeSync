@@ -15,11 +15,11 @@ export function startSyncConnection(familyId: string, onUpdate: (type: 'pantry' 
   const baseHost = apiBase.replace('/api/v1', '');
   const hubUrl = `${baseHost}/api/sync-hub`;
 
-  const token = localStorage.getItem('jwtToken');
-  const hubUrlWithToken = token ? `${hubUrl}?access_token=${token}` : hubUrl;
-
+  // Usa accessTokenFactory para enviar o JWT via header Authorization no handshake WebSocket,
+  // evitando que o token fique exposto como query string em logs de proxy/servidor.
   connection = new HubConnectionBuilder()
-    .withUrl(hubUrlWithToken, {
+    .withUrl(hubUrl, {
+      accessTokenFactory: () => localStorage.getItem('jwtToken') ?? '',
       skipNegotiation: true,
       transport: HttpTransportType.WebSockets
     })

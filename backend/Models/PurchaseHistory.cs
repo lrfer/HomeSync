@@ -2,7 +2,7 @@ using System;
 
 namespace HomeSync.Api.Models;
 
-public class PurchaseHistory : IDocument
+public class PurchaseHistory : IEntity
 {
     public string? Id { get; set; }
     public int Version { get; set; }

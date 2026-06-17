@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { shoppingApi, pantryApi } from '../services/api';
 import { PantryItem, ShoppingItem } from '../types';
 
@@ -16,6 +17,7 @@ export default function DashboardPage({ profileId }: DashboardPageProps) {
   const [expiringItems, setExpiringItems] = useState<PantryItem[]>([]);
   const [shoppingList, setShoppingList] = useState<ShoppingItem[]>([]);
   const [activeTagIndex, setActiveTagIndex] = useState<number | null>(null);
+  const [monthlyExpenses, setMonthlyExpenses] = useState<{ label: string; totalSpent: number; itemCount: number }[]>([]);
 
   useEffect(() => {
     loadDashboardData();
@@ -43,6 +45,10 @@ export default function DashboardPage({ profileId }: DashboardPageProps) {
       // 4. Carrega lista de compras
       const shopData = await shoppingApi.getAll();
       setShoppingList(shopData || []);
+
+      // 5. Carrega gastos mensais (6 meses) para gráfico de barras
+      const monthly = await shoppingApi.getMonthlyExpenses(6);
+      setMonthlyExpenses(monthly || []);
 
     } catch (err) {
       console.error('Erro ao carregar dados do dashboard:', err);
@@ -74,18 +80,6 @@ export default function DashboardPage({ profileId }: DashboardPageProps) {
     value: val,
     percent: (val / totalTagSpent) * 100
   })).sort((a, b) => b.value - a.value);
-
-  // Agrupar despesas por semanas para o gráfico de barras
-  const weeklyExpenses = [0, 0, 0, 0]; // 4 semanas
-  recentExpenses.forEach(item => {
-    if (item.checkedAt) {
-      const daysAgo = Math.floor((Date.now() - new Date(item.checkedAt).getTime()) / (24 * 60 * 60 * 1000));
-      const weekIndex = Math.min(3, Math.floor(daysAgo / 7));
-      weeklyExpenses[3 - weekIndex] += item.price || 0; // Inverte para mostrar cronologicamente (semana antiga -> semana atual)
-    }
-  });
-
-  const maxWeeklySpent = Math.max(...weeklyExpenses) || 1;
 
   if (loading) {
     return (
@@ -135,28 +129,37 @@ export default function DashboardPage({ profileId }: DashboardPageProps) {
 
       {/* Seção Principal de Gráficos */}
       <div className="grid grid-2" style={{ gap: 'var(--space-lg)' }}>
-        {/* Gráfico de Barras - Histórico Semanal */}
+        {/* Gráfico de Barras - Histórico Mensal (recharts) */}
         <div className="glass-card" style={{ padding: 'var(--space-lg)', minHeight: '320px', display: 'flex', flexDirection: 'column' }}>
-          <h3 style={{ marginBottom: 'var(--space-lg)' }}>📊 Evolução de Gastos (Semanal)</h3>
-          <div style={{ flex: 1, display: 'flex', alignItems: 'flex-end', justifyContent: 'space-around', height: '180px', paddingBottom: '20px', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
-            {weeklyExpenses.map((value, i) => {
-              const heightPercent = Math.min(100, (value / maxWeeklySpent) * 100);
-              return (
-                <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '45px', gap: '8px' }}>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>R$ {Math.round(value)}</span>
-                  <div style={{
-                    width: '100%',
-                    height: `${heightPercent}px`,
-                    minHeight: value > 0 ? '4px' : '0px',
-                    background: 'var(--gradient-accent)',
-                    borderRadius: '4px 4px 0 0',
-                    transition: 'height 0.5s ease-out'
-                  }} />
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)', whiteSpace: 'nowrap' }}>Semana {i + 1}</span>
-                </div>
-              );
-            })}
-          </div>
+          <h3 style={{ marginBottom: 'var(--space-lg)' }}>📊 Gastos Mensais (6 meses)</h3>
+          {monthlyExpenses.length > 0 ? (
+            <div style={{ flex: 1, minHeight: '220px' }}>
+              <ResponsiveContainer width="100%" height={220}>
+                <BarChart data={monthlyExpenses} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
+                  <XAxis dataKey="label" tick={{ fill: 'var(--text-secondary)', fontSize: 12 }} axisLine={false} tickLine={false} />
+                  <YAxis tickFormatter={(v: number) => `R$${v}`} tick={{ fill: 'var(--text-secondary)', fontSize: 11 }} axisLine={false} tickLine={false} width={56} />
+                  <Tooltip
+                    formatter={(value: number) => [`R$ ${value.toFixed(2).replace('.', ',')}`, 'Gasto']}
+                    contentStyle={{ background: 'var(--surface-2)', border: '1px solid var(--border-color)', borderRadius: '8px', color: 'var(--text-primary)' }}
+                    cursor={{ fill: 'rgba(255,255,255,0.04)' }}
+                  />
+                  <Bar dataKey="totalSpent" fill="url(#barGradient)" radius={[4, 4, 0, 0]} />
+                  <defs>
+                    <linearGradient id="barGradient" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="var(--accent-primary)" stopOpacity={0.9} />
+                      <stop offset="100%" stopColor="var(--accent-secondary, var(--accent-primary))" stopOpacity={0.5} />
+                    </linearGradient>
+                  </defs>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <div className="empty-state" style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+              <div className="empty-state-icon">📊</div>
+              <p>Sem dados de compras nos últimos 6 meses.</p>
+            </div>
+          )}
         </div>
 
         {/* Gráfico de Pizza/Rosca - Divisão por Categoria */}

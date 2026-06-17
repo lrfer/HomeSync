@@ -1,6 +1,6 @@
 namespace HomeSync.Api.Models;
 
-public class User : IDocument
+public class User : IEntity
 {
     public string? Id { get; set; }
 
@@ -25,6 +25,11 @@ public class User : IDocument
     public List<string> AllowedTabs { get; set; } = new() { "recipes", "shopping", "pantry", "diet", "dashboard" };
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+    /// <summary>
+    /// Segredo TOTP em Base32. Presente apenas para SystemAdmin com 2FA ativado.
+    /// </summary>
+    public string? TwoFactorSecret { get; set; }
 
     public void UpdatePrivileges(string role, List<string> allowedTabs)
     {

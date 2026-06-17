@@ -1,6 +1,6 @@
 namespace HomeSync.Api.Models;
 
-public class Family : IDocument
+public class Family : IEntity
 {
     public string? Id { get; set; }
 

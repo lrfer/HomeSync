@@ -32,7 +32,7 @@ public class AuthController : BaseApiController
         IMediatorBus mediator,
         IMemoryCache memoryCache,
         ITokenService tokenService,
-        IWebHostEnvironment env_param,
+        IWebHostEnvironment env,
         IUserContext userContext,
         IConfiguration configuration,
         IRepository<Models.RefreshToken> refreshTokenRepo)
@@ -40,7 +40,7 @@ public class AuthController : BaseApiController
         _mediator = mediator;
         _memoryCache = memoryCache;
         _tokenService = tokenService;
-        _env = env_param;
+        _env = env;
         _userContext = userContext;
         _configuration = configuration;
         _refreshTokenRepo = refreshTokenRepo;
@@ -62,9 +62,11 @@ public class AuthController : BaseApiController
 
     /// <summary>
     /// Realiza a autenticação do usuário com base no e-mail e senha.
+    /// Para SystemAdmin com 2FA ativado retorna <c>RequiresTotp=true</c> e um <c>PendingToken</c>;
+    /// nesse caso chamar <c>POST /auth/verify-totp</c> para obter o JWT.
     /// </summary>
     /// <param name="request">Credenciais de acesso do usuário.</param>
-    /// <response code="200">Autenticação bem-sucedida, retorna o token JWT e dados do usuário.</response>
+    /// <response code="200">Autenticação bem-sucedida ou pendente de TOTP.</response>
     /// <response code="400">E-mail ou senha não fornecidos.</response>
     /// <response code="401">E-mail ou senha incorretos.</response>
     [HttpPost("login")]
@@ -83,10 +85,115 @@ public class AuthController : BaseApiController
             return Unauthorized(new { message = "E-mail ou senha incorretos." });
         }
 
+        // SystemAdmin com 2FA ativado: emitir pending token e solicitar TOTP
+        if (user.Role == Models.Roles.SystemAdmin && !string.IsNullOrEmpty(user.TwoFactorSecret))
+        {
+            var pendingToken = Guid.NewGuid().ToString("N");
+            _memoryCache.Set($"totp_pending:{pendingToken}", user.Id!, TimeSpan.FromMinutes(5));
+            return Ok(new AuthResponseDto { RequiresTotp = true, PendingToken = pendingToken });
+        }
+
         var token = _tokenService.GenerateToken(user);
         var refreshToken = await IssueRefreshTokenAsync(user.Id!);
         var userDto = Mapper.Map<UserDto>(user);
         return Ok(new AuthResponseDto { User = userDto, Token = token, RefreshToken = refreshToken });
+    }
+
+    /// <summary>
+    /// Segunda etapa do login para SystemAdmin com 2FA: valida o código TOTP e emite o JWT.
+    /// </summary>
+    /// <param name="request">Pending token (de <c>Login</c>) e código TOTP de 6 dígitos.</param>
+    /// <response code="200">Autenticação completa, retorna JWT e refresh token.</response>
+    /// <response code="401">Pending token expirado ou código TOTP inválido.</response>
+    [HttpPost("verify-totp")]
+    [AllowAnonymous]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("LoginPolicy")]
+    [ProducesResponseType(typeof(AuthResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<AuthResponseDto>> VerifyTotp([FromBody] DTOs.Requests.VerifyTotpRequest request)
+    {
+        var user = await _mediator.SendAsync(new Features.Auth.VerifyTotpCommand(request.PendingToken, request.TotpCode));
+        if (user == null)
+            return Unauthorized(new { message = "Código TOTP inválido ou sessão expirada." });
+
+        var token = _tokenService.GenerateToken(user);
+        var refreshToken = await IssueRefreshTokenAsync(user.Id!);
+        var userDto = Mapper.Map<UserDto>(user);
+        return Ok(new AuthResponseDto { User = userDto, Token = token, RefreshToken = refreshToken });
+    }
+
+    /// <summary>
+    /// Inicia a configuração de 2FA para o SystemAdmin autenticado.
+    /// Retorna o segredo Base32 e a URI otpauth:// para gerar o QR code.
+    /// Chamar <c>POST /auth/confirm-2fa</c> com um código válido para ativar.
+    /// </summary>
+    /// <response code="200">Segredo gerado, aguardando confirmação.</response>
+    /// <response code="403">Apenas SystemAdmin pode configurar 2FA.</response>
+    [HttpPost("setup-2fa")]
+    [ProducesResponseType(typeof(DTOs.Responses.TwoFactorSetupDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<DTOs.Responses.TwoFactorSetupDto>> SetupTwoFactor()
+    {
+        var userId = _userContext.UserId;
+        if (string.IsNullOrEmpty(userId))
+            throw new Exceptions.BadRequestException("Identificação do usuário é necessária.");
+
+        var requester = await _mediator.QueryAsync(new Features.Auth.GetUserByIdQuery(userId));
+        if (requester?.Role != Models.Roles.SystemAdmin)
+            throw new Exceptions.ForbiddenException("Apenas SystemAdmin pode configurar 2FA.");
+
+        var setup = await _mediator.SendAsync(new Features.Auth.SetupTwoFactorCommand(userId));
+        return Ok(setup);
+    }
+
+    /// <summary>
+    /// Confirma o código TOTP e ativa o 2FA para o SystemAdmin autenticado.
+    /// </summary>
+    /// <param name="request">Código TOTP gerado pelo authenticator para o segredo recém-criado.</param>
+    /// <response code="200">2FA ativado com sucesso.</response>
+    /// <response code="400">Código TOTP inválido ou sessão de setup expirada (chamar setup-2fa novamente).</response>
+    /// <response code="403">Apenas SystemAdmin pode ativar 2FA.</response>
+    [HttpPost("confirm-2fa")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> ConfirmTwoFactor([FromBody] DTOs.Requests.ConfirmTwoFactorRequest request)
+    {
+        var userId = _userContext.UserId;
+        if (string.IsNullOrEmpty(userId))
+            throw new Exceptions.BadRequestException("Identificação do usuário é necessária.");
+
+        var requester = await _mediator.QueryAsync(new Features.Auth.GetUserByIdQuery(userId));
+        if (requester?.Role != Models.Roles.SystemAdmin)
+            throw new Exceptions.ForbiddenException("Apenas SystemAdmin pode ativar 2FA.");
+
+        var success = await _mediator.SendAsync(new Features.Auth.ConfirmTwoFactorCommand(userId, request.TotpCode));
+        if (!success)
+            return BadRequest(new { message = "Código TOTP inválido ou sessão de configuração expirada. Inicie o processo novamente em /auth/setup-2fa." });
+
+        return Ok(new { message = "2FA ativado com sucesso. Guarde o segredo em local seguro." });
+    }
+
+    /// <summary>
+    /// Desativa o 2FA do SystemAdmin autenticado.
+    /// </summary>
+    /// <response code="200">2FA desativado com sucesso.</response>
+    /// <response code="403">Apenas SystemAdmin pode desativar 2FA.</response>
+    [HttpDelete("disable-2fa")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> DisableTwoFactor()
+    {
+        var userId = _userContext.UserId;
+        if (string.IsNullOrEmpty(userId))
+            throw new Exceptions.BadRequestException("Identificação do usuário é necessária.");
+
+        var requester = await _mediator.QueryAsync(new Features.Auth.GetUserByIdQuery(userId));
+        if (requester?.Role != Models.Roles.SystemAdmin)
+            throw new Exceptions.ForbiddenException("Apenas SystemAdmin pode desativar 2FA.");
+
+        await _mediator.SendAsync(new Features.Auth.DisableTwoFactorCommand(userId));
+        return Ok(new { message = "2FA desativado. Recomendamos ativar novamente assim que possível." });
     }
 
     /// <summary>
@@ -158,7 +265,37 @@ public class AuthController : BaseApiController
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequest request)
     {
+        if (string.IsNullOrWhiteSpace(request.Email))
+            return BadRequest(new { message = "E-mail é obrigatório." });
+
+        await _mediator.SendAsync(new ForgotPasswordCommand(request.Email));
+
+        // Sempre retorna 200 para não revelar se o e-mail existe
         return Ok(new { message = "Se o e-mail estiver cadastrado, as instruções de redefinição foram enviadas." });
+    }
+
+    /// <summary>
+    /// Redefine a senha usando o token recebido por e-mail.
+    /// </summary>
+    /// <param name="request">Token de redefinição e nova senha.</param>
+    /// <response code="200">Senha redefinida com sucesso.</response>
+    /// <response code="400">Token inválido, expirado ou senha ausente.</response>
+    [HttpPost("reset-password")]
+    [AllowAnonymous]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("LoginPolicy")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.Token) || string.IsNullOrWhiteSpace(request.NewPassword))
+            return BadRequest(new { message = "Token e nova senha são obrigatórios." });
+
+        var success = await _mediator.SendAsync(new ResetPasswordCommand(request.Token, request.NewPassword));
+
+        if (!success)
+            return BadRequest(new { message = "Token inválido ou expirado." });
+
+        return Ok(new { message = "Senha redefinida com sucesso. Faça login com a nova senha." });
     }
 
     /// <summary>
@@ -180,12 +317,13 @@ public class AuthController : BaseApiController
         }
         else
         {
-            var regRes = await Register(new RegisterRequest { Email = request.Email, Password = request.Password ?? "", Name = request.Name, FamilyCode = request.FamilyCode });
-            if (regRes.Result is ConflictObjectResult || (regRes.Result is ObjectResult objRes && objRes.StatusCode == 409))
+            var cleanEmail = request.Email.ToLowerInvariant().Trim();
+            var existingUser = await _mediator.QueryAsync(new GetUserByEmailQuery(cleanEmail));
+            if (existingUser != null)
             {
                 return await Login(new LoginRequest { Email = request.Email, Password = request.Password ?? "" });
             }
-            return regRes;
+            return await Register(new RegisterRequest { Email = request.Email, Password = request.Password ?? "", Name = request.Name, FamilyCode = request.FamilyCode });
         }
     }
 
@@ -626,15 +764,19 @@ public class AuthController : BaseApiController
 
     /// <summary>
     /// Exclui permanentemente a conta do usuário logado e todos os seus dados associados.
+    /// Requer confirmação via senha atual para evitar exclusões causadas por sessões comprometidas.
     /// </summary>
+    /// <param name="request">Senha atual do usuário como confirmação de identidade.</param>
     /// <response code="204">Conta e dados excluídos com sucesso.</response>
+    /// <response code="400">Identificação ausente ou senha de confirmação incorreta.</response>
     /// <response code="401">Usuário não autenticado.</response>
     /// <response code="404">Usuário não encontrado no banco de dados.</response>
     [HttpDelete("delete-account")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> DeleteAccount()
+    public async Task<IActionResult> DeleteAccount([FromBody] DeleteAccountRequest request)
     {
         string? userId = _userContext.UserId;
         if (string.IsNullOrEmpty(userId))
@@ -646,6 +788,15 @@ public class AuthController : BaseApiController
         if (user == null)
         {
             throw new Exceptions.NotFoundException("Usuário não encontrado.");
+        }
+
+        // Confirmar identidade via senha antes de executar operação destrutiva irreversível.
+        // Isso protege contra exclusões causadas por tokens JWT roubados ou sessões comprometidas.
+        if (string.IsNullOrWhiteSpace(request.Password) ||
+            string.IsNullOrEmpty(user.PasswordHash) ||
+            !Helpers.PasswordHasher.VerifyPassword(request.Password, user.PasswordHash))
+        {
+            throw new Exceptions.BadRequestException("Senha de confirmação incorreta. Informe sua senha atual para prosseguir com a exclusão.");
         }
 
         await _mediator.SendAsync(new DeleteUserAccountCommand(userId));

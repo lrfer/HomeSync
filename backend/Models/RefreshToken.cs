@@ -1,6 +1,6 @@
 namespace HomeSync.Api.Models;
 
-public class RefreshToken : IDocument
+public class RefreshToken : IEntity
 {
     public string? Id { get; set; }
     public int Version { get; set; }

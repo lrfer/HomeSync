@@ -30,7 +30,7 @@ public class DietEntry
 /// <summary>
 /// Diário de dieta de um dia específico.
 /// </summary>
-public class DietLog : IDocument
+public class DietLog : IEntity
 {
     public string? Id { get; set; }
 

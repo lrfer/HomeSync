@@ -1,9 +1,9 @@
 namespace HomeSync.Api.Models;
 
 /// <summary>
-/// Catálogo global compartilhado (MongoDB) contendo macros de produtos cadastrados por crowdsourcing.
+/// Catálogo global de produtos com macros cadastrados por crowdsourcing.
 /// </summary>
-public class GlobalProduct : IDocument
+public class GlobalProduct : IEntity
 {
     public string? Id { get; set; }
 

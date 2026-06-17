@@ -239,6 +239,40 @@ public class ShoppingController : BaseApiController
     }
 
     /// <summary>
+    /// Retorna o total gasto por mês nos últimos N meses, ordenado cronologicamente.
+    /// Inclui meses sem compras (totalSpent = 0) para completar a série do gráfico.
+    /// </summary>
+    /// <param name="months">Número de meses a incluir (padrão 6, máx 24).</param>
+    /// <response code="200">Série mensal de gastos retornada com sucesso.</response>
+    [HttpGet("expenses/monthly")]
+    [ProducesResponseType(typeof(List<MonthlyExpenseDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<List<MonthlyExpenseDto>>> GetMonthlyExpenses(
+        [FromQuery] int months = 6)
+    {
+        var data = await _mediator.QueryAsync(new GetMonthlyExpensesQuery(months));
+        return Ok(data);
+    }
+
+    /// <summary>
+    /// Retorna sugestões proativas de recompra baseadas no histórico do perfil,
+    /// ordenadas por frequência × recência (decaimento exponencial em 30 dias).
+    /// Itens já presentes na lista ativa (não marcados) são excluídos.
+    /// </summary>
+    /// <param name="limit">Número máximo de sugestões retornadas (padrão 15, máx 50).</param>
+    /// <response code="200">Lista de sugestões ordenadas por relevância.</response>
+    [HttpGet("smart-suggestions")]
+    [ProducesResponseType(typeof(List<SmartShoppingSuggestionDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<List<SmartShoppingSuggestionDto>>> GetSmartSuggestions(
+        [FromQuery] int limit = 15)
+    {
+        limit = Math.Clamp(limit, 1, 50);
+        var suggestions = await _mediator.QueryAsync(new GetSmartShoppingSuggestionsQuery(limit));
+        return Ok(suggestions);
+    }
+
+    /// <summary>
     /// Retorna os logs de auditoria de atividades familiares (últimos 50 registros).
     /// </summary>
     /// <param name="familyId">ID da família.</param>

@@ -26,6 +26,17 @@ public record GetFamilyAuditLogsQuery(string FamilyId) : IQuery<List<FamilyAudit
 
 public record GetShoppingSuggestionsQuery(string Query) : IQuery<List<SuggestionDto>>;
 
+/// <summary>
+/// Sugestões proativas de recompra baseadas em histórico, excluindo itens já na lista ativa.
+/// </summary>
+/// <param name="Limit">Número máximo de sugestões (padrão 15).</param>
+public record GetSmartShoppingSuggestionsQuery(int Limit = 15) : IQuery<List<SmartShoppingSuggestionDto>>;
+
+/// <summary>
+/// Total gasto por mês nos últimos <paramref name="Months"/> meses, ordenado cronologicamente.
+/// </summary>
+public record GetMonthlyExpensesQuery(int Months = 6) : IQuery<List<MonthlyExpenseDto>>;
+
 // --- Handlers ---
 
 public class GetShoppingItemsQueryHandler : IQueryHandler<GetShoppingItemsQuery, List<ShoppingItem>>
@@ -337,5 +348,135 @@ public class GetShoppingSuggestionsQueryHandler : IQueryHandler<GetShoppingSugge
             .ToList();
 
         return sortedSuggestions;
+    }
+}
+
+public class GetSmartShoppingSuggestionsQueryHandler
+    : IQueryHandler<GetSmartShoppingSuggestionsQuery, List<SmartShoppingSuggestionDto>>
+{
+    private readonly HomeSync.Api.Repositories.Sqlite.AppDbContext _db;
+    private readonly IUserContext _userContext;
+
+    public GetSmartShoppingSuggestionsQueryHandler(
+        HomeSync.Api.Repositories.Sqlite.AppDbContext db,
+        IUserContext userContext)
+    {
+        _db = db;
+        _userContext = userContext;
+    }
+
+    public async Task<List<SmartShoppingSuggestionDto>> HandleAsync(
+        GetSmartShoppingSuggestionsQuery query, CancellationToken cancellationToken = default)
+    {
+        var profileId = _userContext.ActiveProfileId;
+        var now = DateTime.UtcNow;
+
+        // 1. Buscar histórico de compras do perfil
+        var histories = await _db.PurchaseHistories
+            .Where(h => h.ProfileId == profileId)
+            .ToListAsync(cancellationToken);
+
+        if (histories.Count == 0) return new List<SmartShoppingSuggestionDto>();
+
+        // 2. Nomes já presentes na lista ativa (não marcados)
+        var activeItemNames = await _db.ShoppingItems
+            .Where(s => s.ProfileId == profileId && !s.IsChecked)
+            .Select(s => s.Name.ToLower())
+            .ToListAsync(cancellationToken);
+        var activeSet = new HashSet<string>(activeItemNames, StringComparer.OrdinalIgnoreCase);
+
+        // 3. Último preço e unidade por item (de compras concluídas)
+        var priceByName = await _db.ShoppingItems
+            .Where(s => s.ProfileId == profileId && s.IsChecked && s.Price != null)
+            .GroupBy(s => s.Name.ToLower())
+            .Select(g => new
+            {
+                Name = g.Key,
+                Price = g.OrderByDescending(s => s.CheckedAt).Select(s => s.Price).FirstOrDefault(),
+                Unit  = g.OrderByDescending(s => s.CheckedAt).Select(s => s.Unit).FirstOrDefault()
+            })
+            .ToListAsync(cancellationToken);
+        var priceMap = priceByName.ToDictionary(p => p.Name, p => (p.Price, p.Unit), StringComparer.OrdinalIgnoreCase);
+
+        // 4. Score: frequência × peso de recência exponencial (decaimento em 30 dias)
+        var ranked = histories
+            .Where(h => !activeSet.Contains(h.Name))
+            .Select(h =>
+            {
+                double daysSince = Math.Max(0, (now - h.LastBoughtAt.ToUniversalTime()).TotalDays);
+                double score = h.TimesBought * Math.Exp(-daysSince / 30.0);
+                priceMap.TryGetValue(h.Name, out var priceInfo);
+                return (h, daysSince, score, priceInfo);
+            })
+            .OrderByDescending(x => x.score)
+            .Take(query.Limit)
+            .Select(x => new SmartShoppingSuggestionDto
+            {
+                Name = x.h.Name,
+                TimesBought = x.h.TimesBought,
+                LastBoughtAt = x.h.LastBoughtAt,
+                DaysSinceLastBought = (int)Math.Round(x.daysSince),
+                EstimatedPrice = x.priceInfo.Price,
+                Unit = x.priceInfo.Unit ?? "un"
+            })
+            .ToList();
+
+        return ranked;
+    }
+}
+
+public class GetMonthlyExpensesQueryHandler
+    : IQueryHandler<GetMonthlyExpensesQuery, List<MonthlyExpenseDto>>
+{
+    private readonly IRepository<ShoppingItem> _shoppingRepo;
+    private readonly IUserContext _userContext;
+
+    public GetMonthlyExpensesQueryHandler(
+        IRepository<ShoppingItem> shoppingRepo,
+        IUserContext userContext)
+    {
+        _shoppingRepo = shoppingRepo;
+        _userContext = userContext;
+    }
+
+    public async Task<List<MonthlyExpenseDto>> HandleAsync(
+        GetMonthlyExpensesQuery query, CancellationToken cancellationToken = default)
+    {
+        var profileId = _userContext.ActiveProfileId;
+        var months = Math.Clamp(query.Months, 1, 24);
+        var cutoff = DateTime.UtcNow.AddMonths(-months + 1);
+        var startOfCutoff = new DateTime(cutoff.Year, cutoff.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+
+        var items = await _shoppingRepo.FindAsync(s =>
+            s.IsChecked &&
+            s.CheckedAt >= startOfCutoff &&
+            (string.IsNullOrEmpty(profileId) || s.ProfileId == profileId));
+
+        // Construir série completa dos últimos N meses (incluindo meses sem compras = 0)
+        var now = DateTime.UtcNow;
+        var result = new List<MonthlyExpenseDto>();
+
+        for (int i = months - 1; i >= 0; i--)
+        {
+            var refDate = now.AddMonths(-i);
+            int year = refDate.Year;
+            int month = refDate.Month;
+
+            var monthItems = items.Where(s =>
+                s.CheckedAt.HasValue &&
+                s.CheckedAt.Value.Year == year &&
+                s.CheckedAt.Value.Month == month).ToList();
+
+            result.Add(new MonthlyExpenseDto
+            {
+                Label = refDate.ToString("MMM/yy", System.Globalization.CultureInfo.GetCultureInfo("pt-BR")),
+                Year = year,
+                Month = month,
+                TotalSpent = Math.Round(monthItems.Sum(s => (s.Price ?? 0) * s.Quantity), 2),
+                ItemCount = monthItems.Count
+            });
+        }
+
+        return result;
     }
 }

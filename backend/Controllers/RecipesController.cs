@@ -12,6 +12,7 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.Authorization;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace HomeSync.Api.Controllers;
@@ -132,7 +133,38 @@ public class RecipesController : BaseApiController
     {
         var pantryItems = await Mediator.QueryAsync(new HomeSync.Api.Features.Pantry.GetPantryItemsQuery());
         var recipes = await Mediator.QueryAsync(new GetRecipesByAvailableIngredientsQuery(pantryItems, exactMatch));
-        return OkMap<List<RecipeDto>>(recipes);
+
+        var pantryDict = pantryItems.ToDictionary(p => p.Name.ToLowerInvariant(), p => p);
+        var expiryThreshold = DateTime.UtcNow.AddDays(3);
+        var expiringNames = pantryItems
+            .Where(p => p.ExpirationDate.HasValue && p.ExpirationDate.Value <= expiryThreshold)
+            .Select(p => p.Name.ToLowerInvariant())
+            .ToHashSet();
+
+        var dtos = recipes.Select(recipe =>
+        {
+            var dto = Mapper.Map<RecipeDto>(recipe);
+            if (recipe.Ingredients.Count > 0)
+            {
+                var matched = recipe.Ingredients.Count(ing =>
+                {
+                    var name = ing.Name.ToLowerInvariant();
+                    if (pantryDict.TryGetValue(name, out var p) && p.Quantity >= ing.Quantity) return true;
+                    return ing.Alternatives.Any(alt =>
+                        pantryDict.TryGetValue(alt.Name.ToLowerInvariant(), out var ap) && ap.Quantity >= alt.Quantity);
+                });
+                dto.MatchPercentage = Math.Round((double)matched / recipe.Ingredients.Count * 100, 1);
+                dto.UrgencyScore = recipe.Ingredients.Count(ing =>
+                    expiringNames.Contains(ing.Name.ToLowerInvariant()) ||
+                    ing.Alternatives.Any(alt => expiringNames.Contains(alt.Name.ToLowerInvariant())));
+            }
+            return dto;
+        })
+        .OrderByDescending(d => d.UrgencyScore)
+        .ThenByDescending(d => d.MatchPercentage)
+        .ToList();
+
+        return Ok(dtos);
     }
 
     /// <summary>

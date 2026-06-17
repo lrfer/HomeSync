@@ -3,7 +3,7 @@ using HomeSync.Api.Models;
 
 namespace HomeSync.Api.Repositories;
 
-public interface IRepository<T> where T : class, IDocument
+public interface IRepository<T> where T : class, IEntity
 {
     Task<List<T>> GetAllAsync();
     Task<List<T>> FindAsync(Expression<Func<T, bool>> filterExpression);

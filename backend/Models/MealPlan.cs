@@ -24,7 +24,7 @@ public class MealPlanEntry
 /// <summary>
 /// Plano semanal com data de início e entradas.
 /// </summary>
-public class MealPlan : IDocument
+public class MealPlan : IEntity
 {
     public string? Id { get; set; }
 

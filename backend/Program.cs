@@ -81,6 +81,7 @@ builder.Services.AddSingleton<UnitConverterService>();
 builder.Services.AddScoped<IOcrSanitizerService, OcrSanitizerService>();
 builder.Services.AddScoped<IMacronutrientEngine, MacronutrientEngine>();
 builder.Services.AddTransient<IIAService, GeminiService>();
+builder.Services.AddTransient<IEmailService, HomeSync.Api.Services.Implementations.SmtpEmailService>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddTransient<IUserContext, UserContext>();
 
@@ -116,6 +117,10 @@ builder.Services.AddAuthentication(options =>
     {
         OnMessageReceived = context =>
         {
+            // Fallback: aceita o token via query string "access_token" para o hub SignalR.
+            // O fluxo principal usa accessTokenFactory no cliente, que envia o JWT via
+            // header Authorization no handshake WebSocket (processado automaticamente pelo pipeline).
+            // Este fallback mantém compatibilidade com clientes legados ou testes manuais.
             var accessToken = context.Request.Query["access_token"];
             var path = context.HttpContext.Request.Path;
             if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/api/sync-hub"))
@@ -223,6 +228,9 @@ builder.Services.AddCors(options =>
 var app = builder.Build();
 
 // === Inicializar PostgreSQL ===
+// NOTA PARA BANCOS EXISTENTES (criados com EnsureCreated):
+// Execute este SQL antes de implantar para marcar a migration como já aplicada:
+// INSERT INTO "__EFMigrationsHistory" ("MigrationId","ProductVersion") VALUES ('20260617185743_InitialCreate','10.0.9');
 int retries = 15;
 while (retries > 0)
 {
@@ -231,52 +239,15 @@ while (retries > 0)
         using (var scope = app.Services.CreateScope())
         {
             var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            dbContext.Database.EnsureCreated();
-            
-            try
-            {
-                dbContext.Database.ExecuteSqlRaw(@"
-                    CREATE TABLE IF NOT EXISTS ""PurchaseHistories"" (
-                        ""Id"" text PRIMARY KEY,
-                        ""Version"" integer NOT NULL,
-                        ""Name"" text NOT NULL,
-                        ""ProfileId"" text,
-                        ""TimesBought"" integer NOT NULL,
-                        ""LastBoughtAt"" timestamp with time zone NOT NULL
-                    );
-                ");
-                dbContext.Database.ExecuteSqlRaw(@"
-                    ALTER TABLE ""IngredientesBases"" ADD COLUMN IF NOT EXISTS ""FrequenciaUso"" integer NOT NULL DEFAULT 0;
-                ");
-                dbContext.Database.ExecuteSqlRaw(@"
-                    ALTER TABLE ""UserProfiles"" ADD COLUMN IF NOT EXISTS ""OwnerId"" text;
-                ");
-                dbContext.Database.ExecuteSqlRaw(@"
-                    CREATE TABLE IF NOT EXISTS ""RefreshTokens"" (
-                        ""Id"" text PRIMARY KEY,
-                        ""Version"" integer NOT NULL DEFAULT 0,
-                        ""UserId"" text NOT NULL,
-                        ""Token"" text NOT NULL,
-                        ""ExpiresAt"" timestamp with time zone NOT NULL,
-                        ""IsRevoked"" boolean NOT NULL DEFAULT false,
-                        ""CreatedAt"" timestamp with time zone NOT NULL
-                    );
-                    CREATE UNIQUE INDEX IF NOT EXISTS ""IX_RefreshTokens_Token"" ON ""RefreshTokens"" (""Token"");
-                    CREATE INDEX IF NOT EXISTS ""IX_RefreshTokens_UserId"" ON ""RefreshTokens"" (""UserId"");
-                ");
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"[PostgreSQL Startup] Erro ao assegurar banco / colunas adicionais: {ex.Message}");
-            }
-            
+            await dbContext.Database.MigrateAsync();
+
             // Auto-seed do superadmin se ele não existir no PostgreSQL
             var adminSeedEmail = builder.Configuration["AdminSeed:Email"];
             var adminSeedPassword = builder.Configuration["AdminSeed:Password"];
             if (!string.IsNullOrEmpty(adminSeedEmail) && !string.IsNullOrEmpty(adminSeedPassword))
             {
                 var cleanEmail = adminSeedEmail.ToLowerInvariant().Trim();
-                var adminUser = dbContext.Users.FirstOrDefault(u => u.Email == cleanEmail);
+                var adminUser = await dbContext.Users.FirstOrDefaultAsync(u => u.Email == cleanEmail);
                 if (adminUser == null)
                 {
                     adminUser = new User
@@ -289,27 +260,27 @@ while (retries > 0)
                         AllowedTabs = new List<string> { "recipes", "shopping", "pantry", "diet", "dashboard", "remove_member" }
                     };
                     dbContext.Users.Add(adminUser);
-                    dbContext.SaveChanges();
-                    Console.WriteLine($"[PostgreSQL Startup] Superadmin '{cleanEmail}' criado com sucesso.");
+                    await dbContext.SaveChangesAsync();
+                    app.Logger.LogInformation("[PostgreSQL Startup] Superadmin '{Email}' criado com sucesso.", cleanEmail);
                 }
                 else
                 {
-                    Console.WriteLine("[PostgreSQL Startup] Banco de dados PostgreSQL inicializado e populado com sucesso.");
+                    app.Logger.LogInformation("[PostgreSQL Startup] Banco de dados PostgreSQL inicializado e populado com sucesso.");
                 }
             }
         }
-        break; // Sucesso, sai do loop de tentativas
+        break;
     }
     catch (Exception ex)
     {
         retries--;
-        Console.WriteLine($"[PostgreSQL Startup] Erro ao configurar banco de dados PostgreSQL (tentativas restantes: {retries}): {ex.Message}");
+        app.Logger.LogWarning(ex, "[PostgreSQL Startup] Erro ao configurar banco de dados PostgreSQL (tentativas restantes: {Retries}).", retries);
         if (retries == 0)
         {
-            Console.WriteLine("[PostgreSQL Startup] Falha crítica: não foi possível inicializar o banco de dados após todas as tentativas.");
+            app.Logger.LogCritical("[PostgreSQL Startup] Falha crítica: não foi possível inicializar o banco de dados após todas as tentativas.");
             throw;
         }
-        System.Threading.Thread.Sleep(2000); // Aguarda 2 segundos antes de tentar novamente
+        await Task.Delay(2000);
     }
 }
 

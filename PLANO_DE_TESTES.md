@@ -687,32 +687,28 @@ jobs:
 
 ## 📈 Roadmap de Implementação
 
-### **Iteração 1** — Fundação (10% de uma sessão)
+### **Iteração 1** — Fundação ✅ (2026-06-17)
 - ✅ Criar projeto xUnit (`backend/Tests`)
 - ✅ Configurar Jest no frontend
 - ✅ Configurar GitHub Actions
 - ✅ Criar 5 testes de exemplo (Auth crítico)
+- **Total:** 44 testes passando
 
-### **Iteração 2** — Cobertura Crítica (20-25%)
-- ✅ Todos os testes de Ownership (Auth, Pantry, Recipes, Shopping)
-- ✅ Todos os Validators (LoginRequest, RegisterRequest, etc)
-- ✅ PermissionMiddleware (X-Active-Profile-Id validation)
-- ✅ TokenService + PasswordHasher
+### **Iteração 2 + 3** — Cobertura Crítica e Alta ✅ (2026-06-17)
+- ✅ Ownership: `GetPantryItemByIdQueryHandler`, `GetRecipeByIdQueryHandler`, `GetShoppingItemByIdQueryHandler`
+- ✅ Commands: `CreatePantryItemCommandHandler`, `CreateRecipeCommandHandler`, `CreateFamilyCommandHandler`, `JoinFamilyCommandHandler`
+- ✅ Validators: LoginRequest, RegisterRequest, CreateFamily, JoinFamily (existentes)
+- ✅ Services: `TokenService` (8 testes), `PasswordHasher` (9 testes — inclui retrocompatibilidade 10k→600k)
+- **Total:** 96 testes passando, 0 falhas
 
-### **Iteração 3** — Cobertura Alta (20-25%)
-- ✅ Commands (CreateFamily, JoinFamily, CreatePantry, etc)
-- ✅ Queries principais (GetAll com filtro, GetById com ownership)
-- ✅ Frontend: LoginPage, SettingsPage, PantryPage
+### **Iteração 4** — Integração (pendente)
+- ⬜ Testes de integração com Testcontainers
+- ⬜ E2E basics (login → criar família → criar perfil)
+- ⬜ Refinamento de cobertura (gaps)
 
-### **Iteração 4** — Integração (15-20%)
-- ✅ Testes de integração com Testcontainers
-- ✅ E2E basics (login → criar família → criar perfil)
-- ✅ Refinamento de cobertura (gaps)
-
-### **Iteração 5** — Manutenção (10-15%)
-- ✅ Aumentar coverage de 80% → 90%+
-- ✅ Performance tests
-- ✅ Documentação de testes
+### **Iteração 5** — Frontend Jest (pendente)
+- ⬜ LoginPage, SettingsPage, PantryPage
+- ⬜ Aumentar coverage de 80% → 90%+
 
 ---
 

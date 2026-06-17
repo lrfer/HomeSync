@@ -2,7 +2,7 @@ using System;
 
 namespace HomeSync.Api.Models;
 
-public class FamilyAuditLog : IDocument
+public class FamilyAuditLog : IEntity
 {
     public string? Id { get; set; }
 

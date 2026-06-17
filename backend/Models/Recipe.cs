@@ -1,9 +1,9 @@
 namespace HomeSync.Api.Models;
 
 /// <summary>
-/// Documento principal de receita no MongoDB.
+/// Entidade principal de receita.
 /// </summary>
-public class Recipe : IDocument
+public class Recipe : IEntity
 {
     public string? Id { get; set; }
 

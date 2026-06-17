@@ -4,21 +4,9 @@ import { sendLog } from './logger';
 
 
 export function getApiBase(): string {
-  // URL de API configurada via variável de ambiente (prioridade máxima)
+  // Para builds Capacitor, defina VITE_API_BASE_URL no .env (ex: http://192.168.1.100:5000/api/v1)
   const envApiBase = import.meta.env.VITE_API_BASE_URL as string | undefined;
-
-  const isCapacitor = ((window as any).Capacitor) || 
-                      window.location.protocol === 'capacitor:' || 
-                      window.location.protocol === 'http-localhost:' ||
-                      (window.location.hostname === 'localhost' && window.location.port === '');
-
-  if (isCapacitor) {
-    return envApiBase || 'https://f6f1-177-191-113-70.ngrok-free.app/api/v1';
-  }
-  if (window.location.port === '3000' || import.meta.env.PROD) {
-    return '/api/v1';
-  }
-  return envApiBase || 'https://f6f1-177-191-113-70.ngrok-free.app/api/v1';
+  return envApiBase || '/api/v1';
 }
 
 /**
@@ -159,6 +147,40 @@ async function handleOfflineMutation(endpoint: string, method: string, body: any
   return null;
 }
 
+function logApiError(level: 'Info' | 'Warning' | 'Error' | 'Fatal', message: string, endpoint: string, method: string): void {
+  const source: string = ((window as any).Capacitor?.isNative) ? 'Frontend-Mobile' : 'Frontend-Web';
+  let userId = '';
+  let userEmail = '';
+  try {
+    const u = localStorage.getItem('currentUser');
+    if (u) { const user = JSON.parse(u); userId = user.id || ''; userEmail = user.email || ''; }
+  } catch {}
+  sendLog({ level, source, message, userId, userEmail, userAgent: navigator.userAgent, requestPath: endpoint, requestMethod: method }).catch(() => {});
+}
+
+let _refreshPromise: Promise<string | null> | null = null;
+
+async function tryRefreshToken(): Promise<string | null> {
+  if (_refreshPromise) return _refreshPromise;
+  const refreshToken = localStorage.getItem('refreshToken');
+  if (!refreshToken) return null;
+  _refreshPromise = fetch(`${getApiBase()}/auth/refresh`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ refreshToken })
+  }).then(async res => {
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (data.token) {
+      localStorage.setItem('jwtToken', data.token);
+      if (data.refreshToken) localStorage.setItem('refreshToken', data.refreshToken);
+      return data.token as string;
+    }
+    return null;
+  }).catch(() => null).finally(() => { _refreshPromise = null; });
+  return _refreshPromise;
+}
+
 async function request<T = any>(endpoint: string, options: CustomRequestInit = {}): Promise<T> {
   const method = options.method || 'GET';
   const isMutation = method !== 'GET';
@@ -193,18 +215,8 @@ async function request<T = any>(endpoint: string, options: CustomRequestInit = {
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
   }
-
-  try {
-    const u = localStorage.getItem('currentUser');
-    if (u) {
-      const user = JSON.parse(u);
-      if (user && user.id) {
-        headers['X-User-Id'] = user.id;
-      }
-    }
-  } catch (err) {
-    console.error('Erro ao ler currentUser para header X-User-Id:', err);
-  }
+  // Nota: não enviamos X-User-Id manualmente — o userId é extraído do JWT pelo backend
+  // via claim NameIdentifier. O header era redundante e vulnerável a falsificação.
 
   if (!(options.body instanceof FormData)) {
     headers['Content-Type'] = 'application/json';
@@ -223,31 +235,7 @@ async function request<T = any>(endpoint: string, options: CustomRequestInit = {
   try {
     response = await fetch(url, config);
   } catch (fetchErr) {
-    // Transmitir erro de rede/conexão para o log
-    const userAgent = navigator.userAgent;
-    const isCapacitorDevice = ((window as any).Capacitor && (window as any).Capacitor.isNative);
-    const source = isCapacitorDevice ? 'Frontend-Mobile' : 'Frontend-Web';
-    let userId = '';
-    let userEmail = '';
-    try {
-      const u = localStorage.getItem('currentUser');
-      if (u) {
-        const user = JSON.parse(u);
-        userId = user.id || '';
-        userEmail = user.email || '';
-      }
-    } catch {}
-
-    sendLog({
-      level: 'Error',
-      source,
-      message: `Falha na conexão com o back end: ${(fetchErr as any)?.message || fetchErr || 'Erro de rede'} ao acessar ${method} ${endpoint}`,
-      userId,
-      userEmail,
-      userAgent,
-      requestPath: endpoint,
-      requestMethod: method
-    }).catch(() => {});
+    logApiError('Error', `Falha na conexão com o back end: ${(fetchErr as any)?.message || fetchErr || 'Erro de rede'} ao acessar ${method} ${endpoint}`, endpoint, method);
 
     // Se o fetch falhar devido a erro de rede (offline inesperado)
     if (isMutation) {
@@ -292,8 +280,20 @@ async function request<T = any>(endpoint: string, options: CustomRequestInit = {
 
   if (!response.ok) {
     if (response.status === 401) {
+      const newToken = await tryRefreshToken();
+      if (newToken) {
+        const retryResponse = await fetch(url, {
+          ...config,
+          headers: { ...headers, 'Authorization': `Bearer ${newToken}` }
+        });
+        if (retryResponse.ok) {
+          if (retryResponse.status === 204) return null as any;
+          return await retryResponse.json();
+        }
+      }
       localStorage.removeItem('currentUser');
       localStorage.removeItem('jwtToken');
+      localStorage.removeItem('refreshToken');
       localStorage.removeItem('activeProfileId');
       window.dispatchEvent(new Event('unauthorized-logout'));
       throw new Error('Sessão expirada. Por favor, faça login novamente.');
@@ -303,10 +303,12 @@ async function request<T = any>(endpoint: string, options: CustomRequestInit = {
         const u = localStorage.getItem('currentUser');
         if (u) {
           const currentUser = JSON.parse(u);
+          const permHeaders: Record<string, string> = { 'ngrok-skip-browser-warning': 'true' };
+          const currentToken = localStorage.getItem('jwtToken');
+          if (currentToken) permHeaders['Authorization'] = `Bearer ${currentToken}`;
           const updated = await fetch(`${apiBase}/auth/user/${currentUser.id}`, {
-            headers: { 'ngrok-skip-browser-warning': 'true' }
+            headers: permHeaders
           }).then(r => r.json());
-          
           if (updated && updated.allowedTabs) {
             localStorage.setItem('currentUser', JSON.stringify(updated));
             window.dispatchEvent(new Event('user-permissions-changed'));
@@ -330,32 +332,7 @@ async function request<T = any>(endpoint: string, options: CustomRequestInit = {
       }
     }
 
-    // Transmitir erro para o system-admin
-    const userAgent = navigator.userAgent;
-    const isCapacitorDevice = ((window as any).Capacitor && (window as any).Capacitor.isNative);
-    const source = isCapacitorDevice ? 'Frontend-Mobile' : 'Frontend-Web';
-    let userId = '';
-    let userEmail = '';
-    try {
-      const u = localStorage.getItem('currentUser');
-      if (u) {
-        const user = JSON.parse(u);
-        userId = user.id || '';
-        userEmail = user.email || '';
-      }
-    } catch {}
-
-    sendLog({
-      level: 'Error',
-      source,
-      message: `Erro HTTP ${response.status} em ${method} ${endpoint}: ${errorMsg}`,
-      userId,
-      userEmail,
-      userAgent,
-      requestPath: endpoint,
-      requestMethod: method
-    }).catch(() => {});
-
+    logApiError('Error', `Erro HTTP ${response.status} em ${method} ${endpoint}: ${errorMsg}`, endpoint, method);
     throw new Error(errorMsg);
   }
 
@@ -373,32 +350,7 @@ async function request<T = any>(endpoint: string, options: CustomRequestInit = {
       errorMsg = "O servidor retornou uma resposta inválida (HTML). Verifique se o ngrok está ativo e se a URL da API está correta.";
     }
 
-    // Transmitir erro para o system-admin
-    const userAgent = navigator.userAgent;
-    const isCapacitorDevice = ((window as any).Capacitor && (window as any).Capacitor.isNative);
-    const source = isCapacitorDevice ? 'Frontend-Mobile' : 'Frontend-Web';
-    let userId = '';
-    let userEmail = '';
-    try {
-      const u = localStorage.getItem('currentUser');
-      if (u) {
-        const user = JSON.parse(u);
-        userId = user.id || '';
-        userEmail = user.email || '';
-      }
-    } catch {}
-
-    sendLog({
-      level: 'Error',
-      source,
-      message: `Erro de parsing na resposta de ${method} ${endpoint}: ${errorMsg}`,
-      userId,
-      userEmail,
-      userAgent,
-      requestPath: endpoint,
-      requestMethod: method
-    }).catch(() => {});
-
+    logApiError('Error', `Erro de parsing na resposta de ${method} ${endpoint}: ${errorMsg}`, endpoint, method);
     throw new Error(errorMsg);
   }
 
@@ -509,7 +461,22 @@ export const shoppingApi = {
     return request('/shopping/parse-receipt-ocr', { method: 'POST', body: formData });
   },
   getFamilyLogs: (familyId: string): Promise<any[]> => request(`/shopping/family-logs?familyId=${familyId}`),
-  getSuggestions: (q: string): Promise<{ name: string; unit?: string }[]> => request(`/shopping/suggestions?q=${encodeURIComponent(q)}`)
+  getSuggestions: (q: string): Promise<{ name: string; unit?: string }[]> => request(`/shopping/suggestions?q=${encodeURIComponent(q)}`),
+  getMonthlyExpenses: (months = 6): Promise<{
+    label: string;
+    year: number;
+    month: number;
+    totalSpent: number;
+    itemCount: number;
+  }[]> => request(`/shopping/expenses/monthly?months=${months}`),
+  getSmartSuggestions: (limit = 15): Promise<{
+    name: string;
+    timesBought: number;
+    lastBoughtAt: string;
+    daysSinceLastBought: number;
+    estimatedPrice: number | null;
+    unit: string;
+  }[]> => request(`/shopping/smart-suggestions?limit=${limit}`)
 };
 
 // === Profiles API ===
@@ -524,23 +491,21 @@ export const profilesApi = {
 // === Auth API ===
 export const authApi = {
   login: async (email: string, password?: string | null): Promise<User> => {
-    const res = await request<{ user: User, token: string }>('/auth/login', { method: 'POST', body: { email, password } });
+    const res = await request<{ user: User, token: string, refreshToken?: string }>('/auth/login', { method: 'POST', body: { email, password } });
     if (!res) {
       throw new Error('Não foi possível conectar ao servidor. Verifique sua conexão de rede ou tente novamente mais tarde.');
     }
-    if (res.token) {
-      localStorage.setItem('jwtToken', res.token);
-    }
+    if (res.token) localStorage.setItem('jwtToken', res.token);
+    if (res.refreshToken) localStorage.setItem('refreshToken', res.refreshToken);
     return res.user;
   },
   register: async (email: string, password?: string | null, name?: string | null, familyCode?: string | null): Promise<User> => {
-    const res = await request<{ user: User, token: string }>('/auth/register', { method: 'POST', body: { email, password, name, familyCode } });
+    const res = await request<{ user: User, token: string, refreshToken?: string }>('/auth/register', { method: 'POST', body: { email, password, name, familyCode } });
     if (!res) {
       throw new Error('Não foi possível registrar a conta. O servidor não respondeu ou está inacessível.');
     }
-    if (res.token) {
-      localStorage.setItem('jwtToken', res.token);
-    }
+    if (res.token) localStorage.setItem('jwtToken', res.token);
+    if (res.refreshToken) localStorage.setItem('refreshToken', res.refreshToken);
     return res.user;
   },
   forgotPassword: async (email: string): Promise<{ message: string }> => {
@@ -551,23 +516,21 @@ export const authApi = {
     return res;
   },
   loginBasic: async (email: string, name: string | null, password?: string | null, familyCode?: string | null): Promise<User> => {
-    const res = await request<{ user: User, token: string }>('/auth/login-basic', { method: 'POST', body: { email, name, password, familyCode } });
+    const res = await request<{ user: User, token: string, refreshToken?: string }>('/auth/login-basic', { method: 'POST', body: { email, name, password, familyCode } });
     if (!res) {
       throw new Error('Não foi possível realizar o acesso. O servidor está offline ou inacessível.');
     }
-    if (res.token) {
-      localStorage.setItem('jwtToken', res.token);
-    }
+    if (res.token) localStorage.setItem('jwtToken', res.token);
+    if (res.refreshToken) localStorage.setItem('refreshToken', res.refreshToken);
     return res.user;
   },
   googleLogin: async (idToken: string, email: string, name: string): Promise<User> => {
-    const res = await request<{ user: User, token: string }>('/auth/google-login', { method: 'POST', body: { idToken, email, name } });
+    const res = await request<{ user: User, token: string, refreshToken?: string }>('/auth/google-login', { method: 'POST', body: { idToken, email, name } });
     if (!res) {
       throw new Error('Não foi possível realizar o login com o Google. O servidor está offline ou inacessível.');
     }
-    if (res.token) {
-      localStorage.setItem('jwtToken', res.token);
-    }
+    if (res.token) localStorage.setItem('jwtToken', res.token);
+    if (res.refreshToken) localStorage.setItem('refreshToken', res.refreshToken);
     return res.user;
   },
   createFamily: (name: string): Promise<Family> => request('/auth/create-family', { method: 'POST', body: { name } }),
@@ -579,7 +542,7 @@ export const authApi = {
   getUser: (id: string): Promise<User> => request(`/auth/user/${id}`),
   removeFromFamily: (id: string): Promise<void> => request(`/auth/remove-from-family/${id}`, { method: 'PUT' }),
   changePassword: (currentPassword: string, newPassword: string): Promise<{ success: boolean, message: string }> => request('/auth/change-password', { method: 'PUT', body: { currentPassword, newPassword } }),
-  deleteAccount: (): Promise<void> => request('/auth/delete-account', { method: 'DELETE' }),
+  deleteAccount: (password: string): Promise<void> => request('/auth/delete-account', { method: 'DELETE', body: { password } }),
   exportData: async (): Promise<void> => {
     const data = await request('/auth/export-data');
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });

@@ -3,7 +3,7 @@ namespace HomeSync.Api.Models;
 /// <summary>
 /// Item da dispensa do usuário com preço, validade e macros.
 /// </summary>
-public class PantryItem : IDocument
+public class PantryItem : IEntity
 {
     public string? Id { get; set; }
 

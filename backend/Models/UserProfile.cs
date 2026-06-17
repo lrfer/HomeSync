@@ -3,7 +3,7 @@ namespace HomeSync.Api.Models;
 /// <summary>
 /// Perfil de usuário / grupo familiar.
 /// </summary>
-public class UserProfile : IDocument
+public class UserProfile : IEntity
 {
     public string? Id { get; set; }
 
