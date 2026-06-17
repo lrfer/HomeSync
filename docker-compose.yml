@@ -41,5 +41,17 @@ services:
       - backend
     restart: unless-stopped
 
+  # === System Admin (Nginx) ===
+  admin:
+    build:
+      context: ./system-admin
+      dockerfile: Dockerfile
+    container_name: homesync-admin
+    ports:
+      - "3001:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
 volumes:
   postgres-data:
