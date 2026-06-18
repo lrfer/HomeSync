@@ -46,6 +46,14 @@ public class AuthController : BaseApiController
         _refreshTokenRepo = refreshTokenRepo;
     }
 
+    private string GetRequiredUserId(string errorMessage = "Identificação do usuário é necessária.")
+    {
+        var userId = _userContext.UserId;
+        if (string.IsNullOrEmpty(userId))
+            throw new Exceptions.BadRequestException(errorMessage);
+        return userId;
+    }
+
     private async Task<string> IssueRefreshTokenAsync(string userId)
     {
         var tokenString = _tokenService.GenerateRefreshToken();
@@ -134,9 +142,7 @@ public class AuthController : BaseApiController
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<DTOs.Responses.TwoFactorSetupDto>> SetupTwoFactor()
     {
-        var userId = _userContext.UserId;
-        if (string.IsNullOrEmpty(userId))
-            throw new Exceptions.BadRequestException("Identificação do usuário é necessária.");
+        var userId = GetRequiredUserId();
 
         var requester = await _mediator.QueryAsync(new Features.Auth.GetUserByIdQuery(userId));
         if (requester?.Role != Models.Roles.SystemAdmin)
@@ -159,9 +165,7 @@ public class AuthController : BaseApiController
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> ConfirmTwoFactor([FromBody] DTOs.Requests.ConfirmTwoFactorRequest request)
     {
-        var userId = _userContext.UserId;
-        if (string.IsNullOrEmpty(userId))
-            throw new Exceptions.BadRequestException("Identificação do usuário é necessária.");
+        var userId = GetRequiredUserId();
 
         var requester = await _mediator.QueryAsync(new Features.Auth.GetUserByIdQuery(userId));
         if (requester?.Role != Models.Roles.SystemAdmin)
@@ -184,9 +188,7 @@ public class AuthController : BaseApiController
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> DisableTwoFactor()
     {
-        var userId = _userContext.UserId;
-        if (string.IsNullOrEmpty(userId))
-            throw new Exceptions.BadRequestException("Identificação do usuário é necessária.");
+        var userId = GetRequiredUserId();
 
         var requester = await _mediator.QueryAsync(new Features.Auth.GetUserByIdQuery(userId));
         if (requester?.Role != Models.Roles.SystemAdmin)
@@ -415,11 +417,7 @@ public class AuthController : BaseApiController
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<FamilyDto>> CreateFamily([FromBody] CreateFamilyRequest request)
     {
-        var creatorUserId = _userContext.UserId;
-        if (string.IsNullOrEmpty(creatorUserId))
-        {
-            throw new Exceptions.BadRequestException("Identificação do usuário é necessária.");
-        }
+        var creatorUserId = GetRequiredUserId();
 
         var family = await _mediator.SendAsync(new CreateFamilyCommand(request.Name, creatorUserId));
         var creator = await _mediator.QueryAsync(new GetUserByIdQuery(creatorUserId));
@@ -443,11 +441,7 @@ public class AuthController : BaseApiController
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<UserDto>> JoinFamily([FromBody] JoinFamilyRequest request)
     {
-        var userId = _userContext.UserId;
-        if (string.IsNullOrEmpty(userId))
-        {
-            throw new Exceptions.BadRequestException("Identificação do usuário é necessária.");
-        }
+        var userId = GetRequiredUserId();
 
         var success = await _mediator.SendAsync(new JoinFamilyCommand(userId, request.FamilyCode));
         if (!success)
@@ -671,11 +665,7 @@ public class AuthController : BaseApiController
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> RemoveFromFamily(string id)
     {
-        var requestingUserId = _userContext.UserId;
-        if (string.IsNullOrEmpty(requestingUserId))
-        {
-            throw new Exceptions.BadRequestException("Identificação do solicitante é necessária.");
-        }
+        var requestingUserId = GetRequiredUserId("Identificação do solicitante é necessária.");
 
         var requester = await _mediator.QueryAsync(new GetUserByIdQuery(requestingUserId));
         if (requester == null)
@@ -740,12 +730,7 @@ public class AuthController : BaseApiController
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest request)
     {
-        string? requestingUserId = _userContext.UserId;
-
-        if (string.IsNullOrEmpty(requestingUserId))
-        {
-            throw new Exceptions.BadRequestException("Identificação do solicitante é necessária.");
-        }
+        var requestingUserId = GetRequiredUserId("Identificação do solicitante é necessária.");
 
         var user = await _mediator.QueryAsync(new GetUserByIdQuery(requestingUserId));
         if (user == null)
@@ -780,11 +765,7 @@ public class AuthController : BaseApiController
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> DeleteAccount([FromBody] DeleteAccountRequest request)
     {
-        string? userId = _userContext.UserId;
-        if (string.IsNullOrEmpty(userId))
-        {
-            throw new Exceptions.BadRequestException("Identificação do usuário é necessária.");
-        }
+        var userId = GetRequiredUserId();
 
         var user = await _mediator.QueryAsync(new GetUserByIdQuery(userId));
         if (user == null)
@@ -819,11 +800,7 @@ public class AuthController : BaseApiController
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> ExportData()
     {
-        string? userId = _userContext.UserId;
-        if (string.IsNullOrEmpty(userId))
-        {
-            throw new Exceptions.BadRequestException("Identificação do usuário é necessária.");
-        }
+        var userId = GetRequiredUserId();
 
         var exportPackage = await _mediator.QueryAsync(new ExportUserDataQuery(userId));
         return Ok(exportPackage);
@@ -841,11 +818,7 @@ public class AuthController : BaseApiController
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<UserDto>> LeaveFamily()
     {
-        string? userId = _userContext.UserId;
-        if (string.IsNullOrEmpty(userId))
-        {
-            throw new Exceptions.BadRequestException("Identificação do usuário é necessária.");
-        }
+        var userId = GetRequiredUserId();
 
         var user = await _mediator.QueryAsync(new GetUserByIdQuery(userId));
         if (user == null)
