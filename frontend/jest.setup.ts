@@ -1,6 +1,5 @@
 import '@testing-library/jest-dom';
 
-// Mock de localStorage
 const localStorageMock = {
   getItem: jest.fn(() => null),
   setItem: jest.fn(),
@@ -8,7 +7,14 @@ const localStorageMock = {
   clear: jest.fn(),
 };
 
-global.localStorage = localStorageMock as any;
+Object.defineProperty(global, 'localStorage', {
+  value: localStorageMock,
+  writable: true,
+});
 
-// Mock de fetch globalmente se necessário
 global.fetch = jest.fn();
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  (global.localStorage.getItem as jest.Mock).mockReturnValue(null);
+});

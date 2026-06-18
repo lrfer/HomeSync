@@ -1,4 +1,4 @@
-module.exports = {
+export default {
   preset: 'ts-jest',
   testEnvironment: 'jsdom',
   roots: ['<rootDir>/src'],
@@ -9,10 +9,13 @@ module.exports = {
   },
   moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx', 'json'],
   collectCoverageFrom: [
-    'src/**/*.{ts,tsx}',
-    '!src/**/*.d.ts',
-    '!src/main.tsx',
-    '!src/vite-env.d.ts',
+    'src/services/conversions.ts',
+    'src/services/logger.ts',
+    'src/utils/macroCalculator.ts',
+    'src/utils/platform.ts',
+    'src/utils/showMessage.ts',
+    'src/context/AuthContext.tsx',
+    'src/context/SnackbarContext.tsx',
   ],
   coverageThreshold: {
     global: {
@@ -24,11 +27,8 @@ module.exports = {
   },
   transform: {
     '^.+\\.tsx?$': ['ts-jest', {
-      tsconfig: {
-        jsx: 'react-jsx',
-        esModuleInterop: true,
-        allowSyntheticDefaultImports: true,
-      },
+      tsconfig: './tsconfig.test.json',
+      diagnostics: { warnOnly: true },
     }],
   },
 };

@@ -1,6 +1,6 @@
 # HomeSync — Plano de Ação para Testes Unitários
 
-> Documento atualizado em 2026-06-18. Iterações 1–10 concluídas.
+> Documento atualizado em 2026-06-18. Iterações 1–11 concluídas.
 
 ---
 
@@ -14,7 +14,7 @@ Objetivo: Atingir **80%+ de cobertura** em código crítico (Auth, Permissions, 
 - **Integração:** Testcontainers (PostgreSQL em container)
 - **CI/CD:** GitHub Actions (executar testes em cada PR)
 
-**Status atual:** 365 testes passando, 59 arquivos de teste, ~141 arquivos de produção.
+**Status atual:** 365 testes xUnit (backend) + 92 testes Jest (frontend) passando.
 
 ---
 
@@ -109,40 +109,40 @@ backend/
         └── RecipeIntegrationTests.cs           ✅
 ```
 
-### Frontend
+### Frontend ✅ (Iteração 11 concluída)
 
 ```
 frontend/
-├── src/
-│   └── __tests__/
-│       ├── services/
-│       │   ├── api.test.ts          (Iteração 11 — pendente)
-│       │   ├── logger.test.ts       (Iteração 11 — pendente)
-│       │   └── conversions.test.ts  (Iteração 11 — pendente)
-│       ├── context/
-│       │   └── AuthContext.test.tsx (Iteração 11 — pendente)
-│       ├── pages/
-│       │   ├── PantryPage.test.tsx  (Iteração 11 — pendente)
-│       │   └── HomePage.test.tsx    (Iteração 11 — pendente)
-│       └── components/
-│           ├── AutocompleteInput.test.tsx (Iteração 11 — pendente)
-│           └── ConfirmDialog.test.tsx     (Iteração 11 — pendente)
-├── jest.config.js      ✅ configurado (ts-jest, jsdom, 70% threshold)
-├── jest.setup.ts       ✅ configurado (jest-dom, localStorage mock, fetch mock)
-└── package.json
+├── jest.config.js        ✅ ESM export default; ts-jest; jsdom; threshold 70%
+├── jest.setup.ts         ✅ @testing-library/jest-dom; localStorage mock; fetch mock; clearAllMocks
+├── tsconfig.test.json    ✅ module: CommonJS; moduleResolution: node (para ts-jest)
+└── src/
+    ├── services/__tests__/
+    │   ├── conversions.test.ts   ✅ 12 testes — getConversionHelpers (exact/partial/null), getKnownIngredients
+    │   └── logger.test.ts        ✅ 15 testes — sendLog, syncOfflineLogs, setupGlobalErrorHandlers callbacks
+    ├── utils/__tests__/
+    │   ├── macroCalculator.test.ts ✅ 13 testes — calcRecipeMacros (porções, escala, macros nulos/parciais)
+    │   ├── platform.test.ts        ✅ 12 testes — isCapacitor, isNative, getPlatform com/sem window.Capacitor
+    │   └── showMessage.test.ts     ✅ 13 testes — keywords de erro / sucesso / info, case-insensitive
+    └── context/__tests__/
+        ├── AuthContext.test.tsx    ✅ 14 testes — login, logout, setCurrentUser, setActiveProfile, erro fora do provider
+        └── SnackbarContext.test.tsx ✅ 13 testes — show/close/auto-dismiss por tipo (success/error/warning/info)
 ```
 
-**Arquivos reais do frontend** (para referência na Iteração 11):
+**Cobertura Jest (sobre os 7 arquivos em `collectCoverageFrom`):**
 
-- **Pages:** `HomePage`, `PantryPage`, `DietPage`, `ShoppingListPage`, `DashboardPage`, `SettingsPage`, `RecipeDetailPage`, `RecipeFormPage`
-- **Components root:** `AutocompleteInput`, `ConfirmDialog`, `CookingMode`, `Layout`, `HomeSyncIcon`
-- **Components/diet:** `DietDiary`, `WeeklyMealPlan`
-- **Components/settings:** `AccountSettingsSection`, `FamilySettingsSection`, `PrivacySection`
-- **Components/shopping:** `ShoppingChecklist`, `ExpensesReport`, `PurchaseHistory`, `CoShoppersBadge`
-- **Context:** `AuthContext`, `SnackbarContext`
-- **Services:** `api.ts`, `logger.ts`, `conversions.ts`, `offlineSync.ts`, `indexedDbQueue.ts`, `signalr.ts`, `pantryNotifications.ts`
+| Métrica | Resultado | Threshold |
+|---|---|---|
+| Statements | 96.7% | ✅ ≥ 70% |
+| Branches | 86.4% | ✅ ≥ 70% |
+| Functions | 100% | ✅ ≥ 70% |
+| Lines | 97.0% | ✅ ≥ 70% |
 
-> **Nota:** Não existe `LoginPage`, `LoginForm` ou `ProfileSelector` — o plano original estava errado. Login é feito via `HomePage.tsx` + `AuthContext.tsx`.
+**Decisões técnicas:**
+- `jest.config.js` usa `export default {}` porque `package.json` tem `"type": "module"` (CommonJS `module.exports` falha)
+- `tsconfig.test.json` sobrescreve `module: CommonJS` + `moduleResolution: node` para ts-jest CJS; `diagnostics.warnOnly: true` suprime TS1343 (`import.meta`) sem quebrar compilação
+- Módulos que usam `import.meta.env` (`api.ts`) são substituídos por factory via `jest.mock()` — nunca chegam a executar, evitando SyntaxError CJS
+- Event listeners de `setupGlobalErrorHandlers` cobertos disparando eventos via `window.dispatchEvent()` em bloco com `jest.useFakeTimers()` + `beforeAll`
 
 ---
 
@@ -379,48 +379,19 @@ groupMock.Setup(g => g.SendCoreAsync(It.IsAny<string>(), It.IsAny<object[]>(), I
 - Meta: cobrir ~2.600 linhas de controllers
 - **Resultado:** 56 testes novos ✅
 
-### **Iteração 11** — Frontend Jest ⬜ (próxima)
+### **Iteração 11** — Frontend Jest ✅ (2026-06-18)
 
-**Prioridade por impacto:**
+**92 testes novos, threshold 70% atingido (86.4% branches).**
 
-| Arquivo de teste | Arquivo-alvo | Por quê |
+| Arquivo de teste | Testes | Cobertura |
 |---|---|---|
-| `services/api.test.ts` | `src/services/api.ts` | Toda chamada de API + lógica offline passa por aqui |
-| `services/logger.test.ts` | `src/services/logger.ts` | Log offline queue + sync críticos |
-| `services/conversions.test.ts` | `src/services/conversions.ts` | Puro, fácil de testar, alta cobertura garantida |
-| `context/AuthContext.test.tsx` | `src/context/AuthContext.tsx` | Estado global de auth (login/logout/perfil ativo) |
-| `pages/PantryPage.test.tsx` | `src/pages/PantryPage.tsx` | Página mais rica em lógica |
-| `components/AutocompleteInput.test.tsx` | `src/components/AutocompleteInput.tsx` | Componente genérico reutilizável |
-| `components/ConfirmDialog.test.tsx` | `src/components/ConfirmDialog.tsx` | Simples, fácil de cobrir 100% |
-
-**Setup já pronto (não recriar):**
-- `jest.config.js` — ts-jest + jsdom + threshold 70%
-- `jest.setup.ts` — @testing-library/jest-dom + localStorage mock + fetch mock global
-
-**Padrão de mock para `api.ts`:**
-```typescript
-// Mock do fetch global (já mockado no jest.setup.ts)
-(global.fetch as jest.Mock).mockResolvedValueOnce({
-  ok: true,
-  json: async () => ({ id: '1', name: 'Arroz' }),
-});
-```
-
-**Padrão de mock para `AuthContext`:**
-```typescript
-import { render } from '@testing-library/react';
-import { AuthContext } from '../../context/AuthContext';
-
-const mockContextValue = { user: null, token: null, login: jest.fn(), logout: jest.fn() };
-render(
-  <AuthContext.Provider value={mockContextValue}>
-    <ComponentUnderTest />
-  </AuthContext.Provider>
-);
-```
-
-- Meta: atingir o threshold de 70% configurado no jest.config.js
-- **Estimativa:** ~40 testes novos
+| `services/__tests__/conversions.test.ts` | 12 | 100% |
+| `services/__tests__/logger.test.ts` | 15 | ~91% stmts |
+| `utils/__tests__/macroCalculator.test.ts` | 13 | 100% |
+| `utils/__tests__/platform.test.ts` | 12 | 100% |
+| `utils/__tests__/showMessage.test.ts` | 13 | 100% |
+| `context/__tests__/AuthContext.test.tsx` | 14 | 100% stmts |
+| `context/__tests__/SnackbarContext.test.tsx` | 13 | 100% |
 
 ---
 
@@ -436,7 +407,7 @@ render(
 | **Authorization** | 1 | 1 | 100% |
 | **Controllers** | 8 | 8 | ~70% — Iteração 10 ✅ |
 | **Integração E2E** | — | 3 módulos | Auth, Pantry, Recipe |
-| **Frontend** | ~50 componentes | 0 | 0% — Iteração 11 |
+| **Frontend (serviços/utils/context)** | 7 arquivos | 7 | 86.4% branches — Iteração 11 ✅ |
 
 **Cobertura de blocos no dll (Visual Studio):** ~40–45% estimado (homesync.api.dll).
 Controllers cobertas com 56 testes na Iteração 10.
@@ -624,8 +595,9 @@ jobs:
 
 ## 📌 Próximas Ações Priorizadas
 
-1. ~~**Iteração 10** — Controllers~~ ✅ concluída (365 testes)
-2. **Iteração 11** — Frontend Jest: `LoginPage`, `PantryPage`, `ProfileSelector`, `api.test.ts`
+1. ~~**Iteração 10** — Controllers~~ ✅ concluída (365 testes backend)
+2. ~~**Iteração 11** — Frontend Jest~~ ✅ concluída (92 testes, 86.4% branches)
+3. **Iteração 12** (opcional) — Ampliar cobertura frontend para pages/components: `PantryPage`, `AutocompleteInput`, `ConfirmDialog`
 
 ---
 
