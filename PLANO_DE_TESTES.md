@@ -1,6 +1,6 @@
 # HomeSync — Plano de Ação para Testes Unitários
 
-> Documento atualizado em 2026-06-18. Iterações 1–9 concluídas.
+> Documento atualizado em 2026-06-18. Iterações 1–10 concluídas.
 
 ---
 
@@ -14,7 +14,7 @@ Objetivo: Atingir **80%+ de cobertura** em código crítico (Auth, Permissions, 
 - **Integração:** Testcontainers (PostgreSQL em container)
 - **CI/CD:** GitHub Actions (executar testes em cada PR)
 
-**Status atual:** 309 testes passando, 51 arquivos de teste, ~141 arquivos de produção.
+**Status atual:** 365 testes passando, 59 arquivos de teste, ~141 arquivos de produção.
 
 ---
 
@@ -93,15 +93,15 @@ backend/
     │   ├── RegisterRequestValidatorTests.cs      ✅
     │   ├── ShoppingItemDtoValidatorTests.cs      ✅
     │   └── UserProfileDtoValidatorTests.cs       ✅
-    ├── Controllers/  (Iteração 10 — próxima)
-    │   ├── ControllerTestBase.cs               ⬜
-    │   ├── PantryControllerTests.cs            ⬜
-    │   ├── RecipesControllerTests.cs           ⬜
-    │   ├── ShoppingControllerTests.cs          ⬜
-    │   ├── DietControllerTests.cs              ⬜
-    │   ├── ProfilesControllerTests.cs          ⬜
-    │   ├── AuthControllerTests.cs              ⬜
-    │   └── LogsControllerTests.cs              ⬜
+    ├── Controllers/  ✅ (Iteração 10 — concluída)
+    │   ├── ControllerTestBase.cs               ✅
+    │   ├── PantryControllerTests.cs            ✅
+    │   ├── RecipesControllerTests.cs           ✅
+    │   ├── ShoppingControllerTests.cs          ✅
+    │   ├── DietControllerTests.cs              ✅
+    │   ├── ProfilesControllerTests.cs          ✅
+    │   ├── AuthControllerTests.cs              ✅
+    │   └── LogsControllerTests.cs              ✅
     └── Integration/
         ├── IntegrationTestFixture.cs           ✅
         ├── AuthIntegrationTests.cs             ✅
@@ -115,20 +115,34 @@ backend/
 frontend/
 ├── src/
 │   └── __tests__/
+│       ├── services/
+│       │   ├── api.test.ts          (Iteração 11 — pendente)
+│       │   ├── logger.test.ts       (Iteração 11 — pendente)
+│       │   └── conversions.test.ts  (Iteração 11 — pendente)
+│       ├── context/
+│       │   └── AuthContext.test.tsx (Iteração 11 — pendente)
 │       ├── pages/
-│       │   ├── LoginPage.test.tsx      (Iteração 11 — pendente)
-│       │   ├── SettingsPage.test.tsx   (Iteração 11 — pendente)
-│       │   └── PantryPage.test.tsx     (Iteração 11 — pendente)
-│       ├── components/
-│       │   ├── LoginForm.test.tsx      (Iteração 11 — pendente)
-│       │   └── ProfileSelector.test.tsx (Iteração 11 — pendente)
-│       └── services/
-│           ├── api.test.ts    (Iteração 11 — pendente)
-│           └── logger.test.ts (Iteração 11 — pendente)
-├── jest.config.js
-├── jest.setup.ts
+│       │   ├── PantryPage.test.tsx  (Iteração 11 — pendente)
+│       │   └── HomePage.test.tsx    (Iteração 11 — pendente)
+│       └── components/
+│           ├── AutocompleteInput.test.tsx (Iteração 11 — pendente)
+│           └── ConfirmDialog.test.tsx     (Iteração 11 — pendente)
+├── jest.config.js      ✅ configurado (ts-jest, jsdom, 70% threshold)
+├── jest.setup.ts       ✅ configurado (jest-dom, localStorage mock, fetch mock)
 └── package.json
 ```
+
+**Arquivos reais do frontend** (para referência na Iteração 11):
+
+- **Pages:** `HomePage`, `PantryPage`, `DietPage`, `ShoppingListPage`, `DashboardPage`, `SettingsPage`, `RecipeDetailPage`, `RecipeFormPage`
+- **Components root:** `AutocompleteInput`, `ConfirmDialog`, `CookingMode`, `Layout`, `HomeSyncIcon`
+- **Components/diet:** `DietDiary`, `WeeklyMealPlan`
+- **Components/settings:** `AccountSettingsSection`, `FamilySettingsSection`, `PrivacySection`
+- **Components/shopping:** `ShoppingChecklist`, `ExpensesReport`, `PurchaseHistory`, `CoShoppersBadge`
+- **Context:** `AuthContext`, `SnackbarContext`
+- **Services:** `api.ts`, `logger.ts`, `conversions.ts`, `offlineSync.ts`, `indexedDbQueue.ts`, `signalr.ts`, `pantryNotifications.ts`
+
+> **Nota:** Não existe `LoginPage`, `LoginForm` ou `ProfileSelector` — o plano original estava errado. Login é feito via `HomePage.tsx` + `AuthContext.tsx`.
 
 ---
 
@@ -329,9 +343,9 @@ describe('LoginForm', () => {
 - ✅ `OcrSanitizerService` — 13 casos (g/kg/l/ml, regex inversa, normalização, entity resolution)
 - **Total:** 309 testes (+54)
 
-### **Iteração 10** — Controllers ⬜ (próxima)
+### **Iteração 10** — Controllers ✅ (2026-06-18)
 
-**Contexto técnico:** `BaseApiController` resolve `IMapper` via `HttpContext.RequestServices` (lazy). Para unit tests de controller é necessário criar um `ControllerTestBase` que injeta um `IMapper` real no `HttpContext.RequestServices`.
+**Contexto técnico:** `BaseApiController` resolve `IMapper` via `HttpContext.RequestServices` (lazy). `ControllerTestBase` usa `services.AddLogging() + AddAutoMapper(cfg => ...)` pois AutoMapper 16 exige `ILoggerFactory` no container.
 
 **Setup base (criar 1x em `ControllerTestBase.cs`):**
 ```csharp
@@ -363,13 +377,50 @@ groupMock.Setup(g => g.SendCoreAsync(It.IsAny<string>(), It.IsAny<object[]>(), I
 | `LogsController` | GetAll→200, GetById→200/NotFoundException | 284 |
 
 - Meta: cobrir ~2.600 linhas de controllers
-- **Estimativa:** ~50 testes novos
+- **Resultado:** 56 testes novos ✅
 
-### **Iteração 11** — Frontend Jest ⬜
-- `LoginPage`, `SettingsPage`, `PantryPage`
-- `LoginForm`, `ProfileSelector`
-- `api.test.ts`, `logger.test.ts`
-- Meta: 70%+ cobertura frontend
+### **Iteração 11** — Frontend Jest ⬜ (próxima)
+
+**Prioridade por impacto:**
+
+| Arquivo de teste | Arquivo-alvo | Por quê |
+|---|---|---|
+| `services/api.test.ts` | `src/services/api.ts` | Toda chamada de API + lógica offline passa por aqui |
+| `services/logger.test.ts` | `src/services/logger.ts` | Log offline queue + sync críticos |
+| `services/conversions.test.ts` | `src/services/conversions.ts` | Puro, fácil de testar, alta cobertura garantida |
+| `context/AuthContext.test.tsx` | `src/context/AuthContext.tsx` | Estado global de auth (login/logout/perfil ativo) |
+| `pages/PantryPage.test.tsx` | `src/pages/PantryPage.tsx` | Página mais rica em lógica |
+| `components/AutocompleteInput.test.tsx` | `src/components/AutocompleteInput.tsx` | Componente genérico reutilizável |
+| `components/ConfirmDialog.test.tsx` | `src/components/ConfirmDialog.tsx` | Simples, fácil de cobrir 100% |
+
+**Setup já pronto (não recriar):**
+- `jest.config.js` — ts-jest + jsdom + threshold 70%
+- `jest.setup.ts` — @testing-library/jest-dom + localStorage mock + fetch mock global
+
+**Padrão de mock para `api.ts`:**
+```typescript
+// Mock do fetch global (já mockado no jest.setup.ts)
+(global.fetch as jest.Mock).mockResolvedValueOnce({
+  ok: true,
+  json: async () => ({ id: '1', name: 'Arroz' }),
+});
+```
+
+**Padrão de mock para `AuthContext`:**
+```typescript
+import { render } from '@testing-library/react';
+import { AuthContext } from '../../context/AuthContext';
+
+const mockContextValue = { user: null, token: null, login: jest.fn(), logout: jest.fn() };
+render(
+  <AuthContext.Provider value={mockContextValue}>
+    <ComponentUnderTest />
+  </AuthContext.Provider>
+);
+```
+
+- Meta: atingir o threshold de 70% configurado no jest.config.js
+- **Estimativa:** ~40 testes novos
 
 ---
 
@@ -383,13 +434,13 @@ groupMock.Setup(g => g.SendCoreAsync(It.IsAny<string>(), It.IsAny<object[]>(), I
 | **Services puros** | 7 | 5 | ~70% |
 | **Middleware** | 2 | 2 | 100% |
 | **Authorization** | 1 | 1 | 100% |
-| **Controllers** | 8 | 0 | 0% — Iteração 10 |
+| **Controllers** | 8 | 8 | ~70% — Iteração 10 ✅ |
 | **Integração E2E** | — | 3 módulos | Auth, Pantry, Recipe |
 | **Frontend** | ~50 componentes | 0 | 0% — Iteração 11 |
 
-**Cobertura de blocos no dll (Visual Studio):** ~17% (homesync.api.dll).
-Principal causa: controllers (~2.600 linhas) e GeminiService/MacronutrientEngine com dependências externas.
-Iteração 10 (controllers) deve elevar para ~40–45%.
+**Cobertura de blocos no dll (Visual Studio):** ~40–45% estimado (homesync.api.dll).
+Controllers cobertas com 56 testes na Iteração 10.
+Restante: GeminiService/MacronutrientEngine com dependências externas (baixa prioridade).
 
 ---
 
@@ -573,7 +624,7 @@ jobs:
 
 ## 📌 Próximas Ações Priorizadas
 
-1. **Iteração 10** — Controllers: criar `ControllerTestBase.cs`, depois um arquivo por controller (Pantry → Recipes → Shopping → Diet → Profiles → Auth → Logs)
+1. ~~**Iteração 10** — Controllers~~ ✅ concluída (365 testes)
 2. **Iteração 11** — Frontend Jest: `LoginPage`, `PantryPage`, `ProfileSelector`, `api.test.ts`
 
 ---
