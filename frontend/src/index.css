@@ -1485,3 +1485,111 @@ body, .glass-card, input, select, textarea, button, a {
   border: var(--glass-border);
 }
 
+/* ============================================
+   LAYOUT — Animações do header
+   ============================================ */
+@keyframes sync-pulse {
+  0%   { transform: scale(1);    box-shadow: 0 0 0 0   rgba(239, 68, 68, 0.4); }
+  70%  { transform: scale(1.03); box-shadow: 0 0 0 8px rgba(239, 68, 68, 0);   }
+  100% { transform: scale(1);    box-shadow: 0 0 0 0   rgba(239, 68, 68, 0);   }
+}
+
+/* ============================================
+   SETTINGS PAGE — Lista e Drawer
+   ============================================ */
+.settings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: var(--space-md);
+}
+.settings-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-md);
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: var(--border-radius-md);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+.settings-item:hover {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.1);
+  transform: translateY(-2px);
+}
+.settings-item-content {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+.settings-item-icon {
+  font-size: 1.5rem;
+}
+.settings-item-info h4 {
+  margin: 0 0 4px 0;
+  font-size: 1rem;
+  color: var(--text-primary);
+}
+.settings-item-info p {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+.settings-item-arrow {
+  color: var(--text-secondary);
+  font-size: 1rem;
+  transition: transform var(--transition-fast);
+}
+.settings-item:hover .settings-item-arrow {
+  transform: translateX(4px);
+}
+.drawer-overlay {
+  position: fixed;
+  top: 0; right: 0; bottom: 0; left: 0;
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(4px);
+  z-index: 999;
+  display: flex;
+  justify-content: flex-end;
+  animation: drawerFadeIn 0.2s ease-out;
+}
+.drawer-content {
+  width: 100%;
+  max-width: 480px;
+  background: var(--bg-primary);
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  box-shadow: -10px 0 25px rgba(0, 0, 0, 0.5);
+  animation: drawerSlideInRight 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  padding: var(--space-lg);
+  overflow-y: auto;
+  position: relative;
+}
+.drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  padding-bottom: 12px;
+  margin-bottom: var(--space-md);
+}
+.drawer-header h3 { margin: 0; }
+.drawer-close {
+  background: none;
+  border: none;
+  color: var(--text-secondary);
+  font-size: 1.5rem;
+  cursor: pointer;
+}
+@keyframes drawerFadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes drawerSlideInRight {
+  from { transform: translateX(100%); }
+  to   { transform: translateX(0);    }
+}

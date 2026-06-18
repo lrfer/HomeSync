@@ -275,6 +275,88 @@ public class GeminiService : IIAService
         return result;
     }
 
+    public async Task<NutritionOcrResponse> ParseNutritionOcrAsync(string base64Image)
+    {
+        string apiKey = GetApiKey();
+        var result = new NutritionOcrResponse();
+
+        if (!string.IsNullOrEmpty(apiKey))
+        {
+            try
+            {
+                var client = _httpClientFactory.CreateClient();
+                var geminiRequest = new
+                {
+                    contents = new[]
+                    {
+                        new
+                        {
+                            parts = new object[]
+                            {
+                                new
+                                {
+                                    text = "Você é um assistente especialista em nutrição. Analise a imagem desta tabela nutricional e extraia as informações em um JSON estruturado.\n\n" +
+                                           "O JSON deve conter exatamente estes campos:\n" +
+                                           "- 'name': nome do alimento ou produto (string).\n" +
+                                           "- 'unit': unidade de referência da tabela, sendo obrigatoriamente 'g' (sólidos) ou 'ml' (líquidos).\n" +
+                                           "- 'macros': objeto com os macronutrientes por 100g ou 100ml:\n" +
+                                           "  - 'calories': calorias em kcal (double).\n" +
+                                           "  - 'carbs': carboidratos em gramas (double).\n" +
+                                           "  - 'proteins': proteínas em gramas (double).\n" +
+                                           "  - 'fats': gorduras totais em gramas (double).\n\n" +
+                                           "Retorne APENAS o JSON puro, sem formatação markdown ou blocos de código extra."
+                                },
+                                new
+                                {
+                                    inlineData = new
+                                    {
+                                        mimeType = "image/jpeg",
+                                        data = base64Image
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    generationConfig = new { responseMimeType = "application/json" }
+                };
+
+                string jsonBody = JsonSerializer.Serialize(geminiRequest);
+                const string geminiUrl = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent";
+                client.DefaultRequestHeaders.Remove("x-goog-api-key");
+                client.DefaultRequestHeaders.Add("x-goog-api-key", apiKey);
+
+                var geminiResponse = await PostWithRetryAsync(client, geminiUrl, jsonBody);
+                if (geminiResponse.IsSuccessStatusCode)
+                {
+                    var geminiJson = await geminiResponse.Content.ReadAsStringAsync();
+                    using var geminiDoc = JsonDocument.Parse(geminiJson);
+                    var candidates = geminiDoc.RootElement.GetProperty("candidates");
+                    if (candidates.GetArrayLength() > 0)
+                    {
+                        var textContent = candidates[0].GetProperty("content").GetProperty("parts")[0].GetProperty("text").GetString() ?? "";
+                        var parsed = JsonSerializer.Deserialize<NutritionOcrResponse>(textContent, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                        if (parsed != null && !string.IsNullOrEmpty(parsed.Name))
+                            result = parsed;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Erro no OCR de Tabela Nutricional (ParseNutritionOcrAsync): {Message}", ex.Message);
+            }
+        }
+
+        // Fallback mock se API Key ausente ou falha
+        if (string.IsNullOrEmpty(result.Name))
+        {
+            result.Name = "Produto";
+            result.Unit = "g";
+            result.Macros = new NutritionOcrMacros { Calories = 0, Carbs = 0, Proteins = 0, Fats = 0 };
+        }
+
+        return result;
+    }
+
     public async Task<HomeSync.Api.Models.MealPlan> GenerateWeeklyMealPlanAsync(List<HomeSync.Api.Models.Recipe> availableRecipes, List<HomeSync.Api.Models.PantryItem> pantryItems, DateTime weekStart)
     {
         string apiKey = GetApiKey();

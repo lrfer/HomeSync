@@ -131,7 +131,7 @@ export default function CookingMode() {
 
   useEffect(() => {
     if (recipe?.instructions?.[currentStepIndex]) {
-      speakText(`Passo ${currentStepIndex + 1}: ${recipe.instructions[currentStepIndex]}`);
+      speakText(`Passo ${currentStepIndex + 1}: ${recipe.steps[currentStepIndex]}`);
     }
   }, [currentStepIndex, recipe]);
 
@@ -214,15 +214,13 @@ export default function CookingMode() {
       rec.onresult = (e: any) => {
         const lastResultIndex = e.results.length - 1;
         const text = e.results[lastResultIndex][0].transcript.trim().toLowerCase();
-        console.log('🎤 Comando de voz ouvido:', text);
-
         if (text.includes('próximo') || text.includes('próxima') || text.includes('next') || text.includes('avançar') || text.includes('seguinte')) {
           goNext();
         } else if (text.includes('voltar') || text.includes('anterior') || text.includes('back') || text.includes('retornar')) {
           goPrev();
         } else if (text.includes('repetir') || text.includes('repeat') || text.includes('falar novamente') || text.includes('ler') || text.includes('fale')) {
           if (recipe?.instructions?.[currentStepIndex]) {
-            speakText(recipe.instructions[currentStepIndex]);
+            speakText(recipe.steps[currentStepIndex]);
           }
         }
       };
@@ -294,7 +292,7 @@ export default function CookingMode() {
   if (loading) return <div className="empty-state">Carregando...</div>;
   if (!recipe) return <div className="empty-state">Receita não encontrada.</div>;
 
-  const currentStepText = hasSteps ? (recipe.instructions[currentStepIndex] || '') : 'Nenhum passo cadastrado.';
+  const currentStepText = hasSteps ? (recipe.steps[currentStepIndex] || '') : 'Nenhum passo cadastrado.';
   const formatTime = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, '0')}`;
 
   return (
@@ -326,7 +324,7 @@ export default function CookingMode() {
       {/* Step dots indicator */}
       {hasSteps && (
         <div style={styles.stepIndicator as any}>
-          {recipe.instructions.map((_, i) => (
+          {recipe.steps.map((_, i) => (
             <div
               key={i}
               style={{

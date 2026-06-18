@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading.Tasks;
 
 namespace HomeSync.Api.Controllers;
@@ -18,10 +19,12 @@ namespace HomeSync.Api.Controllers;
 public class DietController : BaseApiController
 {
     private readonly IMediatorBus _mediator;
+    private readonly IIAService _iaService;
 
-    public DietController(IMediatorBus mediator)
+    public DietController(IMediatorBus mediator, IIAService iaService)
     {
         _mediator = mediator;
+        _iaService = iaService;
     }
 
     // =========================================================
@@ -109,6 +112,35 @@ public class DietController : BaseApiController
     {
         await _mediator.SendAsync(new DeleteDietLogCommand(id));
         return NoContent();
+    }
+
+    // =========================================================
+    // OCR ENDPOINTS — api/diet/ocr-nutrition
+    // =========================================================
+
+    /// <summary>
+    /// Extrai macronutrientes de uma imagem de tabela nutricional usando IA (Gemini).
+    /// Retorna nome do alimento e macros por 100g para preenchimento do formulário do diário.
+    /// </summary>
+    /// <response code="200">Dados nutricionais extraídos com sucesso.</response>
+    /// <response code="400">Nenhum arquivo enviado ou inválido.</response>
+    [HttpPost("ocr-nutrition")]
+    [ProducesResponseType(typeof(NutritionOcrResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> OcrNutrition(IFormFile file)
+    {
+        if (file == null || file.Length == 0)
+            throw new Exceptions.BadRequestException("Nenhum arquivo de imagem enviado.");
+
+        byte[] fileBytes;
+        using (var ms = new MemoryStream())
+        {
+            await file.CopyToAsync(ms);
+            fileBytes = ms.ToArray();
+        }
+        string base64Image = Convert.ToBase64String(fileBytes);
+        var result = await _iaService.ParseNutritionOcrAsync(base64Image);
+        return Ok(new { success = true, data = result });
     }
 
     // =========================================================

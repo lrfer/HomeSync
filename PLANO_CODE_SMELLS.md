@@ -167,23 +167,23 @@ O padrão `var userId = _userContext.UserId; if (userId == null) throw BadReques
 
 ## Checklist de Progresso
 
-### Fase A
-- [ ] A-1 · SMELL-3 residual (`pantryNotifications.ts` + `SettingsPage.tsx`)
-- [ ] A-2 · ARCH-6 residual (import ordering em `App.tsx`)
-- [ ] A-3 · ARCH-7 (`types/requests.ts`)
-- [ ] A-4 · NEW-1 (console.log → logger.ts)
-- [ ] A-5 · SMELL-1 (avaliar showMessage)
+### Fase A ✅ Concluída
+- [x] A-1 · SMELL-3 residual (`pantryNotifications.ts` + `SettingsPage.tsx`)
+- [x] A-2 · ARCH-6 residual (import ordering em `App.tsx`)
+- [x] A-3 · ARCH-7 (`types/requests.ts` deletado)
+- [x] A-4 · NEW-1 (console.log removidos; console.error em api.ts → logApiError)
+- [x] A-5 · SMELL-1 (showMessage mantido — opção A)
 
-### Fase B
-- [ ] B-1 · SMELL-7 (`<style>` tags → index.css)
-- [ ] B-2 · SMELL-11 (campos de compatibilidade)
-- [ ] B-3 · SMELL-4 (`as any` em api.ts e DietPage)
-- [ ] B-4 · SMELL-2 (OCR fake — remover ou implementar)
+### Fase B ✅ Concluída
+- [x] B-1 · SMELL-7 (`<style>` tags → index.css)
+- [x] B-2 · SMELL-11 (campos de compatibilidade removidos; usos atualizados em 6 arquivos)
+- [x] B-3 · SMELL-4 (`as any` removido de api.ts e DietPage.tsx)
+- [x] B-4 · SMELL-2 (OCR real implementado: backend POST /diet/ocr-nutrition + Gemini)
 
-### Fase C
-- [ ] C-1 · ARCH-2 (ShoppingListPage)
-- [ ] C-2 · ARCH-3 (DietPage)
-- [ ] C-3 · ARCH-4 (SettingsPage)
+### Fase C ✅ Concluída
+- [x] C-1 · ARCH-2 (ShoppingListPage 1445→369 linhas; componentes em `components/shopping/`)
+- [x] C-2 · ARCH-3 (DietPage 991→222 linhas; componentes em `components/diet/`)
+- [x] C-3 · ARCH-4 (SettingsPage 869→205 linhas; componentes em `components/settings/`)
 
 ### Fase D
 - [ ] D-1 · SEC-3 (localStorage → sessionStorage)

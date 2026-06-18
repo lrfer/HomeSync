@@ -1,14 +1,12 @@
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { pantryApi } from './api';
+import { isNative } from '../utils/platform';
 
 const LAST_CHECK_KEY = 'pantryNotifLastCheck';
 /** Intervalo mínimo entre verificações: 6 horas */
 const MIN_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const CHANNEL_ID = 'pantry_expiry';
 const NOTIF_ID = 2001;
-
-const isNative = (): boolean =>
-  !!(window as any).Capacitor && (window as any).Capacitor.getPlatform() !== 'web';
 
 async function ensureChannel(): Promise<void> {
   if (!isNative()) return;

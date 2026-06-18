@@ -154,12 +154,5 @@ export async function syncOfflineData(apiCallbacks: ApiCallbacks): Promise<boole
 // === Listener Global de Conexão ===
 
 export function setupOnlineListener(callback: () => void): void {
-  window.addEventListener('online', () => {
-    console.log('🔗 Conexão restaurada! Sincronizando dados...');
-    callback();
-  });
-
-  window.addEventListener('offline', () => {
-    console.log('📴 Modo offline ativado. Dados serão salvos localmente.');
-  });
+  window.addEventListener('online', callback);
 }

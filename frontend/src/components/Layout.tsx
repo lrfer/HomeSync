@@ -104,13 +104,6 @@ export default function Layout({ isOnline }: LayoutProps) {
 
   return (
     <div className="app-layout">
-      <style>{`
-        @keyframes sync-pulse {
-          0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
-          70% { transform: scale(1.03); box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
-          100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
-        }
-      `}</style>
       {/* Header */}
       <header className="app-header">
         <a href="/" className="app-logo" onClick={(e) => { e.preventDefault(); navigate('/'); }}>

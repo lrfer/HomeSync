@@ -11,5 +11,6 @@ public interface IIAService
 {
     Task<List<NfceItem>> ParseReceiptOcrAsync(string base64Image);
     Task<PantryOcrResponse> ParseProductOcrAsync(string base64Image);
+    Task<NutritionOcrResponse> ParseNutritionOcrAsync(string base64Image);
     Task<MealPlan> GenerateWeeklyMealPlanAsync(List<Recipe> availableRecipes, List<PantryItem> pantryItems, DateTime weekStart);
 }

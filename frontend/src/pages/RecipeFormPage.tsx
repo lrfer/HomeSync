@@ -83,19 +83,19 @@ export default function RecipeFormPage({ profileId }: RecipeFormPageProps) {
       const r = await recipesApi.getById(id);
       setTitle(r.title || '');
       setDescription(r.description || '');
-      setPrepTime(r.prepTimeMinutes || 30);
+      setPrepTime(r.prepTime || 30);
       setServings(r.servings || 2);
       setCategory((r as any).category || 'Almoço');
       setImageUrl(r.imageUrl || '');
       setTagsInput(r.tags?.join(', ') || '');
       setIngredients(r.ingredients || []);
-      setSteps(r.instructions?.length ? r.instructions : ['']);
-      setStepTimers((r as any).stepTimers?.length ? (r as any).stepTimers : (r.instructions?.length ? new Array(r.instructions.length).fill(null) : [null]));
-      setRecipeMacros(r.macronutrients ? {
-        calories: r.macronutrients.calories || 0,
-        carbs: r.macronutrients.carbs || 0,
-        proteins: r.macronutrients.protein || 0,
-        fats: r.macronutrients.fat || 0
+      setSteps(r.steps?.length ? r.steps : ['']);
+      setStepTimers((r as any).stepTimers?.length ? (r as any).stepTimers : (r.steps?.length ? new Array(r.steps.length).fill(null) : [null]));
+      setRecipeMacros(r.macros ? {
+        calories: r.macros.calories || 0,
+        carbs: r.macros.carbs || 0,
+        proteins: r.macros.proteins || 0,
+        fats: r.macros.fats || 0
       } : { calories: 0, carbs: 0, proteins: 0, fats: 0 });
     } catch (err: any) {
       alert('Erro ao carregar receita: ' + err.message);
@@ -109,25 +109,20 @@ export default function RecipeFormPage({ profileId }: RecipeFormPageProps) {
     let totalFats = 0;
 
     ingredients.forEach(ing => {
-      let m = ing.macros || ing.macrosPer100;
+      let m = ing.macrosPer100;
       if (!m || (m.calories === 0 && m.carbs === 0 && m.proteins === 0 && m.fats === 0)) {
         const matchPantry = pantryItems.find(p => p.name.toLowerCase().trim() === (ing.name || '').toLowerCase().trim());
-        if (matchPantry && matchPantry.macronutrients) {
-          m = {
-            calories: matchPantry.macronutrients.calories,
-            carbs: matchPantry.macronutrients.carbs,
-            proteins: matchPantry.macronutrients.protein,
-            fats: matchPantry.macronutrients.fat
-          };
+        if (matchPantry?.macrosPer100) {
+          m = matchPantry.macrosPer100;
         }
       }
 
       if (m) {
         const factor = (ing.unit === 'g' || ing.unit === 'ml') ? (ing.quantity / 100) : ing.quantity;
-        totalCalories += (m.calories || 0) * factor;
-        totalCarbs += (m.carbs || 0) * factor;
-        totalProteins += (m.proteins || m.protein || 0) * factor;
-        totalFats += (m.fats || m.fat || 0) * factor;
+        totalCalories  += (m.calories  || 0) * factor;
+        totalCarbs     += (m.carbs     || 0) * factor;
+        totalProteins  += (m.proteins  || 0) * factor;
+        totalFats      += (m.fats      || 0) * factor;
       }
     });
 

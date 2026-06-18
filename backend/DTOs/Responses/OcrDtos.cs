@@ -74,24 +74,35 @@ public class PantryOcrResponse
 /// </summary>
 public class OcrMacros
 {
-    /// <summary>
-    /// Quantidade de calorias (kcal).
-    /// </summary>
     public double Calories { get; set; }
-
-    /// <summary>
-    /// Quantidade de carboidratos (g).
-    /// </summary>
     public double Carbs { get; set; }
-
-    /// <summary>
-    /// Quantidade de proteínas (g).
-    /// </summary>
     public double Protein { get; set; }
-
-    /// <summary>
-    /// Quantidade de gorduras (g).
-    /// </summary>
     public double Fat { get; set; }
+}
+
+/// <summary>
+/// Resposta do OCR de tabela nutricional para entrada no diário de dieta.
+/// </summary>
+public class NutritionOcrResponse
+{
+    /// <summary>Nome do alimento detectado.</summary>
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>Unidade de medida ('g' ou 'ml').</summary>
+    public string Unit { get; set; } = "g";
+
+    /// <summary>Macronutrientes por 100g/ml extraídos da tabela nutricional.</summary>
+    public NutritionOcrMacros Macros { get; set; } = new();
+}
+
+/// <summary>
+/// Macronutrientes (schema canônico: Proteins/Fats plural) retornados pelo OCR de dieta.
+/// </summary>
+public class NutritionOcrMacros
+{
+    public double Calories { get; set; }
+    public double Carbs { get; set; }
+    public double Proteins { get; set; }
+    public double Fats { get; set; }
 }
 

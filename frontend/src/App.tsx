@@ -5,7 +5,12 @@ import Layout from './components/Layout';
 import { SnackbarProvider, useSnackbar } from './context/SnackbarContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { isNative } from './utils/platform';
-
+import { setupOnlineListener, syncOfflineData } from './services/offlineSync';
+import { startSyncConnection } from './services/signalr';
+import { App as CapApp } from '@capacitor/app';
+import { LocalNotifications } from '@capacitor/local-notifications';
+import { authApi, recipesApi, pantryApi, shoppingApi } from './services/api';
+import { checkPantryExpiryNotifications } from './services/pantryNotifications';
 
 const HomePage = lazy(() => import('./pages/HomePage'));
 const RecipeDetailPage = lazy(() => import('./pages/RecipeDetailPage'));
@@ -16,12 +21,6 @@ const ShoppingListPage = lazy(() => import('./pages/ShoppingListPage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 const CookingMode = lazy(() => import('./components/CookingMode'));
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
-import { setupOnlineListener, syncOfflineData } from './services/offlineSync';
-import { startSyncConnection } from './services/signalr';
-import { App as CapApp } from '@capacitor/app';
-import { LocalNotifications } from '@capacitor/local-notifications';
-import { authApi, recipesApi, pantryApi, shoppingApi } from './services/api';
-import { checkPantryExpiryNotifications } from './services/pantryNotifications';
 
 function BackButtonHandler() {
   const navigate = useNavigate();

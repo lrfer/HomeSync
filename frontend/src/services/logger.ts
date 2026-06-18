@@ -33,7 +33,6 @@ export async function syncOfflineLogs() {
     const logs: ClientLog[] = JSON.parse(stored);
     if (logs.length === 0) return;
 
-    console.log(`[Logger] Enviando ${logs.length} logs offline acumulados...`);
     const apiBase = getApiBase();
     localStorage.removeItem('offline_logs');
 

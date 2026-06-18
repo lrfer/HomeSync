@@ -93,17 +93,17 @@ export default function RecipeDetailPage({ profileId }: RecipeDetailPageProps) {
   const factor = servingsInput / (recipe.servings || 1);
 
   // Calcula macros totais e por porção baseados nos ingredientes
-  const totalMacros = recipe.macronutrients || (recipe.ingredients || []).reduce((acc, ing) => {
-    const m = (ing as any).macros || (ing as any).macrosPer100;
+  const totalMacros = recipe.macros || (recipe.ingredients || []).reduce((acc, ing) => {
+    const m = ing.macrosPer100;
     if (m) {
       const quantityFactor = (ing.quantity || 0) / 100;
       acc.calories += (m.calories || 0) * quantityFactor;
-      acc.carbs += (m.carbs || 0) * quantityFactor;
-      acc.protein += (m.protein || m.proteins || 0) * quantityFactor;
-      acc.fat += (m.fat || m.fats || 0) * quantityFactor;
+      acc.carbs    += (m.carbs    || 0) * quantityFactor;
+      acc.proteins += (m.proteins || 0) * quantityFactor;
+      acc.fats     += (m.fats     || 0) * quantityFactor;
     }
     return acc;
-  }, { calories: 0, carbs: 0, protein: 0, fat: 0 });
+  }, { calories: 0, carbs: 0, proteins: 0, fats: 0 });
 
   // Calcula custo aproximado
   const totalCost = (recipe.ingredients || []).reduce((acc, ing) => {
@@ -176,7 +176,7 @@ export default function RecipeDetailPage({ profileId }: RecipeDetailPageProps) {
           <p style={{ color: 'var(--text-secondary)', marginBottom: 'var(--space-md)' }}>{recipe.description}</p>
 
           <div className="flex gap-sm" style={{ marginBottom: 'var(--space-lg)', flexWrap: 'wrap' }}>
-            {recipe.prepTimeMinutes > 0 && <span className="tag">⏱️ {recipe.prepTimeMinutes} min</span>}
+            {recipe.prepTime > 0 && <span className="tag">⏱️ {recipe.prepTime} min</span>}
             {(recipe as any).category && <span className="tag tag-category">{(recipe as any).category}</span>}
             {recipe.tags?.map(t => <span key={t} className="tag">{t}</span>)}
           </div>
@@ -252,13 +252,13 @@ export default function RecipeDetailPage({ profileId }: RecipeDetailPageProps) {
                 </div>
                 <div style={{ flex: 1, minWidth: 0, background: 'var(--bg-secondary)', padding: 'var(--space-xs)', borderRadius: 'var(--border-radius-sm)' }}>
                   <div style={{ fontSize: '1.25rem', fontWeight: 'bold', color: 'var(--accent-success)' }}>
-                    {Math.round((totalMacros.protein || (totalMacros as any).proteins || 0) * factor)}g
+                    {Math.round((totalMacros.proteins || 0) * factor)}g
                   </div>
                   <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Proteínas</div>
                 </div>
                 <div style={{ flex: 1, minWidth: 0, background: 'var(--bg-secondary)', padding: 'var(--space-xs)', borderRadius: 'var(--border-radius-sm)' }}>
                   <div style={{ fontSize: '1.25rem', fontWeight: 'bold', color: 'var(--text-primary)' }}>
-                    {Math.round((totalMacros.fat || (totalMacros as any).fats || 0) * factor)}g
+                    {Math.round((totalMacros.fats || 0) * factor)}g
                   </div>
                   <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Gorduras</div>
                 </div>
@@ -271,7 +271,7 @@ export default function RecipeDetailPage({ profileId }: RecipeDetailPageProps) {
         <div className="glass-card" style={{ padding: 'var(--space-lg)' }}>
           <h3>Modo de Preparo</h3>
           <ol style={{ paddingLeft: 'var(--space-md)', marginTop: 'var(--space-md)' }}>
-            {recipe.instructions?.map((step, i) => (
+            {recipe.steps?.map((step, i) => (
               <li key={i} style={{ marginBottom: 'var(--space-md)', lineHeight: '1.6' }}>
                 {step}
               </li>

@@ -275,7 +275,7 @@ async function request<T = any>(endpoint: string, options: CustomRequestInit = {
         }
       }
     } catch (err) {
-      console.error('Erro ao sincronizar permissões via cabeçalhos:', err);
+      logApiError('Error', `Erro ao sincronizar permissões via cabeçalhos: ${(err as any)?.message || err}`, '/permissions', 'GET');
     }
   }
 
@@ -316,7 +316,7 @@ async function request<T = any>(endpoint: string, options: CustomRequestInit = {
           }
         }
       } catch (err) {
-        console.error('Erro ao atualizar permissões localmente após 403:', err);
+        logApiError('Error', `Erro ao atualizar permissões localmente após 403: ${(err as any)?.message || err}`, '/permissions', 'GET');
       }
       throw new Error('Acesso negado: você não tem permissão para acessar esta funcionalidade.');
     }
@@ -388,8 +388,8 @@ export const recipesApi = {
   },
   getAvailable: (exactMatch: boolean = false): Promise<Recipe[]> =>
     request(`/recipes/available?exactMatch=${exactMatch}`),
-  create: (recipe: Recipe): Promise<Recipe> => request('/recipes', { method: 'POST', body: recipe as any }),
-  update: (id: string, recipe: Recipe): Promise<void> => request(`/recipes/${id}`, { method: 'PUT', body: recipe as any }),
+  create: (recipe: Recipe): Promise<Recipe> => request('/recipes', { method: 'POST', body: recipe }),
+  update: (id: string, recipe: Recipe): Promise<void> => request(`/recipes/${id}`, { method: 'PUT', body: recipe }),
   delete: (id: string): Promise<void> => request(`/recipes/${id}`, { method: 'DELETE' }),
   cook: (id: string, servings: number): Promise<any> =>
     request(`/recipes/${id}/cook?servings=${servings}`, { method: 'POST' })
@@ -402,8 +402,8 @@ export const pantryApi = {
   getById: (id: string): Promise<PantryItem> => request(`/pantry/${id}`),
   getExpiring: (days: number = 3): Promise<PantryItem[]> =>
     request(`/pantry/expiring?days=${days}`),
-  create: (item: PantryItem): Promise<PantryItem> => request('/pantry', { method: 'POST', body: item as any }),
-  update: (id: string, item: PantryItem): Promise<void> => request(`/pantry/${id}`, { method: 'PUT', body: item as any }),
+  create: (item: PantryItem): Promise<PantryItem> => request('/pantry', { method: 'POST', body: item }),
+  update: (id: string, item: PantryItem): Promise<void> => request(`/pantry/${id}`, { method: 'PUT', body: item }),
   deduct: (id: string, quantity: number): Promise<void> => request(`/pantry/${id}/deduct?quantity=${quantity}`, { method: 'PATCH' }),
   delete: (id: string): Promise<void> => request(`/pantry/${id}`, { method: 'DELETE' }),
   parseProductOcr: (file: File): Promise<any> => {
@@ -429,15 +429,20 @@ export const dietApi = {
     request(`/diet/range?from=${from}&to=${to}`),
   addEntry: (date: string, entry: any): Promise<DietLog> =>
     request(`/diet/${date}/entries`, { method: 'POST', body: entry }),
-  upsert: (dietLog: DietLog): Promise<DietLog> => request('/diet', { method: 'PUT', body: dietLog as any }),
+  upsert: (dietLog: DietLog): Promise<DietLog> => request('/diet', { method: 'PUT', body: dietLog }),
   delete: (id: string): Promise<void> => request(`/diet/${id}`, { method: 'DELETE' }),
+  ocrNutrition: (file: File): Promise<{ success: boolean; data: { name: string; unit: string; macros: { calories: number; carbs: number; proteins: number; fats: number } } }> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return request('/diet/ocr-nutrition', { method: 'POST', body: formData });
+  },
 };
 
 // === Meal Plan API (rotas unificadas em api/diet/plan/*) ===
 export const mealPlanApi = {
   getByWeek: (weekStart: string): Promise<MealPlan> =>
     request(`/diet/plan/${weekStart}`),
-  upsert: (plan: MealPlan): Promise<MealPlan> => request('/diet/plan', { method: 'PUT', body: plan as any }),
+  upsert: (plan: MealPlan): Promise<MealPlan> => request('/diet/plan', { method: 'PUT', body: plan }),
   getShoppingList: (weekStart: string): Promise<any[]> =>
     request(`/diet/plan/${weekStart}/shopping-list`),
   generateWeeklyPlan: (weekStart: string): Promise<MealPlan> =>
@@ -449,9 +454,9 @@ export const mealPlanApi = {
 export const shoppingApi = {
   getAll: (): Promise<ShoppingItem[]> =>
     request('/shopping'),
-  create: (item: ShoppingItem): Promise<ShoppingItem> => request('/shopping', { method: 'POST', body: item as any }),
-  createBatch: (items: ShoppingItem[]): Promise<void> => request('/shopping/batch', { method: 'POST', body: items as any }),
-  update: (id: string, item: ShoppingItem): Promise<void> => request(`/shopping/${id}`, { method: 'PUT', body: item as any }),
+  create: (item: ShoppingItem): Promise<ShoppingItem> => request('/shopping', { method: 'POST', body: item }),
+  createBatch: (items: ShoppingItem[]): Promise<void> => request('/shopping/batch', { method: 'POST', body: items }),
+  update: (id: string, item: ShoppingItem): Promise<void> => request(`/shopping/${id}`, { method: 'PUT', body: item }),
   delete: (id: string): Promise<void> => request(`/shopping/${id}`, { method: 'DELETE' }),
   getLastPrice: (name: string): Promise<number | null> =>
     request(`/shopping/suggested-price?name=${encodeURIComponent(name)}`),

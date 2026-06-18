@@ -5,10 +5,6 @@ export interface MacrosDto {
   fats?: number;
   fiber?: number;
   sodium?: number;
-
-  // Compatibility fields
-  protein?: number;
-  fat?: number;
 }
 export type Macros = MacrosDto;
 
@@ -48,9 +44,6 @@ export interface PantryItemDto {
   profileId?: string;
   updatedAt?: string;
 
-  // Compatibility fields
-  macronutrients?: MacrosDto | null;
-  calories?: number;
 }
 export type PantryItem = PantryItemDto;
 
@@ -84,8 +77,6 @@ export interface IngredientDto {
   macrosPer100?: MacrosDto | null;
   alternatives?: AlternativeIngredientDto[];
 
-  // Compatibility fields
-  macros?: MacrosDto | null;
 }
 export type Ingredient = IngredientDto;
 
@@ -103,12 +94,6 @@ export interface RecipeDto {
   servings: number;
   imageUrl?: string;
   profileId?: string;
-
-  // Compatibility fields
-  instructions?: string[];
-  prepTimeMinutes?: number;
-  macronutrients?: MacrosDto | null;
-  calories?: number;
 
   // Scoring fields (populated by GET /recipes/available)
   matchPercentage?: number;
@@ -137,11 +122,6 @@ export interface DietLogDto {
   carbGoal?: number | null;
   fatGoal?: number | null;
 
-  // Compatibility fields
-  totalCalories?: number;
-  totalProtein?: number;
-  totalCarbs?: number;
-  totalFat?: number;
 }
 export type DietLog = DietLogDto;
 
@@ -151,9 +131,6 @@ export interface MealPlanEntryDto {
   recipeId: string;
   recipeTitle: string;
   servings: number;
-
-  // Compatibility fields
-  recipeName?: string;
 }
 export type MealPlanEntry = MealPlanEntryDto;
 
