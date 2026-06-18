@@ -1,15 +1,17 @@
 import { useState, useEffect } from 'react';
 import { shoppingApi, pantryApi, recipesApi } from '../services/api';
-import { ShoppingItem, PantryItem } from '../types';
+import { ShoppingItem, PantryItem, User } from '../types';
 import { useSnackbar } from '../context/SnackbarContext';
 import { showMessage } from '../utils/showMessage';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { isOnline, getLocalShopping, setLocalShopping } from '../services/offlineSync';
 import { sendPresenceNotification } from '../services/signalr';
 import { CoShoppersBadge } from '../components/shopping/CoShoppersBadge';
+import { syncShoppingWidgetData } from '../services/widgetSync';
 import { ShoppingChecklist } from '../components/shopping/ShoppingChecklist';
 import { PurchaseHistory } from '../components/shopping/PurchaseHistory';
 import { ExpensesReport } from '../components/shopping/ExpensesReport';
+import { Modal } from '../components/Modal';
 
 interface ShoppingListPageProps {
   profileId: string | null;
@@ -25,13 +27,14 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
   const [loading, setLoading] = useState(true);
 
   // Co-shopping real-time presence
-  const [currentUser, setCurrentUser] = useState<any>(null);
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [activeCoShoppers, setActiveCoShoppers] = useState<Record<string, { userName: string; timestamp: number }>>({});
 
   // List management
   const [selectedListName, setSelectedListName] = useState('Geral');
   const [newListName, setNewListName] = useState('');
   const [isNewListModalOpen, setIsNewListModalOpen] = useState(false);
+  const [isListSelectorOpen, setIsListSelectorOpen] = useState(false);
   const [customListNames, setCustomListNames] = useState<string[]>(() => {
     try {
       const saved = localStorage.getItem('customListNames');
@@ -137,6 +140,7 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
       }
 
       setAllTags(Array.from(tags));
+      syncShoppingWidgetData(data).catch(() => {});
     } catch (err) {
       console.error('Erro ao carregar lista de compras:', err);
       try {
@@ -277,15 +281,28 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
       {/* List selector (hidden on expenses tab) */}
       {activeTab !== 'expenses' && (
         <div className="glass-card flex justify-between items-center" style={{ padding: 'var(--space-sm) var(--space-md)', marginBottom: 'var(--space-md)', gap: 'var(--space-md)', flexWrap: 'wrap' }}>
-          <div className="flex items-center gap-sm" style={{ flex: 1, minWidth: '250px' }}>
-            <span style={{ fontSize: '0.9rem', fontWeight: '600', color: 'var(--text-secondary)' }}>📋 Lista Ativa:</span>
-            <select
-              value={selectedListName}
-              onChange={(e) => setSelectedListName(e.target.value)}
-              style={{ padding: '6px 10px', background: 'var(--bg-secondary)', border: '1px solid var(--border-color)', borderRadius: 'var(--border-radius-md)', color: 'var(--text-primary)', outline: 'none', cursor: 'pointer', fontSize: '0.9rem', flex: 1, maxWidth: '200px' }}
+          <div className="flex items-center gap-sm" style={{ flex: 1 }}>
+            <span style={{ fontSize: '0.9rem', fontWeight: '600', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>📋 Lista Ativa:</span>
+            <button
+              onClick={() => setIsListSelectorOpen(true)}
+              style={{
+                display: 'flex', alignItems: 'center', gap: 6,
+                padding: '6px 12px',
+                background: 'var(--bg-secondary)',
+                border: '1px solid var(--border-color)',
+                borderRadius: 'var(--border-radius-md)',
+                color: 'var(--text-primary)',
+                cursor: 'pointer',
+                fontSize: '0.9rem',
+                fontWeight: '600',
+                flex: 1,
+                maxWidth: 220,
+                justifyContent: 'space-between',
+              }}
             >
-              {listNames.map(n => <option key={n} value={n}>{n}</option>)}
-            </select>
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{selectedListName}</span>
+              <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', flexShrink: 0 }}>▼</span>
+            </button>
           </div>
           <button className="btn btn-secondary" style={{ padding: '6px 12px', fontSize: '0.8rem' }} onClick={() => setIsNewListModalOpen(true)}>
             🆕 Nova Lista
@@ -322,48 +339,76 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
         <ExpensesReport profileId={profileId} />
       )}
 
+      {/* MODAL: SELETOR DE LISTA */}
+      <Modal isOpen={isListSelectorOpen} onClose={() => setIsListSelectorOpen(false)} title="Selecionar Lista" maxWidth={360}>
+        <div className="flex flex-col gap-xs">
+          {listNames.map(name => (
+            <button
+              key={name}
+              onClick={() => { setSelectedListName(name); setIsListSelectorOpen(false); }}
+              style={{
+                display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                padding: '12px 16px',
+                background: selectedListName === name ? 'rgba(139,92,246,0.12)' : 'var(--bg-secondary)',
+                border: `1px solid ${selectedListName === name ? 'var(--accent-primary)' : 'var(--border-color)'}`,
+                borderRadius: 'var(--border-radius-md)',
+                color: selectedListName === name ? 'var(--accent-primary)' : 'var(--text-primary)',
+                cursor: 'pointer',
+                fontSize: '0.95rem',
+                fontWeight: selectedListName === name ? '700' : '500',
+                textAlign: 'left',
+              }}
+            >
+              <span>{name}</span>
+              {selectedListName === name && <span style={{ fontSize: '1rem' }}>✓</span>}
+            </button>
+          ))}
+          <button
+            className="btn btn-secondary"
+            style={{ marginTop: 'var(--space-sm)' }}
+            onClick={() => { setIsListSelectorOpen(false); setIsNewListModalOpen(true); }}
+          >
+            🆕 Nova Lista
+          </button>
+        </div>
+      </Modal>
+
       {/* MODAL: NOVA LISTA */}
-      {isNewListModalOpen && (
-        <div className="modal-overlay" onClick={() => setIsNewListModalOpen(false)}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 400 }}>
-            <div className="modal-handle" />
-            <h3 style={{ marginBottom: 'var(--space-md)' }}>Criar Nova Lista</h3>
-            <div className="flex flex-col gap-sm">
-              <div>
-                <label className="form-label">Nome da Lista</label>
-                <input
-                  type="text"
-                  placeholder="Ex: Supermercado, Feira, Farmácia"
-                  value={newListName}
-                  onChange={(e) => setNewListName(e.target.value)}
-                  style={{ width: '100%', padding: '10px', background: 'var(--bg-primary)', border: '1px solid var(--border-color)', borderRadius: 'var(--border-radius-md)', color: 'var(--text-primary)', outline: 'none' }}
-                  required
-                />
-              </div>
-              <div className="flex gap-md" style={{ marginTop: 'var(--space-sm)' }}>
-                <button className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setIsNewListModalOpen(false)}>Cancelar</button>
-                <button
-                  className="btn btn-primary"
-                  style={{ flex: 1 }}
-                  onClick={() => {
-                    if (newListName.trim()) {
-                      const nameVal = newListName.trim();
-                      if (!customListNames.includes(nameVal)) {
-                        setCustomListNames([...customListNames, nameVal]);
-                      }
-                      setSelectedListName(nameVal);
-                      setNewListName('');
-                      setIsNewListModalOpen(false);
-                    }
-                  }}
-                >
-                  Criar e Ativar
-                </button>
-              </div>
-            </div>
+      <Modal isOpen={isNewListModalOpen} onClose={() => setIsNewListModalOpen(false)} title="Criar Nova Lista" maxWidth={400}>
+        <div className="flex flex-col gap-sm">
+          <div>
+            <label className="form-label">Nome da Lista</label>
+            <input
+              type="text"
+              placeholder="Ex: Supermercado, Feira, Farmácia"
+              value={newListName}
+              onChange={(e) => setNewListName(e.target.value)}
+              style={{ width: '100%', padding: '10px', background: 'var(--bg-primary)', border: '1px solid var(--border-color)', borderRadius: 'var(--border-radius-md)', color: 'var(--text-primary)', outline: 'none' }}
+              required
+            />
+          </div>
+          <div className="flex gap-md" style={{ marginTop: 'var(--space-sm)' }}>
+            <button className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setIsNewListModalOpen(false)}>Cancelar</button>
+            <button
+              className="btn btn-primary"
+              style={{ flex: 1 }}
+              onClick={() => {
+                if (newListName.trim()) {
+                  const nameVal = newListName.trim();
+                  if (!customListNames.includes(nameVal)) {
+                    setCustomListNames([...customListNames, nameVal]);
+                  }
+                  setSelectedListName(nameVal);
+                  setNewListName('');
+                  setIsNewListModalOpen(false);
+                }
+              }}
+            >
+              Criar e Ativar
+            </button>
           </div>
         </div>
-      )}
+      </Modal>
     </div>
   );
 }

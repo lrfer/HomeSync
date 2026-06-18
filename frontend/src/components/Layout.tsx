@@ -108,91 +108,117 @@ export default function Layout({ isOnline }: LayoutProps) {
       <header className="app-header">
         <a href="/" className="app-logo" onClick={(e) => { e.preventDefault(); navigate('/'); }}>
           <HomeSyncIcon size={32} />
-          <span>
-            Home<span style={{ background: 'linear-gradient(135deg, #8b5cf6, #06b6d4)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text' }}>Sync</span>
-          </span>
+          {!isNativeApp && (
+            <span>
+              Home<span style={{ background: 'linear-gradient(135deg, #8b5cf6, #06b6d4)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text' }}>Sync</span>
+            </span>
+          )}
         </a>
-        <div className="header-actions" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div className="header-actions" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
           {currentUser && (
             <>
-              <span className="hide-mobile" style={{ fontSize: '0.8rem', marginRight: 10, color: 'var(--text-secondary)' }}>
+              <span className="hide-mobile" style={{ fontSize: '0.8rem', marginRight: 8, color: 'var(--text-secondary)' }}>
                 👤 {currentUser.name} ({currentUser.role === 'SystemAdmin' ? 'SysAdmin' : currentUser.role === 'FamilyAdmin' ? 'Admin Família' : 'Membro'})
               </span>
-              <button 
-                className="btn btn-secondary btn-sm"
+              <button
                 onClick={handleLogout}
+                data-tooltip="Sair"
+                className="header-tooltip"
                 style={{
-                  padding: '4px 10px',
-                  fontSize: '0.75rem',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
+                  width: 32, height: 32,
+                  display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                  fontSize: isNativeApp ? '1rem' : '0.75rem',
                   background: 'rgba(239, 68, 68, 0.1)',
                   border: '1px solid rgba(239, 68, 68, 0.2)',
                   color: 'var(--danger)',
                   cursor: 'pointer',
                   borderRadius: 'var(--border-radius-sm)',
                   fontWeight: '600',
-                  transition: 'all var(--transition-fast)'
+                  transition: 'all var(--transition-fast)',
+                  whiteSpace: 'nowrap',
+                  padding: isNativeApp ? 0 : '0 10px',
+                  minWidth: isNativeApp ? 32 : 'auto',
                 }}
-                title="Sair do Usuário"
               >
-                🚪 Sair
+                {isNativeApp ? '🚪' : '🚪 Sair'}
               </button>
             </>
           )}
           {pendingSyncCount > 0 && (
-            <span style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              fontSize: '0.75rem',
-              color: '#fff',
-              padding: '4px 10px',
-              borderRadius: 'var(--border-radius-full)',
-              background: 'rgba(239, 68, 68, 0.85)',
-              border: '1px solid rgba(239, 68, 68, 0.95)',
-              animation: 'sync-pulse 2s infinite',
-              fontWeight: '600',
-              cursor: 'pointer'
-            }} title={`${pendingSyncCount} alterações pendentes para sincronizar`}>
-              ⏳ {pendingSyncCount} Salvo{pendingSyncCount > 1 ? 's' : ''}
-            </span>
+            <button
+              data-tooltip={`${pendingSyncCount} pendente${pendingSyncCount > 1 ? 's' : ''} — clique para sincronizar`}
+              className="header-tooltip"
+              onClick={() => window.dispatchEvent(new Event('trigger-manual-sync'))}
+              style={{
+                width: 32, height: 32,
+                display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                fontSize: isNativeApp ? '0.7rem' : '0.75rem',
+                color: '#fff',
+                borderRadius: isNativeApp ? 'var(--border-radius-sm)' : 'var(--border-radius-full)',
+                background: 'rgba(239, 68, 68, 0.85)',
+                border: '1px solid rgba(239, 68, 68, 0.95)',
+                animation: 'sync-pulse 2s infinite',
+                fontWeight: '700',
+                cursor: 'pointer',
+                padding: isNativeApp ? 0 : '0 10px',
+                minWidth: isNativeApp ? 32 : 'auto',
+                gap: isNativeApp ? 0 : '4px',
+                flexDirection: 'column',
+                lineHeight: 1,
+              }}
+            >
+              {isNativeApp ? (
+                <>
+                  <span style={{ fontSize: '0.6rem' }}>⏳</span>
+                  <span style={{ fontSize: '0.6rem' }}>{pendingSyncCount}</span>
+                </>
+              ) : (
+                <>⏳ {pendingSyncCount} Salvo{pendingSyncCount > 1 ? 's' : ''}</>
+              )}
+            </button>
           )}
-          <span style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-            fontSize: '0.75rem',
-            color: isOnline ? 'var(--success)' : 'var(--warning)',
-            padding: '4px 10px',
-            borderRadius: 'var(--border-radius-full)',
-            background: isOnline ? 'rgba(52,211,153,0.1)' : 'rgba(251,191,36,0.1)',
-            border: `1px solid ${isOnline ? 'rgba(52,211,153,0.2)' : 'rgba(251,191,36,0.2)'}`,
-          }}>
-            {isOnline ? '🟢' : '🟡'} {isOnline ? 'Online' : 'Offline'}
-          </span>
-          <button 
-            className="btn btn-secondary btn-sm"
-            onClick={handleToggleTheme}
+          <button
+            data-tooltip={isOnline ? 'Online — clique para sincronizar' : 'Offline'}
+            className="header-tooltip"
+            onClick={() => isOnline && window.dispatchEvent(new Event('trigger-manual-sync'))}
             style={{
-              padding: '4px 8px',
-              fontSize: '0.9rem',
-              display: 'inline-flex',
-              alignItems: 'center',
+              width: 32, height: 32,
+              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+              gap: '6px',
+              color: isOnline ? 'var(--success)' : 'var(--warning)',
+              borderRadius: isNativeApp ? 'var(--border-radius-sm)' : 'var(--border-radius-full)',
+              background: isOnline ? 'rgba(52,211,153,0.1)' : 'rgba(251,191,36,0.1)',
+              border: `1px solid ${isOnline ? 'rgba(52,211,153,0.2)' : 'rgba(251,191,36,0.2)'}`,
+              padding: isNativeApp ? 0 : '0 10px',
+              minWidth: isNativeApp ? 32 : 'auto',
+              cursor: isOnline ? 'pointer' : 'default',
+              fontSize: '0.75rem',
+            }}
+          >
+            <span
+              className="online-dot"
+              style={{ background: isOnline ? 'var(--success)' : 'var(--warning)' }}
+            />
+            {!isNativeApp && <span style={{ fontSize: '0.75rem' }}>{isOnline ? 'Online' : 'Offline'}</span>}
+          </button>
+          <button
+            onClick={handleToggleTheme}
+            data-tooltip={isLight ? 'Modo Escuro' : 'Modo Claro'}
+            className="header-tooltip"
+            style={{
+              width: 32, height: 32,
+              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+              fontSize: '1rem',
               background: 'rgba(255, 255, 255, 0.04)',
               border: '1px solid rgba(255, 255, 255, 0.08)',
               cursor: 'pointer',
               borderRadius: 'var(--border-radius-sm)',
               transition: 'all var(--transition-fast)',
               color: 'var(--text-primary)',
-              width: '32px',
-              height: '28px',
-              justifyContent: 'center'
+              padding: 0,
             }}
-            title={isLight ? "Ativar Modo Escuro" : "Ativar Modo Claro"}
           >
-            {isLight ? "🌙" : "☀️"}
+            {isLight ? '🌙' : '☀️'}
           </button>
         </div>
       </header>

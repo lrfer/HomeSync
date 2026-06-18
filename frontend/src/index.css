@@ -746,6 +746,174 @@ input[type="number"] {
 }
 
 /* ============================================
+   SHOPPING MODE (full-screen, similar to cooking mode)
+   ============================================ */
+
+.shopping-mode {
+  position: fixed;
+  inset: 0;
+  background: var(--bg-primary);
+  z-index: 300;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: pan-y;
+}
+
+.shopping-mode-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-md) var(--space-lg);
+  border-bottom: 1px solid rgba(255,255,255,0.06);
+  flex-shrink: 0;
+}
+
+.shopping-mode-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--space-md) var(--space-lg) var(--space-2xl);
+}
+
+.shopping-drawer {
+  border-radius: var(--border-radius-lg);
+  /* overflow:clip clips visually but does NOT create a new scroll container,
+     allowing position:sticky on child headers to work correctly */
+  overflow: clip;
+  margin-bottom: var(--space-sm);
+  border: 1px solid rgba(255,255,255,0.06);
+}
+
+.shopping-drawer-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-sm) var(--space-md);
+  background: var(--bg-secondary);
+  cursor: pointer;
+  user-select: none;
+  font-weight: 700;
+  font-size: 0.9rem;
+  text-transform: capitalize;
+  letter-spacing: 0.03em;
+  gap: var(--space-sm);
+}
+
+.shopping-drawer-header:hover {
+  background: var(--bg-tertiary);
+}
+
+.shopping-drawer-body {
+  background: var(--bg-primary);
+}
+
+.shopping-mode-item {
+  display: flex;
+  align-items: center;
+  padding: var(--space-md) var(--space-md);
+  border-bottom: 1px solid rgba(255,255,255,0.04);
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.15s ease, opacity 0.2s ease;
+  gap: var(--space-md);
+}
+
+.shopping-mode-item:last-child {
+  border-bottom: none;
+}
+
+.shopping-mode-item:active {
+  background: rgba(255,255,255,0.04);
+}
+
+.shopping-mode-item.checked {
+  opacity: 0.45;
+}
+
+.shopping-mode-item.secondary-tag {
+  opacity: 0.75;
+}
+
+.shopping-mode-item-check {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid var(--accent-primary);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.shopping-mode-item.checked .shopping-mode-item-check {
+  background: var(--success);
+  border-color: var(--success);
+  color: #fff;
+}
+
+.shopping-mode-item-name {
+  font-weight: 600;
+  font-size: 1rem;
+  text-transform: capitalize;
+  flex: 1;
+}
+
+.shopping-mode-item.checked .shopping-mode-item-name {
+  text-decoration: line-through;
+}
+
+.shopping-mode-item-qty {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+/* ============================================
+   HEADER TOOLTIP
+   ============================================ */
+
+.header-tooltip {
+  position: relative;
+}
+
+.header-tooltip::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 0.68rem;
+  padding: 3px 7px;
+  background: rgba(0,0,0,0.85);
+  color: #fff;
+  border-radius: var(--border-radius-sm);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s;
+  z-index: 9999;
+}
+
+.header-tooltip:hover::after,
+.header-tooltip:focus-within::after {
+  opacity: 1;
+}
+
+/* Online status dot (replaces 🟢 emoji for consistent sizing) */
+.online-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* ============================================
    UTILITÁRIOS
    ============================================ */
 
@@ -1107,6 +1275,12 @@ input[type="number"] {
 .modal-content-center {
   max-width: 360px;
   text-align: center;
+  border-radius: var(--border-radius-xl) !important;
+  border-bottom: var(--glass-border) !important;
+}
+
+/* Modal centralizado verticalmente sem alterar alinhamento do conteúdo */
+.modal-content-vcenter {
   border-radius: var(--border-radius-xl) !important;
   border-bottom: var(--glass-border) !important;
 }
