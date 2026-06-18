@@ -27,3 +27,9 @@ obj/
 .vscode/
 appsettings.Development.json
 backend/appsettings.json
+TestResults/
+
+# === Test Coverage ===
+coverage/
+*.opencover.xml
+*.cobertura.xml

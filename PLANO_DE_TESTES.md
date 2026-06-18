@@ -1,6 +1,6 @@
 # HomeSync — Plano de Ação para Testes Unitários
 
-> Documento atualizado em 2026-06-18. Iterações 1–11 concluídas.
+> Documento atualizado em 2026-06-18. Iterações 1–12 concluídas.
 
 ---
 
@@ -14,7 +14,7 @@ Objetivo: Atingir **80%+ de cobertura** em código crítico (Auth, Permissions, 
 - **Integração:** Testcontainers (PostgreSQL em container)
 - **CI/CD:** GitHub Actions (executar testes em cada PR)
 
-**Status atual:** 365 testes xUnit (backend) + 92 testes Jest (frontend) passando.
+**Status atual:** 413 testes xUnit (backend) + 92 testes Jest (frontend) passando.
 
 ---
 
@@ -32,12 +32,16 @@ backend/
     │   │   │   ├── CreateFamilyCommandHandlerTests.cs      ✅
     │   │   │   ├── CreateUserCommandHandlerTests.cs        ✅
     │   │   │   └── JoinFamilyCommandHandlerTests.cs        ✅
+    │   │   ├── Queries/
+    │   │   │   └── GetFamilyMembersQueryHandlerTests.cs    ✅
     │   │   ├── CreateProfileCommandHandlerTests.cs         ✅
     │   │   ├── GetAllProfilesQueryHandlerTests.cs          ✅
     │   │   └── GetProfileByIdQueryHandlerTests.cs          ✅
     │   ├── Diet/
     │   │   ├── Commands/
-    │   │   │   └── UpsertDietLogCommandHandlerTests.cs     ✅
+    │   │   │   ├── UpsertDietLogCommandHandlerTests.cs     ✅
+    │   │   │   ├── AddDietLogEntryCommandHandlerTests.cs   ✅
+    │   │   │   └── DeleteDietLogCommandHandlerTests.cs     ✅
     │   │   └── Queries/
     │   │       ├── GetDietLogByDateQueryHandlerTests.cs    ✅
     │   │       └── GetDietLogsByRangeQueryHandlerTests.cs  ✅
@@ -50,24 +54,31 @@ backend/
     │   │   │   ├── DeletePantryItemCommandHandlerTests.cs         ✅
     │   │   │   └── DeductPantryItemQuantityCommandHandlerTests.cs ✅
     │   │   └── Queries/
-    │   │       ├── GetPantryItemByIdQueryHandlerTests.cs   ✅
-    │   │       └── GetPantryItemsQueryHandlerTests.cs      ✅
+    │   │       ├── GetPantryItemByIdQueryHandlerTests.cs       ✅
+    │   │       ├── GetPantryItemsQueryHandlerTests.cs          ✅
+    │   │       └── GetExpiringPantryItemsQueryHandlerTests.cs  ✅
     │   ├── Recipes/
     │   │   ├── Commands/
     │   │   │   ├── CreateRecipeCommandHandlerTests.cs  ✅
     │   │   │   ├── UpdateRecipeCommandHandlerTests.cs  ✅
     │   │   │   └── DeleteRecipeCommandHandlerTests.cs  ✅
     │   │   └── Queries/
-    │   │       ├── GetAllRecipesQueryHandlerTests.cs       ✅
-    │   │       └── GetRecipeByIdQueryHandlerTests.cs       ✅
+    │   │       ├── GetAllRecipesQueryHandlerTests.cs                       ✅
+    │   │       ├── GetRecipeByIdQueryHandlerTests.cs                       ✅
+    │   │       └── GetRecipesByAvailableIngredientsQueryHandlerTests.cs    ✅
     │   └── Shopping/
     │       ├── Commands/
     │       │   ├── CreateShoppingItemCommandHandlerTests.cs           ✅
+    │       │   ├── CreateShoppingItemsBatchCommandHandlerTests.cs     ✅
+    │       │   ├── UpdateShoppingItemCommandHandlerTests.cs           ✅
     │       │   ├── DeleteShoppingItemCommandHandlerTests.cs           ✅
     │       │   └── ClearCompletedShoppingItemsCommandHandlerTests.cs ✅
     │       └── Queries/
-    │           ├── GetShoppingItemByIdQueryHandlerTests.cs ✅
-    │           └── GetShoppingItemsQueryHandlerTests.cs    ✅
+    │           ├── GetShoppingItemByIdQueryHandlerTests.cs    ✅
+    │           ├── GetShoppingItemsQueryHandlerTests.cs       ✅
+    │           └── GetShoppingExpensesQueryHandlerTests.cs    ✅
+    ├── Domain/
+    │   └── RecipeRecalculateMacrosTests.cs                            ✅
     ├── Commands/
     │   └── CookRecipeCommandHandlerTests.cs    ✅
     ├── Middleware/
@@ -234,10 +245,10 @@ describe('LoginForm', () => {
 | `UpsertDietLogCommandHandler` | ✅ feito |
 | `UpsertMealPlanCommandHandler` | ✅ feito |
 | `DeleteMealPlanCommandHandler` | ✅ feito |
-| `UpdateShoppingItemCommandHandler` | ⬜ pendente |
-| `CreateShoppingItemsBatchCommandHandler` | ⬜ pendente |
-| `AddDietLogEntryCommandHandler` | ⬜ pendente |
-| `DeleteDietLogCommandHandler` | ⬜ pendente |
+| `UpdateShoppingItemCommandHandler` | ✅ feito |
+| `CreateShoppingItemsBatchCommandHandler` | ✅ feito |
+| `AddDietLogEntryCommandHandler` | ✅ feito |
+| `DeleteDietLogCommandHandler` | ✅ feito |
 | `GenerateWeeklyMealPlanCommandHandler` | ⬜ pendente (depende IIAService externo) |
 
 ### 🟡 ALTO — Queries Principais (Alvo: 80%+)
@@ -248,10 +259,10 @@ describe('LoginForm', () => {
 | `GetDietLogsByRangeQueryHandler` | ✅ feito |
 | `GetMealPlanByWeekQueryHandler` | ✅ feito |
 | `GenerateMealPlanShoppingListQueryHandler` | ✅ feito |
-| `GetRecipesByAvailableIngredientsQueryHandler` | ⬜ pendente |
-| `GetExpiringPantryItemsQueryHandler` | ⬜ pendente |
-| `GetShoppingExpensesQueryHandler` | ⬜ pendente |
-| `GetFamilyMembersQueryHandler` | ⬜ pendente |
+| `GetRecipesByAvailableIngredientsQueryHandler` | ✅ feito |
+| `GetExpiringPantryItemsQueryHandler` | ✅ feito |
+| `GetShoppingExpensesQueryHandler` | ✅ feito |
+| `GetFamilyMembersQueryHandler` | ✅ feito |
 
 ### 🟡 ALTO — Validators FluentValidation (Alvo: 100%)
 
@@ -278,7 +289,7 @@ describe('LoginForm', () => {
 | `PasswordHasher` | ✅ feito |
 | `TokenService` | ✅ feito |
 | `UserContext` | ✅ feito |
-| `MacronutrientEngine.RecalculateMacros` | ⬜ pendente (puro matemático) |
+| `Recipe.RecalculateMacrosFromIngredients` | ✅ feito |
 | `MacronutrientEngine.LookupNutritionAsync` | ⬜ baixa prioridade (EF + HTTP externo) |
 | `MediatorBus` — dispatch commands/queries | ⬜ baixa prioridade |
 | `DomainEventDispatcher` | ⬜ baixa prioridade |
@@ -378,6 +389,26 @@ groupMock.Setup(g => g.SendCoreAsync(It.IsAny<string>(), It.IsAny<object[]>(), I
 
 - Meta: cobrir ~2.600 linhas de controllers
 - **Resultado:** 56 testes novos ✅
+
+### **Iteração 12** — Handlers e Queries Pendentes ✅ (2026-06-18)
+
+**48 testes novos (413 backend total). Todos os handlers críticos cobertos.**
+
+| Arquivo de teste | Testes | O que cobre |
+|---|---|---|
+| `Shopping/Commands/CreateShoppingItemsBatchCommandHandlerTests.cs` | 7 | null/empty early-return, ProfileId, CreatedAt, CreateBatchAsync, evento com count |
+| `Shopping/Commands/UpdateShoppingItemCommandHandlerTests.cs` | 7 | existing=null, toggle false/true, sem alteração→EditedEvent, ProfileId |
+| `Diet/Commands/AddDietLogEntryCommandHandlerTests.cs` | 5 | log existente, log novo, ProfileId, normalização data, envia UpsertDietLogCommand |
+| `Diet/Commands/DeleteDietLogCommandHandlerTests.cs` | 2 | DeleteAsync chamado, outros métodos não chamados |
+| `Shopping/Queries/GetShoppingExpensesQueryHandlerTests.cs` | 5 | total=Price×Qty, Price=null→0, ordenação desc, FindAsync |
+| `Pantry/Queries/GetExpiringPantryItemsQueryHandlerTests.cs` | 4 | spec, ordenação por ExpirationDate asc, lista vazia |
+| `Auth/Queries/GetFamilyMembersQueryHandlerTests.cs` | 3 | membros da família, família vazia, FindAsync |
+| `Recipes/Queries/GetRecipesByAvailableIngredientsQueryHandlerTests.cs` | 8 | ExactMatch, NaoExactMatch, qty insuficiente, alternativos, pantry vazio, case-insensitive |
+| `Domain/RecipeRecalculateMacrosTests.cs` | 7 | fator qty, soma ingredientes, MacrosPer100=null→ignora, sobrescreve macros, UpdatedAt |
+
+**Nota:** `UpdateShoppingItemCommandHandler` — o caminho com `IsChecked=true + nome não vazio` acessa EF Core (IngredientesBases/Sinonimos) num bloco `try-catch`. Esse path específico é coberto pelos testes de integração; os 7 testes unitários cobrem todos os outros caminhos.
+
+---
 
 ### **Iteração 11** — Frontend Jest ✅ (2026-06-18)
 
@@ -597,7 +628,8 @@ jobs:
 
 1. ~~**Iteração 10** — Controllers~~ ✅ concluída (365 testes backend)
 2. ~~**Iteração 11** — Frontend Jest~~ ✅ concluída (92 testes, 86.4% branches)
-3. **Iteração 12** (opcional) — Ampliar cobertura frontend para pages/components: `PantryPage`, `AutocompleteInput`, `ConfirmDialog`
+3. ~~**Iteração 12** — Handlers e Queries pendentes~~ ✅ concluída (413 testes backend)
+4. **Iteração 13** (opcional) — Ampliar cobertura frontend: pages/components (`PantryPage`, `AutocompleteInput`, `ConfirmDialog`)
 
 ---
 
