@@ -1,6 +1,6 @@
 # HomeSync — Plano de Ação para Testes Unitários
 
-> Documento atualizado em 2026-06-18. Iterações 4, 5, 6, 7 e 8 concluídas.
+> Documento atualizado em 2026-06-18. Iterações 1–9 concluídas.
 
 ---
 
@@ -14,7 +14,7 @@ Objetivo: Atingir **80%+ de cobertura** em código crítico (Auth, Permissions, 
 - **Integração:** Testcontainers (PostgreSQL em container)
 - **CI/CD:** GitHub Actions (executar testes em cada PR)
 
-**Status atual:** 255 testes passando, 47 arquivos de teste, ~141 arquivos de produção.
+**Status atual:** 309 testes passando, 51 arquivos de teste, ~141 arquivos de produção.
 
 ---
 
@@ -37,10 +37,12 @@ backend/
     │   │   └── GetProfileByIdQueryHandlerTests.cs          ✅
     │   ├── Diet/
     │   │   ├── Commands/
-    │   │   │   └── UpsertDietLogCommandHandlerTests.cs    ✅
+    │   │   │   └── UpsertDietLogCommandHandlerTests.cs     ✅
     │   │   └── Queries/
-    │   │       └── GetDietLogByDateQueryHandlerTests.cs   ✅
-    │   ├── MealPlan/ (pendente)
+    │   │       ├── GetDietLogByDateQueryHandlerTests.cs    ✅
+    │   │       └── GetDietLogsByRangeQueryHandlerTests.cs  ✅
+    │   ├── MealPlan/
+    │   │   └── MealPlanCommandHandlerTests.cs              ✅ (Upsert, Delete, GetByWeek, GenerateShoppingList)
     │   ├── Pantry/
     │   │   ├── Commands/
     │   │   │   ├── CreatePantryItemCommandHandlerTests.cs         ✅
@@ -68,20 +70,43 @@ backend/
     │           └── GetShoppingItemsQueryHandlerTests.cs    ✅
     ├── Commands/
     │   └── CookRecipeCommandHandlerTests.cs    ✅
+    ├── Middleware/
+    │   ├── PermissionMiddlewareTests.cs        ✅
+    │   └── GlobalExceptionMiddlewareTests.cs   ✅
+    ├── Authorization/
+    │   └── TabAuthorizationHandlerTests.cs     ✅
     ├── Services/
-    │   ├── PasswordHasherTests.cs   ✅
-    │   ├── TokenServiceTests.cs     ✅
-    │   └── UserContextTests.cs      ✅
+    │   ├── PasswordHasherTests.cs              ✅
+    │   ├── TokenServiceTests.cs                ✅
+    │   ├── UserContextTests.cs                 ✅
+    │   ├── UnitConverterServiceTests.cs        ✅
+    │   └── OcrSanitizerServiceTests.cs         ✅
     ├── Validators/
     │   ├── CreateFamilyRequestValidatorTests.cs  ✅
+    │   ├── DietLogDtoValidatorTests.cs           ✅
+    │   ├── ForgotPasswordRequestValidatorTests.cs ✅
     │   ├── JoinFamilyRequestValidatorTests.cs    ✅
     │   ├── LoginRequestValidatorTests.cs         ✅
+    │   ├── MealPlanDtoValidatorTests.cs          ✅
     │   ├── PantryItemDtoValidatorTests.cs        ✅
     │   ├── RecipeDtoValidatorTests.cs            ✅
     │   ├── RegisterRequestValidatorTests.cs      ✅
-    │   └── ShoppingItemDtoValidatorTests.cs      ✅
-    ├── Middleware/ (pendente)
-    └── Integration/ (pendente)
+    │   ├── ShoppingItemDtoValidatorTests.cs      ✅
+    │   └── UserProfileDtoValidatorTests.cs       ✅
+    ├── Controllers/  (Iteração 10 — próxima)
+    │   ├── ControllerTestBase.cs               ⬜
+    │   ├── PantryControllerTests.cs            ⬜
+    │   ├── RecipesControllerTests.cs           ⬜
+    │   ├── ShoppingControllerTests.cs          ⬜
+    │   ├── DietControllerTests.cs              ⬜
+    │   ├── ProfilesControllerTests.cs          ⬜
+    │   ├── AuthControllerTests.cs              ⬜
+    │   └── LogsControllerTests.cs              ⬜
+    └── Integration/
+        ├── IntegrationTestFixture.cs           ✅
+        ├── AuthIntegrationTests.cs             ✅
+        ├── PantryIntegrationTests.cs           ✅
+        └── RecipeIntegrationTests.cs           ✅
 ```
 
 ### Frontend
@@ -91,15 +116,15 @@ frontend/
 ├── src/
 │   └── __tests__/
 │       ├── pages/
-│       │   ├── LoginPage.test.tsx      (pendente)
-│       │   ├── SettingsPage.test.tsx   (pendente)
-│       │   └── PantryPage.test.tsx     (pendente)
+│       │   ├── LoginPage.test.tsx      (Iteração 11 — pendente)
+│       │   ├── SettingsPage.test.tsx   (Iteração 11 — pendente)
+│       │   └── PantryPage.test.tsx     (Iteração 11 — pendente)
 │       ├── components/
-│       │   ├── LoginForm.test.tsx      (pendente)
-│       │   └── ProfileSelector.test.tsx (pendente)
+│       │   ├── LoginForm.test.tsx      (Iteração 11 — pendente)
+│       │   └── ProfileSelector.test.tsx (Iteração 11 — pendente)
 │       └── services/
-│           ├── api.test.ts    (pendente)
-│           └── logger.test.ts (pendente)
+│           ├── api.test.ts    (Iteração 11 — pendente)
+│           └── logger.test.ts (Iteração 11 — pendente)
 ├── jest.config.js
 ├── jest.setup.ts
 └── package.json
@@ -111,21 +136,19 @@ frontend/
 
 ### Backend (xUnit)
 
-**Padrão:** `[NomeDoHandler/Validador]Tests.cs`
+**Padrão:** `[Método]_[Cenário]_[ResultadoEsperado]`
 
 ```csharp
-public class GetProfileByIdQueryHandlerTests
+public class GetPantryItemByIdQueryHandlerTests
 {
     [Fact]
-    public async Task HandleAsync_WithValidOwnerId_ReturnsProfile() { }
+    public async Task Handle_ItemDoMesmoPerfil_RetornaItem() { }
 
     [Fact]
-    public async Task HandleAsync_WithUnownedProfile_ThrowsForbiddenException() { }
+    public async Task Handle_ItemDeOutroPerfil_LancaForbiddenException() { }
 
-    [Theory]
-    [InlineData("")]
-    [InlineData(null)]
-    public async Task HandleAsync_WithInvalidId_ReturnsNull(string invalidId) { }
+    [Fact]
+    public async Task Handle_ActiveProfileIdVazio_RetornaItemSemVerificacao() { }
 }
 ```
 
@@ -158,8 +181,8 @@ describe('LoginForm', () => {
 | `GetPantryItemsQueryHandler` — filtrar por perfil | ✅ feito |
 | `GetShoppingItemsQueryHandler` — filtrar por perfil | ✅ feito |
 | `GetAllRecipesQueryHandler` — filtrar por perfil | ✅ feito |
-| `PermissionMiddleware.InvokeAsync` — validar X-Active-Profile-Id | ⬜ pendente |
-| `TabAuthorizationHandler` — validar permissões de aba | ⬜ pendente |
+| `PermissionMiddleware.InvokeAsync` — validar X-Active-Profile-Id | ✅ feito |
+| `TabAuthorizationHandler` — validar permissões de aba | ✅ feito |
 
 ### 🔴 CRÍTICO — Auth & Segurança (Alvo: 100%)
 
@@ -170,15 +193,14 @@ describe('LoginForm', () => {
 | `UserContext` — extração de claims do JWT | ✅ feito |
 | `AuthenticateUserCommandHandler` — login | ✅ feito |
 | `CreateUserCommandHandler` — registro | ✅ feito |
-| `ForgotPasswordCommandHandler` — reset flow | ⬜ pendente |
-| `ResetPasswordCommandHandler` — reset flow | ⬜ pendente |
-| `SetupTwoFactorCommandHandler` — setup 2FA | ⬜ pendente |
-| `ConfirmTwoFactorCommandHandler` — confirmar 2FA | ⬜ pendente |
-| `VerifyTotpCommandHandler` — verificar TOTP | ⬜ pendente |
+| `GlobalExceptionMiddleware` — 404/400/403/500 + LogException | ✅ feito |
 | `LoginRequestValidator` | ✅ feito |
 | `RegisterRequestValidator` | ✅ feito |
 | `CreateFamilyRequestValidator` | ✅ feito |
 | `JoinFamilyRequestValidator` | ✅ feito |
+| `ForgotPasswordRequestValidator` | ✅ feito |
+| `ForgotPasswordCommandHandler` — reset flow | ⬜ baixa prioridade (TOTP) |
+| `SetupTwoFactorCommandHandler` / `VerifyTotpCommandHandler` | ⬜ baixa prioridade (TOTP) |
 
 ### 🟡 ALTO — Commands Principais (Alvo: 80%+)
 
@@ -193,32 +215,29 @@ describe('LoginForm', () => {
 | `UpdateRecipeCommandHandler` | ✅ feito |
 | `DeleteRecipeCommandHandler` | ✅ feito |
 | `CreateShoppingItemCommandHandler` | ✅ feito |
-| `UpdateShoppingItemCommandHandler` | ⬜ pendente |
 | `DeleteShoppingItemCommandHandler` | ✅ feito |
-| `CreateShoppingItemsBatchCommandHandler` | ⬜ pendente |
 | `ClearCompletedShoppingItemsCommandHandler` | ✅ feito |
-| `UpsertDietLogCommandHandler` — validar macros | ✅ feito |
+| `UpsertDietLogCommandHandler` | ✅ feito |
+| `UpsertMealPlanCommandHandler` | ✅ feito |
+| `DeleteMealPlanCommandHandler` | ✅ feito |
+| `UpdateShoppingItemCommandHandler` | ⬜ pendente |
+| `CreateShoppingItemsBatchCommandHandler` | ⬜ pendente |
 | `AddDietLogEntryCommandHandler` | ⬜ pendente |
 | `DeleteDietLogCommandHandler` | ⬜ pendente |
-| `UpsertMealPlanCommandHandler` | ⬜ pendente |
-| `GenerateWeeklyMealPlanCommandHandler` | ⬜ pendente |
-| `DeleteMealPlanCommandHandler` | ⬜ pendente |
+| `GenerateWeeklyMealPlanCommandHandler` | ⬜ pendente (depende IIAService externo) |
 
 ### 🟡 ALTO — Queries Principais (Alvo: 80%+)
 
 | Handler | Status |
 |---|---|
-| `GetDietLogByDateQueryHandler` — cálculo de macros | ✅ feito |
+| `GetDietLogByDateQueryHandler` | ✅ feito |
 | `GetDietLogsByRangeQueryHandler` | ✅ feito |
-| `GetMealPlanByWeekQueryHandler` | ⬜ pendente |
-| `GenerateMealPlanShoppingListQueryHandler` | ⬜ pendente |
-| `GetRecipesByAvailableIngredientsQueryHandler` — match com dispensa | ⬜ pendente |
-| `SearchRecipesQueryHandler` | ⬜ pendente |
+| `GetMealPlanByWeekQueryHandler` | ✅ feito |
+| `GenerateMealPlanShoppingListQueryHandler` | ✅ feito |
+| `GetRecipesByAvailableIngredientsQueryHandler` | ⬜ pendente |
 | `GetExpiringPantryItemsQueryHandler` | ⬜ pendente |
 | `GetShoppingExpensesQueryHandler` | ⬜ pendente |
-| `GetLastShoppingItemPriceQueryHandler` | ⬜ pendente |
 | `GetFamilyMembersQueryHandler` | ⬜ pendente |
-| `GetFamilyByCodeQueryHandler` | ⬜ pendente |
 
 ### 🟡 ALTO — Validators FluentValidation (Alvo: 100%)
 
@@ -240,37 +259,23 @@ describe('LoginForm', () => {
 
 | Componente | Status |
 |---|---|
-| `MacronutrientEngine` — cálculo de macros | ⬜ pendente |
-| `UnitConverterService` — conversão de unidades | ✅ feito |
-| `OcrSanitizerService` — sanitização de OCR | ⬜ pendente |
-| `MediatorBus` — dispatch commands/queries | ⬜ pendente |
-| `MappingProfile` — AutoMapper (amostragem) | ⬜ pendente |
-| `DomainEventDispatcher` — dispatch de eventos | ⬜ pendente |
-| `RecipeCookedEventHandler` — evento de receita cozinhada | ⬜ pendente |
-
-### 🟢 MÉDIO — Handlers de Menor Prioridade
-
-| Handler | Módulo |
-|---|---|
-| `GetSmartShoppingSuggestionsQueryHandler` | Shopping |
-| `GetShoppingSuggestionsQueryHandler` | Shopping |
-| `GetMonthlyExpensesQueryHandler` | Shopping |
-| `UpdateMemberRoleCommandHandler` | Auth/Family |
-| `HandleFamilyAdminTransferCommandHandler` | Auth/Family |
-| `DeleteProfileCommandHandler` | Auth |
-| `UpdateProfileCommandHandler` | Auth |
-| `DeleteUserAccountCommandHandler` | Auth |
-| `LogClientErrorCommandHandler` | SystemLogs |
-| `LogExceptionCommandHandler` | SystemLogs |
+| `UnitConverterService` | ✅ feito |
+| `OcrSanitizerService` — regex, normalização, entity resolution | ✅ feito |
+| `PasswordHasher` | ✅ feito |
+| `TokenService` | ✅ feito |
+| `UserContext` | ✅ feito |
+| `MacronutrientEngine.RecalculateMacros` | ⬜ pendente (puro matemático) |
+| `MacronutrientEngine.LookupNutritionAsync` | ⬜ baixa prioridade (EF + HTTP externo) |
+| `MediatorBus` — dispatch commands/queries | ⬜ baixa prioridade |
+| `DomainEventDispatcher` | ⬜ baixa prioridade |
 
 ### ⚪ BAIXO — Não prioritários
 
-- Controllers (cobertos por testes de integração)
-- SystemLogs GitHub handlers (integração externa)
-- `SmtpEmailService` (side-effect externo)
-- `GeminiService` (AI externa)
-- `SyncHub` (SignalR — requer integração)
-- `SeedController`
+- `GeminiService` — API externa (Google Gemini)
+- `SmtpEmailService` — SMTP externo
+- `TwoFactorCommands` — requer TOTP
+- `SystemLogsCommands` GitHub handlers — API externa
+- `SeedController` — dados de desenvolvimento
 
 ---
 
@@ -279,7 +284,7 @@ describe('LoginForm', () => {
 ### **Iteração 1** — Fundação ✅ (2026-06-17)
 - ✅ Criar projeto xUnit (`backend/Tests`)
 - ✅ Configurar Jest no frontend
-- ✅ Criar primeiros testes de Auth crítico
+- ✅ Primeiros testes de Auth crítico
 - **Total:** 44 testes passando
 
 ### **Iterações 2–3** — Cobertura Crítica ✅ (2026-06-17)
@@ -287,155 +292,185 @@ describe('LoginForm', () => {
 - ✅ Commands: CreatePantryItem, CreateRecipe
 - ✅ Validators: Login, Register, CreateFamily, JoinFamily
 - ✅ Services: TokenService (8 testes), PasswordHasher (9 testes)
-- **Total:** 96 testes passando, 0 falhas
+- **Total:** 96 testes passando
 
 ### **Iteração 4** — Validators de Domínio ✅ (2026-06-18)
-- ✅ `PantryItemDtoValidator` — Name, Quantity ≥ 0, Unit, Price opcional
-- ✅ `ShoppingItemDtoValidator` — Name, Quantity > 0 (regra diferente do Pantry!), Unit, Price opcional
-- ✅ `RecipeDtoValidator` — Title (max 150), PrepTime > 0, Servings > 0, Ingredients não vazio
-- **Total:** 135 testes passando (+39 testes)
+- ✅ `PantryItemDtoValidator`, `ShoppingItemDtoValidator`, `RecipeDtoValidator`
+- **Total:** 135 testes (+39)
 
 ### **Iteração 5** — Queries de Listagem + Auth Security ✅ (2026-06-18)
-- ✅ `GetProfileByIdQueryHandler` — retorna/null
-- ✅ `GetPantryItemsQueryHandler` — ordenação por Name, spec por perfil
-- ✅ `GetShoppingItemsQueryHandler` — não marcados primeiro, desc por CreatedAt
-- ✅ `GetAllRecipesQueryHandler` — filtra por perfil, desc por CreatedAt
-- ✅ `UserContext` — claims JWT, fallback FamilyId→UserId, X-Active-Profile-Id header
-- ✅ `AuthenticateUserCommandHandler` — email inválido, senha errada, sucesso, promoção super admin
-- ✅ `CreateUserCommandHandler` — normaliza email, seta CreatedAt
-- **Total:** 162 testes passando (+27 testes)
+- ✅ `GetProfileByIdQueryHandler`, `GetPantryItemsQueryHandler`, `GetShoppingItemsQueryHandler`, `GetAllRecipesQueryHandler`
+- ✅ `UserContext`, `AuthenticateUserCommandHandler`, `CreateUserCommandHandler`
+- **Total:** 162 testes (+27)
 
-### **Iteração 6** — Commands e Queries Centrais ✅ (2026-06-18)
-- ✅ `CookRecipeCommandHandler` — multiplier, log, evento RecipeCookedEvent
-- ✅ `DeductPantryItemQuantityCommandHandler` — retry loop até 5x + ConflictException
-- ✅ `UpdatePantryItemCommandHandler`, `DeletePantryItemCommandHandler`
-- ✅ `CreateShoppingItemCommandHandler` — verifica domain event, FamilyId no evento
-- ✅ `DeleteShoppingItemCommandHandler`, `ClearCompletedShoppingItemsCommandHandler`
-- ✅ `UpdateRecipeCommandHandler` — RecalculateMacros, `DeleteRecipeCommandHandler`
-- ✅ `UpsertDietLogCommandHandler` — upsert logic, normalização de data
-- ✅ `GetDietLogByDateQueryHandler` — retorno, null, FindOneAsync chamado
-- **Total:** 200 testes passando (+38 testes)
+### **Iteração 6** — Commands Centrais ✅ (2026-06-18)
+- ✅ `CookRecipeCommandHandler`, `DeductPantryItemQuantityCommandHandler`
+- ✅ Update/Delete Pantry, Shopping CRUD, Recipe Update/Delete
+- ✅ `UpsertDietLogCommandHandler`, `GetDietLogByDateQueryHandler`
+- **Total:** 200 testes (+38)
 
 ### **Iteração 7** — Validators Restantes + Serviços Puros ✅ (2026-06-18)
-- ✅ `DietLogDtoValidator` — Date obrigatória, metas opcionais ≥ 0
-- ✅ `MealPlanDtoValidator` — WeekStartDate obrigatória
-- ✅ `UserProfileDtoValidator` — Name obrigatório, max 50 chars
-- ✅ `ForgotPasswordRequestValidator` — Email obrigatório e formato válido
-- ✅ `GetDietLogsByRangeQueryHandler` — ordenação, lista vazia, FindAsync 1x
-- ✅ `UnitConverterService` — g↔kg, ml↔L, xícara/colher↔g com densidade
-- **Total:** 239 testes passando (+39 testes)
+- ✅ `DietLogDtoValidator`, `MealPlanDtoValidator`, `UserProfileDtoValidator`, `ForgotPasswordRequestValidator`
+- ✅ `GetDietLogsByRangeQueryHandler`, `UnitConverterService`
+- **Total:** 239 testes (+39)
 
 ### **Iteração 8** — Integração com Testcontainers ✅ (2026-06-18)
-- ✅ `IntegrationTestFixture` — container PostgreSQL compartilhado por collection (xUnit `ICollectionFixture`)
-- ✅ `AuthIntegrationTests` — Register → Login → CreateFamily E2E (5 testes) contra banco real
-- ✅ `PantryIntegrationTests` — CRUD + JSON column MacrosPer100 (6 testes) contra banco real
-- ✅ `RecipeIntegrationTests` — CRUD + JSON columns (Ingredients/Tags/Steps/Macros) (5 testes)
-- **Total:** 255 testes passando (+16 testes)
+- ✅ `IntegrationTestFixture` — container PostgreSQL compartilhado
+- ✅ `AuthIntegrationTests` — Register→Login→CreateFamily E2E (5 testes)
+- ✅ `PantryIntegrationTests` — CRUD + JSON column MacrosPer100 (6 testes)
+- ✅ `RecipeIntegrationTests` — CRUD + JSON columns (5 testes)
+- **Total:** 255 testes (+16)
 
-### **Iteração 9** — Frontend Jest
-- ⬜ `LoginPage`, `SettingsPage`, `PantryPage`
-- ⬜ `LoginForm`, `ProfileSelector`
-- ⬜ `api.test.ts`, `logger.test.ts`
+### **Iteração 9** — Middleware, Authorization, MealPlan, OcrSanitizer ✅ (2026-06-18)
+- ✅ `PermissionMiddleware` — 12 casos (bypass paths, 401, 403, SystemAdmin, cache, headers)
+- ✅ `GlobalExceptionMiddleware` — 10 casos (HttpResponseException, 500, 4xx vazia)
+- ✅ `TabAuthorizationHandler` — 6 casos (sem userId, SystemAdmin, tab permitida/negada, cache)
+- ✅ `MealPlanCommandHandlerTests` — 13 casos (Upsert criar/atualizar, Delete, GetByWeek, GenerateShoppingList)
+- ✅ `OcrSanitizerService` — 13 casos (g/kg/l/ml, regex inversa, normalização, entity resolution)
+- **Total:** 309 testes (+54)
+
+### **Iteração 10** — Controllers ⬜ (próxima)
+
+**Contexto técnico:** `BaseApiController` resolve `IMapper` via `HttpContext.RequestServices` (lazy). Para unit tests de controller é necessário criar um `ControllerTestBase` que injeta um `IMapper` real no `HttpContext.RequestServices`.
+
+**Setup base (criar 1x em `ControllerTestBase.cs`):**
+```csharp
+var mapperConfig = new MapperConfiguration(cfg => cfg.AddProfile<MappingProfile>());
+var mapper = mapperConfig.CreateMapper();
+var services = new ServiceCollection().AddSingleton(mapper).BuildServiceProvider();
+var httpContext = new DefaultHttpContext { RequestServices = services };
+controller.ControllerContext = new ControllerContext { HttpContext = httpContext };
+
+// Mock chain SignalR para BroadcastChangeAsync:
+var clientsMock = new Mock<IHubClients>();
+var groupMock = new Mock<IClientProxy>();
+hubContextMock.Setup(h => h.Clients).Returns(clientsMock.Object);
+clientsMock.Setup(c => c.Group(It.IsAny<string>())).Returns(groupMock.Object);
+groupMock.Setup(g => g.SendCoreAsync(It.IsAny<string>(), It.IsAny<object[]>(), It.IsAny<CancellationToken>()))
+         .Returns(Task.CompletedTask);
+```
+
+**Casos por controller:**
+
+| Controller | Casos a cobrir | Linhas |
+|---|---|---|
+| `PantryController` | GetAll→200, GetById→200/NotFoundException, Create→201+broadcast, Update→204/NotFoundException+broadcast, Delete→204 | 282 |
+| `RecipesController` | GetAll→200, GetById→200/NotFoundException, Create→201, Update→204/NotFoundException, Delete→204 | 269 |
+| `ShoppingController` | GetAll→200, GetById→200/NotFoundException, Create→201+broadcast, Delete→204, ClearCompleted→204 | 354 |
+| `DietController` | GetByDate→200/null, GetByRange→200, Upsert→200 | 238 |
+| `ProfilesController` | GetAll→200, Create→201, Delete→204 | 124 |
+| `AuthController` | Login→200/401, Register→201, CreateFamily→200, JoinFamily→200/400 | 845 |
+| `LogsController` | GetAll→200, GetById→200/NotFoundException | 284 |
+
+- Meta: cobrir ~2.600 linhas de controllers
+- **Estimativa:** ~50 testes novos
+
+### **Iteração 11** — Frontend Jest ⬜
+- `LoginPage`, `SettingsPage`, `PantryPage`
+- `LoginForm`, `ProfileSelector`
+- `api.test.ts`, `logger.test.ts`
 - Meta: 70%+ cobertura frontend
 
 ---
 
 ## 📊 Estado Real da Cobertura (2026-06-18)
 
-| Camada | Handlers/Arquivos | Cobertos | % Atual | Alvo |
-|---|---|---|---|---|
-| **Handlers (Commands)** | ~50 | 7 | 14% | 70% |
-| **Handlers (Queries)** | ~32 | 8 | 25% | 70% |
-| **Validators** | 11 | 7 | 64% | 100% |
-| **Services** | 6 | 3 | 50% | 80% |
-| **Middleware** | 2 | 0 | 0% | 100% |
-| **Controllers** | 8 | 0 | 0% | cobertura por integração |
-| **Frontend** | ~50 componentes | 0 | 0% | 70% |
+| Camada | Total | Cobertos | % |
+|---|---|---|---|
+| **Handlers (Commands)** | ~50 | ~20 | ~40% |
+| **Handlers (Queries)** | ~32 | ~16 | ~50% |
+| **Validators** | 11 | 11 | 100% |
+| **Services puros** | 7 | 5 | ~70% |
+| **Middleware** | 2 | 2 | 100% |
+| **Authorization** | 1 | 1 | 100% |
+| **Controllers** | 8 | 0 | 0% — Iteração 10 |
+| **Integração E2E** | — | 3 módulos | Auth, Pantry, Recipe |
+| **Frontend** | ~50 componentes | 0 | 0% — Iteração 11 |
 
-**Principal causa da baixa cobertura:** dos 82 handlers existentes, apenas 9 têm testes. Módulos inteiros (Diet, MealPlan, TwoFactor, SystemLogs, Shopping commands) têm **zero** cobertura.
+**Cobertura de blocos no dll (Visual Studio):** ~17% (homesync.api.dll).
+Principal causa: controllers (~2.600 linhas) e GeminiService/MacronutrientEngine com dependências externas.
+Iteração 10 (controllers) deve elevar para ~40–45%.
 
 ---
 
 ## 🧪 Templates de Testes
 
-### Backend — xUnit Query com Ownership
+### Backend — xUnit Handler
 
 ```csharp
-using Xunit;
-using Moq;
-using FluentAssertions;
-using HomeSync.Api.Features.Auth;
-using HomeSync.Api.Models;
-using HomeSync.Api.Repositories;
-using HomeSync.Api.Services.Interfaces;
-
-public class GetProfileByIdQueryHandlerTests
+public class GetPantryItemByIdQueryHandlerTests
 {
-    private readonly Mock<IRepository<UserProfile>> _mockRepository = new();
-    private readonly Mock<IUserContext> _mockUserContext = new();
-    private readonly GetProfileByIdQueryHandler _sut;
+    private readonly Mock<IRepository<PantryItem>> _repoMock = new();
+    private readonly Mock<IUserContext> _contextMock = new();
+    private readonly GetPantryItemByIdQueryHandler _sut;
 
-    public GetProfileByIdQueryHandlerTests()
+    public GetPantryItemByIdQueryHandlerTests()
     {
-        _sut = new GetProfileByIdQueryHandler(_mockRepository.Object, _mockUserContext.Object);
+        _sut = new GetPantryItemByIdQueryHandler(_repoMock.Object, _contextMock.Object);
     }
 
     [Fact]
-    public async Task HandleAsync_WithValidOwnedProfile_ReturnsProfile()
+    public async Task Handle_ItemDoMesmoPerfil_RetornaItem()
     {
-        var profileId = Guid.NewGuid().ToString();
-        var userId = Guid.NewGuid().ToString();
-        var profile = new UserProfile { Id = profileId, OwnerId = userId, Name = "Perfil Teste" };
+        var item = new PantryItem { Id = "item-1", ProfileId = "profile-abc" };
+        _contextMock.Setup(c => c.ActiveProfileId).Returns("profile-abc");
+        _repoMock.Setup(r => r.GetByIdAsync("item-1")).ReturnsAsync(item);
 
-        _mockUserContext.Setup(x => x.UserId).Returns(userId);
-        _mockRepository.Setup(x => x.GetByIdAsync(profileId)).ReturnsAsync(profile);
-
-        var result = await _sut.HandleAsync(new GetProfileByIdQuery { Id = profileId });
+        var result = await _sut.HandleAsync(new GetPantryItemByIdQuery("item-1"));
 
         result.Should().NotBeNull();
-        result!.Name.Should().Be("Perfil Teste");
+        result!.Id.Should().Be("item-1");
     }
 
     [Fact]
-    public async Task HandleAsync_WithUnownedProfile_ThrowsForbiddenException()
+    public async Task Handle_ItemDeOutroPerfil_LancaForbiddenException()
     {
-        var profileId = Guid.NewGuid().ToString();
-        var profile = new UserProfile { Id = profileId, OwnerId = "outro-user" };
+        var item = new PantryItem { Id = "item-1", ProfileId = "outro-perfil" };
+        _contextMock.Setup(c => c.ActiveProfileId).Returns("meu-perfil");
+        _repoMock.Setup(r => r.GetByIdAsync("item-1")).ReturnsAsync(item);
 
-        _mockUserContext.Setup(x => x.UserId).Returns("meu-user");
-        _mockRepository.Setup(x => x.GetByIdAsync(profileId)).ReturnsAsync(profile);
+        var act = async () => await _sut.HandleAsync(new GetPantryItemByIdQuery("item-1"));
 
-        await Assert.ThrowsAsync<Exceptions.ForbiddenException>(
-            () => _sut.HandleAsync(new GetProfileByIdQuery { Id = profileId })
-        );
+        await act.Should().ThrowAsync<Exceptions.ForbiddenException>();
     }
 }
 ```
 
-### Backend — xUnit Validator
+### Backend — xUnit Middleware
 
 ```csharp
-public class PantryItemDtoValidatorTests
+public class PermissionMiddlewareTests
 {
-    private readonly PantryItemDtoValidator _validator = new();
+    private readonly Mock<IMediatorBus> _mediatorMock = new();
+    private readonly Mock<IUserContext> _userContextMock = new();
 
-    [Fact]
-    public async Task Validate_WithValidItem_ShouldPass()
+    private static IMemoryCache NovaCache() => new MemoryCache(new MemoryCacheOptions());
+
+    private static PermissionMiddleware CriarMiddleware(RequestDelegate? next = null)
     {
-        var request = new PantryItemDto { Name = "Arroz", Quantity = 1000, Unit = "g" };
-        var result = await _validator.ValidateAsync(request);
-        result.IsValid.Should().BeTrue();
+        next ??= _ => Task.CompletedTask;
+        return new PermissionMiddleware(next);
     }
 
-    [Theory]
-    [InlineData("")]
-    [InlineData(null)]
-    public async Task Validate_WithEmptyName_ShouldFail(string name)
+    [Fact]
+    public async Task InvokeAsync_PerfilDeOutroUsuario_Retorna403()
     {
-        var request = new PantryItemDto { Name = name, Quantity = 1000, Unit = "g" };
-        var result = await _validator.ValidateAsync(request);
-        result.IsValid.Should().BeFalse();
-        result.Errors.Should().Contain(e => e.PropertyName == "Name");
+        var sut = CriarMiddleware();
+        var ctx = new DefaultHttpContext();
+        ctx.Response.Body = new MemoryStream();
+        ctx.Request.Path = "/api/pantry";
+        ctx.Request.Headers["X-Active-Profile-Id"] = "profile-alheio";
+
+        _userContextMock.Setup(u => u.UserId).Returns("user-1");
+        _userContextMock.Setup(u => u.FamilyId).Returns((string?)null);
+        _mediatorMock.Setup(m => m.QueryAsync(It.IsAny<GetUserByIdQuery>(), default))
+                     .ReturnsAsync(new User { Id = "user-1", Role = Roles.Member, AllowedTabs = [] });
+        _mediatorMock.Setup(m => m.QueryAsync(It.IsAny<GetProfileByIdQuery>(), default))
+                     .ReturnsAsync(new UserProfile { Id = "profile-alheio", OwnerId = "outro-usuario" });
+
+        await sut.InvokeAsync(ctx, _mediatorMock.Object, NovaCache(), _userContextMock.Object);
+
+        ctx.Response.StatusCode.Should().Be(403);
     }
 }
 ```
@@ -443,47 +478,24 @@ public class PantryItemDtoValidatorTests
 ### Backend — xUnit Integration Test com Testcontainers
 
 ```csharp
-public class PantryIntegrationTests : IAsyncLifetime
+[Collection("Integration")]
+public class PantryIntegrationTests(IntegrationTestFixture fixture)
 {
-    private PostgreSqlContainer _container;
-    private IRepository<PantryItem> _repository;
-    private AppDbContext _dbContext;
-
-    public async Task InitializeAsync()
-    {
-        _container = new PostgreSqlBuilder()
-            .WithDatabase("testdb").WithUsername("test").WithPassword("test").Build();
-        await _container.StartAsync();
-
-        var options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseNpgsql(_container.GetConnectionString()).Options;
-
-        _dbContext = new AppDbContext(options);
-        await _dbContext.Database.EnsureCreatedAsync();
-        _repository = new SqlRepository<PantryItem>(_dbContext);
-    }
-
     [Fact]
-    public async Task CreateAsync_WithValidItem_ShouldPersist()
+    public async Task CreateAsync_WithValidItem_PersistsToDatabase()
     {
         var item = new PantryItem { Name = "Arroz", Quantity = 1000, Unit = "g", ProfileId = "profile-123" };
-        await _repository.CreateAsync(item);
-        var saved = await _repository.GetByIdAsync(item.Id);
-        Assert.NotNull(saved);
-        Assert.Equal("Arroz", saved.Name);
+        await fixture.PantryRepository.CreateAsync(item);
+        var saved = await fixture.PantryRepository.GetByIdAsync(item.Id!);
+        saved.Should().NotBeNull();
+        saved!.Name.Should().Be("Arroz");
     }
-
-    public async Task DisposeAsync() => await _container.DisposeAsync();
 }
 ```
 
 ### Frontend — Jest Component Test
 
 ```typescript
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { LoginForm } from '../LoginForm';
-
 describe('LoginForm', () => {
   it('should render email and password inputs', () => {
     render(<LoginForm />);
@@ -495,16 +507,11 @@ describe('LoginForm', () => {
     const user = userEvent.setup();
     const mockOnSubmit = jest.fn();
     render(<LoginForm onSubmit={mockOnSubmit} />);
-
     await user.type(screen.getByLabelText(/email/i), 'user@example.com');
     await user.type(screen.getByLabelText(/password/i), 'password123');
     await user.click(screen.getByRole('button', { name: /login/i }));
-
     await waitFor(() => {
-      expect(mockOnSubmit).toHaveBeenCalledWith({
-        email: 'user@example.com',
-        password: 'password123'
-      });
+      expect(mockOnSubmit).toHaveBeenCalledWith({ email: 'user@example.com', password: 'password123' });
     });
   });
 });
@@ -542,6 +549,9 @@ on: [push, pull_request]
 jobs:
   backend-tests:
     runs-on: ubuntu-latest
+    services:
+      docker:
+        image: docker:dind
     steps:
       - uses: actions/checkout@v3
       - uses: actions/setup-dotnet@v3
@@ -563,10 +573,8 @@ jobs:
 
 ## 📌 Próximas Ações Priorizadas
 
-1. **Iteração 6** — Commands de negócio: CookRecipe, DeductPantry (retry loop), Shopping CRUD, `GetMonthlyExpensesQueryHandler`
-2. **Iteração 7** — 4 validators faltantes + `MacronutrientEngine` + `UnitConverterService`
-4. **Iteração 8** — Testes de integração com Testcontainers (PostgreSQL real)
-5. **Iteração 9** — Frontend Jest (LoginPage, SettingsPage, PantryPage)
+1. **Iteração 10** — Controllers: criar `ControllerTestBase.cs`, depois um arquivo por controller (Pantry → Recipes → Shopping → Diet → Profiles → Auth → Logs)
+2. **Iteração 11** — Frontend Jest: `LoginPage`, `PantryPage`, `ProfileSelector`, `api.test.ts`
 
 ---
 

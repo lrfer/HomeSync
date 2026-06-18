@@ -1,0 +1,254 @@
+using FluentAssertions;
+using HomeSync.Api.Architecture.CQRS;
+using HomeSync.Api.Exceptions;
+using HomeSync.Api.Features.MealPlan;
+using HomeSync.Api.Features.Pantry;
+using HomeSync.Api.Features.Recipes;
+using HomeSync.Api.Models;
+using HomeSync.Api.Repositories;
+using HomeSync.Api.Services;
+using Moq;
+using MealPlanModel = HomeSync.Api.Models.MealPlan;
+
+namespace HomeSync.Api.Tests.Features.MealPlan;
+
+public class MealPlanCommandHandlerTests
+{
+    private readonly Mock<IRepository<MealPlanModel>> _repoMock = new();
+    private readonly Mock<IUserContext> _contextMock = new();
+
+    // ──── UpsertMealPlanCommandHandler ────
+
+    [Fact]
+    public async Task Upsert_SemPlanoExistente_ChamaCreateAsync()
+    {
+        _contextMock.Setup(c => c.ActiveProfileId).Returns("profile-1");
+        _repoMock
+            .Setup(r => r.FindOneAsync(It.IsAny<System.Linq.Expressions.Expression<Func<MealPlanModel, bool>>>()))
+            .ReturnsAsync((MealPlanModel?)null);
+
+        var sut = new UpsertMealPlanCommandHandler(_repoMock.Object, _contextMock.Object);
+        var plano = new MealPlanModel { WeekStartDate = new DateTime(2026, 6, 16) };
+
+        await sut.HandleAsync(new UpsertMealPlanCommand(plano));
+
+        _repoMock.Verify(r => r.CreateAsync(It.IsAny<MealPlanModel>()), Times.Once);
+        _repoMock.Verify(r => r.UpdateAsync(It.IsAny<string>(), It.IsAny<MealPlanModel>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Upsert_ComPlanoExistente_ChamaUpdateAsyncComMesmoId()
+    {
+        _contextMock.Setup(c => c.ActiveProfileId).Returns("profile-1");
+        var existente = new MealPlanModel { Id = "plan-existing", WeekStartDate = new DateTime(2026, 6, 16) };
+        _repoMock
+            .Setup(r => r.FindOneAsync(It.IsAny<System.Linq.Expressions.Expression<Func<MealPlanModel, bool>>>()))
+            .ReturnsAsync(existente);
+
+        var sut = new UpsertMealPlanCommandHandler(_repoMock.Object, _contextMock.Object);
+        var plano = new MealPlanModel { WeekStartDate = new DateTime(2026, 6, 17) };
+
+        var resultado = await sut.HandleAsync(new UpsertMealPlanCommand(plano));
+
+        _repoMock.Verify(r => r.UpdateAsync("plan-existing", It.IsAny<MealPlanModel>()), Times.Once);
+        _repoMock.Verify(r => r.CreateAsync(It.IsAny<MealPlanModel>()), Times.Never);
+        resultado.Id.Should().Be("plan-existing");
+    }
+
+    [Fact]
+    public async Task Upsert_NormalizaWeekStartDateParaUtcMidnight()
+    {
+        _contextMock.Setup(c => c.ActiveProfileId).Returns("profile-1");
+        _repoMock
+            .Setup(r => r.FindOneAsync(It.IsAny<System.Linq.Expressions.Expression<Func<MealPlanModel, bool>>>()))
+            .ReturnsAsync((MealPlanModel?)null);
+
+        var sut = new UpsertMealPlanCommandHandler(_repoMock.Object, _contextMock.Object);
+        var plano = new MealPlanModel { WeekStartDate = new DateTime(2026, 6, 16, 14, 30, 0, DateTimeKind.Unspecified) };
+
+        var resultado = await sut.HandleAsync(new UpsertMealPlanCommand(plano));
+
+        resultado.WeekStartDate.TimeOfDay.Should().Be(TimeSpan.Zero);
+        resultado.WeekStartDate.Kind.Should().Be(DateTimeKind.Utc);
+    }
+
+    [Fact]
+    public async Task Upsert_DefineProfileIdDoContexto()
+    {
+        _contextMock.Setup(c => c.ActiveProfileId).Returns("profile-abc");
+        _repoMock
+            .Setup(r => r.FindOneAsync(It.IsAny<System.Linq.Expressions.Expression<Func<MealPlanModel, bool>>>()))
+            .ReturnsAsync((MealPlanModel?)null);
+
+        var sut = new UpsertMealPlanCommandHandler(_repoMock.Object, _contextMock.Object);
+        var plano = new MealPlanModel { WeekStartDate = DateTime.UtcNow };
+
+        var resultado = await sut.HandleAsync(new UpsertMealPlanCommand(plano));
+
+        resultado.ProfileId.Should().Be("profile-abc");
+    }
+
+    // ──── DeleteMealPlanCommandHandler ────
+
+    [Fact]
+    public async Task Delete_ChamaDeleteAsyncComIdCorreto()
+    {
+        var sut = new DeleteMealPlanCommandHandler(_repoMock.Object);
+
+        await sut.HandleAsync(new DeleteMealPlanCommand("plan-xyz"));
+
+        _repoMock.Verify(r => r.DeleteAsync("plan-xyz"), Times.Once);
+    }
+}
+
+public class MealPlanQueryHandlerTests
+{
+    private readonly Mock<IRepository<MealPlanModel>> _repoMock = new();
+    private readonly Mock<IUserContext> _contextMock = new();
+    private readonly Mock<IMediatorBus> _mediatorMock = new();
+
+    // ──── GetMealPlanByWeekQueryHandler ────
+
+    [Fact]
+    public async Task GetByWeek_RetornaPlanoEncontrado()
+    {
+        var plano = new MealPlanModel { Id = "plan-1", WeekStartDate = new DateTime(2026, 6, 16, 0, 0, 0, DateTimeKind.Utc) };
+        _contextMock.Setup(c => c.ActiveProfileId).Returns("profile-1");
+        _repoMock
+            .Setup(r => r.FindOneAsync(It.IsAny<System.Linq.Expressions.Expression<Func<MealPlanModel, bool>>>()))
+            .ReturnsAsync(plano);
+
+        var sut = new GetMealPlanByWeekQueryHandler(_repoMock.Object, _contextMock.Object);
+
+        var resultado = await sut.HandleAsync(new GetMealPlanByWeekQuery(new DateTime(2026, 6, 16)));
+
+        resultado.Should().NotBeNull();
+        resultado!.Id.Should().Be("plan-1");
+    }
+
+    [Fact]
+    public async Task GetByWeek_SemPlano_RetornaNull()
+    {
+        _contextMock.Setup(c => c.ActiveProfileId).Returns("profile-1");
+        _repoMock
+            .Setup(r => r.FindOneAsync(It.IsAny<System.Linq.Expressions.Expression<Func<MealPlanModel, bool>>>()))
+            .ReturnsAsync((MealPlanModel?)null);
+
+        var sut = new GetMealPlanByWeekQueryHandler(_repoMock.Object, _contextMock.Object);
+
+        var resultado = await sut.HandleAsync(new GetMealPlanByWeekQuery(DateTime.UtcNow));
+
+        resultado.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task GetByWeek_ChamaFindOneAsyncUmaVez()
+    {
+        _contextMock.Setup(c => c.ActiveProfileId).Returns("profile-1");
+        _repoMock
+            .Setup(r => r.FindOneAsync(It.IsAny<System.Linq.Expressions.Expression<Func<MealPlanModel, bool>>>()))
+            .ReturnsAsync((MealPlanModel?)null);
+
+        var sut = new GetMealPlanByWeekQueryHandler(_repoMock.Object, _contextMock.Object);
+
+        await sut.HandleAsync(new GetMealPlanByWeekQuery(DateTime.UtcNow));
+
+        _repoMock.Verify(
+            r => r.FindOneAsync(It.IsAny<System.Linq.Expressions.Expression<Func<MealPlanModel, bool>>>()),
+            Times.Once);
+    }
+
+    // ──── GenerateMealPlanShoppingListQueryHandler ────
+
+    [Fact]
+    public async Task GenerateShoppingList_SemPlano_LancaNotFoundException()
+    {
+        _contextMock.Setup(c => c.ActiveProfileId).Returns("profile-1");
+        _repoMock
+            .Setup(r => r.FindOneAsync(It.IsAny<System.Linq.Expressions.Expression<Func<MealPlanModel, bool>>>()))
+            .ReturnsAsync((MealPlanModel?)null);
+
+        var sut = new GenerateMealPlanShoppingListQueryHandler(_mediatorMock.Object, _repoMock.Object, _contextMock.Object);
+
+        var act = async () => await sut.HandleAsync(new GenerateMealPlanShoppingListQuery(DateTime.UtcNow));
+
+        await act.Should().ThrowAsync<NotFoundException>();
+    }
+
+    [Fact]
+    public async Task GenerateShoppingList_CalculaQuantidadeAComprar_SubtraindoEstoque()
+    {
+        _contextMock.Setup(c => c.ActiveProfileId).Returns("profile-1");
+
+        var plano = new MealPlanModel
+        {
+            Id = "plan-1",
+            WeekStartDate = new DateTime(2026, 6, 16, 0, 0, 0, DateTimeKind.Utc),
+            Entries = [new MealPlanEntry { RecipeId = "recipe-1", Servings = 2 }]
+        };
+        _repoMock
+            .Setup(r => r.FindOneAsync(It.IsAny<System.Linq.Expressions.Expression<Func<MealPlanModel, bool>>>()))
+            .ReturnsAsync(plano);
+
+        // Pantry: 200g de farinha disponível
+        _mediatorMock
+            .Setup(m => m.QueryAsync(It.IsAny<GetPantryItemsQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<PantryItem> { new() { Name = "farinha", Quantity = 200, Unit = "g" } });
+
+        // Receita: 2 porções precisam de 500g de farinha
+        _mediatorMock
+            .Setup(m => m.QueryAsync(It.IsAny<GetRecipeByIdQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Recipe
+            {
+                Id = "recipe-1",
+                Servings = 2,
+                Ingredients = [new Ingredient { Name = "farinha", Quantity = 500, Unit = "g" }]
+            });
+
+        var sut = new GenerateMealPlanShoppingListQueryHandler(_mediatorMock.Object, _repoMock.Object, _contextMock.Object);
+
+        var resultado = await sut.HandleAsync(new GenerateMealPlanShoppingListQuery(new DateTime(2026, 6, 16)));
+
+        // Precisa de 500g, tem 200g → deve comprar 300g
+        resultado.Should().HaveCount(1);
+        resultado[0].Name.Should().Be("farinha");
+        resultado[0].Needed.Should().BeApproximately(300, 0.001);
+    }
+
+    [Fact]
+    public async Task GenerateShoppingList_EstoqueSuficiente_NaoAparece()
+    {
+        _contextMock.Setup(c => c.ActiveProfileId).Returns("profile-1");
+
+        var plano = new MealPlanModel
+        {
+            Id = "plan-1",
+            WeekStartDate = new DateTime(2026, 6, 16, 0, 0, 0, DateTimeKind.Utc),
+            Entries = [new MealPlanEntry { RecipeId = "recipe-1", Servings = 1 }]
+        };
+        _repoMock
+            .Setup(r => r.FindOneAsync(It.IsAny<System.Linq.Expressions.Expression<Func<MealPlanModel, bool>>>()))
+            .ReturnsAsync(plano);
+
+        // Pantry: 1000g de sal — mais do que suficiente
+        _mediatorMock
+            .Setup(m => m.QueryAsync(It.IsAny<GetPantryItemsQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<PantryItem> { new() { Name = "sal", Quantity = 1000, Unit = "g" } });
+
+        // Receita: precisa de 10g de sal
+        _mediatorMock
+            .Setup(m => m.QueryAsync(It.IsAny<GetRecipeByIdQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Recipe
+            {
+                Id = "recipe-1",
+                Servings = 1,
+                Ingredients = [new Ingredient { Name = "sal", Quantity = 10, Unit = "g" }]
+            });
+
+        var sut = new GenerateMealPlanShoppingListQueryHandler(_mediatorMock.Object, _repoMock.Object, _contextMock.Object);
+
+        var resultado = await sut.HandleAsync(new GenerateMealPlanShoppingListQuery(new DateTime(2026, 6, 16)));
+
+        resultado.Should().BeEmpty();
+    }
+}
