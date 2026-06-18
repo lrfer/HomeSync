@@ -1,6 +1,6 @@
 # HomeSync — Plano de Ação para Testes Unitários
 
-> Documento atualizado em 2026-06-18. Iteração 4 (Grupo B — Validators) concluída.
+> Documento atualizado em 2026-06-18. Iterações 4 e 5 concluídas.
 
 ---
 
@@ -14,7 +14,7 @@ Objetivo: Atingir **80%+ de cobertura** em código crítico (Auth, Permissions, 
 - **Integração:** Testcontainers (PostgreSQL em container)
 - **CI/CD:** GitHub Actions (executar testes em cada PR)
 
-**Status atual:** 135 testes passando, 18 arquivos de teste, ~141 arquivos de produção (~13% de cobertura de arquivos, ~11% dos 82 handlers cobertos).
+**Status atual:** 162 testes passando, 25 arquivos de teste, ~141 arquivos de produção (~18% de cobertura de arquivos, ~17% dos 82 handlers cobertos).
 
 ---
 
@@ -28,10 +28,13 @@ backend/
     ├── Features/
     │   ├── Auth/
     │   │   ├── Commands/
+    │   │   │   ├── AuthenticateUserCommandHandlerTests.cs  ✅
     │   │   │   ├── CreateFamilyCommandHandlerTests.cs      ✅
+    │   │   │   ├── CreateUserCommandHandlerTests.cs        ✅
     │   │   │   └── JoinFamilyCommandHandlerTests.cs        ✅
     │   │   ├── CreateProfileCommandHandlerTests.cs         ✅
-    │   │   └── GetAllProfilesQueryHandlerTests.cs          ✅
+    │   │   ├── GetAllProfilesQueryHandlerTests.cs          ✅
+    │   │   └── GetProfileByIdQueryHandlerTests.cs          ✅
     │   ├── Diet/
     │   │   └── Queries/ (pendente)
     │   ├── MealPlan/ (pendente)
@@ -39,18 +42,22 @@ backend/
     │   │   ├── Commands/
     │   │   │   └── CreatePantryItemCommandHandlerTests.cs  ✅
     │   │   └── Queries/
-    │   │       └── GetPantryItemByIdQueryHandlerTests.cs   ✅
+    │   │       ├── GetPantryItemByIdQueryHandlerTests.cs   ✅
+    │   │       └── GetPantryItemsQueryHandlerTests.cs      ✅
     │   ├── Recipes/
     │   │   ├── Commands/
     │   │   │   └── CreateRecipeCommandHandlerTests.cs      ✅
     │   │   └── Queries/
+    │   │       ├── GetAllRecipesQueryHandlerTests.cs       ✅
     │   │       └── GetRecipeByIdQueryHandlerTests.cs       ✅
     │   └── Shopping/
     │       └── Queries/
-    │           └── GetShoppingItemByIdQueryHandlerTests.cs ✅
+    │           ├── GetShoppingItemByIdQueryHandlerTests.cs ✅
+    │           └── GetShoppingItemsQueryHandlerTests.cs    ✅
     ├── Services/
     │   ├── PasswordHasherTests.cs   ✅
-    │   └── TokenServiceTests.cs     ✅
+    │   ├── TokenServiceTests.cs     ✅
+    │   └── UserContextTests.cs      ✅
     ├── Validators/
     │   ├── CreateFamilyRequestValidatorTests.cs  ✅
     │   ├── JoinFamilyRequestValidatorTests.cs    ✅
@@ -126,7 +133,7 @@ describe('LoginForm', () => {
 
 | Handler | Status |
 |---|---|
-| `GetProfileByIdQueryHandler` — validar OwnerId | ⬜ pendente |
+| `GetProfileByIdQueryHandler` — validar OwnerId | ✅ feito |
 | `GetAllProfilesQueryHandler` — filtrar por OwnerId | ✅ feito |
 | `CreateProfileCommandHandler` — setar OwnerId | ✅ feito |
 | `CreateFamilyCommandHandler` — validar criador é do JWT | ✅ feito |
@@ -134,9 +141,9 @@ describe('LoginForm', () => {
 | `GetPantryItemByIdQueryHandler` — ProfileId == ActiveProfileId | ✅ feito |
 | `GetRecipeByIdQueryHandler` — ProfileId == ActiveProfileId | ✅ feito |
 | `GetShoppingItemByIdQueryHandler` — ProfileId == ActiveProfileId | ✅ feito |
-| `GetPantryItemsQueryHandler` — filtrar por perfil | ⬜ pendente |
-| `GetShoppingItemsQueryHandler` — filtrar por perfil | ⬜ pendente |
-| `GetAllRecipesQueryHandler` — filtrar por perfil | ⬜ pendente |
+| `GetPantryItemsQueryHandler` — filtrar por perfil | ✅ feito |
+| `GetShoppingItemsQueryHandler` — filtrar por perfil | ✅ feito |
+| `GetAllRecipesQueryHandler` — filtrar por perfil | ✅ feito |
 | `PermissionMiddleware.InvokeAsync` — validar X-Active-Profile-Id | ⬜ pendente |
 | `TabAuthorizationHandler` — validar permissões de aba | ⬜ pendente |
 
@@ -146,9 +153,9 @@ describe('LoginForm', () => {
 |---|---|
 | `TokenService` — geração/validação JWT | ✅ feito |
 | `PasswordHasher` — hash/verify PBKDF2 | ✅ feito |
-| `UserContext` — extração de claims do JWT | ⬜ pendente |
-| `AuthenticateUserCommandHandler` — login | ⬜ pendente |
-| `CreateUserCommandHandler` — registro | ⬜ pendente |
+| `UserContext` — extração de claims do JWT | ✅ feito |
+| `AuthenticateUserCommandHandler` — login | ✅ feito |
+| `CreateUserCommandHandler` — registro | ✅ feito |
 | `ForgotPasswordCommandHandler` — reset flow | ⬜ pendente |
 | `ResetPasswordCommandHandler` — reset flow | ⬜ pendente |
 | `SetupTwoFactorCommandHandler` — setup 2FA | ⬜ pendente |
@@ -274,17 +281,15 @@ describe('LoginForm', () => {
 - ✅ `RecipeDtoValidator` — Title (max 150), PrepTime > 0, Servings > 0, Ingredients não vazio
 - **Total:** 135 testes passando (+39 testes)
 
-### **Iteração 5** — Ownership Completo + Auth Security (próxima)
-Foco: fechar os gaps de IDOR e segurança que estão ⬜ no 🔴 CRÍTICO.
-- ⬜ `GetProfileByIdQueryHandler` — testar OwnerId mismatch
-- ⬜ `GetPantryItemsQueryHandler` — testar filtro por ProfileId
-- ⬜ `GetShoppingItemsQueryHandler` — testar filtro por ProfileId
-- ⬜ `GetAllRecipesQueryHandler` — testar filtro por ProfileId
-- ⬜ `PermissionMiddleware` — testar header X-Active-Profile-Id
-- ⬜ `UserContext` — testar extração de claims
-- ⬜ `AuthenticateUserCommandHandler` — login com senha correta/incorreta
-- ⬜ `CreateUserCommandHandler` — registro com email duplicado
-- **Meta:** +40 testes → ~175 testes
+### **Iteração 5** — Queries de Listagem + Auth Security ✅ (2026-06-18)
+- ✅ `GetProfileByIdQueryHandler` — retorna/null
+- ✅ `GetPantryItemsQueryHandler` — ordenação por Name, spec por perfil
+- ✅ `GetShoppingItemsQueryHandler` — não marcados primeiro, desc por CreatedAt
+- ✅ `GetAllRecipesQueryHandler` — filtra por perfil, desc por CreatedAt
+- ✅ `UserContext` — claims JWT, fallback FamilyId→UserId, X-Active-Profile-Id header
+- ✅ `AuthenticateUserCommandHandler` — email inválido, senha errada, sucesso, promoção super admin
+- ✅ `CreateUserCommandHandler` — normaliza email, seta CreatedAt
+- **Total:** 162 testes passando (+27 testes)
 
 ### **Iteração 6** — Commands e Queries Centrais
 Foco: lógica de negócio principal (🟡 ALTO).
@@ -325,10 +330,10 @@ Foco: lógica de negócio principal (🟡 ALTO).
 
 | Camada | Handlers/Arquivos | Cobertos | % Atual | Alvo |
 |---|---|---|---|---|
-| **Handlers (Commands)** | ~50 | 5 | 10% | 70% |
-| **Handlers (Queries)** | ~32 | 4 | 12% | 70% |
+| **Handlers (Commands)** | ~50 | 7 | 14% | 70% |
+| **Handlers (Queries)** | ~32 | 8 | 25% | 70% |
 | **Validators** | 11 | 7 | 64% | 100% |
-| **Services** | 6 | 2 | 33% | 80% |
+| **Services** | 6 | 3 | 50% | 80% |
 | **Middleware** | 2 | 0 | 0% | 100% |
 | **Controllers** | 8 | 0 | 0% | cobertura por integração |
 | **Frontend** | ~50 componentes | 0 | 0% | 70% |
@@ -544,9 +549,8 @@ jobs:
 
 ## 📌 Próximas Ações Priorizadas
 
-1. **Iteração 5** — Fechar gaps de IDOR/security: `GetProfileByIdQueryHandler`, `GetPantryItemsQueryHandler`, `PermissionMiddleware`, `UserContext`, `AuthenticateUserCommandHandler`
-2. **Iteração 6** — Commands de negócio: CookRecipe, DeductPantry (retry loop), Shopping CRUD, `GetMonthlyExpensesQueryHandler`
-3. **Iteração 7** — 4 validators faltantes + `MacronutrientEngine` + `UnitConverterService`
+1. **Iteração 6** — Commands de negócio: CookRecipe, DeductPantry (retry loop), Shopping CRUD, `GetMonthlyExpensesQueryHandler`
+2. **Iteração 7** — 4 validators faltantes + `MacronutrientEngine` + `UnitConverterService`
 4. **Iteração 8** — Testes de integração com Testcontainers (PostgreSQL real)
 5. **Iteração 9** — Frontend Jest (LoginPage, SettingsPage, PantryPage)
 
