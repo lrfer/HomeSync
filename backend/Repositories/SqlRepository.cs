@@ -75,8 +75,18 @@ public class SqlRepository<T> : IRepository<T> where T : class, IEntity
         var entry = _context.Entry(document);
         if (entry.State == EntityState.Detached)
         {
-            _dbSet.Attach(document);
-            entry.State = EntityState.Modified;
+            var trackedEntry = _context.ChangeTracker.Entries<T>()
+                .FirstOrDefault(e => e.Entity.Id == id);
+
+            if (trackedEntry != null)
+            {
+                trackedEntry.CurrentValues.SetValues(document);
+            }
+            else
+            {
+                _dbSet.Attach(document);
+                entry.State = EntityState.Modified;
+            }
         }
 
         try

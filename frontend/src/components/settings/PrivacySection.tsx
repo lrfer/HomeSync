@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { authApi } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useSnackbar } from '../../context/SnackbarContext';
+import { Modal } from '../Modal';
 import { User } from '../../types';
 
 interface PrivacySectionProps {
@@ -79,50 +80,44 @@ export function PrivacySection({ isOpen, onClose }: PrivacySectionProps) {
       )}
 
       {/* Delete Account Modal */}
-      {showDeleteAccountModal && (
-        <div className="modal-overlay" style={{ display: 'flex', zIndex: 9999 }} onClick={() => { setShowDeleteAccountModal(false); setDeletePasswordConfirm(''); }}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ padding: 'var(--space-lg)', borderRadius: 'var(--border-radius-lg)', background: 'var(--bg-secondary)', border: 'var(--glass-border)', maxWidth: 450, textAlign: 'center', boxShadow: 'var(--shadow-lg)', width: '90%' }}>
-            <div className="modal-handle" />
-            <h3 style={{ marginBottom: 'var(--space-md)', color: 'var(--danger)' }}>⚠️ Excluir Conta Permanentemente?</h3>
-            <p style={{ color: 'var(--text-secondary)', marginBottom: 'var(--space-md)', fontSize: '0.9rem', lineHeight: '1.5', textAlign: 'left' }}>
-              Sob os termos da LGPD, esta ação é <strong>definitiva</strong> e apagará permanentemente:
-            </p>
-            <ul style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', textAlign: 'left', marginBottom: 'var(--space-md)', paddingLeft: '20px', lineHeight: '1.4' }}>
-              <li>Seu perfil de usuário (nome, e-mail, senha).</li>
-              <li>Suas receitas e dietas individuais.</li>
-              <li>Seus itens de dispensa e listas de compras pessoais.</li>
-              {currentUser.role === 'FamilyAdmin' && <li>Se for o único administrador da família, o cargo será transferido automaticamente.</li>}
-            </ul>
+      <Modal isOpen={showDeleteAccountModal} onClose={() => { setShowDeleteAccountModal(false); setDeletePasswordConfirm(''); }} title="⚠️ Excluir Conta Permanentemente?" center zIndex={9999}>
+        <p style={{ color: 'var(--text-secondary)', marginBottom: 'var(--space-md)', fontSize: '0.9rem', lineHeight: '1.5', textAlign: 'left' }}>
+          Sob os termos da LGPD, esta ação é <strong>definitiva</strong> e apagará permanentemente:
+        </p>
+        <ul style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', textAlign: 'left', marginBottom: 'var(--space-md)', paddingLeft: '20px', lineHeight: '1.4' }}>
+          <li>Seu perfil de usuário (nome, e-mail, senha).</li>
+          <li>Suas receitas e dietas individuais.</li>
+          <li>Seus itens de dispensa e listas de compras pessoais.</li>
+          {currentUser.role === 'FamilyAdmin' && <li>Se for o único administrador da família, o cargo será transferido automaticamente.</li>}
+        </ul>
 
-            <div style={{ textAlign: 'left', marginBottom: 'var(--space-md)' }}>
-              <label className="form-label" style={{ fontSize: '0.85rem' }}>Confirme sua senha para continuar</label>
-              <input
-                type="password"
-                placeholder="Sua senha atual"
-                value={deletePasswordConfirm}
-                onChange={(e) => setDeletePasswordConfirm(e.target.value)}
-                style={{ width: '100%', padding: '10px', background: 'var(--bg-primary)', border: '1px solid rgba(239,68,68,0.4)', borderRadius: 'var(--border-radius-sm)', color: 'var(--text-primary)', outline: 'none', boxSizing: 'border-box' }}
-                autoComplete="current-password"
-              />
-            </div>
-
-            <div style={{ background: 'rgba(255,255,255,0.02)', padding: '12px', borderRadius: 'var(--border-radius-md)', border: '1px solid rgba(255,255,255,0.05)', marginBottom: 'var(--space-lg)', textAlign: 'left' }}>
-              <label className="custom-checkbox-container" style={{ fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <input type="checkbox" checked={exportBeforeDelete} onChange={(e) => setExportBeforeDelete(e.target.checked)} />
-                <span className="custom-checkbox-indicator" style={{ width: '16px', height: '16px' }} />
-                <span>Exportar e baixar meus dados antes de excluir</span>
-              </label>
-            </div>
-
-            <div className="flex gap-md">
-              <button className="btn btn-secondary" style={{ flex: 1 }} onClick={() => { setShowDeleteAccountModal(false); setDeletePasswordConfirm(''); }} disabled={deletingLoading}>Cancelar</button>
-              <button className="btn btn-primary" style={{ flex: 1, background: 'var(--danger)', borderColor: 'var(--danger)', color: '#fff' }} onClick={handleDeleteAccount} disabled={deletingLoading || !deletePasswordConfirm.trim()}>
-                {deletingLoading ? 'Excluindo...' : 'Excluir Definitivamente'}
-              </button>
-            </div>
-          </div>
+        <div style={{ textAlign: 'left', marginBottom: 'var(--space-md)' }}>
+          <label className="form-label" style={{ fontSize: '0.85rem' }}>Confirme sua senha para continuar</label>
+          <input
+            type="password"
+            placeholder="Sua senha atual"
+            value={deletePasswordConfirm}
+            onChange={(e) => setDeletePasswordConfirm(e.target.value)}
+            style={{ width: '100%', padding: '10px', background: 'var(--bg-primary)', border: '1px solid rgba(239,68,68,0.4)', borderRadius: 'var(--border-radius-sm)', color: 'var(--text-primary)', outline: 'none', boxSizing: 'border-box' }}
+            autoComplete="current-password"
+          />
         </div>
-      )}
+
+        <div style={{ background: 'rgba(255,255,255,0.02)', padding: '12px', borderRadius: 'var(--border-radius-md)', border: '1px solid rgba(255,255,255,0.05)', marginBottom: 'var(--space-lg)', textAlign: 'left' }}>
+          <label className="custom-checkbox-container" style={{ fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <input type="checkbox" checked={exportBeforeDelete} onChange={(e) => setExportBeforeDelete(e.target.checked)} />
+            <span className="custom-checkbox-indicator" style={{ width: '16px', height: '16px' }} />
+            <span>Exportar e baixar meus dados antes de excluir</span>
+          </label>
+        </div>
+
+        <div className="flex gap-md">
+          <button className="btn btn-secondary" style={{ flex: 1 }} onClick={() => { setShowDeleteAccountModal(false); setDeletePasswordConfirm(''); }} disabled={deletingLoading}>Cancelar</button>
+          <button className="btn btn-primary" style={{ flex: 1, background: 'var(--danger)', borderColor: 'var(--danger)', color: '#fff' }} onClick={handleDeleteAccount} disabled={deletingLoading || !deletePasswordConfirm.trim()}>
+            {deletingLoading ? 'Excluindo...' : 'Excluir Definitivamente'}
+          </button>
+        </div>
+      </Modal>
     </>
   );
 }

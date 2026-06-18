@@ -148,6 +148,38 @@ async function handleOfflineMutation(endpoint: string, method: string, body: any
   return null;
 }
 
+async function getOfflineFallback<T>(endpoint: string): Promise<T> {
+  const cleanPath = endpoint.split('?')[0];
+  if (cleanPath.match(/^\/recipes\/.+/)) {
+    const id = extractId(cleanPath);
+    const cache = await getLocalRecipes();
+    const found = cache.find((r: any) => r.id === id) || null;
+    return found as T;
+  }
+  if (cleanPath === '/recipes' || cleanPath.startsWith('/recipes/')) {
+    return await getLocalRecipes() as any;
+  }
+  if (cleanPath.match(/^\/pantry\/.+/)) {
+    const id = extractId(cleanPath);
+    const cache = await getLocalPantry();
+    const found = cache.find((p: any) => p.id === id) || null;
+    return found as T;
+  }
+  if (cleanPath === '/pantry' || cleanPath.startsWith('/pantry/')) {
+    return await getLocalPantry() as any;
+  }
+  if (cleanPath.match(/^\/shopping\/.+/)) {
+    const id = extractId(cleanPath);
+    const cache = await getLocalShopping();
+    const found = cache.find((s: any) => s.id === id) || null;
+    return found as T;
+  }
+  if (cleanPath === '/shopping' || cleanPath.startsWith('/shopping/')) {
+    return await getLocalShopping() as any;
+  }
+  throw new Error("Modo offline: este recurso não possui dados em cache.");
+}
+
 function logApiError(level: 'Info' | 'Warning' | 'Error' | 'Fatal', message: string, endpoint: string, method: string): void {
   const source: string = isCapacitor() ? 'Frontend-Mobile' : 'Frontend-Web';
   let userId = '';
@@ -191,16 +223,7 @@ async function request<T = any>(endpoint: string, options: CustomRequestInit = {
     if (isMutation) {
       return await handleOfflineMutation(endpoint, method, options.body);
     } else {
-      if (endpoint.startsWith('/recipes')) {
-        return await getLocalRecipes() as any;
-      }
-      if (endpoint.startsWith('/pantry')) {
-        return await getLocalPantry() as any;
-      }
-      if (endpoint.startsWith('/shopping')) {
-        return await getLocalShopping() as any;
-      }
-      throw new Error("Modo offline: este recurso não possui dados em cache.");
+      return await getOfflineFallback(endpoint);
     }
   }
 
@@ -239,19 +262,11 @@ async function request<T = any>(endpoint: string, options: CustomRequestInit = {
     logApiError('Error', `Falha na conexão com o back end: ${(fetchErr as any)?.message || fetchErr || 'Erro de rede'} ao acessar ${method} ${endpoint}`, endpoint, method);
 
     // Se o fetch falhar devido a erro de rede (offline inesperado)
+    window.dispatchEvent(new CustomEvent('backend-status-changed', { detail: { available: false } }));
     if (isMutation) {
       return await handleOfflineMutation(endpoint, method, options.body);
     } else {
-      if (endpoint.startsWith('/recipes')) {
-        return await getLocalRecipes() as any;
-      }
-      if (endpoint.startsWith('/pantry')) {
-        return await getLocalPantry() as any;
-      }
-      if (endpoint.startsWith('/shopping')) {
-        return await getLocalShopping() as any;
-      }
-      throw fetchErr;
+      try { return await getOfflineFallback(endpoint); } catch { throw fetchErr; }
     }
   }
 
@@ -298,6 +313,10 @@ async function request<T = any>(endpoint: string, options: CustomRequestInit = {
       localStorage.removeItem('activeProfileId');
       window.dispatchEvent(new Event('unauthorized-logout'));
       throw new Error('Sessão expirada. Por favor, faça login novamente.');
+    }
+    if ([502, 503, 504].includes(response.status) && !isMutation) {
+      window.dispatchEvent(new CustomEvent('backend-status-changed', { detail: { available: false } }));
+      try { return await getOfflineFallback(endpoint); } catch { /* sem cache, continua para throw */ }
     }
     if (response.status === 403) {
       try {

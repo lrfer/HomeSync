@@ -69,6 +69,42 @@ public class PantryIntegrationTests
     }
 
     [Fact]
+    public async Task UpdateAsync_AposGetByIdAsync_ComNovaInstancia_NaoLancaIdentityConflict()
+    {
+        // Garante que o fix do SqlRepository funciona para todos os tipos,
+        // não só ShoppingItem. Padrão: GetByIdAsync rastreia a entidade,
+        // depois UpdateAsync recebe um objeto diferente com o mesmo Id.
+        await using var ctx = _fixture.CreateDbContext();
+        var repo = new SqlRepository<PantryItem>(ctx);
+
+        var original = await repo.CreateAsync(new PantryItem
+        {
+            Name = "Azeite",
+            Quantity = 500,
+            Unit = "ml",
+            ProfileId = "profile-pantry-conflict",
+        });
+
+        var existing = await repo.GetByIdAsync(original.Id!);
+        existing.Should().NotBeNull();
+
+        var dtoMapped = new PantryItem
+        {
+            Id = original.Id,
+            Name = "Azeite",
+            Quantity = 250,
+            Unit = "ml",
+            ProfileId = "profile-pantry-conflict",
+        };
+
+        var act = async () => await repo.UpdateAsync(dtoMapped.Id!, dtoMapped);
+        await act.Should().NotThrowAsync();
+
+        var saved = await repo.GetByIdAsync(original.Id!);
+        saved!.Quantity.Should().Be(250);
+    }
+
+    [Fact]
     public async Task DeleteAsync_RemovesItemFromDatabase()
     {
         await using var ctx = _fixture.CreateDbContext();

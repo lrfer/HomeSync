@@ -1,0 +1,110 @@
+import React, { useState } from 'react';
+import { PantryItem } from '../../types';
+
+interface PantryStockListProps {
+  items: PantryItem[];
+  loading: boolean;
+  onUpdateQty: (item: PantryItem, change: number) => Promise<void>;
+  onDelete: (id: string) => void;
+  onCorrectMacros: (item: PantryItem) => void;
+}
+
+export function PantryStockList({
+  items,
+  loading,
+  onUpdateQty,
+  onDelete,
+  onCorrectMacros,
+}: PantryStockListProps) {
+  const [selectedTypeTab, setSelectedTypeTab] = useState<'Food' | 'Hygiene' | 'Cleaning' | 'Others'>('Food');
+
+  const filteredItems = items.filter(item => (item.type || 'Food') === selectedTypeTab);
+
+  return (
+    <div className="glass-card" style={{ padding: 'var(--space-md)' }}>
+      <h3>Estoque Atual</h3>
+
+      {/* Abas internas para agrupar por tipo */}
+      <div style={{ display: 'flex', background: 'var(--bg-secondary)', borderRadius: 'var(--border-radius-md)', padding: '4px', margin: '12px 0', gap: '4px' }}>
+        {(['Food', 'Hygiene', 'Cleaning', 'Others'] as const).map(tab => {
+          const labels = { Food: '🍏 Alimentos', Hygiene: '🧴 Higiene', Cleaning: '🧼 Limpeza', Others: '📦 Outros' };
+          const isSelected = selectedTypeTab === tab;
+          return (
+            <button
+              key={tab}
+              className="btn"
+              onClick={() => setSelectedTypeTab(tab)}
+              style={{
+                flex: 1,
+                fontSize: '0.82rem',
+                padding: '6px',
+                background: isSelected ? 'var(--bg-tertiary)' : 'transparent',
+                color: isSelected ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                border: 'none',
+                borderRadius: 'var(--border-radius-sm)',
+                cursor: 'pointer',
+                fontWeight: '600'
+              }}
+            >
+              {labels[tab]}
+            </button>
+          );
+        })}
+      </div>
+
+      {loading ? (
+        <div className="skeleton" style={{ height: 200, width: '100%', marginTop: 'var(--space-md)' }} />
+      ) : filteredItems.length > 0 ? (
+        <div style={{ marginTop: 'var(--space-md)' }}>
+          {filteredItems.map(item => {
+            const isExpiringSoon = item.expirationDate && (new Date(item.expirationDate).getTime() - new Date().getTime() < 3 * 24 * 60 * 60 * 1000);
+            return (
+              <div key={item.id} className="flex justify-between items-center" style={{ padding: '10px 0', borderBottom: '1px solid var(--border-color)' }}>
+                <div>
+                  <h4 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    {item.name}
+                    {isExpiringSoon && <span style={{ color: 'var(--accent-danger)', fontSize: '0.8rem' }}>⚠️ Próximo ao vencimento!</span>}
+                    {item.type === 'Food' && item.isGenericMacros && (
+                      <span 
+                        style={{ 
+                          color: '#d48a08', 
+                          background: 'rgba(243, 156, 18, 0.15)',
+                          padding: '2px 8px',
+                          borderRadius: '4px',
+                          border: '1px solid #f39c12',
+                          fontSize: '0.78rem',
+                          cursor: 'pointer',
+                          fontWeight: '600'
+                        }}
+                        title="Utilizando macros genéricos. Clique para fotografar a tabela nutricional deste produto!"
+                        onClick={() => onCorrectMacros(item)}
+                      >
+                        ⚠️ Macros Genéricos (Corrigir)
+                      </span>
+                    )}
+                  </h4>
+                  <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: 4 }}>
+                    Quantidade: {item.quantity} {item.unit}
+                    {item.price && item.price > 0 && ` | Preço: R$ ${item.price.toFixed(2).replace('.', ',')}`}
+                    {item.expirationDate && ` | Validade: ${new Date(item.expirationDate).toLocaleDateString('pt-BR')}`}
+                    {item.barcode && ` | EAN: ${item.barcode}`}
+                  </div>
+                </div>
+                <div className="flex gap-sm">
+                  <button className="btn btn-secondary" style={{ padding: '4px 8px' }} onClick={() => onUpdateQty(item, -100)}>-100</button>
+                  <button className="btn btn-secondary" style={{ padding: '4px 8px' }} onClick={() => onUpdateQty(item, 100)}>+100</button>
+                  <button className="btn btn-danger" style={{ padding: '4px 8px' }} onClick={() => onDelete(item.id!)}>✕</button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="empty-state" style={{ padding: 'var(--space-lg) 0' }}>
+          <div className="empty-state-icon">🧊</div>
+          <p>Nenhum item desta categoria na dispensa.</p>
+        </div>
+      )}
+    </div>
+  );
+}

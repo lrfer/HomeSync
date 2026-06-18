@@ -203,11 +203,12 @@ public class GeminiService : IIAService
                                            "- 'barcode': código de barras / EAN de 13 dígitos (se encontrado, ou null).\n" +
                                            "- 'unit': unidade base padrão do produto, sendo obrigatoriamente 'g' (para sólidos/pós) ou 'ml' (para líquidos).\n" +
                                            "- 'matchPatterns': uma lista de 2 a 4 strings contendo variações de nomes ou termos comuns que aparecem em notas fiscais para este produto (ex: ['acai tropical', 'mix balde 2kg']).\n" +
-                                           "- 'macros': um objeto contendo os macronutrientes por 100g ou 100ml:\n" +
-                                           "  - 'calories': calorias em kcal (double).\n" +
-                                           "  - 'carbs': carboidratos em gramas (double).\n" +
-                                           "  - 'protein': proteínas em gramas (double).\n" +
-                                           "  - 'fat': gorduras em gramas (double).\n\n" +
+                                           "- 'portionSize': tamanho EXATO da porção de referência declarada na embalagem como número (ex: 20 para '20g', 30 para '30ml'). Se a tabela nutricional não especificar porção, retorne 100.\n" +
+                                           "- 'macros': um objeto contendo os macronutrientes referentes à porção declarada acima (NÃO calcule nem normalize — extraia os valores exatamente como estão na embalagem):\n" +
+                                           "  - 'calories': calorias em kcal para a porção declarada (double).\n" +
+                                           "  - 'carbs': carboidratos em gramas para a porção declarada (double).\n" +
+                                           "  - 'protein': proteínas em gramas para a porção declarada (double).\n" +
+                                           "  - 'fat': gorduras em gramas para a porção declarada (double).\n\n" +
                                            "Retorne APENAS o JSON puro, sem formatação markdown ou blocos de código extra."
                                 },
                                 new
@@ -245,6 +246,16 @@ public class GeminiService : IIAService
                         var parsed = JsonSerializer.Deserialize<PantryOcrResponse>(textContent, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
                         if (parsed != null)
                         {
+                            // Normalizar macros para base 100g/ml usando aritmética determinística em C#
+                            double portion = parsed.PortionSize > 0 ? parsed.PortionSize : 100;
+                            if (Math.Abs(portion - 100) > 0.01 && parsed.Macros != null)
+                            {
+                                double factor = 100.0 / portion;
+                                parsed.Macros.Calories = Math.Round(parsed.Macros.Calories * factor, 1);
+                                parsed.Macros.Carbs    = Math.Round(parsed.Macros.Carbs    * factor, 1);
+                                parsed.Macros.Protein  = Math.Round(parsed.Macros.Protein  * factor, 1);
+                                parsed.Macros.Fat      = Math.Round(parsed.Macros.Fat      * factor, 1);
+                            }
                             result = parsed;
                         }
                     }
@@ -299,11 +310,12 @@ public class GeminiService : IIAService
                                            "O JSON deve conter exatamente estes campos:\n" +
                                            "- 'name': nome do alimento ou produto (string).\n" +
                                            "- 'unit': unidade de referência da tabela, sendo obrigatoriamente 'g' (sólidos) ou 'ml' (líquidos).\n" +
-                                           "- 'macros': objeto com os macronutrientes por 100g ou 100ml:\n" +
-                                           "  - 'calories': calorias em kcal (double).\n" +
-                                           "  - 'carbs': carboidratos em gramas (double).\n" +
-                                           "  - 'proteins': proteínas em gramas (double).\n" +
-                                           "  - 'fats': gorduras totais em gramas (double).\n\n" +
+                                           "- 'portionSize': tamanho EXATO da porção de referência declarada na embalagem como número (ex: 20 para '20g'). Se não especificado, retorne 100.\n" +
+                                           "- 'macros': objeto com os macronutrientes referentes à porção declarada acima (NÃO normalize — extraia os valores exatamente como estão na embalagem):\n" +
+                                           "  - 'calories': calorias em kcal para a porção declarada (double).\n" +
+                                           "  - 'carbs': carboidratos em gramas para a porção declarada (double).\n" +
+                                           "  - 'proteins': proteínas em gramas para a porção declarada (double).\n" +
+                                           "  - 'fats': gorduras totais em gramas para a porção declarada (double).\n\n" +
                                            "Retorne APENAS o JSON puro, sem formatação markdown ou blocos de código extra."
                                 },
                                 new
@@ -336,7 +348,19 @@ public class GeminiService : IIAService
                         var textContent = candidates[0].GetProperty("content").GetProperty("parts")[0].GetProperty("text").GetString() ?? "";
                         var parsed = JsonSerializer.Deserialize<NutritionOcrResponse>(textContent, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
                         if (parsed != null && !string.IsNullOrEmpty(parsed.Name))
+                        {
+                            // Normalizar macros para base 100g/ml usando aritmética determinística em C#
+                            double portion = parsed.PortionSize > 0 ? parsed.PortionSize : 100;
+                            if (Math.Abs(portion - 100) > 0.01 && parsed.Macros != null)
+                            {
+                                double factor = 100.0 / portion;
+                                parsed.Macros.Calories = Math.Round(parsed.Macros.Calories * factor, 1);
+                                parsed.Macros.Carbs    = Math.Round(parsed.Macros.Carbs    * factor, 1);
+                                parsed.Macros.Proteins = Math.Round(parsed.Macros.Proteins * factor, 1);
+                                parsed.Macros.Fats     = Math.Round(parsed.Macros.Fats     * factor, 1);
+                            }
                             result = parsed;
+                        }
                     }
                 }
             }

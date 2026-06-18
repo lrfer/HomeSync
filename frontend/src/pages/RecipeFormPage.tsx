@@ -1,11 +1,13 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { recipesApi, pantryApi } from '../services/api';
-import { conversions } from '../services/conversions';
 import { Recipe, PantryItem } from '../types';
 import { useSnackbar } from '../context/SnackbarContext';
 import { showMessage } from '../utils/showMessage';
-import { AutocompleteInput } from '../components/AutocompleteInput';
+import { RecipeIngredientManager } from '../components/recipes/RecipeIngredientManager';
+import { RecipeStepManager } from '../components/recipes/RecipeStepManager';
+import { useVoiceDictation } from '../hooks/useVoiceDictation';
+import { calcRecipeMacros } from '../utils/macroCalculator';
 
 interface RecipeFormPageProps {
   profileId: string | null;
@@ -32,18 +34,11 @@ export default function RecipeFormPage({ profileId }: RecipeFormPageProps) {
   const [recipeMacros, setRecipeMacros] = useState({ calories: 0, carbs: 0, proteins: 0, fats: 0 });
   const [pantryItems, setPantryItems] = useState<PantryItem[]>([]);
   const [existingTags, setExistingTags] = useState<string[]>([]);
-  
-  // Ingrediente temporário
-  const [ingName, setIngName] = useState('');
-  const [ingQty, setIngQty] = useState('');
-  const [ingUnit, setIngUnit] = useState('g');
-  const [ingCost, setIngCost] = useState('');
-  const [ingSubs, setIngSubs] = useState('');
-  const [ingMacros, setIngMacros] = useState<any>({ calories: 0, carbs: 0, proteins: 0, fats: 0 });
-  const [showMacroForm, setShowMacroForm] = useState(false);
 
-  // Ditado de voz
-  const [isRecording, setIsRecording] = useState(false);
+  // Ditado de voz custom hook
+  const { isRecording, startVoiceRecognition } = useVoiceDictation((resultText) => {
+    setDescription(prev => prev ? prev + ' ' + resultText : resultText);
+  });
 
   useEffect(() => {
     loadPantry();
@@ -85,12 +80,12 @@ export default function RecipeFormPage({ profileId }: RecipeFormPageProps) {
       setDescription(r.description || '');
       setPrepTime(r.prepTime || 30);
       setServings(r.servings || 2);
-      setCategory((r as any).category || 'Almoço');
+      setCategory(r.category || 'Almoço');
       setImageUrl(r.imageUrl || '');
       setTagsInput(r.tags?.join(', ') || '');
       setIngredients(r.ingredients || []);
       setSteps(r.steps?.length ? r.steps : ['']);
-      setStepTimers((r as any).stepTimers?.length ? (r as any).stepTimers : (r.steps?.length ? new Array(r.steps.length).fill(null) : [null]));
+      setStepTimers(r.stepTimers?.length ? r.stepTimers : (r.steps?.length ? new Array(r.steps.length).fill(null) : [null]));
       setRecipeMacros(r.macros ? {
         calories: r.macros.calories || 0,
         carbs: r.macros.carbs || 0,
@@ -102,122 +97,14 @@ export default function RecipeFormPage({ profileId }: RecipeFormPageProps) {
     }
   }
 
-  function calculateRecipeMacros() {
-    let totalCalories = 0;
-    let totalCarbs = 0;
-    let totalProteins = 0;
-    let totalFats = 0;
-
-    ingredients.forEach(ing => {
-      let m = ing.macrosPer100;
-      if (!m || (m.calories === 0 && m.carbs === 0 && m.proteins === 0 && m.fats === 0)) {
-        const matchPantry = pantryItems.find(p => p.name.toLowerCase().trim() === (ing.name || '').toLowerCase().trim());
-        if (matchPantry?.macrosPer100) {
-          m = matchPantry.macrosPer100;
-        }
-      }
-
-      if (m) {
-        const factor = (ing.unit === 'g' || ing.unit === 'ml') ? (ing.quantity / 100) : ing.quantity;
-        totalCalories  += (m.calories  || 0) * factor;
-        totalCarbs     += (m.carbs     || 0) * factor;
-        totalProteins  += (m.proteins  || 0) * factor;
-        totalFats      += (m.fats      || 0) * factor;
-      }
-    });
-
+  function updateRecipeMacros() {
+    const calculated = calcRecipeMacros(ingredients, servings || 1, servings || 1, pantryItems);
     setRecipeMacros({
-      calories: Math.round(totalCalories),
-      carbs: Math.round(totalCarbs),
-      proteins: Math.round(totalProteins),
-      fats: Math.round(totalFats)
+      calories: calculated.calories,
+      carbs: calculated.carbs,
+      proteins: calculated.protein,
+      fats: calculated.fat
     });
-  }
-
-  function getEstimatedRecipeCost() {
-    let total = 0;
-    ingredients.forEach(ing => {
-      if (ing.estimatedCost > 0) {
-        total += ing.estimatedCost;
-      } else {
-        const matchPantry = pantryItems.find(p => p.name.toLowerCase().trim() === (ing.name || '').toLowerCase().trim());
-        const priceVal = matchPantry && matchPantry.price;
-        const qtyVal = matchPantry && matchPantry.quantity;
-        if (matchPantry && priceVal && qtyVal && qtyVal > 0) {
-          const unitPrice = priceVal / qtyVal;
-          total += ing.quantity * unitPrice;
-        }
-      }
-    });
-    return total;
-  }
-
-  // Preenche macros base do ingrediente de acordo com conversões pré-definidas se disponível
-  useEffect(() => {
-    const cleanName = ingName.toLowerCase().trim();
-    if (conversions[cleanName]) {
-      const info = conversions[cleanName];
-      setIngUnit(info.baseUnit);
-      if ((info as any).macrosPer100g) {
-        setIngMacros((info as any).macrosPer100g);
-      }
-    }
-  }, [ingName]);
-
-  function handleAddIngredient() {
-    if (!ingName || !ingQty) {
-      alert('Preencha pelo menos Nome e Quantidade do ingrediente.');
-      return;
-    }
-
-    const newIng = {
-      name: ingName.trim(),
-      quantity: parseFloat(ingQty),
-      unit: ingUnit,
-      estimatedCost: ingCost ? parseFloat(ingCost) : 0,
-      substitutes: ingSubs ? ingSubs.split(',').map(s => s.trim()).filter(Boolean) : [],
-      macros: showMacroForm ? {
-        calories: parseFloat(ingMacros.calories) || 0,
-        carbs: parseFloat(ingMacros.carbs) || 0,
-        proteins: parseFloat(ingMacros.proteins) || 0,
-        fats: parseFloat(ingMacros.fats) || 0
-      } : { ...ingMacros }
-    };
-
-    setIngredients([...ingredients, newIng]);
-    setIngName('');
-    setIngQty('');
-    setIngCost('');
-    setIngSubs('');
-    setIngMacros({ calories: 0, carbs: 0, proteins: 0, fats: 0 });
-    setShowMacroForm(false);
-  }
-
-  function handleRemoveIngredient(index: number) {
-    setIngredients(ingredients.filter((_, i) => i !== index));
-  }
-
-  function handleAddStep() {
-    setSteps([...steps, '']);
-    setStepTimers([...stepTimers, null]);
-  }
-
-  const handleStepChange = (index: number, val: string) => {
-    const nextSteps = [...steps];
-    nextSteps[index] = val;
-    setSteps(nextSteps);
-  };
-
-  const handleStepTimerChange = (index: number, val: number | null) => {
-    const nextTimers = [...stepTimers];
-    nextTimers[index] = val;
-    setStepTimers(nextTimers);
-  };
-
-  function handleRemoveStep(index: number) {
-    if (steps.length === 1) return;
-    setSteps(steps.filter((_, i) => i !== index));
-    setStepTimers(stepTimers.filter((_, i) => i !== index));
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -244,8 +131,8 @@ export default function RecipeFormPage({ profileId }: RecipeFormPageProps) {
       },
       profileId: profileId || undefined
     };
-    (payload as any).category = category;
-    (payload as any).stepTimers = stepTimers;
+    payload.category = category;
+    payload.stepTimers = stepTimers;
 
     try {
       if (isEdit && id) {
@@ -257,31 +144,6 @@ export default function RecipeFormPage({ profileId }: RecipeFormPageProps) {
     } catch (err: any) {
       alert('Erro ao salvar receita: ' + err.message);
     }
-  }
-
-  // Ditado de voz simplificado
-  function startVoiceRecognition() {
-    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      alert('Seu navegador não suporta reconhecimento de voz.');
-      return;
-    }
-    const rec = new SpeechRecognition();
-    rec.lang = 'pt-BR';
-    rec.interimResults = false;
-    rec.maxAlternatives = 1;
-
-    rec.onstart = () => setIsRecording(true);
-    rec.onend = () => setIsRecording(false);
-    rec.onerror = (e: any) => {
-      console.error(e);
-      setIsRecording(false);
-    };
-    rec.onresult = (e: any) => {
-      const resultText = e.results[0][0].transcript;
-      setDescription(prev => prev ? prev + ' ' + resultText : resultText);
-    };
-    rec.start();
   }
 
   return (
@@ -458,7 +320,7 @@ export default function RecipeFormPage({ profileId }: RecipeFormPageProps) {
               type="button"
               className="btn btn-secondary"
               style={{ fontSize: '0.85rem', flex: 1 }}
-              onClick={calculateRecipeMacros}
+              onClick={updateRecipeMacros}
             >
               🔄 Calcular dos Ingredientes
             </button>
@@ -490,208 +352,20 @@ export default function RecipeFormPage({ profileId }: RecipeFormPageProps) {
         </div>
 
         {/* Ingredientes */}
-        <div className="glass-card" style={{ padding: 'var(--space-md)' }}>
-          <h3 style={{ marginBottom: 'var(--space-md)' }}>Ingredientes</h3>
-
-          {ingredients.length > 0 && (
-            <>
-              <ul style={{ listStyle: 'none', padding: 0, marginBottom: 'var(--space-md)' }}>
-                {ingredients.map((ing, idx) => (
-                  <li key={idx} className="flex justify-between items-center" style={{ padding: '8px 0', borderBottom: '1px solid var(--border-color)' }}>
-                    <div>
-                      <strong>{ing.quantity} {ing.unit}</strong> {ing.name}
-                      {ing.estimatedCost > 0 && <span style={{ color: 'var(--accent-success)', marginLeft: 8 }}>(R$ {ing.estimatedCost.toFixed(2).replace('.', ',')})</span>}
-                      {ing.substitutes?.length > 0 && <span style={{ color: 'var(--text-secondary)', fontSize: '0.8rem', marginLeft: 8 }}>(Sub: {ing.substitutes.join(', ')})</span>}
-                    </div>
-                    <button type="button" className="btn btn-danger" style={{ padding: '4px 8px' }} onClick={() => handleRemoveIngredient(idx)}>✕</button>
-                  </li>
-                ))}
-              </ul>
-              <div className="flex justify-between items-center" style={{ margin: 'var(--space-md) 0', padding: '10px 0', borderTop: '1px dashed var(--border-color)', fontWeight: 'bold' }}>
-                <span>Custo Estimado da Receita:</span>
-                <span style={{ color: 'var(--accent-success)', fontSize: '1.1rem' }}>R$ {getEstimatedRecipeCost().toFixed(2).replace('.', ',')}</span>
-              </div>
-            </>
-          )}
-
-          <div className="flex flex-col gap-sm" style={{ background: 'var(--bg-secondary)', padding: 'var(--space-sm)', borderRadius: 'var(--border-radius-md)' }}>
-            <div className="grid grid-3" style={{ gap: 'var(--space-sm)' }}>
-              <div>
-                <label className="form-label">Nome do Ingrediente</label>
-                <AutocompleteInput
-                  value={ingName}
-                  onChange={setIngName}
-                  onSelectSuggestion={(selectedName, predictedUnit) => {
-                    setIngName(selectedName);
-                    if (predictedUnit) {
-                      setIngUnit(predictedUnit);
-                    }
-                  }}
-                  placeholder="Ex: Leite"
-                  context="recipe"
-                />
-              </div>
-              <div>
-                <label className="form-label">Qtd</label>
-                <input
-                  type="number"
-                  placeholder="100"
-                  value={ingQty}
-                  onChange={(e) => setIngQty(e.target.value)}
-                />
-              </div>
-              <div>
-                <label className="form-label">Unidade</label>
-                <select value={ingUnit} onChange={(e) => setIngUnit(e.target.value)}>
-                  <option value="g">g</option>
-                  <option value="ml">ml</option>
-                  <option value="unidade">unidade(s)</option>
-                  <option value="colher de sopa">colher(es) de sopa</option>
-                  <option value="xícara">xícara(s)</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="grid grid-2" style={{ gap: 'var(--space-sm)' }}>
-              <div>
-                <label className="form-label">Custo Estimado (R$)</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  placeholder="0.00"
-                  value={ingCost}
-                  onChange={(e) => setIngCost(e.target.value)}
-                />
-              </div>
-              <div>
-                <label className="form-label">Substitutos (vírgula)</label>
-                <input
-                  type="text"
-                  placeholder="Ex: Bebida de soja, Aveia"
-                  value={ingSubs}
-                  onChange={(e) => setIngSubs(e.target.value)}
-                />
-              </div>
-            </div>
-
-            {/* Macros Form */}
-            <div>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                style={{ fontSize: '0.8rem', padding: '4px 8px' }}
-                onClick={() => setShowMacroForm(!showMacroForm)}
-              >
-                {showMacroForm ? 'Ocultar Macros' : 'Editar Macros (por 100g / 100ml / unid)'}
-              </button>
-
-              {(showMacroForm || ingMacros.calories > 0) && (
-                <div className="grid grid-4" style={{ gap: 'var(--space-xs)', marginTop: 'var(--space-sm)' }}>
-                  <div>
-                    <label className="form-label" style={{ fontSize: '0.75rem' }}>kcal</label>
-                    <input
-                      type="number"
-                      value={ingMacros.calories}
-                      onChange={(e) => setIngMacros({ ...ingMacros, calories: e.target.value })}
-                    />
-                  </div>
-                  <div>
-                    <label className="form-label" style={{ fontSize: '0.75rem' }}>Carbos (g)</label>
-                    <input
-                      type="number"
-                      value={ingMacros.carbs}
-                      onChange={(e) => setIngMacros({ ...ingMacros, carbs: e.target.value })}
-                    />
-                  </div>
-                  <div>
-                    <label className="form-label" style={{ fontSize: '0.75rem' }}>Proteínas (g)</label>
-                    <input
-                      type="number"
-                      value={ingMacros.proteins}
-                      onChange={(e) => setIngMacros({ ...ingMacros, proteins: e.target.value })}
-                    />
-                  </div>
-                  <div>
-                    <label className="form-label" style={{ fontSize: '0.75rem' }}>Gorduras (g)</label>
-                    <input
-                      type="number"
-                      value={ingMacros.fats}
-                      onChange={(e) => setIngMacros({ ...ingMacros, fats: e.target.value })}
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <button
-              type="button"
-              className="btn btn-primary"
-              style={{ marginTop: 'var(--space-xs)' }}
-              onClick={handleAddIngredient}
-            >
-              ＋ Adicionar Ingrediente
-            </button>
-          </div>
-        </div>
+        <RecipeIngredientManager
+          ingredients={ingredients}
+          setIngredients={setIngredients}
+          pantryItems={pantryItems}
+          alert={alert}
+        />
 
         {/* Modo de Preparo */}
-        <div className="glass-card" style={{ padding: 'var(--space-md)' }}>
-          <h3 style={{ marginBottom: 'var(--space-md)' }}>Modo de Preparo</h3>
-
-          <div className="flex flex-col gap-sm">
-            {steps.map((step, idx) => (
-              <div key={idx} className="flex gap-sm items-start" style={{ marginBottom: 'var(--space-xs)' }}>
-                <span style={{ fontWeight: 'bold', marginTop: 10 }}>{idx + 1}.</span>
-                <textarea
-                  rows={2}
-                  style={{ flex: 1 }}
-                  placeholder={`Passo ${idx + 1}...`}
-                  value={step}
-                  onChange={(e) => handleStepChange(idx, e.target.value)}
-                />
-                <div style={{ width: 110, display: 'flex', flexDirection: 'column' }}>
-                  <label className="form-label" style={{ fontSize: '0.65rem', marginBottom: 4, letterSpacing: '0.5px' }}>⏱️ Timer (min)</label>
-                  <input
-                    type="number"
-                    placeholder="Nenhum"
-                    value={stepTimers[idx] !== null && stepTimers[idx] !== undefined ? Math.round(stepTimers[idx]! / 60) : ''}
-                    onChange={(e) => {
-                      const mins = e.target.value ? parseFloat(e.target.value) : null;
-                      handleStepTimerChange(idx, mins !== null ? mins * 60 : null);
-                    }}
-                    style={{
-                      padding: '10px 12px',
-                      fontSize: '0.85rem',
-                      background: 'var(--bg-tertiary)',
-                      border: '1px solid rgba(255, 255, 255, 0.08)',
-                      borderRadius: 'var(--border-radius-md)',
-                      color: 'var(--text-primary)',
-                      outline: 'none',
-                      transition: 'all 0.2s ease'
-                    }}
-                    onFocus={(e) => e.target.style.borderColor = 'var(--accent-primary)'}
-                    onBlur={(e) => e.target.style.borderColor = 'rgba(255, 255, 255, 0.08)'}
-                  />
-                </div>
-                <button
-                  type="button"
-                  className="btn btn-danger"
-                  style={{ padding: '12px 14px', marginTop: 22 }}
-                  onClick={() => handleRemoveStep(idx)}
-                >
-                  ✕
-                </button>
-              </div>
-            ))}
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={handleAddStep}
-            >
-              ＋ Adicionar Passo
-            </button>
-          </div>
-        </div>
+        <RecipeStepManager
+          steps={steps}
+          setSteps={setSteps}
+          stepTimers={stepTimers}
+          setStepTimers={setStepTimers}
+        />
 
         <div className="flex justify-end gap-md">
           <button type="button" className="btn btn-secondary" onClick={() => navigate('/')}>

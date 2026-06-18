@@ -51,7 +51,22 @@ export default function DashboardPage({ profileId }: DashboardPageProps) {
       setMonthlyExpenses(monthly || []);
 
     } catch (err) {
-      console.error('Erro ao carregar dados do dashboard:', err);
+      console.error('Erro ao carregar dados do dashboard, usando cache local:', err);
+      try {
+        const [cachedPantry, cachedShopping] = await Promise.all([
+          pantryApi.getAll(),
+          shoppingApi.getAll(),
+        ]);
+        setPantryItems(cachedPantry || []);
+        setShoppingList(cachedShopping || []);
+        const expiring = (cachedPantry || []).filter((item: PantryItem) =>
+          item.expirationDate &&
+          new Date(item.expirationDate).getTime() - Date.now() < 7 * 24 * 60 * 60 * 1000
+        );
+        setExpiringItems(expiring);
+      } catch (cacheErr) {
+        console.error('Falha também no cache local:', cacheErr);
+      }
     }
     setLoading(false);
   }

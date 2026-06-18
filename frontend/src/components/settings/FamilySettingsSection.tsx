@@ -4,6 +4,7 @@ import { authApi } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useSnackbar } from '../../context/SnackbarContext';
 import { ConfirmDialog } from '../ConfirmDialog';
+import { Modal } from '../Modal';
 import { User, Family } from '../../types';
 
 interface FamilySettingsSectionProps {
@@ -272,40 +273,35 @@ export function FamilySettingsSection({
       )}
 
       {/* Modal: Sair da Família */}
-      {showLeaveFamilyModal && (
-        <div className="modal-overlay" style={{ display: 'flex', zIndex: 9999 }} onClick={() => setShowLeaveFamilyModal(false)}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ padding: 'var(--space-lg)', borderRadius: 'var(--border-radius-lg)', background: 'var(--bg-secondary)', border: 'var(--glass-border)', maxWidth: 400, textAlign: 'center', boxShadow: 'var(--shadow-lg)', width: '90%' }}>
-            <div className="modal-handle" />
-            <h3 style={{ marginBottom: 'var(--space-md)' }}>Sair da Família?</h3>
-
-            {isOnlyFamilyAdmin && members.length > 1 && (
-              <div style={{ background: 'rgba(245, 158, 11, 0.1)', border: '1px solid rgba(245, 158, 11, 0.4)', borderRadius: 'var(--border-radius-md)', padding: '10px 14px', marginBottom: 'var(--space-md)', textAlign: 'left' }}>
-                <p style={{ color: '#f59e0b', fontSize: '0.82rem', margin: 0, lineHeight: 1.5 }}>
-                  ⚠️ <strong>Você é o único administrador</strong>. Ao sair, o membro mais antigo será promovido automaticamente.
-                </p>
-              </div>
-            )}
-
-            {isOnlyFamilyAdmin && members.length === 1 && (
-              <div style={{ background: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239, 68, 68, 0.4)', borderRadius: 'var(--border-radius-md)', padding: '10px 14px', marginBottom: 'var(--space-md)', textAlign: 'left' }}>
-                <p style={{ color: 'var(--danger)', fontSize: '0.82rem', margin: 0, lineHeight: 1.5 }}>
-                  🗑️ <strong>Você é o único membro</strong>. Ao sair, <strong>o grupo familiar será excluído permanentemente</strong>.
-                </p>
-              </div>
-            )}
-
-            <p style={{ color: 'var(--text-secondary)', marginBottom: 'var(--space-lg)', fontSize: '0.9rem', lineHeight: '1.5' }}>
-              Você perderá acesso à dispensa, receitas e listas compartilhadas. Seus dados pessoais serão mantidos.
-            </p>
-            <div className="flex gap-md">
-              <button className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setShowLeaveFamilyModal(false)} disabled={leavingLoading}>Cancelar</button>
-              <button className="btn btn-primary" style={{ flex: 1, background: 'var(--danger)', borderColor: 'var(--danger)', color: '#fff' }} onClick={handleLeaveFamily} disabled={leavingLoading}>
-                {leavingLoading ? 'Saindo...' : 'Confirmar Sair'}
-              </button>
+      <Modal isOpen={showLeaveFamilyModal} onClose={() => setShowLeaveFamilyModal(false)} title="Sair da Família?" maxWidth={400} center zIndex={9999}>
+        <div style={{ textAlign: 'center' }}>
+          {isOnlyFamilyAdmin && members.length > 1 && (
+            <div style={{ background: 'rgba(245, 158, 11, 0.1)', border: '1px solid rgba(245, 158, 11, 0.4)', borderRadius: 'var(--border-radius-md)', padding: '10px 14px', marginBottom: 'var(--space-md)', textAlign: 'left' }}>
+              <p style={{ color: '#f59e0b', fontSize: '0.82rem', margin: 0, lineHeight: 1.5 }}>
+                ⚠️ <strong>Você é o único administrador</strong>. Ao sair, o membro mais antigo será promovido automaticamente.
+              </p>
             </div>
+          )}
+
+          {isOnlyFamilyAdmin && members.length === 1 && (
+            <div style={{ background: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239, 68, 68, 0.4)', borderRadius: 'var(--border-radius-md)', padding: '10px 14px', marginBottom: 'var(--space-md)', textAlign: 'left' }}>
+              <p style={{ color: 'var(--danger)', fontSize: '0.82rem', margin: 0, lineHeight: 1.5 }}>
+                🗑️ <strong>Você é o único membro</strong>. Ao sair, <strong>o grupo familiar será excluído permanentemente</strong>.
+              </p>
+            </div>
+          )}
+
+          <p style={{ color: 'var(--text-secondary)', marginBottom: 'var(--space-lg)', fontSize: '0.9rem', lineHeight: '1.5' }}>
+            Você perderá acesso à dispensa, receitas e listas compartilhadas. Seus dados pessoais serão mantidos.
+          </p>
+          <div className="flex gap-md">
+            <button className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setShowLeaveFamilyModal(false)} disabled={leavingLoading}>Cancelar</button>
+            <button className="btn btn-primary" style={{ flex: 1, background: 'var(--danger)', borderColor: 'var(--danger)', color: '#fff' }} onClick={handleLeaveFamily} disabled={leavingLoading}>
+              {leavingLoading ? 'Saindo...' : 'Confirmar Sair'}
+            </button>
           </div>
         </div>
-      )}
+      </Modal>
     </>
   );
 }

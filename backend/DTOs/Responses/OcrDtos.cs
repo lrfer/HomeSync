@@ -64,7 +64,12 @@ public class PantryOcrResponse
     public List<string> MatchPatterns { get; set; } = new();
 
     /// <summary>
-    /// Macronutrientes extraídos da tabela nutricional da imagem.
+    /// Tamanho da porção de referência declarada na embalagem (g ou ml). Default 100.
+    /// </summary>
+    public double PortionSize { get; set; } = 100;
+
+    /// <summary>
+    /// Macronutrientes extraídos da tabela nutricional da imagem (normalizados para 100g/ml pelo backend).
     /// </summary>
     public OcrMacros Macros { get; set; } = new();
 }
@@ -91,7 +96,12 @@ public class NutritionOcrResponse
     /// <summary>Unidade de medida ('g' ou 'ml').</summary>
     public string Unit { get; set; } = "g";
 
-    /// <summary>Macronutrientes por 100g/ml extraídos da tabela nutricional.</summary>
+    /// <summary>
+    /// Tamanho da porção de referência declarada na embalagem (g ou ml). Default 100.
+    /// </summary>
+    public double PortionSize { get; set; } = 100;
+
+    /// <summary>Macronutrientes por 100g/ml extraídos da tabela nutricional (normalizados pelo backend).</summary>
     public NutritionOcrMacros Macros { get; set; } = new();
 }
 

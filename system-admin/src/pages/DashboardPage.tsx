@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { fetchUsers, fetchFamilies, fetchDbStats } from '../services/api';
 import { API_BASE } from '../services/authFetch';
@@ -75,7 +75,7 @@ export default function DashboardPage() {
           {[
             { label: 'API Endpoint', value: API_BASE },
             { label: 'Status da Conexão', value: '● Conectado', color: '#22c55e' },
-            { label: 'Database', value: 'MongoDB Atlas (users / families)' },
+            { label: 'Database', value: 'PostgreSQL (EF Core / Npgsql)' },
           ].map(item => (
             <div key={item.label} style={{ backgroundColor: 'hsla(220, 20%, 98%, 0.03)', padding: '16px', borderRadius: '10px', border: '1px solid hsl(var(--border-subtle))' }}>
               <p style={{ color: 'hsl(var(--text-muted))', fontSize: '12px' }}>{item.label}</p>
@@ -87,7 +87,7 @@ export default function DashboardPage() {
 
       {dbStats && (
         <div className="table-container" style={{ padding: '24px', marginTop: '20px' }}>
-          <h3 style={{ marginBottom: '16px', fontSize: '18px', fontWeight: 600 }}>📦 Uso de Armazenamento do Banco de Dados</h3>
+          <h3 style={{ marginBottom: '16px', fontSize: '18px', fontWeight: 600 }}>📦 Uso de Armazenamento — Tabelas PostgreSQL</h3>
 
           {dbStats.storageSizeMb / dbStats.storageLimitMb > 0.8 && (
             <div className="alert-error" style={{ marginBottom: '20px', display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -101,7 +101,7 @@ export default function DashboardPage() {
               { label: 'Espaço em Disco Utilizado', value: `${dbStats.storageSizeMb} MB`, sub: `/ ${dbStats.storageLimitMb} MB`, color: '#f97316' },
               { label: 'Tamanho dos Dados (Bruto)', value: `${dbStats.dataSizeMb} MB` },
               { label: 'Tamanho dos Índices', value: `${dbStats.indexSizeMb} MB` },
-              { label: 'Total de Coleções', value: `${dbStats.collectionsCount}`, color: '#22d3ee' },
+              { label: 'Total de Tabelas', value: `${dbStats.collectionsCount}`, color: '#22d3ee' },
             ].map(item => (
               <div key={item.label} style={{ backgroundColor: 'hsla(220, 20%, 98%, 0.03)', padding: '16px', borderRadius: '10px', border: '1px solid hsl(var(--border-subtle))' }}>
                 <p style={{ color: 'hsl(var(--text-muted))', fontSize: '12px' }}>{item.label}</p>

@@ -180,7 +180,7 @@ body {
   background: var(--bg-nav);
   backdrop-filter: var(--glass-blur);
   border-top: var(--glass-border);
-  padding: var(--space-sm) 0 env(safe-area-inset-bottom, var(--space-sm));
+  padding: var(--space-sm) 0 calc(var(--space-sm) + env(safe-area-inset-bottom, 0px));
   display: flex;
   justify-content: space-around;
   align-items: center;
@@ -672,6 +672,7 @@ input[type="number"] {
   border: var(--glass-border);
   border-bottom: none;
   padding: var(--space-lg);
+  padding-bottom: calc(var(--space-lg) + env(safe-area-inset-bottom, 0px));
   overflow-y: auto;
   animation: slideUp 300ms cubic-bezier(0.16, 1, 0.3, 1);
 }

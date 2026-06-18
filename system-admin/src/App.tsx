@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { clearLogs } from './services/api';
 import LoginPage from './pages/LoginPage';

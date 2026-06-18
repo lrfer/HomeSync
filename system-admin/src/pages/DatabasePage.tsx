@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { fetchCollections, fetchCollectionData } from '../services/api';
+import { fetchTables, fetchTableRows } from '../services/api';
 
 interface Props {
   onReportBug: (opts: { title: string; description: string; logId: string | null }) => void;
@@ -20,7 +20,7 @@ export default function DatabasePage({ onReportBug }: Props) {
 
   useEffect(() => {
     if (!currentUser) return;
-    fetchCollections(currentUser.id!)
+    fetchTables(currentUser.id!)
       .then(data => {
         setCollections(data);
         if (data.length > 0) setSelectedCollection(data[0]);
@@ -32,7 +32,7 @@ export default function DatabasePage({ onReportBug }: Props) {
     if (!currentUser || !selectedCollection) return;
     setIsLoading(true);
     setError('');
-    fetchCollectionData(selectedCollection, currentUser.id!, page)
+    fetchTableRows(selectedCollection, currentUser.id!, page)
       .then(data => {
         setCollectionData(data.items || []);
         setTotalPages(data.totalPages || 1);
@@ -161,7 +161,7 @@ export default function DatabasePage({ onReportBug }: Props) {
         <div className="modal-overlay" style={{ display: 'flex' }}>
           <div className="modal-content" style={{ maxWidth: '750px', width: '90%' }}>
             <div className="modal-header">
-              <h3 className="modal-title">📄 Documento MongoDB Bruto</h3>
+              <h3 className="modal-title">📄 Registro SQL Bruto (JSON)</h3>
               <button className="btn-close-modal" onClick={() => setSelectedDoc(null)}>✕</button>
             </div>
             <div className="modal-body" style={{ maxHeight: '70vh', overflowY: 'auto' }}>
@@ -178,7 +178,7 @@ export default function DatabasePage({ onReportBug }: Props) {
                   const docId = selectedDoc._id?.$oid || selectedDoc._id || selectedDoc.id || 'N/A';
                   onReportBug({
                     title: `[BUG] Coleção: ${selectedCollection} - Doc ID: ${docId}`,
-                    description: `Inspecionei o documento na coleção \`${selectedCollection}\` e encontrei comportamento anômalo:\n\n\`\`\`json\n${JSON.stringify(selectedDoc, null, 2)}\n\`\`\``,
+                    description: `Inspecionei o registro na tabela \`${selectedCollection}\` e encontrei comportamento anômalo:\n\n\`\`\`json\n${JSON.stringify(selectedDoc, null, 2)}\n\`\`\``,
                     logId: null,
                   });
                   setSelectedDoc(null);

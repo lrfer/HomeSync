@@ -120,20 +120,20 @@ export async function fetchDbStats(requestingUserId: string) {
 
 // ── Database Manager ──────────────────────────────────────────────────────────
 
-export async function fetchCollections(requestingUserId: string): Promise<string[]> {
+export async function fetchTables(requestingUserId: string): Promise<string[]> {
   const res = await authFetch(`${API_BASE}/logs/db-collections?requestingUserId=${requestingUserId}`);
-  if (!res.ok) throw new Error('Não foi possível carregar as coleções.');
+  if (!res.ok) throw new Error('Não foi possível carregar as tabelas.');
   return res.json();
 }
 
-export async function fetchCollectionData(
-  collName: string,
+export async function fetchTableRows(
+  tableName: string,
   requestingUserId: string,
   page: number,
   pageSize = 10
 ) {
   const res = await authFetch(
-    `${API_BASE}/logs/db-collections/${collName}?requestingUserId=${requestingUserId}&page=${page}&pageSize=${pageSize}`
+    `${API_BASE}/logs/db-collections/${tableName}?requestingUserId=${requestingUserId}&page=${page}&pageSize=${pageSize}`
   );
   if (!res.ok) throw new Error('Não foi possível carregar os registros.');
   return res.json() as Promise<{ items: any[]; totalPages: number; totalItems: number }>;
