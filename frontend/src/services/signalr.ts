@@ -1,63 +1,61 @@
-import { HubConnectionBuilder, HubConnection, HttpTransportType } from '@microsoft/signalr';
+import { HubConnectionBuilder, HubConnection, HttpTransportType, LogLevel } from '@microsoft/signalr';
+import { getApiBase } from './api';
 
 let connection: HubConnection | null = null;
 
-import { getApiBase } from './api';
-
-
 export function startSyncConnection(familyId: string, onUpdate: (type: 'pantry' | 'shopping') => void) {
-  if (connection) {
-    connection.stop();
-  }
+  // Captura a conexão anterior antes de substituir, para dar stop depois do start da nova
+  const prevConnection = connection;
+  connection = null;
 
   const apiBase = getApiBase();
-  // Constrói a URL correta do hub com base no endpoint da API
   const baseHost = apiBase.replace('/api/v1', '');
   const hubUrl = `${baseHost}/api/sync-hub`;
 
-  // Usa accessTokenFactory para enviar o JWT via header Authorization no handshake WebSocket,
-  // evitando que o token fique exposto como query string em logs de proxy/servidor.
-  connection = new HubConnectionBuilder()
+  const newConnection = new HubConnectionBuilder()
     .withUrl(hubUrl, {
       accessTokenFactory: () => localStorage.getItem('jwtToken') ?? '',
       skipNegotiation: true,
       transport: HttpTransportType.WebSockets
     })
     .withAutomaticReconnect()
+    .configureLogging(LogLevel.None)
     .build();
 
-  connection.on('PantryUpdated', () => {
-    console.log('🔔 Atualização da Dispensa recebida via SignalR!');
-    onUpdate('pantry');
-  });
+  connection = newConnection;
 
-  connection.on('ShoppingUpdated', () => {
-    console.log('🔔 Atualização da Lista de Compras recebida via SignalR!');
-    onUpdate('shopping');
-  });
-
-  connection.on('UserPresenceUpdated', (userId: string, userName: string, isShoppingPage: boolean) => {
+  newConnection.on('PantryUpdated', () => { onUpdate('pantry'); });
+  newConnection.on('ShoppingUpdated', () => { onUpdate('shopping'); });
+  newConnection.on('UserPresenceUpdated', (userId: string, userName: string, isShoppingPage: boolean) => {
     window.dispatchEvent(new CustomEvent('signalr-user-presence', {
       detail: { userId, userName, isShoppingPage }
     }));
   });
 
-  connection.start()
-    .then(() => {
-      console.log('📶 Conectado ao SignalR com sucesso!');
-      connection?.invoke('JoinFamilyGroup', familyId)
-        .catch(err => console.error('Erro ao entrar no grupo familiar no hub:', err));
-    })
-    .catch(err => {
-      console.error('Erro ao conectar ao SignalR:', err);
-    });
+  // Para a conexão anterior (await) antes de iniciar a nova, evitando race condition
+  const stopThenStart = async () => {
+    if (prevConnection) {
+      try { await prevConnection.stop(); } catch {}
+    }
+    // Se foi substituída novamente durante o stop, abandona
+    if (connection !== newConnection) return;
+    try {
+      await newConnection.start();
+      if (connection !== newConnection) return;
+      await newConnection.invoke('JoinFamilyGroup', familyId);
+    } catch (err) {
+      if (connection === newConnection) {
+        console.error('Erro ao conectar ao SignalR:', err);
+      }
+    }
+  };
+
+  stopThenStart();
 
   return () => {
-    if (connection) {
-      connection.invoke('LeaveFamilyGroup', familyId).catch(() => {});
-      connection.stop();
-      connection = null;
-    }
+    if (connection === newConnection) connection = null;
+    newConnection.invoke('LeaveFamilyGroup', familyId).catch(() => {});
+    newConnection.stop().catch(() => {});
   };
 }
 

@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>HomeSync — Gerar Ícone com Fundo Sólido</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #0a0a0c;
+      color: #f0f0f2;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 24px;
+      padding: 32px;
+    }
+    h1 { font-size: 1.4rem; font-weight: 600; }
+    p { color: #a0a0b0; font-size: 0.9rem; text-align: center; max-width: 420px; }
+
+    #dropzone {
+      width: 320px;
+      height: 180px;
+      border: 2px dashed rgba(139, 92, 246, 0.5);
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      font-size: 0.9rem;
+      color: #a0a0b0;
+    }
+    #dropzone.drag-over {
+      border-color: #8b5cf6;
+      background: rgba(139, 92, 246, 0.08);
+    }
+    #dropzone span { font-size: 2.5rem; }
+
+    .row {
+      display: flex;
+      gap: 32px;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .preview-box { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+    .preview-label { font-size: 0.75rem; color: #6a6a7a; text-transform: uppercase; letter-spacing: 0.5px; }
+
+    canvas { border-radius: 12px; box-shadow: 0 8px 32px rgba(0,0,0,0.5); display: none; }
+
+    button {
+      padding: 12px 32px;
+      background: linear-gradient(135deg, #8b5cf6, #06b6d4);
+      border: none;
+      border-radius: 12px;
+      color: white;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: none;
+      transition: opacity 0.2s, transform 0.2s;
+    }
+    button:hover { opacity: 0.9; transform: translateY(-1px); }
+
+    .sizes {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .size-btn {
+      padding: 6px 14px;
+      font-size: 0.8rem;
+      border-radius: 8px;
+      cursor: pointer;
+      border: 1px solid rgba(139, 92, 246, 0.4);
+      background: rgba(139, 92, 246, 0.1);
+      color: #c4b5fd;
+      font-weight: 500;
+      transition: all 0.2s;
+      display: none;
+    }
+    .size-btn:hover { background: rgba(139, 92, 246, 0.2); }
+  </style>
+</head>
+<body>
+  <h1>Gerar Ícone com Fundo Sólido</h1>
+  <p>Arraste o PNG do ícone abaixo. O fundo <code style="color:#8b5cf6">#0a0a0c</code> será adicionado automaticamente.</p>
+
+  <div id="dropzone">
+    <span>🖼️</span>
+    Arraste o PNG aqui<br>ou clique para selecionar
+    <input type="file" id="fileInput" accept="image/png,image/webp" style="display:none" />
+  </div>
+
+  <div class="sizes" id="sizeRow">
+    <button class="size-btn" onclick="generate(1024)">1024×1024</button>
+    <button class="size-btn" onclick="generate(512)">512×512</button>
+    <button class="size-btn" onclick="generate(192)">192×192</button>
+  </div>
+
+  <div class="row">
+    <div class="preview-box">
+      <canvas id="canvas"></canvas>
+      <span class="preview-label" id="previewLabel"></span>
+    </div>
+  </div>
+
+  <button id="downloadBtn" onclick="download()">⬇ Baixar PNG</button>
+
+  <script>
+    let loadedImg = null;
+    let currentSize = 1024;
+
+    const dropzone = document.getElementById('dropzone');
+    const fileInput = document.getElementById('fileInput');
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const sizeRow = document.getElementById('sizeRow');
+    const sizeBtns = document.querySelectorAll('.size-btn');
+
+    dropzone.addEventListener('click', () => fileInput.click());
+    dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('drag-over'); });
+    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag-over'));
+    dropzone.addEventListener('drop', e => {
+      e.preventDefault();
+      dropzone.classList.remove('drag-over');
+      const file = e.dataTransfer.files[0];
+      if (file) loadFile(file);
+    });
+    fileInput.addEventListener('change', () => { if (fileInput.files[0]) loadFile(fileInput.files[0]); });
+
+    function loadFile(file) {
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          loadedImg = img;
+          sizeBtns.forEach(b => b.style.display = 'inline-block');
+          sizeRow.style.display = 'flex';
+          generate(1024);
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function generate(size) {
+      if (!loadedImg) return;
+      currentSize = size;
+      canvas.width = size;
+      canvas.height = size;
+      canvas.style.display = 'block';
+      canvas.style.width = '220px';
+      canvas.style.height = '220px';
+
+      // Fundo sólido
+      ctx.fillStyle = '#0a0a0c';
+      ctx.fillRect(0, 0, size, size);
+
+      // Center-crop: escala para cobrir o canvas mantendo proporção,
+      // centraliza na imagem (ideal para PNG landscape com ícone centrado)
+      const imgW = loadedImg.naturalWidth;
+      const imgH = loadedImg.naturalHeight;
+      const scale = Math.max(size / imgW, size / imgH);
+      const drawW = imgW * scale;
+      const drawH = imgH * scale;
+      const offsetX = (size - drawW) / 2;
+      const offsetY = (size - drawH) / 2;
+      ctx.drawImage(loadedImg, offsetX, offsetY, drawW, drawH);
+
+      document.getElementById('previewLabel').textContent = `Preview — ${size}×${size}px`;
+      downloadBtn.style.display = 'inline-block';
+      downloadBtn.textContent = `⬇ Baixar PNG ${size}×${size}`;
+    }
+
+    function download() {
+      const a = document.createElement('a');
+      a.download = `homesync-icon-${currentSize}x${currentSize}.png`;
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+    }
+  </script>
+</body>
+</html>

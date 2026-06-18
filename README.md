@@ -2,7 +2,7 @@
 
 O **HomeSync** é uma plataforma moderna e integrada de gestão residencial voltada para famílias. O ecossistema permite organizar rotinas diárias, planejar refeições (receitas e dietas), controlar a despensa de alimentos, gerenciar listas de compras coletivas e monitorar a integridade geral do sistema através de um painel de administração integrado.
 
-> **Status:** Fase 1 do [Plano de Melhorias](PLANO_DE_MELHORIAS.md) concluída (segurança emergencial). Veja `PLANO_DE_MELHORIAS.md` para roadmap completo.
+> **Status:** 4 fases do Plano de Melhorias concluídas (segurança, JWT/auth, migrações EF Core, features avançadas). Em andamento: refatoração de code smells — veja `PLANO_CODE_SMELLS.md`.
 
 ---
 
@@ -12,14 +12,14 @@ O projeto é dividido em três componentes principais:
 
 ```mermaid
 graph TD
-    A[Frontend Web/Mobile - Capacitor/React] -->|API REST & SignalR| B[Backend API - C# .NET 8]
+    A[Frontend Web/Mobile - Capacitor/React] -->|API REST & SignalR| B[Backend API - C# .NET 10]
     C[Painel System Admin - React] -->|API REST| B
     B -->|Persistência de Dados| D[(PostgreSQL + EF Core)]
     B -->|Integração de Issues| E[GitHub API]
     B -->|OCR & IA| F[Gemini API]
 ```
 
-1. **`backend/`**: API REST desenvolvida em C# .NET 8 com arquitetura CQRS caseiro (MediatorBus). Utiliza **PostgreSQL** com Entity Framework Core para persistência relacional, SignalR para sincronização em tempo real, FluentValidation para validação de requisições, policies de rate limiting para segurança, e integração com GitHub API e Gemini (OCR, geração de planos de refeição com IA).
+1. **`backend/`**: API REST desenvolvida em C# .NET 10 com arquitetura CQRS caseiro (MediatorBus). Utiliza **PostgreSQL** com Entity Framework Core para persistência relacional, SignalR para sincronização em tempo real, FluentValidation para validação de requisições, policies de rate limiting para segurança, e integração com GitHub API e Gemini (OCR, geração de planos de refeição com IA).
 
 2. **`frontend/`**: Aplicativo móvel e web desenvolvido em React, TypeScript e TailwindCSS. Utiliza Capacitor para empacotamento nativo em dispositivos móveis (Android/iOS). Suporta sincronização offline via IndexedDB.
 
@@ -101,21 +101,17 @@ Copie `appsettings.example.json` e preencha com suas credenciais:
 
 ## 🔒 Segurança
 
-### Status Atual (Fase 1 — Concluída)
-
-A seguinte lista de melhorias de segurança foi implementada:
+### Implementado (todas as fases concluídas)
 
 - ✅ **Credenciais removidas do repositório:** `appsettings.json` não é mais versionado; use `appsettings.example.json` como template.
-- ✅ **IDOR corrigido:** Endpoints de família, perfil e itens agora validam pertencimento via `OwnerId` em `UserProfile`.
-- ✅ **X-Active-Profile-Id validado:** Middleware verifica se o perfil solicitado pertence ao usuário autenticado.
-- ✅ **Endpoints Auth endurecidos:** `CreateFamily` e `JoinFamily` usam userId do JWT, não do corpo da requisição.
-
-### Próximos Passos (Fases 2–4)
-
-Veja [PLANO_DE_MELHORIAS.md](PLANO_DE_MELHORIAS.md) para:
-- **Fase 2:** JWT com issuer/audience, refresh tokens, PBKDF2 com 600k iterações, sanitização de PII no GitHub, rate limit em `/logs/client`.
-- **Fase 3:** EF Core Migrations, refatoração de bad smells, políticas de autorização.
-- **Fase 4:** Recuperação de senha real, 2FA para admin, push notifications, relatórios inteligentes.
+- ✅ **IDOR corrigido:** Endpoints de família, perfil e itens validam pertencimento via `OwnerId` em `UserProfile`.
+- ✅ **JWT endurecido:** PBKDF2-SHA256 600k iterações, issuer/audience, expiração 1h + refresh token.
+- ✅ **EF Core Migrations:** `InitialCreate` + `MigrateAsync` no startup.
+- ✅ **2FA TOTP** para SystemAdmin (Otp.NET).
+- ✅ **Recuperação de senha** real via e-mail (MailKit).
+- ✅ **Push notifications** de validade da dispensa (Capacitor + Web Notification API).
+- ✅ **AuthContext** no frontend (eliminado prop-drilling de auth).
+- ✅ **SignalR** via `accessTokenFactory` (token não exposto em query string).
 
 ---
 
@@ -124,7 +120,7 @@ Veja [PLANO_DE_MELHORIAS.md](PLANO_DE_MELHORIAS.md) para:
 Se você preferir rodar cada subprojeto de forma independente em ambiente de desenvolvimento:
 
 ### 1. Backend API
-Certifique-se de ter o [.NET SDK 8](https://dotnet.microsoft.com/download/dotnet/8.0) instalado.
+Certifique-se de ter o [.NET SDK 10](https://dotnet.microsoft.com/download/dotnet/10.0) instalado.
 ```bash
 cd backend
 dotnet restore
@@ -268,15 +264,15 @@ Handlers são auto-registrados no DI via reflection em `Program.cs` (linhas 50�
 
 ### Segurança
 
-- **JWT Bearer:** Token com claims `sub` (UserId), `family_id`, `role`. Expiração padrão 7 dias (será reduzida para 1h com refresh token em Fase 2).
-- **Password Hashing:** PBKDF2-SHA256 com 10.000 iterações (será aumentado para 600.000 em Fase 2).
+- **JWT Bearer:** Token com claims `sub` (UserId), `family_id`, `role`. Expiração 1h com refresh token (7 dias).
+- **Password Hashing:** PBKDF2-SHA256 com 600.000 iterações.
 - **Rate Limiting:** Aplicado globalmente e especificamente em `/logs/client`.
 
 ### Data Access
 
 - **Entity Framework Core:** Todos os modelos em `backend/Models/` são entidades EF Core.
 - **Repository Pattern:** `IRepository<T>` abstrai acesso a dados; `SqlRepository<T>` implementa com LINQ.
-- **Schema Migration:** Executado em startup via `ExecuteSqlRaw` (será migrado para EF Core Migrations em Fase 3).
+- **EF Core Migrations:** `InitialCreate` migration executada via `MigrateAsync()` no startup.
 
 ---
 
@@ -310,7 +306,8 @@ HomeSync/
 │   └── package.json
 ├── system-admin/              # Painel administrativo (React)
 ├── docker-compose.yml         # Orquestração de serviços
-├── PLANO_DE_MELHORIAS.md      # Roadmap de 4 fases
+├── PLANO_CODE_SMELLS.md       # Plano de refatoração de code smells (em andamento)
+├── analysis_code_smells.md    # Auditoria de code smells (referência)
 └── README.md                  # Este arquivo
 ```
 
@@ -318,7 +315,7 @@ HomeSync/
 
 ## 🤝 Contribuindo
 
-1. Leia [PLANO_DE_MELHORIAS.md](PLANO_DE_MELHORIAS.md) para entender o roadmap.
+1. Consulte `PLANO_CODE_SMELLS.md` para o plano de refatoração em andamento.
 2. Siga os padrões CQRS e Repository no backend.
 3. Use FluentValidation para validar requisições.
 4. Adicione ownership checks (injetar `IUserContext` e comparar contra `FamilyId ?? UserId`).

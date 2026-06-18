@@ -4,12 +4,15 @@ import { recipesApi } from '../services/api';
 import { KeepAwake } from '@capacitor-community/keep-awake';
 import { registerPlugin } from '@capacitor/core';
 import { Recipe } from '../types';
+import { useSnackbar } from '../context/SnackbarContext';
+import { isCapacitor } from '../utils/platform';
 
 const NativeTimerService = registerPlugin<any>('TimerService');
 
 export default function CookingMode() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { showSnackbar } = useSnackbar();
   const [recipe, setRecipe] = useState<Recipe | null>(null);
   const [loading, setLoading] = useState(true);
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
@@ -42,7 +45,7 @@ export default function CookingMode() {
   // KeepAwake on mount
   useEffect(() => {
     const acquireLock = async () => {
-      if ((window as any).Capacitor) {
+      if (isCapacitor()) {
         try { await KeepAwake.keepAwake(); setIsScreenActive(true); } catch (e) { console.error(e); }
       } else if ('wakeLock' in navigator) {
         try { const l = await (navigator as any).wakeLock.request('screen'); wakeLockRef.current = l; setIsScreenActive(true); } catch (e) { console.error(e); }
@@ -51,7 +54,7 @@ export default function CookingMode() {
     acquireLock();
     return () => {
       (async () => {
-        if ((window as any).Capacitor) { try { await KeepAwake.allowSleep(); } catch (e) {} }
+        if (isCapacitor()) { try { await KeepAwake.allowSleep(); } catch (e) {} }
         else if (wakeLockRef.current) { try { await wakeLockRef.current.release(); } catch (e) {} }
       })();
     };
@@ -60,14 +63,14 @@ export default function CookingMode() {
   useEffect(() => {
     loadRecipe();
     if ('speechSynthesis' in window) setSpeechSynth(window.speechSynthesis);
-    if ((window as any).Capacitor) {
+    if (isCapacitor()) {
       NativeTimerService.requestNotificationPermission?.().catch(() => {});
     }
   }, [id]);
 
   // Native timer service
   const startNativeTimer = async (seconds: number) => {
-    if (!(window as any).Capacitor) return;
+    if (!isCapacitor()) return;
     try {
       await NativeTimerService.startTimer({
         seconds,
@@ -77,7 +80,7 @@ export default function CookingMode() {
   };
 
   const stopNativeTimer = async () => {
-    if (!(window as any).Capacitor) return;
+    if (!isCapacitor()) return;
     try { await NativeTimerService.stopTimer(); } catch (e) {}
   };
 
@@ -248,7 +251,7 @@ export default function CookingMode() {
   const toggleVoiceCommands = () => {
     const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SpeechRecognition) {
-      alert('Seu navegador não suporta comandos de voz. Tente usar o Google Chrome.');
+      showSnackbar('Seu navegador não suporta comandos de voz. Tente usar o Google Chrome.', 'warning');
       return;
     }
 
@@ -429,11 +432,11 @@ export default function CookingMode() {
               style={{ ...(styles.navIconBtn as any), background: isScreenActive ? '#FF6B35' : 'var(--bg-primary)' }}
               onClick={async () => {
                 if (isScreenActive) {
-                  if ((window as any).Capacitor) { try { await KeepAwake.allowSleep(); } catch(e){} }
+                  if (isCapacitor()) { try { await KeepAwake.allowSleep(); } catch(e){} }
                   else if (wakeLockRef.current) { try { await wakeLockRef.current.release(); wakeLockRef.current = null; } catch(e){} }
                   setIsScreenActive(false);
                 } else {
-                  if ((window as any).Capacitor) { try { await KeepAwake.keepAwake(); } catch(e){} }
+                  if (isCapacitor()) { try { await KeepAwake.keepAwake(); } catch(e){} }
                   else if ('wakeLock' in navigator) { try { const l = await (navigator as any).wakeLock.request('screen'); wakeLockRef.current = l; } catch(e){} }
                   setIsScreenActive(true);
                 }

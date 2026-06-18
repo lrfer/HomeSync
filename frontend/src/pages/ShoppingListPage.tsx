@@ -2,6 +2,8 @@ import { useState, useEffect, useRef } from 'react';
 import { shoppingApi, pantryApi, mealPlanApi, recipesApi } from '../services/api';
 import { ShoppingItem, PantryItem } from '../types';
 import { useSnackbar } from '../context/SnackbarContext';
+import { showMessage } from '../utils/showMessage';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { isOnline, getLocalShopping, setLocalShopping } from '../services/offlineSync';
 import { sendPresenceNotification } from '../services/signalr';
 import { AutocompleteInput } from '../components/AutocompleteInput';
@@ -12,15 +14,8 @@ interface ShoppingListPageProps {
 
 export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
   const { showSnackbar } = useSnackbar();
-  const alert = (msg: string) => {
-    if (msg.toLowerCase().includes('erro') || msg.toLowerCase().includes('falha') || msg.toLowerCase().includes('não')) {
-      showSnackbar(msg, 'error');
-    } else if (msg.toLowerCase().includes('sucesso') || msg.toLowerCase().includes('importad') || msg.toLowerCase().includes('adicionad') || msg.toLowerCase().includes('salv')) {
-      showSnackbar(msg, 'success');
-    } else {
-      showSnackbar(msg, 'info');
-    }
-  };
+  const alert = (msg: string) => showMessage(showSnackbar, msg);
+  const [confirmState, setConfirmState] = useState<{ title: string; message: string; danger?: boolean; onConfirm: () => void } | null>(null);
 
   const [activeTab, setActiveTab] = useState<'list' | 'purchases' | 'expenses'>('list');
   const [items, setItems] = useState<ShoppingItem[]>([]);
@@ -486,28 +481,39 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
     setImporting(false);
   }
 
-  async function handleClearCompleted() {
-    if (window.confirm('Deseja limpar todos os itens comprados da lista?')) {
-      try {
-        await shoppingApi.clearCompleted();
-        loadShoppingList();
-        if (activeTab === 'expenses') loadExpensesReport();
-      } catch (err: any) {
-        alert('Erro ao limpar itens: ' + err.message);
-      }
-    }
+  function handleClearCompleted() {
+    setConfirmState({
+      title: 'Limpar itens comprados',
+      message: 'Deseja limpar todos os itens comprados da lista?',
+      onConfirm: async () => {
+        setConfirmState(null);
+        try {
+          await shoppingApi.clearCompleted();
+          loadShoppingList();
+          if (activeTab === 'expenses') loadExpensesReport();
+        } catch (err: any) {
+          alert('Erro ao limpar itens: ' + err.message);
+        }
+      },
+    });
   }
 
-  async function handleDeleteItem(id: string) {
-    if (window.confirm('Excluir este item da lista?')) {
-      try {
-        await shoppingApi.delete(id);
-        loadShoppingList();
-        if (activeTab === 'expenses') loadExpensesReport();
-      } catch (err: any) {
-        alert('Erro ao excluir item: ' + err.message);
-      }
-    }
+  function handleDeleteItem(id: string) {
+    setConfirmState({
+      title: 'Excluir item',
+      message: 'Excluir este item da lista?',
+      danger: true,
+      onConfirm: async () => {
+        setConfirmState(null);
+        try {
+          await shoppingApi.delete(id);
+          loadShoppingList();
+          if (activeTab === 'expenses') loadExpensesReport();
+        } catch (err: any) {
+          alert('Erro ao excluir item: ' + err.message);
+        }
+      },
+    });
   }
 
   async function handleSaveHistoryEdit(item: ShoppingItem) {
@@ -600,6 +606,15 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
 
   return (
     <div>
+      {confirmState && (
+        <ConfirmDialog
+          title={confirmState.title}
+          message={confirmState.message}
+          danger={confirmState.danger}
+          onConfirm={confirmState.onConfirm}
+          onCancel={() => setConfirmState(null)}
+        />
+      )}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-md)', flexWrap: 'wrap', gap: 'var(--space-sm)' }}>
         <h1 className="section-title" style={{ margin: 0 }}>
           <span className="text-gradient">Lista & Gastos</span>

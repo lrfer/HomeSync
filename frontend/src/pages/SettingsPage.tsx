@@ -3,17 +3,14 @@ import { QRCodeSVG } from 'qrcode.react';
 import { authApi, shoppingApi } from '../services/api';
 import { User, Family } from '../types';
 import { useSnackbar } from '../context/SnackbarContext';
+import { useAuth } from '../context/AuthContext';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 
-interface SettingsPageProps {
-  activeProfile: string | null;
-  setActiveProfile: (profile: string | null) => void;
-  currentUser: User;
-  setCurrentUser: (user: User) => void;
-  handleLogout: () => void;
-}
-
-export default function SettingsPage({ activeProfile, setActiveProfile, currentUser, setCurrentUser, handleLogout }: SettingsPageProps) {
+export default function SettingsPage() {
   const { showSnackbar } = useSnackbar();
+  const { currentUser, activeProfile, setCurrentUser, setActiveProfile, logout: handleLogout } = useAuth();
+  if (!currentUser) return null; // guarda: nunca renderizado sem sessão ativa
+  const [confirmState, setConfirmState] = useState<{ title: string; message: string; onConfirm: () => void } | null>(null);
   const [family, setFamily] = useState<Family | null>(null);
   const [members, setMembers] = useState<User[]>([]);
   const [familyName, setFamilyName] = useState('');
@@ -53,7 +50,6 @@ export default function SettingsPage({ activeProfile, setActiveProfile, currentU
     try {
       const updatedUser = await authApi.leaveFamily();
       setCurrentUser(updatedUser);
-      localStorage.setItem('currentUser', JSON.stringify(updatedUser));
       setActiveProfile(updatedUser.id || null);
       showSnackbar('Você saiu da família com sucesso!', 'success');
       setShowLeaveFamilyModal(false);
@@ -246,19 +242,34 @@ export default function SettingsPage({ activeProfile, setActiveProfile, currentU
     }
   }
 
-  async function handleRemoveFromFamily(memberId: string) {
-    if (!window.confirm('Tem certeza de que deseja remover este membro da família?')) return;
-    try {
-      await authApi.removeFromFamily(memberId);
-      loadSettingsData(true);
-      showSnackbar('Membro removido da família com sucesso!', 'success');
-    } catch (err: any) {
-      showSnackbar('Erro ao remover membro: ' + err.message, 'error');
-    }
+  function handleRemoveFromFamily(memberId: string) {
+    setConfirmState({
+      title: 'Remover membro',
+      message: 'Tem certeza de que deseja remover este membro da família?',
+      onConfirm: async () => {
+        setConfirmState(null);
+        try {
+          await authApi.removeFromFamily(memberId);
+          loadSettingsData(true);
+          showSnackbar('Membro removido da família com sucesso!', 'success');
+        } catch (err: any) {
+          showSnackbar('Erro ao remover membro: ' + err.message, 'error');
+        }
+      },
+    });
   }
 
   return (
     <div>
+      {confirmState && (
+        <ConfirmDialog
+          title={confirmState.title}
+          message={confirmState.message}
+          danger
+          onConfirm={confirmState.onConfirm}
+          onCancel={() => setConfirmState(null)}
+        />
+      )}
       <style>{`
         .settings-list {
           display: flex;

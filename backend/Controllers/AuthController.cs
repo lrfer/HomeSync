@@ -479,7 +479,8 @@ public class AuthController : BaseApiController
         var requestingUserId = _userContext.UserId;
         var requester = requestingUserId != null ? await _mediator.QueryAsync(new GetUserByIdQuery(requestingUserId)) : null;
 
-        bool isOwnFamily = _userContext.FamilyId == familyId;
+        // Verifica tanto o claim do JWT quanto o FamilyId atual do banco (JWT pode estar defasado após create/join)
+        bool isOwnFamily = _userContext.FamilyId == familyId || requester?.FamilyId == familyId;
         bool isSystemAdmin = requester?.Role == Roles.SystemAdmin;
 
         if (!isOwnFamily && !isSystemAdmin)
@@ -560,7 +561,8 @@ public class AuthController : BaseApiController
         var requestingUserId = _userContext.UserId;
         var requester = requestingUserId != null ? await _mediator.QueryAsync(new GetUserByIdQuery(requestingUserId)) : null;
 
-        bool isOwnFamily = _userContext.FamilyId == familyId;
+        // Verifica tanto o claim do JWT quanto o FamilyId atual do banco (JWT pode estar defasado após create/join)
+        bool isOwnFamily = _userContext.FamilyId == familyId || requester?.FamilyId == familyId;
         bool isSystemAdmin = requester?.Role == Roles.SystemAdmin;
 
         if (!isOwnFamily && !isSystemAdmin)

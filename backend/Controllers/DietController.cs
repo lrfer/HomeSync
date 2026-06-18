@@ -29,20 +29,19 @@ public class DietController : BaseApiController
     // =========================================================
 
     /// <summary>
-    /// Retorna o diário de dieta de uma data específica.
+    /// Retorna o diário de dieta de uma data específica, ou null se ainda não houver registro.
     /// </summary>
     /// <param name="date">A data para consulta.</param>
-    /// <response code="200">Diário retornado com sucesso.</response>
+    /// <response code="200">Diário retornado com sucesso, ou null se não existe entrada para a data.</response>
     /// <response code="401">Usuário não autenticado.</response>
-    /// <response code="404">Diário não encontrado para a data.</response>
     [HttpGet("{date}")]
     [ProducesResponseType(typeof(DietLogDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<DietLogDto>> GetByDate(DateTime date)
+    public async Task<ActionResult<DietLogDto?>> GetByDate(DateTime date)
     {
         var log = await _mediator.QueryAsync(new GetDietLogByDateQuery(date));
-        return OkMapOrNotFound<DietLogDto>(log, $"Diário de dieta para a data '{date:yyyy-MM-dd}' não foi encontrado.");
+        if (log == null) return Ok(null);
+        return Ok(Mapper.Map<DietLogDto>(log));
     }
 
     /// <summary>
@@ -117,20 +116,19 @@ public class DietController : BaseApiController
     // =========================================================
 
     /// <summary>
-    /// Retorna o plano semanal de refeições de uma semana específica.
+    /// Retorna o plano semanal de refeições de uma semana específica, ou null se ainda não foi criado.
     /// </summary>
     /// <param name="weekStart">Data de início da semana (segunda-feira).</param>
-    /// <response code="200">Plano semanal retornado com sucesso.</response>
+    /// <response code="200">Plano semanal retornado com sucesso, ou null se não existe plano para a semana.</response>
     /// <response code="401">Usuário não autenticado.</response>
-    /// <response code="404">Nenhum plano encontrado para a semana.</response>
     [HttpGet("plan/{weekStart}")]
     [ProducesResponseType(typeof(MealPlanDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<MealPlanDto>> GetPlanByWeek(DateTime weekStart)
+    public async Task<ActionResult<MealPlanDto?>> GetPlanByWeek(DateTime weekStart)
     {
         var plan = await _mediator.QueryAsync(new GetMealPlanByWeekQuery(weekStart));
-        return OkMapOrNotFound<MealPlanDto>(plan, $"Plano de refeições para a semana de '{weekStart:yyyy-MM-dd}' não foi encontrado.");
+        if (plan == null) return Ok(null);
+        return Ok(Mapper.Map<MealPlanDto>(plan));
     }
 
     /// <summary>

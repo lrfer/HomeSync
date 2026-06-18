@@ -3,6 +3,9 @@ import { dietApi, pantryApi, recipesApi, mealPlanApi } from '../services/api';
 import { isOnline } from '../services/offlineSync';
 import { DietLog, DietEntry, PantryItem, Recipe, MealPlan } from '../types';
 import { useSnackbar } from '../context/SnackbarContext';
+import { showMessage } from '../utils/showMessage';
+import { ConfirmDialog } from '../components/ConfirmDialog';
+import { calcRecipeMacros } from '../utils/macroCalculator';
 
 const DAYS_OF_WEEK = [
   'Domingo',
@@ -20,15 +23,9 @@ interface DietPageProps {
 
 export default function DietPage({ profileId }: DietPageProps) {
   const { showSnackbar } = useSnackbar();
-  const alert = (msg: string) => {
-    if (msg.toLowerCase().includes('erro') || msg.toLowerCase().includes('falha') || msg.toLowerCase().includes('não')) {
-      showSnackbar(msg, 'error');
-    } else if (msg.toLowerCase().includes('sucesso') || msg.toLowerCase().includes('adicionad') || msg.toLowerCase().includes('salv')) {
-      showSnackbar(msg, 'success');
-    } else {
-      showSnackbar(msg, 'info');
-    }
-  };
+  const alert = (msg: string) => showMessage(showSnackbar, msg);
+  const [confirmState, setConfirmState] = useState<{ title: string; message: string; onConfirm: () => void } | null>(null);
+
   // Navigation between Daily Log and Weekly Planner
   const [subTab, setSubTab] = useState<'daily' | 'planner'>('daily');
 
@@ -174,8 +171,8 @@ export default function DietPage({ profileId }: DietPageProps) {
       setPantryItems(p || []);
       const r = await recipesApi.getAll();
       setRecipes(r || []);
-    } catch (err) {
-      console.error(err);
+    } catch {
+      // Falha silenciosa — listas de sugestão são opcionais
     }
   }
 
@@ -187,22 +184,11 @@ export default function DietPage({ profileId }: DietPageProps) {
         setName(r.title);
         setUnit('porção');
         setQuantity('1');
-        const total = (r.ingredients || []).reduce((acc, ing) => {
-          const m = (ing as any).macros || (ing as any).macrosPer100;
-          if (m) {
-            const f = (ing.quantity || 0) / 100;
-            acc.calories += (m.calories || 0) * f;
-            acc.carbs += (m.carbs || 0) * f;
-            acc.proteins += (m.proteins || m.protein || 0) * f;
-            acc.fats += (m.fats || m.fat || 0) * f;
-          }
-          return acc;
-        }, { calories: 0, carbs: 0, proteins: 0, fats: 0 });
-        const servings = r.servings || 1;
-        setCalories(String(Math.round(total.calories / servings)));
-        setCarbs(String(Math.round(total.carbs / servings)));
-        setProteins(String(Math.round(total.proteins / servings)));
-        setFats(String(Math.round(total.fats / servings)));
+        const macros = calcRecipeMacros(r.ingredients || [], r.servings || 1, 1);
+        setCalories(String(macros.calories));
+        setCarbs(String(macros.carbs));
+        setProteins(String(macros.protein));
+        setFats(String(macros.fat));
       }
     } else if (inputType === 'dispensa' && selectedPantryId) {
       const p = pantryItems.find(x => x.id === selectedPantryId);
@@ -282,20 +268,7 @@ export default function DietPage({ profileId }: DietPageProps) {
     if (match && match.id) {
       // Automatic insertion since recipe details are available
       const r = match;
-      const total = (r.ingredients || []).reduce((acc, ing) => {
-        const m = (ing as any).macros || (ing as any).macrosPer100;
-        if (m) {
-          const f = (ing.quantity || 0) / 100;
-          acc.calories += (m.calories || 0) * f;
-          acc.carbs += (m.carbs || 0) * f;
-          acc.proteins += (m.proteins || m.protein || 0) * f;
-          acc.fats += (m.fats || m.fat || 0) * f;
-        }
-        return acc;
-      }, { calories: 0, carbs: 0, proteins: 0, fats: 0 });
-      
-      const servings = r.servings || 1;
-      const factor = plannedMeal.servings;
+      const macros = calcRecipeMacros(r.ingredients || [], r.servings || 1, plannedMeal.servings);
 
       const newEntry: DietEntry = {
         entryType: 'recipe',
@@ -305,10 +278,10 @@ export default function DietPage({ profileId }: DietPageProps) {
         unit: 'porção',
         time: targetHour,
         macros: {
-          calories: Math.round((total.calories / servings) * factor),
-          carbs: Math.round((total.carbs / servings) * factor),
-          protein: Math.round((total.proteins / servings) * factor),
-          fat: Math.round((total.fats / servings) * factor)
+          calories: macros.calories,
+          carbs: macros.carbs,
+          protein: macros.protein,
+          fat: macros.fat
         }
       };
 
@@ -383,18 +356,23 @@ export default function DietPage({ profileId }: DietPageProps) {
     }
   }
 
-  async function handleClearPlan() {
-    if (window.confirm('Deseja limpar todo o planejamento desta semana?')) {
-      if (weeklyPlan?.id) {
-        try {
-          await mealPlanApi.delete(weeklyPlan.id);
-          loadWeeklyPlan();
-          setPlannerShoppingList([]);
-        } catch (err: any) {
-          alert('Erro ao limpar plano: ' + err.message);
+  function handleClearPlan() {
+    setConfirmState({
+      title: 'Limpar planejamento',
+      message: 'Deseja limpar todo o planejamento desta semana?',
+      onConfirm: async () => {
+        setConfirmState(null);
+        if (weeklyPlan?.id) {
+          try {
+            await mealPlanApi.delete(weeklyPlan.id);
+            loadWeeklyPlan();
+            setPlannerShoppingList([]);
+          } catch (err: any) {
+            alert('Erro ao limpar plano: ' + err.message);
+          }
         }
-      }
-    }
+      },
+    });
   }
 
   async function handleDeleteMeal(dayIdx: number, mealType: string) {
@@ -496,24 +474,11 @@ export default function DietPage({ profileId }: DietPageProps) {
     return dayEntries.reduce((acc, entry) => {
       const r = recipes.find(rec => rec.title.toLowerCase().trim() === entry.recipeName.toLowerCase().trim());
       if (r) {
-        const total = (r.ingredients || []).reduce((subAcc, ing) => {
-          const m = (ing as any).macros || (ing as any).macrosPer100;
-          if (m) {
-            const f = (ing.quantity || 0) / 100;
-            subAcc.calories += (m.calories || 0) * f;
-            subAcc.carbs += (m.carbs || 0) * f;
-            subAcc.protein += (m.proteins || m.protein || 0) * f;
-            subAcc.fat += (m.fats || m.fat || 0) * f;
-          }
-          return subAcc;
-        }, { calories: 0, carbs: 0, protein: 0, fat: 0 });
-
-        const servings = r.servings || 1;
-        const multiplier = entry.servings / servings;
-        acc.calories += Math.round(total.calories * multiplier);
-        acc.carbs += Math.round(total.carbs * multiplier);
-        acc.protein += Math.round(total.protein * multiplier);
-        acc.fat += Math.round(total.fat * multiplier);
+        const macros = calcRecipeMacros(r.ingredients || [], r.servings || 1, entry.servings);
+        acc.calories += macros.calories;
+        acc.carbs    += macros.carbs;
+        acc.protein  += macros.protein;
+        acc.fat      += macros.fat;
       }
       return acc;
     }, { calories: 0, carbs: 0, protein: 0, fat: 0 });
@@ -530,6 +495,15 @@ export default function DietPage({ profileId }: DietPageProps) {
 
   return (
     <div>
+      {confirmState && (
+        <ConfirmDialog
+          title={confirmState.title}
+          message={confirmState.message}
+          danger
+          onConfirm={confirmState.onConfirm}
+          onCancel={() => setConfirmState(null)}
+        />
+      )}
       {/* Sub Tabs at the Top */}
       <div style={{ display: 'flex', background: 'var(--bg-secondary)', borderRadius: 'var(--border-radius-lg)', padding: '4px', marginBottom: 'var(--space-md)' }}>
         <button

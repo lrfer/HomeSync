@@ -3,6 +3,8 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { recipesApi } from '../services/api';
 import { Recipe } from '../types';
 import { useSnackbar } from '../context/SnackbarContext';
+import { showMessage } from '../utils/showMessage';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 
 interface RecipeDetailPageProps {
   profileId: string | null;
@@ -10,15 +12,7 @@ interface RecipeDetailPageProps {
 
 export default function RecipeDetailPage({ profileId }: RecipeDetailPageProps) {
   const { showSnackbar } = useSnackbar();
-  const alert = (msg: string) => {
-    if (msg.toLowerCase().includes('erro') || msg.toLowerCase().includes('falha')) {
-      showSnackbar(msg, 'error');
-    } else if (msg.toLowerCase().includes('sucesso') || msg.toLowerCase().includes('excluid') || msg.toLowerCase().includes('deletad')) {
-      showSnackbar(msg, 'success');
-    } else {
-      showSnackbar(msg, 'info');
-    }
-  };
+  const alert = (msg: string) => showMessage(showSnackbar, msg);
 
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -286,56 +280,15 @@ export default function RecipeDetailPage({ profileId }: RecipeDetailPageProps) {
         </div>
       </div>
 
-      {/* Custom Delete Dialog */}
       {showDeleteDialog && (
-        <div
-          style={{
-            position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh',
-            background: 'rgba(0,0,0,0.7)', zIndex: 2000,
-            display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24
-          }}
-          onClick={() => setShowDeleteDialog(false)}
-        >
-          <div
-            style={{
-              background: 'var(--bg-secondary)', borderRadius: 20,
-              padding: '28px 24px', maxWidth: 340, width: '100%',
-              textAlign: 'center', border: '1px solid var(--border-color)',
-              boxShadow: '0 20px 60px rgba(0,0,0,0.5)'
-            }}
-            onClick={e => e.stopPropagation()}
-          >
-            <div style={{ fontSize: '2.5rem', marginBottom: 12 }}>🗑️</div>
-            <h3 style={{ margin: '0 0 8px', fontSize: '1.2rem', fontWeight: '700', color: 'var(--text-primary)' }}>
-              Excluir Receita?
-            </h3>
-            <p style={{ margin: '0 0 20px', fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-              Essa ação não pode ser desfeita. A receita "{recipe.title}" será removida permanentemente.
-            </p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <button
-                style={{
-                  padding: 12, borderRadius: 12, border: 'none',
-                  background: 'var(--accent-primary)', color: '#fff',
-                  fontSize: '0.95rem', fontWeight: '600', cursor: 'pointer'
-                }}
-                onClick={() => setShowDeleteDialog(false)}
-              >
-                Cancelar
-              </button>
-              <button
-                style={{
-                  padding: 12, borderRadius: 12, border: '1px solid var(--border-color)',
-                  background: 'transparent', color: '#ef4444',
-                  fontSize: '0.95rem', fontWeight: '600', cursor: 'pointer'
-                }}
-                onClick={() => { setShowDeleteDialog(false); handleDelete(); }}
-              >
-                Excluir Permanentemente
-              </button>
-            </div>
-          </div>
-        </div>
+        <ConfirmDialog
+          title="Excluir Receita?"
+          message={`Essa ação não pode ser desfeita. A receita "${recipe.title}" será removida permanentemente.`}
+          confirmLabel="Excluir Permanentemente"
+          danger
+          onConfirm={() => { setShowDeleteDialog(false); handleDelete(); }}
+          onCancel={() => setShowDeleteDialog(false)}
+        />
       )}
     </div>
   );

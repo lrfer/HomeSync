@@ -3,6 +3,7 @@ import { pantryApi } from '../services/api';
 import { isOnline, getLocalPantry, setLocalPantry } from '../services/offlineSync';
 import { PantryItem } from '../types';
 import { useSnackbar } from '../context/SnackbarContext';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { AutocompleteInput } from '../components/AutocompleteInput';
 
 interface PantryPageProps {
@@ -11,6 +12,7 @@ interface PantryPageProps {
 
 export default function PantryPage({ profileId }: PantryPageProps) {
   const { showSnackbar } = useSnackbar();
+  const [confirmState, setConfirmState] = useState<{ title: string; message: string; onConfirm: () => void } | null>(null);
   const [items, setItems] = useState<PantryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [expiringItems, setExpiringItems] = useState<PantryItem[]>([]);
@@ -194,36 +196,60 @@ export default function PantryPage({ profileId }: PantryPageProps) {
     }
   }
 
-  async function handleDelete(id: string) {
-    if (window.confirm('Excluir este item da dispensa?')) {
-      try {
-        await pantryApi.delete(id);
-        loadPantry();
-      } catch (err: any) {
-        showSnackbar('Erro ao deletar item: ' + err.message, 'error');
-      }
-    }
+  function handleDelete(id: string) {
+    setConfirmState({
+      title: 'Excluir item',
+      message: 'Excluir este item da dispensa?',
+      onConfirm: async () => {
+        setConfirmState(null);
+        try {
+          await pantryApi.delete(id);
+          loadPantry();
+        } catch (err: any) {
+          showSnackbar('Erro ao deletar item: ' + err.message, 'error');
+        }
+      },
+    });
   }
 
   async function handleUpdateQty(item: PantryItem, change: number) {
     if (!item.id) return;
     const nextQty = Math.max(0, item.quantity + change);
-    try {
-      if (nextQty === 0) {
-        if (window.confirm(`Deseja remover ${item.name} da dispensa?`)) {
-          await pantryApi.delete(item.id);
-        }
-      } else {
+    if (nextQty === 0) {
+      setConfirmState({
+        title: 'Remover item',
+        message: `Deseja remover ${item.name} da dispensa?`,
+        onConfirm: async () => {
+          setConfirmState(null);
+          try {
+            await pantryApi.delete(item.id!);
+            loadPantry();
+          } catch (err: any) {
+            showSnackbar('Erro ao remover: ' + err.message, 'error');
+          }
+        },
+      });
+    } else {
+      try {
         await pantryApi.update(item.id, { ...item, quantity: nextQty });
+        loadPantry();
+      } catch (err: any) {
+        showSnackbar('Erro ao atualizar: ' + err.message, 'error');
       }
-      loadPantry();
-    } catch (err: any) {
-      showSnackbar('Erro ao atualizar: ' + err.message, 'error');
     }
   }
 
   return (
     <div>
+      {confirmState && (
+        <ConfirmDialog
+          title={confirmState.title}
+          message={confirmState.message}
+          danger
+          onConfirm={confirmState.onConfirm}
+          onCancel={() => setConfirmState(null)}
+        />
+      )}
       <div className="flex justify-between items-center" style={{ marginBottom: 'var(--space-lg)', flexWrap: 'wrap', gap: 'var(--space-sm)' }}>
         <h1 className="section-title" style={{ margin: 0 }}>
           <span className="text-gradient">Dispensa & Desperdício</span>

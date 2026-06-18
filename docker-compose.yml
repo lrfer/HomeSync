@@ -31,6 +31,8 @@ services:
       - SuperAdminEmails__0=${ADMIN_EMAIL}
       - Google__ApiKey=${GOOGLE_API_KEY:-}
       - GitHub__Token=${GITHUB_TOKEN:-}
+      - GitHub__Owner=${GITHUB_OWNER:-lrfer}
+      - GitHub__Repo=${GITHUB_REPO:-HomeSync}
     depends_on:
       - db
     restart: unless-stopped

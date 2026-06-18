@@ -1,12 +1,14 @@
 # 🔍 Auditoria de Código — HomeSync Frontend
 
+> **Validado em 2026-06-17.** Itens marcados com ✅ já foram corrigidos. Itens com ⚠️ estão parcialmente corrigidos. Veja `PLANO_CODE_SMELLS.md` para o plano de ação com os itens pendentes.
+
 Análise de **code smells**, **erros de segurança** e **violações de padrão arquitetural** no frontend principal (`frontend/`) e painel admin (`system-admin/`).
 
 ---
 
 ## 🔴 Problemas de Segurança
 
-### SEC-1 · Header `X-User-Id` enviado redundantemente pelo frontend
+### ✅ SEC-1 · Header `X-User-Id` enviado redundantemente pelo frontend *(CORRIGIDO)*
 **Severidade:** 🔴 Alta  
 **Arquivo:** [api.ts](file:///a:/HomeSync/frontend/src/services/api.ts#L219-L229)
 
@@ -30,7 +32,7 @@ try {
 
 ---
 
-### SEC-2 · Token JWT passado como query string no SignalR
+### ✅ SEC-2 · Token JWT passado como query string no SignalR *(CORRIGIDO)*
 **Severidade:** 🔴 Alta  
 **Arquivo:** [signalr.ts](file:///a:/HomeSync/frontend/src/services/signalr.ts#L18-L19)
 
@@ -65,7 +67,7 @@ O objeto `User` completo (incluindo `role`, `allowedTabs`, `email`, `familyId`) 
 
 ---
 
-### SEC-4 · `deleteAccount` não valida a senha de confirmação
+### ✅ SEC-4 · `deleteAccount` não valida a senha de confirmação *(CORRIGIDO)*
 **Severidade:** 🟡 Média  
 **Arquivo:** [SettingsPage.tsx](file:///a:/HomeSync/frontend/src/pages/SettingsPage.tsx#L68-L92)
 
@@ -81,7 +83,7 @@ await authApi.deleteAccount(); // ← não envia deletePasswordConfirm!
 
 ---
 
-### SEC-5 · System-admin sobrescreve `window.fetch` globalmente
+### ✅ SEC-5 · System-admin sobrescreve `window.fetch` globalmente *(CORRIGIDO)*
 **Severidade:** 🟡 Média  
 **Arquivo:** [system-admin App.tsx](file:///a:/HomeSync/system-admin/src/App.tsx#L7-L18)
 
@@ -99,7 +101,7 @@ window.fetch = async (input, init) => { ... };
 
 ## 🟠 Code Smells Arquiteturais
 
-### ARCH-1 · "God Component" — System-admin App.tsx com 2332 linhas
+### ✅ ARCH-1 · "God Component" — System-admin App.tsx com 2332 linhas *(CORRIGIDO)*
 **Severidade:** 🔴 Crítica  
 **Arquivo:** [system-admin App.tsx](file:///a:/HomeSync/system-admin/src/App.tsx) — **2332 linhas, 113KB**
 
@@ -141,7 +143,7 @@ Contém drawers para família, membros, senha, LGPD, painel SystemAdmin, e vári
 
 ---
 
-### ARCH-5 · Sem AuthContext — estado de autenticação gerenciado via props e localStorage
+### ✅ ARCH-5 · Sem AuthContext — estado de autenticação gerenciado via props e localStorage *(CORRIGIDO)*
 **Severidade:** 🟠 Alta  
 **Arquivos:** [App.tsx](file:///a:/HomeSync/frontend/src/App.tsx#L140-L175)
 
@@ -163,7 +165,7 @@ Todo o estado de autenticação (`currentUser`, `activeProfile`, `loginEmail`, e
 
 ---
 
-### ARCH-6 · Import fora do topo do arquivo
+### ⚠️ ARCH-6 · Import fora do topo do arquivo *(PARCIALMENTE CORRIGIDO)*
 **Severidade:** 🟡 Baixa  
 **Arquivo:** [App.tsx](file:///a:/HomeSync/frontend/src/App.tsx#L105)
 
@@ -184,7 +186,7 @@ Os DTOs `LoginRequest`, `RegisterRequest`, etc. estão definidos mas **nunca sã
 
 ## 🟡 Code Smells Gerais
 
-### SMELL-1 · Lógica de snackbar type-detection via `includes()` em strings
+### ⚠️ SMELL-1 · Lógica de snackbar type-detection via `includes()` em strings *(PARCIALMENTE CORRIGIDO — centralizado em `showMessage.ts` mas heurística mantida)*
 **Severidade:** 🟡 Média  
 **Arquivos:** [ShoppingListPage.tsx](file:///a:/HomeSync/frontend/src/pages/ShoppingListPage.tsx#L15-L23), [DietPage.tsx](file:///a:/HomeSync/frontend/src/pages/DietPage.tsx#L23-L31)
 
@@ -229,7 +231,7 @@ async function handleOcrUpload(e: React.ChangeEvent<HTMLInputElement>) {
 
 ---
 
-### SMELL-3 · Uso massivo de `(window as any).Capacitor` (~20 ocorrências)
+### ⚠️ SMELL-3 · Uso massivo de `(window as any).Capacitor` (~20 ocorrências) *(PARCIALMENTE CORRIGIDO — `platform.ts` criado, mas `pantryNotifications.ts` e `SettingsPage.tsx` ainda usam diretamente)*
 **Severidade:** 🟡 Média  
 **Arquivos:** 7 arquivos distintos
 
@@ -256,7 +258,7 @@ A verificação `(window as any).Capacitor` é repetida em ~20 locais. Sem tipag
 
 ---
 
-### SMELL-5 · `window.confirm()` usado em app Capacitor (6 ocorrências)
+### ✅ SMELL-5 · `window.confirm()` usado em app Capacitor (6 ocorrências) *(CORRIGIDO — `ConfirmDialog.tsx` criado, 0 ocorrências restantes)*
 **Severidade:** 🟡 Média  
 **Arquivos:** [ShoppingListPage.tsx](file:///a:/HomeSync/frontend/src/pages/ShoppingListPage.tsx#L490), [PantryPage.tsx](file:///a:/HomeSync/frontend/src/pages/PantryPage.tsx#L198), [DietPage.tsx](file:///a:/HomeSync/frontend/src/pages/DietPage.tsx#L387), [SettingsPage.tsx](file:///a:/HomeSync/frontend/src/pages/SettingsPage.tsx#L250)
 
@@ -286,7 +288,7 @@ Blocos `<style>{...}</style>` renderizados dentro do JSX em cada render. Cada ve
 
 ---
 
-### SMELL-8 · `localStorage.getItem('currentUser')` parseado repetidamente  
+### ✅ SMELL-8 · `localStorage.getItem('currentUser')` parseado repetidamente *(CORRIGIDO — centralizado no `AuthContext`)*  
 **Severidade:** 🟡 Média  
 **Arquivos:** 10+ arquivos
 
@@ -297,7 +299,7 @@ Sem validação de schema, sem cache, sem centralização.
 
 ---
 
-### SMELL-9 · Evento `window.dispatchEvent` usado como pub/sub entre componentes
+### ✅ SMELL-9 · Evento `window.dispatchEvent` usado como pub/sub entre componentes *(CORRIGIDO — reduzido de 8+ para 1 ocorrência apenas em `signalr.ts`)*
 **Severidade:** 🟡 Média  
 **Arquivos:** Múltiplos
 
@@ -314,7 +316,7 @@ Isso dificulta rastreamento de fluxo de dados e debugging.
 
 ---
 
-### SMELL-10 · Cálculo de macros duplicado em 3 locais na DietPage
+### ✅ SMELL-10 · Cálculo de macros duplicado em 3 locais na DietPage *(CORRIGIDO — `macroCalculator.ts` criado)*
 **Severidade:** 🟡 Baixa  
 **Arquivo:** [DietPage.tsx](file:///a:/HomeSync/frontend/src/pages/DietPage.tsx#L190-L205), [L285-L295](file:///a:/HomeSync/frontend/src/pages/DietPage.tsx#L285-L295), [L499-L519](file:///a:/HomeSync/frontend/src/pages/DietPage.tsx#L499-L519)
 
@@ -333,7 +335,7 @@ Múltiplos DTOs têm seções `// Compatibility fields` com campos duplicados (`
 
 ---
 
-### SMELL-12 · `API_BASE` hardcoded em system-admin
+### ✅ SMELL-12 · `API_BASE` hardcoded em system-admin *(CORRIGIDO — usa `import.meta.env.VITE_API_BASE_URL`)*
 **Severidade:** 🟡 Média  
 **Arquivo:** [system-admin App.tsx](file:///a:/HomeSync/system-admin/src/App.tsx#L4)
 
@@ -342,6 +344,40 @@ const API_BASE = 'http://localhost:5000/api/v1';
 ```
 
 Hardcoded para `localhost:5000`. Não usa variável de ambiente.
+
+---
+
+---
+
+## 🆕 Novos Smells Identificados na Validação (2026-06-17)
+
+### NEW-1 · `console.log/error/warn` ignorando o `logger.ts` existente
+**Severidade:** 🟡 Média  
+**Arquivos:** 17 arquivos, 56 ocorrências
+
+O serviço `logger.ts` existe e é usado corretamente em `api.ts`, mas 16 outros arquivos ainda usam `console.error/log/warn` diretamente. Em produção/Capacitor esses logs não são capturados.
+
+> **Ação:** Substituir `console.error` em pontos de erro de API pelo `logApiError` do `logger.ts`. `console.log` de debug deve ser simplesmente removido.
+
+---
+
+### NEW-2 · Imports estáticos fora de ordem em `App.tsx` (resíduo do ARCH-6)
+**Severidade:** 🟡 Baixa  
+**Arquivo:** `frontend/src/App.tsx:19-24`
+
+As linhas 19–24 têm imports estáticos (`offlineSync`, `signalr`, `@capacitor/app`, `@capacitor/local-notifications`, `api`, `pantryNotifications`) posicionados **depois** das declarações `lazy()`, que por convenção são imports. Viola a regra `import/first` e confunde a leitura do arquivo.
+
+> **Ação:** Mover os imports das linhas 19–24 para o bloco de imports estáticos no topo do arquivo, antes das declarações `lazy`.
+
+---
+
+### NEW-3 · Backend: null checks redundantes em `AuthController`
+**Severidade:** 🟡 Baixa  
+**Arquivo:** `backend/Controllers/AuthController.cs`
+
+O padrão `var userId = _userContext.UserId; if (userId == null) throw BadRequestException(...)` aparece 14+ vezes em endpoints decorados com `[Authorize]`. Como o middleware JWT garante que o claim existe em endpoints autenticados, esses checks são redundantes e geram boilerplate.
+
+> **Ação:** Criar método helper `GetRequiredUserId()` no `AuthController` (ou base controller) que encapsula o check e throw, substituindo os 14+ locais.
 
 ---
 

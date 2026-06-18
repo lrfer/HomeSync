@@ -1,6 +1,11 @@
 import React, { useState, useEffect, lazy, Suspense } from 'react';
+import HomeSyncIcon from './components/HomeSyncIcon';
 import { BrowserRouter, Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import Layout from './components/Layout';
+import { SnackbarProvider, useSnackbar } from './context/SnackbarContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { isNative } from './utils/platform';
+
 
 const HomePage = lazy(() => import('./pages/HomePage'));
 const RecipeDetailPage = lazy(() => import('./pages/RecipeDetailPage'));
@@ -17,7 +22,6 @@ import { App as CapApp } from '@capacitor/app';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { authApi, recipesApi, pantryApi, shoppingApi } from './services/api';
 import { checkPantryExpiryNotifications } from './services/pantryNotifications';
-import { User } from './types';
 
 function BackButtonHandler() {
   const navigate = useNavigate();
@@ -26,8 +30,8 @@ function BackButtonHandler() {
   const [showCookingExitModal, setShowCookingExitModal] = useState(false);
 
   useEffect(() => {
-    const isNative = (window as any).Capacitor && (window as any).Capacitor.getPlatform() !== 'web';
-    if (!isNative) return;
+    const isNativeApp = isNative();
+    if (!isNativeApp) return;
 
     let handler: any;
     const setupListener = async () => {
@@ -54,10 +58,10 @@ function BackButtonHandler() {
   return (
     <>
       {showExitModal && (
-        <div className="modal-overlay" style={{ display: 'flex', zIndex: 9999 }} onClick={() => setShowExitModal(false)}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ padding: 'var(--space-lg)', borderRadius: 'var(--border-radius-lg)', background: 'var(--bg-secondary)', border: 'var(--glass-border)', maxWidth: 320, textAlign: 'center', boxShadow: 'var(--shadow-lg)' }}>
+        <div className="modal-overlay modal-overlay-center" style={{ zIndex: 9999 }} onClick={() => setShowExitModal(false)}>
+          <div className="modal-content modal-content-center" onClick={(e) => e.stopPropagation()}>
             <div className="modal-handle" />
-            <h3 style={{ marginBottom: 'var(--space-md)', color: 'var(--text-primary)' }}>Sair do HomeSync?</h3>
+            <h3 style={{ marginBottom: 'var(--space-md)' }}>Sair do HomeSync?</h3>
             <p style={{ color: 'var(--text-secondary)', marginBottom: 'var(--space-lg)', fontSize: '0.9rem' }}>
               Deseja realmente sair do aplicativo?
             </p>
@@ -77,10 +81,10 @@ function BackButtonHandler() {
       )}
 
       {showCookingExitModal && (
-        <div className="modal-overlay" style={{ display: 'flex', zIndex: 9999 }} onClick={() => setShowCookingExitModal(false)}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ padding: 'var(--space-lg)', borderRadius: 'var(--border-radius-lg)', background: 'var(--bg-secondary)', border: 'var(--glass-border)', maxWidth: 320, textAlign: 'center', boxShadow: 'var(--shadow-lg)' }}>
+        <div className="modal-overlay modal-overlay-center" style={{ zIndex: 9999 }} onClick={() => setShowCookingExitModal(false)}>
+          <div className="modal-content modal-content-center" onClick={(e) => e.stopPropagation()}>
             <div className="modal-handle" />
-            <h3 style={{ marginBottom: 'var(--space-md)', color: 'var(--text-primary)' }}>Sair do Modo Culinária?</h3>
+            <h3 style={{ marginBottom: 'var(--space-md)' }}>Sair do Modo Culinária?</h3>
             <p style={{ color: 'var(--text-secondary)', marginBottom: 'var(--space-lg)', fontSize: '0.9rem' }}>
               Deseja realmente sair do modo culinária?
             </p>
@@ -102,27 +106,19 @@ function BackButtonHandler() {
   );
 }
 
-import { SnackbarProvider, useSnackbar } from './context/SnackbarContext';
 
 function PageLoader() {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '50vh', gap: '16px' }}>
-      <div style={{
-        border: '3px solid rgba(255, 255, 255, 0.05)',
-        width: '36px',
-        height: '36px',
-        borderRadius: '50%',
-        borderLeftColor: 'var(--accent-primary)',
-        animation: 'spin 0.8s linear infinite'
-      }} />
-      <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 500 }}>Carregando...</span>
+    <div className="page-loader">
+      <div className="page-loader-spinner" />
+      <span className="page-loader-text">Carregando...</span>
     </div>
   );
 }
 
 function HomeRouter({ profileId }: { profileId: string | null }) {
-  const isNative = (window as any).Capacitor && (window as any).Capacitor.getPlatform() !== 'web';
-  return isNative ? (
+  const isNativeApp = isNative();
+  return isNativeApp ? (
     <HomePage profileId={profileId} />
   ) : (
     <DashboardPage profileId={profileId} />
@@ -131,28 +127,19 @@ function HomeRouter({ profileId }: { profileId: string | null }) {
 
 export default function App() {
   return (
-    <SnackbarProvider>
-      <AppContent />
-    </SnackbarProvider>
+    <AuthProvider>
+      <SnackbarProvider>
+        <AppContent />
+      </SnackbarProvider>
+    </AuthProvider>
   );
 }
 
 function AppContent() {
   const { showSnackbar } = useSnackbar();
+  const { currentUser, activeProfile, setCurrentUser, setActiveProfile, login, logout } = useAuth();
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [showReconnected, setShowReconnected] = useState(false);
-  const [currentUser, setCurrentUser] = useState<User | null>(() => {
-    try {
-      const u = localStorage.getItem('currentUser');
-      return u ? JSON.parse(u) : null;
-    } catch {
-      return null;
-    }
-  });
-
-  const [activeProfile, setActiveProfile] = useState<string | null>(
-    localStorage.getItem('activeProfileId') || null
-  );
 
   const [loginEmail, setLoginEmail] = useState('');
   const [loginName, setLoginName] = useState('');
@@ -205,8 +192,8 @@ function AppContent() {
       setIsOnline(false);
       setShowReconnected(false);
     });
-    const isNative = (window as any).Capacitor && (window as any).Capacitor.getPlatform() !== 'web';
-    if (isNative) {
+    const isNativeApp = isNative();
+    if (isNativeApp) {
       document.body.classList.add('is-native-app');
       // Solicitar permissão de notificações apenas no app nativo
       LocalNotifications.requestPermissions().catch(err => {
@@ -278,10 +265,6 @@ function AppContent() {
   }, [showSnackbar]);
 
   useEffect(() => {
-    if (activeProfile) localStorage.setItem('activeProfileId', activeProfile);
-  }, [activeProfile]);
-
-  useEffect(() => {
     if (currentUser && activeProfile) {
       const cleanup = startSyncConnection(activeProfile, (type) => {
         if (type === 'pantry') {
@@ -300,7 +283,7 @@ function AppContent() {
 
     checkPantryExpiryNotifications();
 
-    const isNativeApp = (window as any).Capacitor && (window as any).Capacitor.getPlatform() !== 'web';
+    const isNativeApp = isNative();
     if (!isNativeApp) return;
 
     let appStateHandler: any;
@@ -331,9 +314,7 @@ function AppContent() {
       } else {
         user = await authApi.login(loginEmail, loginPassword);
       }
-      setCurrentUser(user);
-      localStorage.setItem('currentUser', JSON.stringify(user));
-      setActiveProfile(user.familyId || user.id || null);
+      login(user, localStorage.getItem('jwtToken') || '', localStorage.getItem('refreshToken') || undefined);
       showSnackbar(isRegister ? 'Conta criada com sucesso!' : 'Bem-vindo ao HomeSync!', 'success');
     } catch (err: any) {
       const isNetwork = err.message?.toLowerCase().includes('fetch') || err.message?.toLowerCase().includes('network');
@@ -365,73 +346,73 @@ function AppContent() {
   };
 
   const handleLogout = () => {
-    setCurrentUser(null);
-    setActiveProfile(null);
-    localStorage.removeItem('currentUser');
-    localStorage.removeItem('activeProfileId');
-    localStorage.removeItem('jwtToken');
+    logout();
     showSnackbar('Você saiu da sua conta.', 'info');
   };
 
   if (!currentUser) {
     return (
-      <div className="app-layout" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh', background: 'var(--bg-primary)', padding: 'var(--space-md)' }}>
-        <div className="glass-card" style={{ maxWidth: 400, width: '100%', padding: 'var(--space-lg)', textAlign: 'center', border: '1px solid rgba(255,255,255,0.08)', boxShadow: 'var(--shadow-lg)' }}>
-          <span style={{ fontSize: '3rem' }}>🏡</span>
-          <h2 style={{ margin: 'var(--space-sm) 0 var(--space-xs) 0', color: 'var(--text-primary)' }}>HomeSync</h2>
+      <div className="login-container">
+        <div className="glass-card login-card">
+          <HomeSyncIcon size={72} />
+          <h2 style={{ margin: 'var(--space-sm) 0 var(--space-xs) 0', fontFamily: 'var(--font-display)' }}>
+            Home<span style={{ background: 'linear-gradient(135deg, #8b5cf6, #06b6d4)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text' }}>Sync</span>
+          </h2>
           <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: 'var(--space-lg)' }}>Gestão Integrada de Lar, Gastos e Alimentação</p>
 
           {isForgotPassword ? (
             <form onSubmit={handleForgotPassword} className="flex flex-col gap-sm" style={{ textAlign: 'left' }}>
-              <h3 style={{ color: 'var(--text-primary)', marginBottom: 'var(--space-sm)', textAlign: 'center' }}>Recuperar Senha</h3>
+              <h3 style={{ marginBottom: 'var(--space-sm)', textAlign: 'center' }}>Recuperar Senha</h3>
               <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginBottom: 'var(--space-md)', textAlign: 'center' }}>
                 Informe seu e-mail para receber as instruções de redefinição de senha.
               </p>
 
               <div>
                 <label className="form-label">E-mail</label>
-                <input 
-                  type="email" 
-                  placeholder="Ex: seuemail@email.com" 
-                  value={loginEmail} 
-                  onChange={(e) => setLoginEmail(e.target.value)} 
-                  required 
-                  style={{ width: '100%', padding: '10px', background: 'var(--bg-primary)', border: '1px solid var(--border-color)', borderRadius: 'var(--border-radius-md)', color: 'var(--text-primary)', outline: 'none' }}
+                <input
+                  type="email"
+                  className="login-input"
+                  placeholder="Ex: seuemail@email.com"
+                  value={loginEmail}
+                  onChange={(e) => setLoginEmail(e.target.value)}
+                  required
                 />
               </div>
 
-              <button 
-                type="submit" 
-                className="btn btn-primary" 
-                style={{ width: '100%', padding: '12px', marginTop: 'var(--space-sm)', fontWeight: 'bold' }}
+              <button
+                type="submit"
+                className="btn btn-primary"
+                style={{ width: '100%', marginTop: 'var(--space-sm)' }}
                 disabled={loginLoading}
               >
                 {loginLoading ? 'Enviando...' : 'Enviar Instruções'}
               </button>
 
-              <button 
-                type="button" 
-                onClick={() => setIsForgotPassword(false)} 
-                className="btn btn-secondary" 
-                style={{ width: '100%', padding: '12px', marginTop: 'var(--space-xs)', fontWeight: 'bold' }}
+              <button
+                type="button"
+                onClick={() => setIsForgotPassword(false)}
+                className="btn btn-secondary"
+                style={{ width: '100%', marginTop: 'var(--space-xs)' }}
               >
                 Voltar para o Login
               </button>
             </form>
           ) : (
             <form onSubmit={handleLogin} className="flex flex-col gap-sm" style={{ textAlign: 'left' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-around', marginBottom: 'var(--space-md)', borderBottom: '1px solid rgba(255,255,255,0.08)', paddingBottom: '10px' }}>
-                <button 
-                  type="button" 
-                  onClick={() => setIsRegister(false)} 
-                  style={{ background: 'none', border: 'none', color: !isRegister ? 'var(--accent-primary)' : 'var(--text-secondary)', fontWeight: !isRegister ? 'bold' : 'normal', cursor: 'pointer', fontSize: '1rem' }}
+              <div className="login-tab-bar">
+                <button
+                  type="button"
+                  onClick={() => setIsRegister(false)}
+                  className="login-tab-btn"
+                  style={{ color: !isRegister ? 'var(--accent-primary)' : 'var(--text-secondary)', fontWeight: !isRegister ? 'bold' : 'normal' }}
                 >
                   Login
                 </button>
-                <button 
-                  type="button" 
-                  onClick={() => setIsRegister(true)} 
-                  style={{ background: 'none', border: 'none', color: isRegister ? 'var(--accent-primary)' : 'var(--text-secondary)', fontWeight: isRegister ? 'bold' : 'normal', cursor: 'pointer', fontSize: '1rem' }}
+                <button
+                  type="button"
+                  onClick={() => setIsRegister(true)}
+                  className="login-tab-btn"
+                  style={{ color: isRegister ? 'var(--accent-primary)' : 'var(--text-secondary)', fontWeight: isRegister ? 'bold' : 'normal' }}
                 >
                   Cadastrar-se
                 </button>
@@ -439,94 +420,80 @@ function AppContent() {
 
               <div>
                 <label className="form-label">E-mail</label>
-                <input 
-                  type="email" 
-                  placeholder="Ex: seuemail@email.com" 
-                  value={loginEmail} 
-                  onChange={(e) => setLoginEmail(e.target.value)} 
-                  required 
-                  style={{ width: '100%', padding: '10px', background: 'var(--bg-primary)', border: '1px solid var(--border-color)', borderRadius: 'var(--border-radius-md)', color: 'var(--text-primary)', outline: 'none' }}
+                <input
+                  type="email"
+                  className="login-input"
+                  placeholder="Ex: seuemail@email.com"
+                  value={loginEmail}
+                  onChange={(e) => setLoginEmail(e.target.value)}
+                  required
                 />
               </div>
 
               <div>
                 <label className="form-label">Senha</label>
-                <div style={{ position: 'relative' }}>
-                  <input 
-                    type={showPassword ? 'text' : 'password'} 
-                    placeholder="Sua senha" 
-                    value={loginPassword} 
-                    onChange={(e) => setLoginPassword(e.target.value)} 
-                    required 
-                    style={{ width: '100%', padding: '10px 40px 10px 10px', background: 'var(--bg-primary)', border: '1px solid var(--border-color)', borderRadius: 'var(--border-radius-md)', color: 'var(--text-primary)', outline: 'none' }}
+                <div className="password-field">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    className="login-input"
+                    placeholder="Sua senha"
+                    value={loginPassword}
+                    onChange={(e) => setLoginPassword(e.target.value)}
+                    required
                   />
                   <button
                     type="button"
+                    className="password-toggle"
                     onClick={() => setShowPassword(!showPassword)}
-                    style={{
-                      position: 'absolute',
-                      right: '10px',
-                      top: '50%',
-                      transform: 'translateY(-50%)',
-                      background: 'none',
-                      border: 'none',
-                      color: 'var(--text-secondary)',
-                      cursor: 'pointer',
-                      fontSize: '0.9rem',
-                      padding: '4px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center'
-                    }}
                     title={showPassword ? "Ocultar Senha" : "Mostrar Senha"}
                   >
                     {showPassword ? "👁️" : "🙈"}
                   </button>
                 </div>
               </div>
-              
+
               {!isRegister && (
                 <div style={{ textAlign: 'right' }}>
-                  <button 
-                    type="button" 
-                    onClick={() => setIsForgotPassword(true)} 
-                    style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', fontSize: '0.8rem', cursor: 'pointer', textDecoration: 'underline', padding: '0' }}
+                  <button
+                    type="button"
+                    onClick={() => setIsForgotPassword(true)}
+                    className="login-forgot-btn"
                   >
                     Esqueci minha senha
                   </button>
                 </div>
               )}
-              
+
               {isRegister && (
                 <>
                   <div>
                     <label className="form-label">Nome (Opcional)</label>
-                    <input 
-                      type="text" 
-                      placeholder="Ex: Luiz" 
-                      value={loginName} 
-                      onChange={(e) => setLoginName(e.target.value)} 
-                      style={{ width: '100%', padding: '10px', background: 'var(--bg-primary)', border: '1px solid var(--border-color)', borderRadius: 'var(--border-radius-md)', color: 'var(--text-primary)', outline: 'none' }}
+                    <input
+                      type="text"
+                      className="login-input"
+                      placeholder="Ex: Luiz"
+                      value={loginName}
+                      onChange={(e) => setLoginName(e.target.value)}
                     />
                   </div>
 
                   <div>
                     <label className="form-label">Código da Família (Opcional)</label>
-                    <input 
-                      type="text" 
-                      placeholder="Ex: ABCD12" 
-                      value={loginFamilyCode} 
-                      onChange={(e) => setLoginFamilyCode(e.target.value)} 
-                      style={{ width: '100%', padding: '10px', background: 'var(--bg-primary)', border: '1px solid var(--border-color)', borderRadius: 'var(--border-radius-md)', color: 'var(--text-primary)', outline: 'none' }}
+                    <input
+                      type="text"
+                      className="login-input"
+                      placeholder="Ex: ABCD12"
+                      value={loginFamilyCode}
+                      onChange={(e) => setLoginFamilyCode(e.target.value)}
                     />
                   </div>
                 </>
               )}
 
-              <button 
-                type="submit" 
-                className="btn btn-primary" 
-                style={{ width: '100%', padding: '12px', marginTop: 'var(--space-sm)', fontWeight: 'bold' }}
+              <button
+                type="submit"
+                className="btn btn-primary"
+                style={{ width: '100%', marginTop: 'var(--space-sm)' }}
                 disabled={loginLoading}
               >
                 {loginLoading ? 'Carregando...' : (isRegister ? 'Registrar e Entrar' : 'Acessar App')}
@@ -534,15 +501,14 @@ function AppContent() {
             </form>
           )}
 
-          <div style={{ margin: 'var(--space-md) 0', position: 'relative' }}>
-            <hr style={{ border: '0', borderTop: '1px solid rgba(255,255,255,0.08)' }} />
-            <span style={{ position: 'absolute', top: '-10px', left: '50%', transform: 'translateX(-50%)', background: 'var(--bg-secondary)', padding: '0 8px', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>OU</span>
+          <div className="login-divider">
+            <span>OU</span>
           </div>
 
-          <button 
-            type="button" 
-            className="btn btn-secondary" 
-            style={{ width: '100%', padding: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', opacity: 0.5, cursor: 'not-allowed' }}
+          <button
+            type="button"
+            className="btn btn-secondary"
+            style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', opacity: 0.5, cursor: 'not-allowed' }}
             disabled
           >
             <svg width="18" height="18" viewBox="0 0 24 24"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" fill="#FBBC05"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" fill="#EA4335"/></svg>
@@ -562,51 +528,18 @@ function AppContent() {
     <BrowserRouter>
       <BackButtonHandler />
       {!isOnline && (
-        <div style={{
-          position: 'fixed',
-          bottom: '80px',
-          right: '16px',
-          background: 'var(--warning)',
-          color: '#000',
-          padding: '8px 16px',
-          borderRadius: '24px',
-          fontWeight: 'bold',
-          fontSize: '0.85rem',
-          boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '8px',
-          zIndex: 9999,
-          pointerEvents: 'none'
-        }}>
+        <div className="status-pill status-pill-offline" style={{ position: 'fixed', bottom: '80px', right: '16px', zIndex: 9999, pointerEvents: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.3)' }}>
           ⚠️ Modo Offline Ativo
         </div>
       )}
       {isOnline && showReconnected && (
-        <div style={{
-          position: 'fixed',
-          bottom: '80px',
-          right: '16px',
-          background: 'var(--success)',
-          color: '#fff',
-          padding: '8px 16px',
-          borderRadius: '24px',
-          fontWeight: 'bold',
-          fontSize: '0.85rem',
-          boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '8px',
-          zIndex: 9999,
-          pointerEvents: 'none',
-          transition: 'all 0.5s ease'
-        }}>
+        <div className="status-pill status-pill-online" style={{ position: 'fixed', bottom: '80px', right: '16px', zIndex: 9999, pointerEvents: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.3)', transition: 'all 0.5s ease' }}>
           ✓ Sincronizado & Online
         </div>
       )}
       <Suspense fallback={<PageLoader />}>
         <Routes>
-          <Route path="/" element={<Layout isOnline={isOnline} currentUser={currentUser} handleLogout={handleLogout} />}>
+          <Route path="/" element={<Layout isOnline={isOnline} />}>
             <Route index element={<HomeRouter profileId={activeProfile} />} />
             
             {hasAccess("recipes") && (
@@ -635,13 +568,7 @@ function AppContent() {
             )}
 
             <Route path="settings" element={
-              <SettingsPage 
-                activeProfile={activeProfile} 
-                setActiveProfile={setActiveProfile} 
-                currentUser={currentUser} 
-                setCurrentUser={setCurrentUser} 
-                handleLogout={handleLogout} 
-              />
+              <SettingsPage />
             } />
           </Route>
           <Route path="cooking/:id" element={<CookingMode />} />

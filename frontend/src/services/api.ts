@@ -1,6 +1,7 @@
 import { User, Family, PantryItem, ShoppingItem, Recipe, DietLog, MealPlan } from '../types';
 import { isOnline, addToSyncQueue, getLocalRecipes, setLocalRecipes, getLocalPantry, setLocalPantry, getLocalShopping, setLocalShopping } from './offlineSync';
 import { sendLog } from './logger';
+import { isCapacitor } from '../utils/platform';
 
 
 export function getApiBase(): string {
@@ -148,7 +149,7 @@ async function handleOfflineMutation(endpoint: string, method: string, body: any
 }
 
 function logApiError(level: 'Info' | 'Warning' | 'Error' | 'Fatal', message: string, endpoint: string, method: string): void {
-  const source: string = ((window as any).Capacitor?.isNative) ? 'Frontend-Mobile' : 'Frontend-Web';
+  const source: string = isCapacitor() ? 'Frontend-Mobile' : 'Frontend-Web';
   let userId = '';
   let userEmail = '';
   try {
@@ -536,8 +537,18 @@ export const authApi = {
     if (res.refreshToken) localStorage.setItem('refreshToken', res.refreshToken);
     return res.user;
   },
-  createFamily: (name: string): Promise<Family> => request('/auth/create-family', { method: 'POST', body: { name } }),
-  joinFamily: (familyCode: string): Promise<User> => request('/auth/join-family', { method: 'POST', body: { familyCode } }),
+  createFamily: async (name: string): Promise<Family> => {
+    const family = await request<Family>('/auth/create-family', { method: 'POST', body: { name } });
+    // Forçar refresh do JWT para que o novo FamilyId seja incluído nas claims
+    await tryRefreshToken();
+    return family;
+  },
+  joinFamily: async (familyCode: string): Promise<User> => {
+    const user = await request<User>('/auth/join-family', { method: 'POST', body: { familyCode } });
+    // Forçar refresh do JWT para que o novo FamilyId seja incluído nas claims
+    await tryRefreshToken();
+    return user;
+  },
   getFamilyMembers: (familyId: string): Promise<User[]> => request(`/auth/family-members/${familyId}`),
   updateMemberRole: (id: string, role: string, allowedTabs: string[]): Promise<void> => request(`/auth/update-member-role/${id}`, { method: 'PUT', body: { role, allowedTabs } }),
   getAllUsers: (): Promise<User[]> => request(`/auth/users`),

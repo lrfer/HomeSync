@@ -4,6 +4,7 @@ import { recipesApi, pantryApi } from '../services/api';
 import { conversions } from '../services/conversions';
 import { Recipe, PantryItem } from '../types';
 import { useSnackbar } from '../context/SnackbarContext';
+import { showMessage } from '../utils/showMessage';
 import { AutocompleteInput } from '../components/AutocompleteInput';
 
 interface RecipeFormPageProps {
@@ -12,15 +13,7 @@ interface RecipeFormPageProps {
 
 export default function RecipeFormPage({ profileId }: RecipeFormPageProps) {
   const { showSnackbar } = useSnackbar();
-  const alert = (msg: string) => {
-    if (msg.toLowerCase().includes('erro') || msg.toLowerCase().includes('falha') || msg.toLowerCase().includes('não')) {
-      showSnackbar(msg, 'error');
-    } else if (msg.toLowerCase().includes('sucesso') || msg.toLowerCase().includes('salv')) {
-      showSnackbar(msg, 'success');
-    } else {
-      showSnackbar(msg, 'info');
-    }
-  };
+  const alert = (msg: string) => showMessage(showSnackbar, msg);
 
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();

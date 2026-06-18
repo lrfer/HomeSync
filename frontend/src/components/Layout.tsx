@@ -1,18 +1,19 @@
 import { useEffect, useState } from 'react';
+import HomeSyncIcon from './HomeSyncIcon';
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
-import { User } from '../types';
 import { getSyncQueue } from '../services/offlineSync';
+import { useAuth } from '../context/AuthContext';
+import { isNative } from '../utils/platform';
 
 interface LayoutProps {
   isOnline: boolean;
-  currentUser: User | null;
-  handleLogout: () => void;
 }
 
-export default function Layout({ isOnline, currentUser, handleLogout }: LayoutProps) {
+export default function Layout({ isOnline }: LayoutProps) {
   const navigate = useNavigate();
   const location = useLocation();
-  const isNative = (window as any).Capacitor && (window as any).Capacitor.getPlatform() !== 'web';
+  const { currentUser, logout: handleLogout } = useAuth();
+  const isNativeApp = isNative();
   const [pendingSyncCount, setPendingSyncCount] = useState(0);
   const [isLight, setIsLight] = useState(() => {
     return document.documentElement.classList.contains('light-theme');
@@ -113,8 +114,10 @@ export default function Layout({ isOnline, currentUser, handleLogout }: LayoutPr
       {/* Header */}
       <header className="app-header">
         <a href="/" className="app-logo" onClick={(e) => { e.preventDefault(); navigate('/'); }}>
-          <span className="app-logo-icon">🏡</span>
-          HomeSync
+          <HomeSyncIcon size={32} />
+          <span>
+            Home<span style={{ background: 'linear-gradient(135deg, #8b5cf6, #06b6d4)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text' }}>Sync</span>
+          </span>
         </a>
         <div className="header-actions" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           {currentUser && (

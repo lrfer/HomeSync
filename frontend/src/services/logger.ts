@@ -1,4 +1,5 @@
 import { getApiBase } from './api';
+import { isCapacitor } from '../utils/platform';
 
 export interface ClientLog {
   level: 'Info' | 'Warning' | 'Error' | 'Fatal';
@@ -74,11 +75,11 @@ export async function sendLog(log: ClientLog) {
 }
 
 export function setupGlobalErrorHandlers() {
-  const isCapacitor = !!(window as any).Capacitor || 
-                      window.location.protocol === 'capacitor:' || 
+  const isCapacitorApp = isCapacitor() ||
+                      window.location.protocol === 'capacitor:' ||
                       window.location.protocol === 'http-localhost:';
 
-  const source = isCapacitor ? 'Frontend-Mobile' : 'Frontend-Web';
+  const source = isCapacitorApp ? 'Frontend-Mobile' : 'Frontend-Web';
   const deviceDetails = `Viewport: ${window.innerWidth}x${window.innerHeight}, Platform: ${navigator.platform}`;
 
   // 1. Uncaught Javascript Exceptions
