@@ -1,6 +1,6 @@
 # HomeSync — Plano de Ação para Testes Unitários
 
-> Documento atualizado em 2026-06-17. Reflete o estado real da cobertura após auditoria completa.
+> Documento atualizado em 2026-06-18. Iteração 4 (Grupo B — Validators) concluída.
 
 ---
 
@@ -14,7 +14,7 @@ Objetivo: Atingir **80%+ de cobertura** em código crítico (Auth, Permissions, 
 - **Integração:** Testcontainers (PostgreSQL em container)
 - **CI/CD:** GitHub Actions (executar testes em cada PR)
 
-**Status atual:** 96 testes passando, 15 arquivos de teste, ~141 arquivos de produção (~11% de cobertura de arquivos, ~11% dos 82 handlers cobertos).
+**Status atual:** 135 testes passando, 18 arquivos de teste, ~141 arquivos de produção (~13% de cobertura de arquivos, ~11% dos 82 handlers cobertos).
 
 ---
 
@@ -55,7 +55,10 @@ backend/
     │   ├── CreateFamilyRequestValidatorTests.cs  ✅
     │   ├── JoinFamilyRequestValidatorTests.cs    ✅
     │   ├── LoginRequestValidatorTests.cs         ✅
-    │   └── RegisterRequestValidatorTests.cs      ✅
+    │   ├── PantryItemDtoValidatorTests.cs        ✅
+    │   ├── RecipeDtoValidatorTests.cs            ✅
+    │   ├── RegisterRequestValidatorTests.cs      ✅
+    │   └── ShoppingItemDtoValidatorTests.cs      ✅
     ├── Middleware/ (pendente)
     └── Integration/ (pendente)
 ```
@@ -204,9 +207,9 @@ describe('LoginForm', () => {
 | `RegisterRequestValidator` | ✅ feito |
 | `CreateFamilyRequestValidator` | ✅ feito |
 | `JoinFamilyRequestValidator` | ✅ feito |
-| `PantryItemDtoValidator` | ⬜ pendente |
-| `RecipeDtoValidator` | ⬜ pendente |
-| `ShoppingItemDtoValidator` | ⬜ pendente |
+| `PantryItemDtoValidator` | ✅ feito |
+| `RecipeDtoValidator` | ✅ feito |
+| `ShoppingItemDtoValidator` | ✅ feito |
 | `DietLogDtoValidator` | ⬜ pendente |
 | `MealPlanDtoValidator` | ⬜ pendente |
 | `UserProfileDtoValidator` | ⬜ pendente |
@@ -265,7 +268,13 @@ describe('LoginForm', () => {
 - ✅ Services: TokenService (8 testes), PasswordHasher (9 testes)
 - **Total:** 96 testes passando, 0 falhas
 
-### **Iteração 4** — Ownership Completo + Auth Security (próxima)
+### **Iteração 4** — Validators de Domínio ✅ (2026-06-18)
+- ✅ `PantryItemDtoValidator` — Name, Quantity ≥ 0, Unit, Price opcional
+- ✅ `ShoppingItemDtoValidator` — Name, Quantity > 0 (regra diferente do Pantry!), Unit, Price opcional
+- ✅ `RecipeDtoValidator` — Title (max 150), PrepTime > 0, Servings > 0, Ingredients não vazio
+- **Total:** 135 testes passando (+39 testes)
+
+### **Iteração 5** — Ownership Completo + Auth Security (próxima)
 Foco: fechar os gaps de IDOR e segurança que estão ⬜ no 🔴 CRÍTICO.
 - ⬜ `GetProfileByIdQueryHandler` — testar OwnerId mismatch
 - ⬜ `GetPantryItemsQueryHandler` — testar filtro por ProfileId
@@ -275,35 +284,36 @@ Foco: fechar os gaps de IDOR e segurança que estão ⬜ no 🔴 CRÍTICO.
 - ⬜ `UserContext` — testar extração de claims
 - ⬜ `AuthenticateUserCommandHandler` — login com senha correta/incorreta
 - ⬜ `CreateUserCommandHandler` — registro com email duplicado
-- **Meta:** +40 testes → ~136 testes
+- **Meta:** +40 testes → ~175 testes
 
-### **Iteração 5** — Commands e Queries Centrais
+### **Iteração 6** — Commands e Queries Centrais
 Foco: lógica de negócio principal (🟡 ALTO).
 - ⬜ `CookRecipeCommandHandler` — deduzir ingredientes
-- ⬜ `DeductPantryItemQuantityCommandHandler`
+- ⬜ `DeductPantryItemQuantityCommandHandler` — retry loop até 5x + ConflictException
 - ⬜ `UpdatePantryItemCommandHandler`, `DeletePantryItemCommandHandler`
-- ⬜ `CreateShoppingItemCommandHandler`, `UpdateShoppingItemCommandHandler`
+- ⬜ `CreateShoppingItemCommandHandler` — verifica domain event publicado
+- ⬜ `DeleteShoppingItemCommandHandler`, `ClearCompletedShoppingItemsCommandHandler`
+- ⬜ `UpdateRecipeCommandHandler`, `DeleteRecipeCommandHandler`
+- ⬜ `GetMonthlyExpensesQueryHandler` — inclui meses sem compras (totalSpent = 0)
 - ⬜ `UpsertDietLogCommandHandler` — validar macros
 - ⬜ `GetDietLogByDateQueryHandler` — cálculo acumulado
-- ⬜ `UpsertMealPlanCommandHandler`, `GetMealPlanByWeekQueryHandler`
-- ⬜ `GetRecipesByAvailableIngredientsQueryHandler`
-- **Meta:** +60 testes → ~196 testes
+- **Meta:** +50 testes → ~225 testes
 
-### **Iteração 6** — Validators Restantes + Serviços Puros
-- ⬜ 7 validators faltantes (Pantry, Recipe, Shopping, Diet, MealPlan, UserProfile, ForgotPassword)
+### **Iteração 7** — Validators Restantes + Serviços Puros
+- ⬜ 4 validators faltantes (DietLog, MealPlan, UserProfile, ForgotPassword)
 - ⬜ `MacronutrientEngine` — testes de cálculo de macros
 - ⬜ `UnitConverterService` — conversão g/kg/ml/L
 - ⬜ `MediatorBus` — dispatch correto
 - ⬜ `DomainEventDispatcher`
-- **Meta:** +40 testes → ~236 testes
+- **Meta:** +30 testes → ~255 testes
 
-### **Iteração 7** — Integração com Testcontainers
+### **Iteração 8** — Integração com Testcontainers
 - ⬜ Login → criar família → criar perfil (E2E backend)
 - ⬜ `PantryIntegrationTests` — CRUD real no banco
 - ⬜ `RecipeIntegrationTests` — CRUD real no banco
 - ⬜ 2FA setup → confirm → login com TOTP
 
-### **Iteração 8** — Frontend Jest
+### **Iteração 9** — Frontend Jest
 - ⬜ `LoginPage`, `SettingsPage`, `PantryPage`
 - ⬜ `LoginForm`, `ProfileSelector`
 - ⬜ `api.test.ts`, `logger.test.ts`
@@ -311,13 +321,13 @@ Foco: lógica de negócio principal (🟡 ALTO).
 
 ---
 
-## 📊 Estado Real da Cobertura (2026-06-17)
+## 📊 Estado Real da Cobertura (2026-06-18)
 
 | Camada | Handlers/Arquivos | Cobertos | % Atual | Alvo |
 |---|---|---|---|---|
 | **Handlers (Commands)** | ~50 | 5 | 10% | 70% |
 | **Handlers (Queries)** | ~32 | 4 | 12% | 70% |
-| **Validators** | 11 | 4 | 36% | 100% |
+| **Validators** | 11 | 7 | 64% | 100% |
 | **Services** | 6 | 2 | 33% | 80% |
 | **Middleware** | 2 | 0 | 0% | 100% |
 | **Controllers** | 8 | 0 | 0% | cobertura por integração |
@@ -534,11 +544,11 @@ jobs:
 
 ## 📌 Próximas Ações Priorizadas
 
-1. **Iteração 4** — Fechar gaps de IDOR/security: `GetProfileByIdQueryHandler`, `GetPantryItemsQueryHandler`, `PermissionMiddleware`, `UserContext`, `AuthenticateUserCommandHandler`
-2. **Iteração 5** — Commands de negócio: CookRecipe, DeductPantry, Shopping CRUD, Diet/MealPlan
-3. **Iteração 6** — 7 validators faltantes + `MacronutrientEngine` + `UnitConverterService`
-4. **Iteração 7** — Testes de integração com Testcontainers (PostgreSQL real)
-5. **Iteração 8** — Frontend Jest (LoginPage, SettingsPage, PantryPage)
+1. **Iteração 5** — Fechar gaps de IDOR/security: `GetProfileByIdQueryHandler`, `GetPantryItemsQueryHandler`, `PermissionMiddleware`, `UserContext`, `AuthenticateUserCommandHandler`
+2. **Iteração 6** — Commands de negócio: CookRecipe, DeductPantry (retry loop), Shopping CRUD, `GetMonthlyExpensesQueryHandler`
+3. **Iteração 7** — 4 validators faltantes + `MacronutrientEngine` + `UnitConverterService`
+4. **Iteração 8** — Testes de integração com Testcontainers (PostgreSQL real)
+5. **Iteração 9** — Frontend Jest (LoginPage, SettingsPage, PantryPage)
 
 ---
 
