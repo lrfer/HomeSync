@@ -172,11 +172,11 @@ public class GetFamilyAuditLogsQueryHandler : IQueryHandler<GetFamilyAuditLogsQu
 
 public class GetShoppingSuggestionsQueryHandler : IQueryHandler<GetShoppingSuggestionsQuery, List<SuggestionDto>>
 {
-    private readonly HomeSync.Api.Repositories.Sqlite.AppDbContext _dbContext;
+    private readonly AppDbContext _dbContext;
     private readonly IUserContext _userContext;
 
     public GetShoppingSuggestionsQueryHandler(
-        HomeSync.Api.Repositories.Sqlite.AppDbContext dbContext,
+        AppDbContext dbContext,
         IUserContext userContext)
     {
         _dbContext = dbContext;
@@ -354,11 +354,11 @@ public class GetShoppingSuggestionsQueryHandler : IQueryHandler<GetShoppingSugge
 public class GetSmartShoppingSuggestionsQueryHandler
     : IQueryHandler<GetSmartShoppingSuggestionsQuery, List<SmartShoppingSuggestionDto>>
 {
-    private readonly HomeSync.Api.Repositories.Sqlite.AppDbContext _db;
+    private readonly AppDbContext _db;
     private readonly IUserContext _userContext;
 
     public GetSmartShoppingSuggestionsQueryHandler(
-        HomeSync.Api.Repositories.Sqlite.AppDbContext db,
+        AppDbContext db,
         IUserContext userContext)
     {
         _db = db;

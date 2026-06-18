@@ -4,24 +4,23 @@ using HomeSync.Api.DTOs.Responses;
 using HomeSync.Api.Models;
 using HomeSync.Api.Models.Sqlite;
 using HomeSync.Api.Repositories;
-using HomeSync.Api.Repositories.Sqlite;
 
 namespace HomeSync.Api.Services;
 
 public class MacronutrientEngine : IMacronutrientEngine
 {
-    private readonly AppDbContext _sqliteContext;
+    private readonly AppDbContext _dbContext;
     private readonly IRepository<GlobalProduct> _globalProductRepo;
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ILogger<MacronutrientEngine> _logger;
 
     public MacronutrientEngine(
-        AppDbContext sqliteContext,
+        AppDbContext dbContext,
         IRepository<GlobalProduct> globalProductRepo,
         IHttpClientFactory httpClientFactory,
         ILogger<MacronutrientEngine> logger)
     {
-        _sqliteContext = sqliteContext;
+        _dbContext = dbContext;
         _globalProductRepo = globalProductRepo;
         _httpClientFactory = httpClientFactory;
         _logger = logger;
@@ -29,10 +28,10 @@ public class MacronutrientEngine : IMacronutrientEngine
 
     public async Task<ProductNutritionDto> LookupNutritionAsync(string? barcode, string? name)
     {
-        // 1. Search in Local SQLite Database
+        // 1. Busca no catálogo local (PostgreSQL)
         if (!string.IsNullOrWhiteSpace(barcode))
         {
-            var localProduct = await _sqliteContext.ProdutosComerciais
+            var localProduct = await _dbContext.ProdutosComerciais
                 .Include(p => p.IngredienteBase)
                 .FirstOrDefaultAsync(p => p.Barcode == barcode);
 
@@ -42,13 +41,13 @@ public class MacronutrientEngine : IMacronutrientEngine
             }
         }
 
-        // Search by name in Local SQLite (if name is provided)
+        // Busca por nome no catálogo local
         if (!string.IsNullOrWhiteSpace(name))
         {
             var normalizedName = name.Trim().ToLowerInvariant();
             
             // Try exact/partial match in commercial products
-            var localProductByName = await _sqliteContext.ProdutosComerciais
+            var localProductByName = await _dbContext.ProdutosComerciais
                 .Include(p => p.IngredienteBase)
                 .FirstOrDefaultAsync(p => p.Name.Contains(normalizedName) || normalizedName.Contains(p.Name));
 
@@ -58,7 +57,7 @@ public class MacronutrientEngine : IMacronutrientEngine
             }
 
             // Try exact/partial match in base ingredients
-            var baseIngredient = await _sqliteContext.IngredientesBases
+            var baseIngredient = await _dbContext.IngredientesBases
                 .FirstOrDefaultAsync(i => i.Name.Contains(normalizedName) || normalizedName.Contains(i.Name));
 
             if (baseIngredient != null)
@@ -67,7 +66,7 @@ public class MacronutrientEngine : IMacronutrientEngine
             }
         }
 
-        // 2. Search in Global MongoDB Database (if barcode is present)
+        // 2. Busca no catálogo global de produtos
         if (!string.IsNullOrWhiteSpace(barcode))
         {
             try
@@ -75,7 +74,7 @@ public class MacronutrientEngine : IMacronutrientEngine
                 var globalProduct = await _globalProductRepo.FindOneAsync(gp => gp.Barcode == barcode);
                 if (globalProduct != null)
                 {
-                    // Cache it in SQLite
+                    // Persiste no catálogo local
                     var cachedProduct = new ProdutoComercial
                     {
                         Barcode = globalProduct.Barcode,
@@ -89,8 +88,8 @@ public class MacronutrientEngine : IMacronutrientEngine
                         Sodium = globalProduct.MacrosPer100.Sodium
                     };
 
-                    _sqliteContext.ProdutosComerciais.Add(cachedProduct);
-                    await _sqliteContext.SaveChangesAsync();
+                    _dbContext.ProdutosComerciais.Add(cachedProduct);
+                    await _dbContext.SaveChangesAsync();
 
                     return new ProductNutritionDto
                     {
@@ -114,15 +113,15 @@ public class MacronutrientEngine : IMacronutrientEngine
             }
         }
 
-        // 3. Search in Open Food Facts API (if barcode is present)
+        // 3. Busca na API Open Food Facts
         if (!string.IsNullOrWhiteSpace(barcode))
         {
             var offProduct = await FetchFromOpenFoodFactsAsync(barcode);
             if (offProduct != null)
             {
                 // Cache it in SQLite
-                _sqliteContext.ProdutosComerciais.Add(offProduct);
-                await _sqliteContext.SaveChangesAsync();
+                _dbContext.ProdutosComerciais.Add(offProduct);
+                await _dbContext.SaveChangesAsync();
 
                 return MapToDto(offProduct, "OpenFoodFacts", false);
             }
@@ -135,7 +134,7 @@ public class MacronutrientEngine : IMacronutrientEngine
             foreach (var word in words)
             {
                 if (word.Length < 3) continue;
-                var baseIngredient = await _sqliteContext.IngredientesBases
+                var baseIngredient = await _dbContext.IngredientesBases
                     .FirstOrDefaultAsync(i => i.Name.Contains(word));
 
                 if (baseIngredient != null)
@@ -197,8 +196,8 @@ public class MacronutrientEngine : IMacronutrientEngine
             await _globalProductRepo.CreateAsync(newGlobal);
         }
 
-        // Cache or update in local SQLite
-        var localProduct = await _sqliteContext.ProdutosComerciais
+        // Persiste ou atualiza no catálogo local
+        var localProduct = await _dbContext.ProdutosComerciais
             .FirstOrDefaultAsync(p => p.Barcode == barcode);
 
         if (localProduct == null)
@@ -215,7 +214,7 @@ public class MacronutrientEngine : IMacronutrientEngine
                 Fiber = macros.Fiber,
                 Sodium = macros.Sodium
             };
-            _sqliteContext.ProdutosComerciais.Add(localProduct);
+            _dbContext.ProdutosComerciais.Add(localProduct);
         }
         else
         {
@@ -227,10 +226,10 @@ public class MacronutrientEngine : IMacronutrientEngine
             localProduct.Fats = macros.Fats;
             localProduct.Fiber = macros.Fiber;
             localProduct.Sodium = macros.Sodium;
-            _sqliteContext.ProdutosComerciais.Update(localProduct);
+            _dbContext.ProdutosComerciais.Update(localProduct);
         }
 
-        await _sqliteContext.SaveChangesAsync();
+        await _dbContext.SaveChangesAsync();
         return localProduct;
     }
 

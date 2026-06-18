@@ -4,7 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using HomeSync.Api.Models;
-using HomeSync.Api.Repositories.Sqlite;
+using HomeSync.Api.Repositories;
 
 namespace HomeSync.Api.Repositories;
 

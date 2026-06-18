@@ -98,14 +98,14 @@ public class UpdateShoppingItemCommandHandler : ICommandHandler<UpdateShoppingIt
     private readonly IRepository<PurchaseHistory> _purchaseHistoryRepository;
     private readonly IDomainEventDispatcher _domainEventDispatcher;
     private readonly IUserContext _userContext;
-    private readonly HomeSync.Api.Repositories.Sqlite.AppDbContext _dbContext;
+    private readonly AppDbContext _dbContext;
 
     public UpdateShoppingItemCommandHandler(
         IRepository<ShoppingItem> shoppingItemRepository,
         IRepository<PurchaseHistory> purchaseHistoryRepository,
         IDomainEventDispatcher domainEventDispatcher,
         IUserContext userContext,
-        HomeSync.Api.Repositories.Sqlite.AppDbContext dbContext)
+        AppDbContext dbContext)
     {
         _shoppingItemRepository = shoppingItemRepository;
         _purchaseHistoryRepository = purchaseHistoryRepository;

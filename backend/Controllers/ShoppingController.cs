@@ -5,7 +5,6 @@ using HomeSync.Api.Hubs;
 using HomeSync.Api.Models;
 using HomeSync.Api.Models.Sqlite;
 using HomeSync.Api.Repositories;
-using HomeSync.Api.Repositories.Sqlite;
 using HomeSync.Api.Services;
 using HomeSync.Api.Architecture.CQRS;
 using HomeSync.Api.Features.Shopping;

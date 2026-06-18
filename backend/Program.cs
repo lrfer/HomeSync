@@ -13,7 +13,6 @@ using HomeSync.Api.Models;
 using Swashbuckle.AspNetCore.SwaggerGen;
 using Microsoft.OpenApi.Models;
 using Scalar.AspNetCore;
-using HomeSync.Api.Repositories.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 

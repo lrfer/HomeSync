@@ -7,7 +7,6 @@ using System.Threading.Tasks;
 using HomeSync.Api.Architecture.CQRS;
 using HomeSync.Api.Models;
 using HomeSync.Api.Repositories;
-using HomeSync.Api.Repositories.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using System.Net.Http;

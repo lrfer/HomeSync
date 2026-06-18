@@ -3,7 +3,7 @@ using System.Text.Json;
 using HomeSync.Api.Models;
 using HomeSync.Api.Models.Sqlite;
 
-namespace HomeSync.Api.Repositories.Sqlite;
+namespace HomeSync.Api.Repositories;
 
 public class AppDbContext : DbContext
 {
@@ -11,12 +11,12 @@ public class AppDbContext : DbContext
     {
     }
 
-    // SQLite local reference catalog
+    // Catálogo nutricional de referência
     public DbSet<IngredienteBase> IngredientesBases { get; set; } = null!;
     public DbSet<ProdutoComercial> ProdutosComerciais { get; set; } = null!;
     public DbSet<Sinonimo> Sinonimos { get; set; } = null!;
 
-    // Unified operational entities (previously on MongoDB)
+    // Entidades operacionais
     public DbSet<User> Users { get; set; } = null!;
     public DbSet<Family> Families { get; set; } = null!;
     public DbSet<FamilyAuditLog> FamilyAuditLogs { get; set; } = null!;
@@ -36,7 +36,7 @@ public class AppDbContext : DbContext
     {
         base.OnModelCreating(modelBuilder);
 
-        // --- SQLite Local Catalog Configurations ---
+        // --- Catálogo local de referência nutricional ---
         modelBuilder.Entity<IngredienteBase>()
             .HasIndex(i => i.Name)
             .IsUnique();

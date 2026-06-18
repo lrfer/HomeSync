@@ -1,5 +1,5 @@
 using HomeSync.Api.Models;
-using HomeSync.Api.Repositories.Sqlite;
+using HomeSync.Api.Repositories;
 
 namespace HomeSync.Api.Repositories;
 

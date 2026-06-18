@@ -1,6 +1,6 @@
 # HomeSync — Plano de Ação para Testes Unitários
 
-> Documento atualizado em 2026-06-18. Iterações 4 e 5 concluídas.
+> Documento atualizado em 2026-06-18. Iterações 4, 5, 6, 7 e 8 concluídas.
 
 ---
 
@@ -14,7 +14,7 @@ Objetivo: Atingir **80%+ de cobertura** em código crítico (Auth, Permissions, 
 - **Integração:** Testcontainers (PostgreSQL em container)
 - **CI/CD:** GitHub Actions (executar testes em cada PR)
 
-**Status atual:** 162 testes passando, 25 arquivos de teste, ~141 arquivos de produção (~18% de cobertura de arquivos, ~17% dos 82 handlers cobertos).
+**Status atual:** 255 testes passando, 47 arquivos de teste, ~141 arquivos de produção.
 
 ---
 
@@ -36,24 +36,38 @@ backend/
     │   │   ├── GetAllProfilesQueryHandlerTests.cs          ✅
     │   │   └── GetProfileByIdQueryHandlerTests.cs          ✅
     │   ├── Diet/
-    │   │   └── Queries/ (pendente)
+    │   │   ├── Commands/
+    │   │   │   └── UpsertDietLogCommandHandlerTests.cs    ✅
+    │   │   └── Queries/
+    │   │       └── GetDietLogByDateQueryHandlerTests.cs   ✅
     │   ├── MealPlan/ (pendente)
     │   ├── Pantry/
     │   │   ├── Commands/
-    │   │   │   └── CreatePantryItemCommandHandlerTests.cs  ✅
+    │   │   │   ├── CreatePantryItemCommandHandlerTests.cs         ✅
+    │   │   │   ├── UpdatePantryItemCommandHandlerTests.cs         ✅
+    │   │   │   ├── DeletePantryItemCommandHandlerTests.cs         ✅
+    │   │   │   └── DeductPantryItemQuantityCommandHandlerTests.cs ✅
     │   │   └── Queries/
     │   │       ├── GetPantryItemByIdQueryHandlerTests.cs   ✅
     │   │       └── GetPantryItemsQueryHandlerTests.cs      ✅
     │   ├── Recipes/
     │   │   ├── Commands/
-    │   │   │   └── CreateRecipeCommandHandlerTests.cs      ✅
+    │   │   │   ├── CreateRecipeCommandHandlerTests.cs  ✅
+    │   │   │   ├── UpdateRecipeCommandHandlerTests.cs  ✅
+    │   │   │   └── DeleteRecipeCommandHandlerTests.cs  ✅
     │   │   └── Queries/
     │   │       ├── GetAllRecipesQueryHandlerTests.cs       ✅
     │   │       └── GetRecipeByIdQueryHandlerTests.cs       ✅
     │   └── Shopping/
+    │       ├── Commands/
+    │       │   ├── CreateShoppingItemCommandHandlerTests.cs           ✅
+    │       │   ├── DeleteShoppingItemCommandHandlerTests.cs           ✅
+    │       │   └── ClearCompletedShoppingItemsCommandHandlerTests.cs ✅
     │       └── Queries/
     │           ├── GetShoppingItemByIdQueryHandlerTests.cs ✅
     │           └── GetShoppingItemsQueryHandlerTests.cs    ✅
+    ├── Commands/
+    │   └── CookRecipeCommandHandlerTests.cs    ✅
     ├── Services/
     │   ├── PasswordHasherTests.cs   ✅
     │   ├── TokenServiceTests.cs     ✅
@@ -170,20 +184,20 @@ describe('LoginForm', () => {
 
 | Handler | Status |
 |---|---|
-| `CookRecipeCommandHandler` — deduzir ingredientes da dispensa | ⬜ pendente |
-| `DeductPantryItemQuantityCommandHandler` — deduzir estoque | ⬜ pendente |
+| `CookRecipeCommandHandler` — deduzir ingredientes da dispensa | ✅ feito |
+| `DeductPantryItemQuantityCommandHandler` — deduzir estoque | ✅ feito |
 | `CreatePantryItemCommandHandler` | ✅ feito |
-| `UpdatePantryItemCommandHandler` | ⬜ pendente |
-| `DeletePantryItemCommandHandler` | ⬜ pendente |
+| `UpdatePantryItemCommandHandler` | ✅ feito |
+| `DeletePantryItemCommandHandler` | ✅ feito |
 | `CreateRecipeCommandHandler` | ✅ feito |
-| `UpdateRecipeCommandHandler` | ⬜ pendente |
-| `DeleteRecipeCommandHandler` | ⬜ pendente |
-| `CreateShoppingItemCommandHandler` | ⬜ pendente |
+| `UpdateRecipeCommandHandler` | ✅ feito |
+| `DeleteRecipeCommandHandler` | ✅ feito |
+| `CreateShoppingItemCommandHandler` | ✅ feito |
 | `UpdateShoppingItemCommandHandler` | ⬜ pendente |
-| `DeleteShoppingItemCommandHandler` | ⬜ pendente |
+| `DeleteShoppingItemCommandHandler` | ✅ feito |
 | `CreateShoppingItemsBatchCommandHandler` | ⬜ pendente |
-| `ClearCompletedShoppingItemsCommandHandler` | ⬜ pendente |
-| `UpsertDietLogCommandHandler` — validar macros | ⬜ pendente |
+| `ClearCompletedShoppingItemsCommandHandler` | ✅ feito |
+| `UpsertDietLogCommandHandler` — validar macros | ✅ feito |
 | `AddDietLogEntryCommandHandler` | ⬜ pendente |
 | `DeleteDietLogCommandHandler` | ⬜ pendente |
 | `UpsertMealPlanCommandHandler` | ⬜ pendente |
@@ -194,8 +208,8 @@ describe('LoginForm', () => {
 
 | Handler | Status |
 |---|---|
-| `GetDietLogByDateQueryHandler` — cálculo de macros | ⬜ pendente |
-| `GetDietLogsByRangeQueryHandler` | ⬜ pendente |
+| `GetDietLogByDateQueryHandler` — cálculo de macros | ✅ feito |
+| `GetDietLogsByRangeQueryHandler` | ✅ feito |
 | `GetMealPlanByWeekQueryHandler` | ⬜ pendente |
 | `GenerateMealPlanShoppingListQueryHandler` | ⬜ pendente |
 | `GetRecipesByAvailableIngredientsQueryHandler` — match com dispensa | ⬜ pendente |
@@ -217,17 +231,17 @@ describe('LoginForm', () => {
 | `PantryItemDtoValidator` | ✅ feito |
 | `RecipeDtoValidator` | ✅ feito |
 | `ShoppingItemDtoValidator` | ✅ feito |
-| `DietLogDtoValidator` | ⬜ pendente |
-| `MealPlanDtoValidator` | ⬜ pendente |
-| `UserProfileDtoValidator` | ⬜ pendente |
-| `ForgotPasswordRequestValidator` | ⬜ pendente |
+| `DietLogDtoValidator` | ✅ feito |
+| `MealPlanDtoValidator` | ✅ feito |
+| `UserProfileDtoValidator` | ✅ feito |
+| `ForgotPasswordRequestValidator` | ✅ feito |
 
 ### 🟢 MÉDIO — Serviços e Lógica Pura (Alvo: 50%+)
 
 | Componente | Status |
 |---|---|
 | `MacronutrientEngine` — cálculo de macros | ⬜ pendente |
-| `UnitConverterService` — conversão de unidades | ⬜ pendente |
+| `UnitConverterService` — conversão de unidades | ✅ feito |
 | `OcrSanitizerService` — sanitização de OCR | ⬜ pendente |
 | `MediatorBus` — dispatch commands/queries | ⬜ pendente |
 | `MappingProfile` — AutoMapper (amostragem) | ⬜ pendente |
@@ -291,32 +305,32 @@ describe('LoginForm', () => {
 - ✅ `CreateUserCommandHandler` — normaliza email, seta CreatedAt
 - **Total:** 162 testes passando (+27 testes)
 
-### **Iteração 6** — Commands e Queries Centrais
-Foco: lógica de negócio principal (🟡 ALTO).
-- ⬜ `CookRecipeCommandHandler` — deduzir ingredientes
-- ⬜ `DeductPantryItemQuantityCommandHandler` — retry loop até 5x + ConflictException
-- ⬜ `UpdatePantryItemCommandHandler`, `DeletePantryItemCommandHandler`
-- ⬜ `CreateShoppingItemCommandHandler` — verifica domain event publicado
-- ⬜ `DeleteShoppingItemCommandHandler`, `ClearCompletedShoppingItemsCommandHandler`
-- ⬜ `UpdateRecipeCommandHandler`, `DeleteRecipeCommandHandler`
-- ⬜ `GetMonthlyExpensesQueryHandler` — inclui meses sem compras (totalSpent = 0)
-- ⬜ `UpsertDietLogCommandHandler` — validar macros
-- ⬜ `GetDietLogByDateQueryHandler` — cálculo acumulado
-- **Meta:** +50 testes → ~225 testes
+### **Iteração 6** — Commands e Queries Centrais ✅ (2026-06-18)
+- ✅ `CookRecipeCommandHandler` — multiplier, log, evento RecipeCookedEvent
+- ✅ `DeductPantryItemQuantityCommandHandler` — retry loop até 5x + ConflictException
+- ✅ `UpdatePantryItemCommandHandler`, `DeletePantryItemCommandHandler`
+- ✅ `CreateShoppingItemCommandHandler` — verifica domain event, FamilyId no evento
+- ✅ `DeleteShoppingItemCommandHandler`, `ClearCompletedShoppingItemsCommandHandler`
+- ✅ `UpdateRecipeCommandHandler` — RecalculateMacros, `DeleteRecipeCommandHandler`
+- ✅ `UpsertDietLogCommandHandler` — upsert logic, normalização de data
+- ✅ `GetDietLogByDateQueryHandler` — retorno, null, FindOneAsync chamado
+- **Total:** 200 testes passando (+38 testes)
 
-### **Iteração 7** — Validators Restantes + Serviços Puros
-- ⬜ 4 validators faltantes (DietLog, MealPlan, UserProfile, ForgotPassword)
-- ⬜ `MacronutrientEngine` — testes de cálculo de macros
-- ⬜ `UnitConverterService` — conversão g/kg/ml/L
-- ⬜ `MediatorBus` — dispatch correto
-- ⬜ `DomainEventDispatcher`
-- **Meta:** +30 testes → ~255 testes
+### **Iteração 7** — Validators Restantes + Serviços Puros ✅ (2026-06-18)
+- ✅ `DietLogDtoValidator` — Date obrigatória, metas opcionais ≥ 0
+- ✅ `MealPlanDtoValidator` — WeekStartDate obrigatória
+- ✅ `UserProfileDtoValidator` — Name obrigatório, max 50 chars
+- ✅ `ForgotPasswordRequestValidator` — Email obrigatório e formato válido
+- ✅ `GetDietLogsByRangeQueryHandler` — ordenação, lista vazia, FindAsync 1x
+- ✅ `UnitConverterService` — g↔kg, ml↔L, xícara/colher↔g com densidade
+- **Total:** 239 testes passando (+39 testes)
 
-### **Iteração 8** — Integração com Testcontainers
-- ⬜ Login → criar família → criar perfil (E2E backend)
-- ⬜ `PantryIntegrationTests` — CRUD real no banco
-- ⬜ `RecipeIntegrationTests` — CRUD real no banco
-- ⬜ 2FA setup → confirm → login com TOTP
+### **Iteração 8** — Integração com Testcontainers ✅ (2026-06-18)
+- ✅ `IntegrationTestFixture` — container PostgreSQL compartilhado por collection (xUnit `ICollectionFixture`)
+- ✅ `AuthIntegrationTests` — Register → Login → CreateFamily E2E (5 testes) contra banco real
+- ✅ `PantryIntegrationTests` — CRUD + JSON column MacrosPer100 (6 testes) contra banco real
+- ✅ `RecipeIntegrationTests` — CRUD + JSON columns (Ingredients/Tags/Steps/Macros) (5 testes)
+- **Total:** 255 testes passando (+16 testes)
 
 ### **Iteração 9** — Frontend Jest
 - ⬜ `LoginPage`, `SettingsPage`, `PantryPage`
