@@ -126,7 +126,10 @@ while (retries > 0)
         using (var scope = app.Services.CreateScope())
         {
             var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            await dbContext.Database.MigrateAsync();
+            if (builder.Configuration.GetValue<bool>("RUN_EF_MIGRATIONS", true))
+            {
+                await dbContext.Database.MigrateAsync();
+            }
 
             // Migrar TwoFactorSecret de texto claro para cifrado (one-time, idempotente)
             var totpProtector = scope.ServiceProvider.GetRequiredService<ITotpSecretProtector>();

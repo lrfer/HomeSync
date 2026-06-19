@@ -14,6 +14,9 @@ namespace HomeSync.Api.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.AlterDatabase()
+                .Annotation("Npgsql:PostgresExtension:citext", ",,");
+
             migrationBuilder.CreateTable(
                 name: "BaseIngredients",
                 columns: table => new
@@ -290,7 +293,7 @@ namespace HomeSync.Api.Migrations
                 {
                     Id = table.Column<string>(type: "text", nullable: false),
                     Version = table.Column<int>(type: "integer", nullable: false),
-                    Email = table.Column<string>(type: "text", nullable: false),
+                    Email = table.Column<string>(type: "citext", nullable: false),
                     Name = table.Column<string>(type: "text", nullable: false),
                     PictureUrl = table.Column<string>(type: "text", nullable: true),
                     FamilyId = table.Column<string>(type: "text", nullable: true),

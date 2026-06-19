@@ -84,7 +84,7 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
 
     try {
       await shoppingApi.update(item.id, updated);
-      loadShoppingList();
+      // loadShoppingList(); // Removido para ganho de performance (Update Otimista já refletiu)
     } catch (err: any) {
       setItems(prev => prev.map(i => i.id === item.id ? item : i)); // Rollback
       alert(t('list.updateError') + err.message);

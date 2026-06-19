@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using HomeSync.Api.Architecture.CQRS;
+using HomeSync.Api.Features.Recipes.Services;
 using HomeSync.Api.Models;
 using HomeSync.Api.Repositories;
 using HomeSync.Api.Services;
@@ -187,9 +188,9 @@ public class GetRecipesByTagsQueryHandler : IQueryHandler<GetRecipesByTagsQuery,
 public class GetRecipesByAvailableIngredientsQueryHandler : IQueryHandler<GetRecipesByAvailableIngredientsQuery, List<Recipe>>
 {
     private readonly IMediatorBus _mediator;
-    private readonly HomeSync.Api.Features.Recipes.Services.IRecipeAvailabilityCalculator _calculator;
+    private readonly IRecipeAvailabilityCalculator _calculator;
 
-    public GetRecipesByAvailableIngredientsQueryHandler(IMediatorBus mediator, HomeSync.Api.Features.Recipes.Services.IRecipeAvailabilityCalculator calculator)
+    public GetRecipesByAvailableIngredientsQueryHandler(IMediatorBus mediator, IRecipeAvailabilityCalculator calculator)
     {
         _mediator = mediator;
         _calculator = calculator;

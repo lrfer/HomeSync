@@ -20,10 +20,13 @@ public class RecipesControllerTests : ControllerTestBase
         var envMock = new Mock<IWebHostEnvironment>();
         var unitConverter = new UnitConverterService(envMock.Object);
 
+        var calculatorMock = new Mock<HomeSync.Api.Features.Recipes.Services.IRecipeAvailabilityCalculator>();
+
         _sut = new RecipesController(
             HubContextMock.Object,
             unitConverter,
-            _userContextMock.Object);
+            _userContextMock.Object,
+            calculatorMock.Object);
 
         // RecipesController usa Mediator e Mapper via HttpContext.RequestServices
         SetupControllerContext(_sut);

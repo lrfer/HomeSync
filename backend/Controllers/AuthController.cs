@@ -67,7 +67,7 @@ public class AuthController : BaseApiController
 
         if (user == null)
         {
-            return Unauthorized(new { message = "E-mail ou senha incorretos." });
+            return Unauthorized(new { message = "error.invalidCredentials" });
         }
 
         // SystemAdmin com 2FA ativado: emitir pending token e solicitar TOTP
@@ -99,7 +99,7 @@ public class AuthController : BaseApiController
     {
         var user = await _mediator.SendAsync(new Features.Auth.VerifyTotpCommand(request.PendingToken, request.TotpCode));
         if (user == null)
-            return Unauthorized(new { message = "Código TOTP inválido ou sessão expirada." });
+            return Unauthorized(new { message = "error.invalidTotpCodeOrSessionExpired" });
 
         var token = _tokenService.GenerateToken(user);
         var refreshToken = await _mediator.SendAsync(new IssueRefreshTokenCommand(user.Id!));
@@ -129,19 +129,7 @@ public class AuthController : BaseApiController
             throw new Exceptions.ConflictException("error.emailAlreadyRegistered");
         }
 
-        string? familyId = null;
-        if (!string.IsNullOrEmpty(request.FamilyCode))
-        {
-            var matchedFamily = await _mediator.QueryAsync(new GetFamilyByCodeQuery(request.FamilyCode.Trim()));
-            if (matchedFamily == null)
-            {
-                throw new Exceptions.BadRequestException("error.invalidFamilyCode");
-            }
-            familyId = matchedFamily.Id;
-        }
-
-        var passwordHash = Helpers.PasswordHasher.HashPassword(request.Password);
-        var user = await _mediator.SendAsync(new CreateUserCommand(cleanEmail, request.Name ?? "", passwordHash, familyId));
+        var user = await _mediator.SendAsync(new CreateUserCommand(cleanEmail, request.Name ?? "", request.Password, request.FamilyCode));
 
         var token = _tokenService.GenerateToken(user);
         var refreshToken = await _mediator.SendAsync(new IssueRefreshTokenCommand(user.Id!));
@@ -171,7 +159,9 @@ public class AuthController : BaseApiController
             var user = await _mediator.SendAsync(new AuthenticateUserCommand(cleanEmail, password));
             if (user == null)
             {
-                return Unauthorized(new { message = "E-mail ou senha incorretos." });
+                // Se um nome foi fornecido, a intenção era criar conta, mas o e-mail já existia.
+                // Para não confirmar a existência do e-mail, usamos uma mensagem genérica unificada.
+                return Unauthorized(new { message = "error.invalidCredentials" });
             }
 
             if (user.Role == Models.Roles.SystemAdmin && !string.IsNullOrEmpty(user.TwoFactorSecret))
@@ -187,17 +177,7 @@ public class AuthController : BaseApiController
         }
         else
         {
-            string? familyId = null;
-            if (!string.IsNullOrEmpty(request.FamilyCode))
-            {
-                var matchedFamily = await _mediator.QueryAsync(new GetFamilyByCodeQuery(request.FamilyCode.Trim()));
-                if (matchedFamily == null)
-                    throw new Exceptions.BadRequestException("error.invalidFamilyCode");
-                familyId = matchedFamily.Id;
-            }
-
-            var passwordHash = Helpers.PasswordHasher.HashPassword(password);
-            var newUser = await _mediator.SendAsync(new CreateUserCommand(cleanEmail, request.Name ?? "", passwordHash, familyId));
+            var newUser = await _mediator.SendAsync(new CreateUserCommand(cleanEmail, request.Name ?? "", password, request.FamilyCode));
 
             var token = _tokenService.GenerateToken(newUser);
             var refreshToken = await _mediator.SendAsync(new IssueRefreshTokenCommand(newUser.Id!));
@@ -254,6 +234,6 @@ public class AuthController : BaseApiController
     public async Task<IActionResult> Logout([FromBody] DTOs.Requests.RefreshTokenRequest request)
     {
         await _mediator.SendAsync(new RevokeRefreshTokenCommand(request.RefreshToken));
-        return Ok(new { message = "Sessão encerrada com sucesso." });
+        return Ok(new { message = "success.sessionEnded" });
     }
 }

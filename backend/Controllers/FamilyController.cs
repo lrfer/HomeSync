@@ -91,21 +91,11 @@ public class FamilyController : BaseApiController
     /// <param name="familyId">ID do grupo familiar.</param>
     /// <response code="200">Lista de membros retornada com sucesso.</response>
     [HttpGet("family-members/{familyId}")]
+    [Filters.FamilyAccessFilter("error.onlyQueryOwnFamily")]
     [ProducesResponseType(typeof(List<UserDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<List<UserDto>>> GetFamilyMembers(string familyId)
     {
-        var requestingUserId = _userContext.UserId;
-        var requester = requestingUserId != null ? await _mediator.QueryAsync(new GetUserByIdQuery(requestingUserId)) : null;
-
-        // Verifica tanto o claim do JWT quanto o FamilyId atual do banco (JWT pode estar defasado após create/join)
-        bool isOwnFamily = _userContext.FamilyId == familyId || requester?.FamilyId == familyId;
-        bool isSystemAdmin = requester?.Role == Roles.SystemAdmin;
-
-        if (!isOwnFamily && !isSystemAdmin)
-        {
-            throw new Exceptions.ForbiddenException("error.onlyQueryOwnFamily");
-        }
 
         var members = await _mediator.QueryAsync(new GetFamilyMembersQuery(familyId));
         return OkMap<List<UserDto>>(members);
@@ -138,22 +128,12 @@ public class FamilyController : BaseApiController
     /// <response code="200">Família retornada com sucesso.</response>
     /// <response code="404">Família não encontrada.</response>
     [HttpGet("family/{familyId}")]
+    [Filters.FamilyAccessFilter("error.onlyQueryOwnFamilyData")]
     [ProducesResponseType(typeof(FamilyDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<FamilyDto>> GetFamily(string familyId)
     {
-        var requestingUserId = _userContext.UserId;
-        var requester = requestingUserId != null ? await _mediator.QueryAsync(new GetUserByIdQuery(requestingUserId)) : null;
-
-        // Verifica tanto o claim do JWT quanto o FamilyId atual do banco (JWT pode estar defasado após create/join)
-        bool isOwnFamily = _userContext.FamilyId == familyId || requester?.FamilyId == familyId;
-        bool isSystemAdmin = requester?.Role == Roles.SystemAdmin;
-
-        if (!isOwnFamily && !isSystemAdmin)
-        {
-            throw new Exceptions.ForbiddenException("error.onlyQueryOwnFamilyData");
-        }
 
         var family = await _mediator.QueryAsync(new GetFamilyByIdQuery(familyId));
         return OkMapOrNotFound<FamilyDto>(family, "Família não encontrada.");
@@ -166,16 +146,11 @@ public class FamilyController : BaseApiController
     /// <response code="200">Lista de famílias retornada com sucesso.</response>
     /// <response code="403">Permissão insuficiente (não é SystemAdmin).</response>
     [HttpGet("families")]
+    [Filters.RequireSystemAdmin]
     [ProducesResponseType(typeof(List<FamilyDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<List<FamilyDto>>> GetAllFamilies()
     {
-        var requestingUserId = _userContext.UserId;
-        var requester = requestingUserId != null ? await _mediator.QueryAsync(new GetUserByIdQuery(requestingUserId)) : null;
-        if (requester == null || requester.Role != Roles.SystemAdmin)
-        {
-            throw new Exceptions.ForbiddenException("error.systemAdminGlobalAccessOnly");
-        }
 
         var families = await _mediator.QueryAsync(new GetAllFamiliesQuery());
         return OkMap<List<FamilyDto>>(families);

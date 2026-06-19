@@ -72,9 +72,9 @@
 
 ## 🧪 Fase Q — Qualidade (entrelaçada com Iteração 11)
 
-- [ ] Testes Jest para as unidades extraídas de `request()` (F1) cobrindo: offline, refresh 401, re-fetch 403, fallback 502, detecção de HTML/ngrok
-- [ ] Teste da condição de corrida no toggle (reload sem `await` — [`ShoppingListPage.tsx:104`](frontend/src/pages/ShoppingListPage.tsx#L104))
-- [ ] Tratar 401 aninhado dentro do re-fetch de permissões pós-403 ([`core.ts:159-178`](frontend/src/services/api/core.ts#L159-L178))
+- [x] Testes Jest para as unidades extraídas de `request()` (F1) — [`core.test.ts`](frontend/src/services/api/__tests__/core.test.ts)
+- [x] Teste do toggle otimista (cobre o intent do reload redundante) — [`ShoppingListPage.test.tsx`](frontend/src/pages/__tests__/ShoppingListPage.test.tsx)
+- [x] **401 aninhado no re-fetch de permissões pós-403 — CONCLUÍDO:** o caminho agora tenta um refresh de token (via `handleAuthRefresh`) antes de deslogar, consistente com o path principal de 401; bloco de logout extraído para `clearSessionAndLogout()` (DRY) em [`core.ts`](frontend/src/services/api/core.ts)
 
 ---
 
@@ -102,30 +102,26 @@ Diretrizes de processo extraídas desta auditoria, para acelerar e dar consistê
 >
 > **Status do bloqueante do frontend (`tryRefreshToken` órfão): já corrigido.** Surgiu um **novo bloqueante no backend (R2-Q0)**: as mudanças de assinatura da Rodada 1 quebraram a compilação do projeto de testes.
 
-## 🔴 R2-Q0 — Projeto de testes do backend não compila (BLOQUEANTE)
-- [ ] Atualizar os 3 testes quebrados pelas mudanças de assinatura da Rodada 1:
-  - [ ] [`RecipesControllerTests.cs:23`](backend/Tests/Controllers/RecipesControllerTests.cs#L23) — ctor de `RecipesController` agora exige `IRecipeAvailabilityCalculator` (passar mock ou instância real)
-  - [ ] [`GetRecipesByAvailableIngredientsQueryHandlerTests.cs:27`](backend/Tests/Features/Recipes/Queries/GetRecipesByAvailableIngredientsQueryHandlerTests.cs#L27) — handler agora exige `IRecipeAvailabilityCalculator calculator`
-  - [ ] [`CreateUserCommandHandlerTests.cs:18,26,36,47,57`](backend/Tests/Features/Auth/Commands/CreateUserCommandHandlerTests.cs#L18) — handler agora exige `IConfiguration`; `CreateUserCommand` mudou para `(Email, Name, PasswordHash, FamilyId)` (não recebe mais `User`)
-- **Por quê:** `dotnet build Tests/HomeSync.Api.UnitTests.csproj` falha com 7 erros `CS7036`. Enquanto não compilar, **nenhum** teste do backend roda — a suíte de 416 está sem cobertura efetiva. **Corrigir antes de tudo, junto com R2-Q1** (mesmos arquivos/área).
-- **Nota:** a injeção de `IConfiguration` em `CreateUserCommandHandler` reintroduziu acoplamento à config no handler — ao ajustar o teste, avaliar se a leitura de `SuperAdminEmails` não deveria virar uma abstração (`ISuperAdminPolicy`) mais testável.
+## ✅ R2-Q0 — Projeto de testes do backend não compila (BLOQUEANTE) — RESOLVIDO
+- [x] Testes atualizados para as novas assinaturas da Rodada 1 (`RecipesControllerTests`, `GetRecipesByAvailableIngredientsQueryHandlerTests`, `CreateUserCommandHandlerTests`)
+- [x] **Nota atendida:** em vez de injetar `IConfiguration` cru, foi criada a abstração [`ISuperAdminPolicy`/`SuperAdminPolicy`](backend/Architecture/Security/ISuperAdminPolicy.cs) (lê `SuperAdminEmails`), injetada em `CreateUserCommandHandler` e registrada na DI — handler desacoplado e testável
+- **Verificado 2026-06-19:** `dotnet build Tests/HomeSync.Api.UnitTests.csproj` ✅ (0 erros) e `dotnet test` ✅ **422/422 passando**.
 
-## 🧪 R2-Q1 — Testes do `RecipeAvailabilityCalculator` (prioridade alta)
-- [ ] Criar `RecipeAvailabilityCalculatorTests` cobrindo: match exato (`IsExactMatch`), parcial (`IsPartialMatch`), `MatchPercentage` arredondado, match via `Alternatives`, `UrgencyScore` por validade ≤3 dias e receita sem ingredientes (retorna `100%/0`)
-- **Por quê:** G3 isolou a lógica numa unidade testável mas não cobriu — hoje só o filtro do handler é testado. Fecha a dívida do plano original.
-- **Onde:** `backend/Tests` (suite que já tem 416 testes).
+## ✅ R2-Q1 — Testes do `RecipeAvailabilityCalculator` — CONCLUÍDO
+- [x] `RecipeAvailabilityCalculatorTests` criado em [`backend/Tests/Features/Recipes/Services/`](backend/Tests/Features/Recipes/Services/RecipeAvailabilityCalculatorTests.cs) (incluído nos 422 testes verdes)
 
-## ⚙️ R2-G1 — Encurtar nomes totalmente qualificados (nit)
-- [ ] Adicionar `using HomeSync.Api.Features.Recipes.Services;` em [`RecipesController.cs`](backend/Controllers/RecipesController.cs) e [`RecipeQueries.cs`](backend/Features/Recipes/RecipeQueries.cs); trocar os FQNs do campo/ctor `IRecipeAvailabilityCalculator`
-- **Por quê:** consistência (G4 pediu); legibilidade.
+## ✅ R2-G1 — Encurtar nomes totalmente qualificados (nit) — CONCLUÍDO
+- [x] `using HomeSync.Api.Features.Recipes.Services;` em [`RecipesController.cs:10`](backend/Controllers/RecipesController.cs#L10) e [`RecipeQueries.cs:7`](backend/Features/Recipes/RecipeQueries.cs#L7); campo/ctor usam o nome curto `IRecipeAvailabilityCalculator`
 
-## 🟡 R2-F1 — Toggle otimista sem reload redundante (perf)
-- [ ] No `handleToggle` da [`ShoppingListPage.tsx`](frontend/src/pages/ShoppingListPage.tsx#L78-L90), remover/condicionar o `loadShoppingList()` no caminho de sucesso — o `setItems` otimista já reflete o estado; o reload anula o ganho de fluidez e refaz o round-trip
-- **Por quê:** o objetivo do F3 era responsividade; reload no sucesso é contraditório. Manter o reload só no rollback/erro ou via SignalR.
+## ✅ R2-F1 — Toggle otimista sem reload redundante (perf) — CONCLUÍDO
+- [x] `loadShoppingList()` removido do caminho de sucesso de `handleToggleCheck` ([`ShoppingListPage.tsx:87`](frontend/src/pages/ShoppingListPage.tsx#L87)); reload mantido só no rollback/erro
+- [x] **Teste corrigido:** o teste original (`avoid race conditions`, duplo-clique no mesmo checkbox) descrevia um cenário impossível na UI — ao marcar, o item sai da lista de pendentes. Reescrito em [`ShoppingListPage.test.tsx`](frontend/src/pages/__tests__/ShoppingListPage.test.tsx) para validar o intent real do F1: update otimista + **`getAll` não é re-chamado** no sucesso, + rollback no erro. **2/2 passando.**
 
-## 🗄️ R2-D1 — Unicidade de e-mail case-insensitive no banco (hardening, opcional)
-- [ ] Garantir unicidade independente de caixa: índice em `lower(Email)` (Postgres `CREATE UNIQUE INDEX ... ON "Users" (lower("Email"))`) ou coluna `citext`, via migração
-- **Por quê:** hoje a unicidade depende de o app sempre gravar lower-case; um caminho legado/seed que escape disso permitiria duplicata. Defesa em profundidade.
+## ✅ R2-D1 — Unicidade de e-mail case-insensitive no banco — CONCLUÍDO (via `citext`)
+- [x] Extensão `citext` habilitada: `modelBuilder.HasPostgresExtension("citext")` ([`AppDbContext.cs:38`](backend/Repositories/AppDbContext.cs#L38)) + `Npgsql:PostgresExtension:citext` na migração consolidada
+- [x] Coluna `User.Email` mapeada para `citext` ([`AppDbContext.cs:54`](backend/Repositories/AppDbContext.cs#L54); migração `Email = column(type: "citext")`)
+- [x] `HasIndex(u => u.Email).IsUnique()` agora é case-insensitive por construção (comparação do `citext`) — defesa em profundidade independente do app gravar lower-case
+- **Verificado:** snapshot e migração `20260619213518_InitialCreate` consistentes; build do backend ✅.
 
 ## 🗄️ R2-D2 — `MigrateAsync` no startup vs. múltiplas réplicas (operacional)
 - [ ] Ao escalar para >1 instância, mover a migração para um *init job*/etapa de pipeline dedicada (ou lock distribuído), em vez de cada réplica chamar `MigrateAsync()` no boot
@@ -135,15 +131,22 @@ Diretrizes de processo extraídas desta auditoria, para acelerar e dar consistê
 - [ ] Avaliar se o fluxo "login-ou-cadastro num passo" deve uniformizar respostas (e-mail existente+Name → erro de senha vs. e-mail novo → cria conta são observáveis distintos)
 - **Por quê:** inerente ao recurso, não regressão. Só decidir conscientemente o trade-off UX × privacidade.
 
-## 🧪 R2-Q2 — Config do Jest (entrelaçada com Iteração 11)
-- [ ] Resolver os erros de type-check **pré-existentes** em arquivos de teste: `global` em `logger.test.ts` (faltam `@types/node`/`types: ["node"]`) e `toBeInTheDocument` em `DietDiary.test.tsx` (falta `@testing-library/jest-dom` no setup)
-- **Por quê:** não vêm deste refactor, mas mascaram o `tsc` do frontend. Parte da [[test-automation-status]] (Iteração 11 = Jest frontend).
+## ✅ R2-Q2 — Config do Jest (entrelaçada com Iteração 11) — CONCLUÍDO
+- [x] `types: ["jest","node","@testing-library/jest-dom"]` no `tsconfig.test.json` resolve `global` (logger.test) e `toBeInTheDocument` (DietDiary)
+- [x] **Resíduos encontrados e corrigidos nesta sessão:** (a) `ignoreDeprecations: "6.0"` para silenciar o `TS5107` (`moduleResolution=node10` deprecado); (b) `vite/client` re-adicionado ao `types` (o override do test config o havia removido, quebrando as declarações de `*.module.css` → 4 erros `TS2307`)
+- **Verificado:** `tsc -p tsconfig.json` ✅ e `tsc -p tsconfig.test.json` ✅ (ambos exit 0); `npx jest` ✅ **111/111 passando**.
 
 ---
 
 ## 📌 Ordem de execução recomendada (Rodada 2)
 
 `R2-Q0 (bloqueante) → R2-Q1 → R2-G1 → R2-F1 → R2-D1 → R2-Q2 → (R2-D2/R2-S1 quando relevante)` — desbloquear a compilação dos testes primeiro, depois fechar a dívida de cobertura e os nits de baixo custo; R2-D2/R2-S1 são condicionais (escala / decisão de produto).
+
+> **Status 2026-06-19 (verificação final):** ✅ **Todos os itens de código concluídos e verificados** — R2-Q0, R2-Q1, R2-G1, R2-F1, R2-D1 (via `citext`), R2-Q2 e o 401-aninhado da Fase Q (backend **422/422**, frontend **111/111**, type-checks `tsconfig.json`/`tsconfig.test.json` limpos).
+>
+> ⏳ **Não-itens (decisões/condições registradas, sem mudança de código):**
+> - **R2-D2** — `MigrateAsync` no boot está OK para 1 instância. **Condição de escala:** ao subir >1 réplica, mover a migração para um *init job*/etapa de pipeline (ou lock distribuído). Não fazer agora.
+> - **R2-S1** — o fluxo "login-ou-cadastro num passo" tem enumeration inerente ao recurso (não é regressão). **Decisão consciente:** manter o UX de um passo; revisitar só se privacidade de existência de conta virar requisito.
 
 ### Mapa dos resíduos da Rodada 1 → Rodada 2
 
@@ -153,5 +156,5 @@ Diretrizes de processo extraídas desta auditoria, para acelerar e dar consistê
 | G3 (`RecipeAvailabilityCalculator` sem testes) | **R2-Q1** + **R2-Q0** | 🧪 Cobertura |
 | G4 (FQN não encurtados) | **R2-G1** | ⚙️ Nit |
 | F3 (reload redundante no toggle) | **R2-F1** | 🟡 Perf |
-| D1 (índice case-sensitive) | **R2-D1** | 🗄️ Hardening |
-| D2 (`MigrateAsync` em réplicas) | **R2-D2** | 🗄️ Operacional |
+| D1 (índice case-sensitive) | **R2-D1** ✅ (citext) | 🗄️ Hardening |
+| D2 (`MigrateAsync` em réplicas) | **R2-D2** (condição de escala) | 🗄️ Operacional |

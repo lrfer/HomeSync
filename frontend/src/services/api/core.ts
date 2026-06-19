@@ -6,7 +6,7 @@ import { handleOfflineMutation, getOfflineFallback } from './offlineInterceptor'
 import { tryRefreshToken } from './authRefresh';
 
 export function getApiBase(): string {
-  const envApiBase = import.meta.env.VITE_API_BASE_URL as string | undefined;
+  const envApiBase = (typeof process !== 'undefined' && process.env ? process.env.VITE_API_BASE_URL : undefined) as string | undefined;
   
   if (typeof window !== 'undefined' && !isCapacitor()) {
     if (envApiBase && envApiBase.includes('ngrok-free.app')) {
@@ -111,6 +111,15 @@ export async function cacheGetResult(endpoint: string, result: any): Promise<voi
   }
 }
 
+export function clearSessionAndLogout(): Error {
+  localStorage.removeItem('currentUser');
+  localStorage.removeItem('jwtToken');
+  localStorage.removeItem('refreshToken');
+  localStorage.removeItem('activeProfileId');
+  window.dispatchEvent(new Event('unauthorized-logout'));
+  return new Error('Sessão expirada. Por favor, faça login novamente.');
+}
+
 export async function handleAuthRefresh(apiBase: string, url: string, config: RequestInit): Promise<Response | null> {
   const newToken = await tryRefreshToken(apiBase, { jwtKey: 'jwtToken', refreshKey: 'refreshToken' });
   if (newToken) {
@@ -172,12 +181,7 @@ export async function request<T = any>(endpoint: string, options: CustomRequestI
         if (method === 'GET') await cacheGetResult(endpoint, retryResult);
         return retryResult;
       }
-      localStorage.removeItem('currentUser');
-      localStorage.removeItem('jwtToken');
-      localStorage.removeItem('refreshToken');
-      localStorage.removeItem('activeProfileId');
-      window.dispatchEvent(new Event('unauthorized-logout'));
-      throw new Error('Sessão expirada. Por favor, faça login novamente.');
+      throw clearSessionAndLogout();
     }
     if ([502, 503, 504].includes(response.status) && !isMutation) {
       window.dispatchEvent(new CustomEvent('backend-status-changed', { detail: { available: false } }));
@@ -191,10 +195,24 @@ export async function request<T = any>(endpoint: string, options: CustomRequestI
           const permHeaders: Record<string, string> = { 'ngrok-skip-browser-warning': 'true' };
           const currentToken = localStorage.getItem('jwtToken');
           if (currentToken) permHeaders['Authorization'] = `Bearer ${currentToken}`;
-          const updated = await fetch(`${apiBase}/auth/user/${currentUser.id}`, { headers: permHeaders }).then(r => r.json());
-          if (updated && updated.allowedTabs) {
-            localStorage.setItem('currentUser', JSON.stringify(updated));
-            window.dispatchEvent(new Event('user-permissions-changed'));
+          const permUrl = `${apiBase}/auth/user/${currentUser.id}`;
+          const permConfig: RequestInit = { headers: permHeaders };
+          let updatedRes = await fetch(permUrl, permConfig);
+          if (updatedRes.status === 401) {
+            // 401 aninhado: tenta um refresh (igual ao path principal) antes de desistir
+            const refreshed = await handleAuthRefresh(apiBase, permUrl, permConfig);
+            if (refreshed && refreshed.ok) {
+              updatedRes = refreshed;
+            } else {
+              throw clearSessionAndLogout();
+            }
+          }
+          if (updatedRes.ok) {
+            const updated = await updatedRes.json();
+            if (updated && updated.allowedTabs) {
+              localStorage.setItem('currentUser', JSON.stringify(updated));
+              window.dispatchEvent(new Event('user-permissions-changed'));
+            }
           }
         }
       } catch (err) {

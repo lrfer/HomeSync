@@ -10,31 +10,44 @@ using HomeSync.Api.Repositories;
 using HomeSync.Api.DTOs.Requests;
 using HomeSync.Api.Services;
 using Microsoft.Extensions.Caching.Memory;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using HomeSync.Api.Architecture.Security;
 
 namespace HomeSync.Api.Features.Auth.Commands;
 
-public record CreateUserCommand(string Email, string Name, string PasswordHash, string? FamilyId) : ICommand<User>;
+public record CreateUserCommand(string Email, string Name, string Password, string? FamilyCode) : ICommand<User>;
 
 public class CreateUserCommandHandler : ICommandHandler<CreateUserCommand, User>
 {
     private readonly IRepository<User> _userRepository;
-    private readonly IConfiguration _configuration;
+    private readonly ISuperAdminPolicy _superAdminPolicy;
+    private readonly IMediatorBus _mediator;
 
-    public CreateUserCommandHandler(IRepository<User> userRepository, IConfiguration configuration)
+    public CreateUserCommandHandler(IRepository<User> userRepository, ISuperAdminPolicy superAdminPolicy, IMediatorBus mediator)
     {
         _userRepository = userRepository;
-        _configuration = configuration;
+        _superAdminPolicy = superAdminPolicy;
+        _mediator = mediator;
     }
 
     public async Task<User> HandleAsync(CreateUserCommand command, CancellationToken cancellationToken = default)
     {
         var cleanEmail = command.Email.ToLowerInvariant().Trim();
-        var superAdminEmails = _configuration.GetSection("SuperAdminEmails").Get<List<string>>()
-            ?? new List<string> { "admin@homesync.com" };
             
-        bool isSuperAdminEmail = superAdminEmails.Contains(cleanEmail, StringComparer.OrdinalIgnoreCase);
+        bool isSuperAdminEmail = _superAdminPolicy.IsSuperAdmin(cleanEmail);
+
+        string? familyId = null;
+        if (!string.IsNullOrEmpty(command.FamilyCode))
+        {
+            var matchedFamily = await _mediator.QueryAsync(new GetFamilyByCodeQuery(command.FamilyCode.Trim()));
+            if (matchedFamily == null)
+            {
+                throw new Exceptions.BadRequestException("error.invalidFamilyCode");
+            }
+            familyId = matchedFamily.Id;
+        }
+
+        var passwordHash = Helpers.PasswordHasher.HashPassword(command.Password);
 
         var user = new User
         {
@@ -42,8 +55,8 @@ public class CreateUserCommandHandler : ICommandHandler<CreateUserCommand, User>
             Name = string.IsNullOrEmpty(command.Name) ? cleanEmail.Split('@')[0] : command.Name,
             PictureUrl = null,
             Role = isSuperAdminEmail ? Roles.SystemAdmin : Roles.Member,
-            PasswordHash = command.PasswordHash,
-            FamilyId = command.FamilyId,
+            PasswordHash = passwordHash,
+            FamilyId = familyId,
             AllowedTabs = isSuperAdminEmail
                 ? new List<string> { AllowedTabs.Recipes, AllowedTabs.Shopping, AllowedTabs.Pantry, AllowedTabs.Diet, AllowedTabs.Dashboard, AllowedTabs.RemoveMember }
                 : new List<string> { AllowedTabs.Recipes, AllowedTabs.Shopping, AllowedTabs.Pantry, AllowedTabs.Diet, AllowedTabs.Dashboard },

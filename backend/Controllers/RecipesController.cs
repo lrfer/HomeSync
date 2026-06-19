@@ -7,6 +7,7 @@ using HomeSync.Api.Repositories;
 using HomeSync.Api.Services;
 using HomeSync.Api.Architecture.CQRS;
 using HomeSync.Api.Features.Recipes;
+using HomeSync.Api.Features.Recipes.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.Authorization;
@@ -23,13 +24,13 @@ public class RecipesController : BaseApiController
     private readonly IHubContext<SyncHub> _hubContext;
     private readonly UnitConverterService _unitConverterService;
     private readonly IUserContext _userContext;
-    private readonly HomeSync.Api.Features.Recipes.Services.IRecipeAvailabilityCalculator _availabilityCalculator;
+    private readonly IRecipeAvailabilityCalculator _availabilityCalculator;
 
     public RecipesController(
         IHubContext<SyncHub> hubContext,
         UnitConverterService unitConverterService,
         IUserContext userContext,
-        HomeSync.Api.Features.Recipes.Services.IRecipeAvailabilityCalculator availabilityCalculator)
+        IRecipeAvailabilityCalculator availabilityCalculator)
     {
         _hubContext = hubContext;
         _unitConverterService = unitConverterService;

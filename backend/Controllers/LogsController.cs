@@ -78,7 +78,7 @@ public class LogsController : BaseApiController
     public async Task<IActionResult> ClearLogs()
     {
         await _mediator.SendAsync(new ClearSystemLogsCommand());
-        return Ok(new { success = true, message = "Todos os logs foram excluídos com sucesso." });
+        return Ok(new { success = true, message = "success.allLogsDeleted" });
     }
 
     /// <summary>

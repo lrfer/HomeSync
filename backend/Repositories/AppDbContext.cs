@@ -35,6 +35,7 @@ public class AppDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.HasPostgresExtension("citext");
 
         // --- Catálogo local de referência nutricional ---
         modelBuilder.Entity<BaseIngredient>()
@@ -50,6 +51,7 @@ public class AppDbContext : DbContext
 
         // --- Concurrency Checks (OCC) for SQL ---
         modelBuilder.Entity<User>().Property(x => x.Version).IsConcurrencyToken();
+        modelBuilder.Entity<User>().Property(u => u.Email).HasColumnType("citext");
         modelBuilder.Entity<User>().HasIndex(u => u.Email).IsUnique();
         modelBuilder.Entity<Family>().Property(x => x.Version).IsConcurrencyToken();
         modelBuilder.Entity<FamilyAuditLog>().Property(x => x.Version).IsConcurrencyToken();

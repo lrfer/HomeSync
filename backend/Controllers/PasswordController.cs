@@ -41,7 +41,7 @@ public class PasswordController : BaseApiController
         await _mediator.SendAsync(new ForgotPasswordCommand(request.Email));
 
         // Sempre retorna 200 para não revelar se o e-mail existe
-        return Ok(new { message = "Se o e-mail estiver cadastrado, as instruções de redefinição foram enviadas." });
+        return Ok(new { message = "success.passwordResetInstructionsSent" });
     }
 
     /// <summary>
@@ -65,7 +65,7 @@ public class PasswordController : BaseApiController
         if (!success)
             return BadRequest(new { message = "error.invalidOrExpiredToken" });
 
-        return Ok(new { message = "Senha redefinida com sucesso. Faça login com a nova senha." });
+        return Ok(new { message = "success.passwordResetSuccess" });
     }
 
     /// <summary>
@@ -85,6 +85,6 @@ public class PasswordController : BaseApiController
 
         await _mediator.SendAsync(new ChangePasswordCommand(requestingUserId, request));
 
-        return Ok(new { success = true, message = "Senha alterada com sucesso." });
+        return Ok(new { success = true, message = "success.passwordChanged" });
     }
 }

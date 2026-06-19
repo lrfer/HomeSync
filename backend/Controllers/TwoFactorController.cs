@@ -65,7 +65,7 @@ public class TwoFactorController : BaseApiController
         if (!success)
             return BadRequest(new { message = "error.invalidTotpCodeOrSessionExpired" });
 
-        return Ok(new { message = "2FA ativado com sucesso. Guarde o segredo em local seguro." });
+        return Ok(new { message = "success.twoFactorActivated" });
     }
 
     /// <summary>
@@ -85,6 +85,6 @@ public class TwoFactorController : BaseApiController
             throw new Exceptions.ForbiddenException("error.systemAdminOnly2fa");
 
         await _mediator.SendAsync(new Features.Auth.DisableTwoFactorCommand(userId));
-        return Ok(new { message = "2FA desativado. Recomendamos ativar novamente assim que possível." });
+        return Ok(new { message = "success.twoFactorDeactivated" });
     }
 }

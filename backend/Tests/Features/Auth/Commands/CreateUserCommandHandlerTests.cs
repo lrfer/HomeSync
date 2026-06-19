@@ -3,6 +3,7 @@ using FluentAssertions;
 using HomeSync.Api.Features.Auth;
 using HomeSync.Api.Models;
 using HomeSync.Api.Repositories;
+using HomeSync.Api.Architecture.Security;
 using Moq;
 
 namespace HomeSync.Api.Tests.Features.Auth.Commands;
@@ -10,30 +11,34 @@ namespace HomeSync.Api.Tests.Features.Auth.Commands;
 public class CreateUserCommandHandlerTests
 {
     private readonly Mock<IRepository<User>> _repoMock = new();
+    private readonly Mock<ISuperAdminPolicy> _policyMock = new();
+    private readonly Mock<HomeSync.Api.Architecture.CQRS.IMediatorBus> _mediatorMock = new();
     private readonly CreateUserCommandHandler _sut;
 
     public CreateUserCommandHandlerTests()
     {
         _repoMock.Setup(r => r.CreateAsync(It.IsAny<User>(), It.IsAny<CancellationToken>())).ReturnsAsync((User u, CancellationToken ct) => u);
-        _sut = new CreateUserCommandHandler(_repoMock.Object);
+        _policyMock.Setup(p => p.IsSuperAdmin(It.IsAny<string>())).Returns(false);
+        _sut = new CreateUserCommandHandler(_repoMock.Object, _policyMock.Object, _mediatorMock.Object);
     }
 
     [Fact]
     public async Task Handle_NormalizaEmailParaMinusculas()
     {
-        var user = new User { Email = "JOAO@TEST.COM", Name = "João" };
+        var command = new CreateUserCommand("JOAO@TEST.COM", "João", "password", null);
 
-        var result = await _sut.HandleAsync(new CreateUserCommand(user));
+        var result = await _sut.HandleAsync(command);
 
         result.Email.Should().Be("joao@test.com");
+        result.PasswordHash.Should().NotBeNullOrEmpty();
     }
 
     [Fact]
     public async Task Handle_RemoveEspacosDoEmail()
     {
-        var user = new User { Email = "  maria@test.com  ", Name = "Maria" };
+        var command = new CreateUserCommand("  maria@test.com  ", "Maria", "password", null);
 
-        var result = await _sut.HandleAsync(new CreateUserCommand(user));
+        var result = await _sut.HandleAsync(command);
 
         result.Email.Should().Be("maria@test.com");
     }
@@ -42,9 +47,9 @@ public class CreateUserCommandHandlerTests
     public async Task Handle_DefineCreatedAtComoUtcNow()
     {
         var antes = DateTime.UtcNow;
-        var user = new User { Email = "ana@test.com", Name = "Ana" };
+        var command = new CreateUserCommand("ana@test.com", "Ana", "password", null);
 
-        var result = await _sut.HandleAsync(new CreateUserCommand(user));
+        var result = await _sut.HandleAsync(command);
 
         result.CreatedAt.Should().BeOnOrAfter(antes).And.BeOnOrBefore(DateTime.UtcNow);
     }
@@ -52,9 +57,9 @@ public class CreateUserCommandHandlerTests
     [Fact]
     public async Task Handle_ChamaCreateAsyncUmaVez()
     {
-        var user = new User { Email = "pedro@test.com", Name = "Pedro" };
+        var command = new CreateUserCommand("pedro@test.com", "Pedro", "password", null);
 
-        await _sut.HandleAsync(new CreateUserCommand(user));
+        await _sut.HandleAsync(command);
 
         _repoMock.Verify(r => r.CreateAsync(It.IsAny<User>(), It.IsAny<CancellationToken>()), Times.Once);
     }

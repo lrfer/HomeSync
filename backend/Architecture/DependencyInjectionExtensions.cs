@@ -92,6 +92,7 @@ namespace Microsoft.Extensions.DependencyInjection
             services.AddTransient<IAiAssistantService, GeminiService>();
             services.AddTransient<IEmailService, SmtpEmailService>();
             services.AddScoped<HomeSync.Api.Features.Recipes.Services.IRecipeAvailabilityCalculator, HomeSync.Api.Features.Recipes.Services.RecipeAvailabilityCalculator>();
+            services.AddSingleton<HomeSync.Api.Architecture.Security.ISuperAdminPolicy, HomeSync.Api.Architecture.Security.SuperAdminPolicy>();
             services.AddHttpContextAccessor();
             services.AddTransient<IUserContext, UserContext>();
             return services;

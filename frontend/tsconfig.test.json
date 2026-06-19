@@ -3,13 +3,14 @@
   "compilerOptions": {
     "module": "CommonJS",
     "moduleResolution": "node",
+    "ignoreDeprecations": "6.0",
     "allowImportingTsExtensions": false,
     "noEmit": false,
     "isolatedModules": false,
     "jsx": "react-jsx",
     "esModuleInterop": true,
     "allowSyntheticDefaultImports": true,
-    "types": ["jest", "node"]
+    "types": ["vite/client", "jest", "node", "@testing-library/jest-dom"]
   },
   "include": ["src", "jest.setup.ts"]
 }

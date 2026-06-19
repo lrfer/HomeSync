@@ -24,7 +24,7 @@ public class GetRecipesByAvailableIngredientsQueryHandlerTests
 
     public GetRecipesByAvailableIngredientsQueryHandlerTests()
     {
-        _sut = new GetRecipesByAvailableIngredientsQueryHandler(_mediatorMock.Object);
+        _sut = new GetRecipesByAvailableIngredientsQueryHandler(_mediatorMock.Object, new HomeSync.Api.Features.Recipes.Services.RecipeAvailabilityCalculator());
     }
 
     [Fact]

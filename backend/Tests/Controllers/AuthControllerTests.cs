@@ -152,8 +152,8 @@ public class AuthControllerTests : ControllerTestBase
     {
         MediatorMock.Setup(m => m.QueryAsync(It.IsAny<GetUserByEmailQuery>(), It.IsAny<CancellationToken>()))
                     .ReturnsAsync((User?)null);
-        MediatorMock.Setup(m => m.QueryAsync(It.IsAny<GetFamilyByCodeQuery>(), It.IsAny<CancellationToken>()))
-                    .ReturnsAsync((Family?)null);
+        MediatorMock.Setup(m => m.SendAsync(It.IsAny<CreateUserCommand>(), It.IsAny<CancellationToken>()))
+                    .ThrowsAsync(new Exceptions.BadRequestException("error.invalidFamilyCode"));
 
         var act = async () => await _sut.Register(new RegisterRequest
         {
