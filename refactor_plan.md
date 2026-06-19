@@ -52,5 +52,5 @@ Tabela de acompanhamento das melhorias e correções no ecossistema do HomeSync.
 - [x] Atualizar o arquivo `frontend/src/i18n/locales/pt-BR/common.json` com as traduções das novas chaves
 - [x] Atualizar o arquivo `frontend/src/i18n/locales/en/common.json` com as traduções das novas chaves e mapear chaves pendentes
 - [x] Verificar a suíte de testes do backend (`dotnet test`) e ajustar asserções de mensagem de erro se necessário
-- [ ] Executar `git add`, `git commit` e `git push`
+- [x] Executar `git add`, `git commit` e `git push`
 
