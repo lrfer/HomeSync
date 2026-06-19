@@ -6,7 +6,7 @@ import { showMessage } from '../../utils/showMessage';
 import { calcRecipeMacros } from '../../utils/macroCalculator';
 import { Button } from '../ui';
 import { useTranslation } from 'react-i18next';
-import { formatCurrency } from '../../../i18n/format';
+import { formatCurrency } from '../../i18n/format';
 
 interface WeeklyMealPlanProps {
   weeklyPlan: MealPlan | null;

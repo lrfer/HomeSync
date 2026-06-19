@@ -1,15 +1,12 @@
-import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { recipesApi, pantryApi } from '../services/api';
-import { Recipe, PantryItem } from '../types';
 import { useSnackbar } from '../context/SnackbarContext';
 import { showMessage } from '../utils/showMessage';
 import { RecipeIngredientManager } from '../components/recipes/RecipeIngredientManager';
 import { RecipeStepManager } from '../components/recipes/RecipeStepManager';
-import { calcRecipeMacros } from '../utils/macroCalculator';
 import { Button, Chip } from '../components/ui';
 import { useTranslation } from 'react-i18next';
 import { useVoiceDictation } from '../hooks/useVoiceDictation';
+import { useRecipeForm } from '../hooks/useRecipeForm';
 
 interface RecipeFormPageProps {
   profileId: string | null;
@@ -19,123 +16,37 @@ export default function RecipeFormPage({ profileId }: RecipeFormPageProps) {
   const { showSnackbar } = useSnackbar();
   const { t } = useTranslation(['recipes', 'common']);
   const alert = (msg: string) => showMessage(showSnackbar, msg);
-
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const isEdit = !!id;
 
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [prepTime, setPrepTime] = useState<number>(30);
-  const [servings, setServings] = useState<number>(2);
-  const [category, setCategory] = useState('Almoço');
-  const [imageUrl, setImageUrl] = useState('');
-  const [tagsInput, setTagsInput] = useState('');
-  const [ingredients, setIngredients] = useState<any[]>([]);
-  const [steps, setSteps] = useState<string[]>(['']);
-  const [stepTimers, setStepTimers] = useState<(number | null)[]>([null]);
-  const [recipeMacros, setRecipeMacros] = useState({ calories: 0, carbs: 0, proteins: 0, fats: 0 });
-  const [pantryItems, setPantryItems] = useState<PantryItem[]>([]);
-  const [existingTags, setExistingTags] = useState<string[]>([]);
+  const {
+    isEdit,
+    title, setTitle,
+    description, setDescription,
+    prepTime, setPrepTime,
+    servings, setServings,
+    category, setCategory,
+    imageUrl, setImageUrl,
+    tagsInput, setTagsInput,
+    ingredients, setIngredients,
+    steps, setSteps,
+    stepTimers, setStepTimers,
+    recipeMacros, setRecipeMacros,
+    pantryItems,
+    existingTags,
+    recalcMacros,
+    saveRecipe,
+  } = useRecipeForm(id, profileId);
 
-  // Ditado de voz custom hook
   const { isRecording, startVoiceRecognition } = useVoiceDictation((resultText) => {
     setDescription(prev => prev ? prev + ' ' + resultText : resultText);
   });
 
-  async function loadPantry() {
-    try {
-      const data = await pantryApi.getAll();
-      setPantryItems(data || []);
-    } catch (err) {
-      console.error(err);
-    }
-  }
-
-  async function loadExistingTags() {
-    try {
-      const all = await recipesApi.getAll();
-      const tagsSet = new Set<string>(['Proteico', 'Sem Glúten', 'Low Carb', 'Vegano', 'Vegetariano', 'Rápido', 'Fácil', 'Fit', 'Sobremesa']);
-      all.forEach(r => {
-        r.tags?.forEach(t => {
-          if (t) tagsSet.add(t);
-        });
-      });
-      setExistingTags(Array.from(tagsSet));
-    } catch (err) {
-      console.error(err);
-    }
-  }
-
-  async function loadRecipe() {
-    if (!id) return;
-    try {
-      const r = await recipesApi.getById(id);
-      setTitle(r.title || '');
-      setDescription(r.description || '');
-      setPrepTime(r.prepTime || 30);
-      setServings(r.servings || 2);
-      setCategory(r.category || 'Almoço');
-      setImageUrl(r.imageUrl || '');
-      setTagsInput(r.tags?.join(', ') || '');
-      setIngredients(r.ingredients || []);
-      setSteps(r.steps?.length ? r.steps : ['']);
-      setStepTimers(r.stepTimers?.length ? r.stepTimers : (r.steps?.length ? new Array(r.steps.length).fill(null) : [null]));
-      setRecipeMacros(r.macros ? {
-        calories: r.macros.calories || 0,
-        carbs: r.macros.carbs || 0,
-        proteins: r.macros.proteins || 0,
-        fats: r.macros.fats || 0
-      } : { calories: 0, carbs: 0, proteins: 0, fats: 0 });
-    } catch (err: any) {
-      alert(t('form.loadError') + err.message);
-    }
-  }
-
-  function updateRecipeMacros() {
-    const calculated = calcRecipeMacros(ingredients, servings || 1, servings || 1, pantryItems);
-    setRecipeMacros({
-      calories: calculated.calories,
-      carbs: calculated.carbs,
-      proteins: calculated.protein,
-      fats: calculated.fat
-    });
-  }
-
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!title) {
-      alert(t('form.titleRequired'));
-      return;
-    }
-
-    const payload: Recipe = {
-      title,
-      description,
-      prepTime: prepTime || 0,
-      servings: servings || 1,
-      ingredients,
-      steps: steps.map(s => s.trim()).filter(Boolean),
-      imageUrl,
-      tags: tagsInput ? tagsInput.split(',').map(t => t.trim()).filter(Boolean) : [],
-      macros: {
-        calories: recipeMacros.calories,
-        carbs: recipeMacros.carbs,
-        fats: recipeMacros.fats,
-        proteins: recipeMacros.proteins
-      },
-      profileId: profileId || undefined
-    };
-    payload.category = category;
-    payload.stepTimers = stepTimers;
-
+    if (!title) { alert(t('form.titleRequired')); return; }
     try {
-      if (isEdit && id) {
-        await recipesApi.update(id, payload);
-      } else {
-        await recipesApi.create(payload);
-      }
-      navigate('/');
+      await saveRecipe();
     } catch (err: any) {
       alert(t('form.saveError') + err.message);
     }
@@ -265,7 +176,7 @@ export default function RecipeFormPage({ profileId }: RecipeFormPageProps) {
         {/* Informações Nutricionais / Macros da Receita */}
         <div className="glass-card" style={{ padding: 'var(--space-md)' }}>
           <h3 style={{ marginBottom: 'var(--space-md)' }}>{t('form.nutritionInfo')}</h3>
-          
+
           <div className="grid grid-4" style={{ gap: 'var(--space-xs)' }}>
             <div>
               <label className="form-label" style={{ fontSize: '0.75rem' }}>{t('form.kcalLabel')}</label>
@@ -302,7 +213,7 @@ export default function RecipeFormPage({ profileId }: RecipeFormPageProps) {
           </div>
 
           <div style={{ marginTop: 'var(--space-sm)', display: 'flex', gap: 'var(--space-sm)' }}>
-            <Button type="button" variant="secondary" style={{ flex: 1 }} onClick={updateRecipeMacros}>
+            <Button type="button" variant="secondary" style={{ flex: 1 }} onClick={recalcMacros}>
               {t('form.calcFromIngredients')}
             </Button>
           </div>
@@ -312,7 +223,7 @@ export default function RecipeFormPage({ profileId }: RecipeFormPageProps) {
             const pCarbs = totalGrams > 0 ? ((recipeMacros.carbs || 0) / totalGrams) * 100 : 0;
             const pProt = totalGrams > 0 ? ((recipeMacros.proteins || 0) / totalGrams) * 100 : 0;
             const pFat = totalGrams > 0 ? ((recipeMacros.fats || 0) / totalGrams) * 100 : 0;
-            
+
             if (totalGrams === 0) return null;
             return (
               <div style={{ marginTop: 'var(--space-md)', borderTop: '1px solid var(--border-color)', paddingTop: 12 }}>

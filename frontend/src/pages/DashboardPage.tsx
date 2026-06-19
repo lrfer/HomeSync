@@ -1,11 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { shoppingApi, pantryApi } from '../services/api';
-import { PantryItem, ShoppingItem } from '../types';
 import { Button } from '../components/ui';
 import { useTranslation } from 'react-i18next';
 import { formatCurrency } from '../i18n/format';
+import { useDashboardData } from '../hooks/useDashboardData';
 
 interface DashboardPageProps {
   profileId: string | null;
@@ -13,74 +12,18 @@ interface DashboardPageProps {
 
 export default function DashboardPage({ profileId }: DashboardPageProps) {
   const navigate = useNavigate();
-  const [loading, setLoading] = useState(true);
-  const [totalSpent, setTotalSpent] = useState(0);
-  const [recentExpenses, setRecentExpenses] = useState<ShoppingItem[]>([]);
-  const [pantryItems, setPantryItems] = useState<PantryItem[]>([]);
-  const [expiringItems, setExpiringItems] = useState<PantryItem[]>([]);
-  const [shoppingList, setShoppingList] = useState<ShoppingItem[]>([]);
-  const [activeTagIndex, setActiveTagIndex] = useState<number | null>(null);
-  const [monthlyExpenses, setMonthlyExpenses] = useState<{ label: string; totalSpent: number; itemCount: number }[]>([]);
   const { t, i18n } = useTranslation(['dashboard']);
+  const [activeTagIndex, setActiveTagIndex] = useState<number | null>(null);
 
-  async function loadDashboardData() {
-    setLoading(true);
-    try {
-      const today = new Date().toISOString().split('T')[0];
-      const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+  const { loading, totalSpent, recentExpenses, pantryItems, expiringItems, shoppingList, monthlyExpenses } =
+    useDashboardData(profileId);
 
-      // 1. Carrega despesas dos últimos 30 dias
-      const expenseData = await shoppingApi.getExpenses(thirtyDaysAgo, today);
-      setTotalSpent(expenseData?.totalSpent || 0);
-      setRecentExpenses(expenseData?.items || []);
-
-      // 2. Carrega itens da dispensa
-      const pantryData = await pantryApi.getAll();
-      setPantryItems(pantryData || []);
-
-      // 3. Carrega itens prestes a expirar
-      const expiring = await pantryApi.getExpiring(7);
-      setExpiringItems(expiring || []);
-
-      // 4. Carrega lista de compras
-      const shopData = await shoppingApi.getAll();
-      setShoppingList(shopData || []);
-
-      // 5. Carrega gastos mensais (6 meses) para gráfico de barras
-      const monthly = await shoppingApi.getMonthlyExpenses(6);
-      setMonthlyExpenses(monthly || []);
-
-    } catch (err) {
-      console.error('Erro ao carregar dados do dashboard, usando cache local:', err);
-      try {
-        const [cachedPantry, cachedShopping] = await Promise.all([
-          pantryApi.getAll(),
-          shoppingApi.getAll(),
-        ]);
-        setPantryItems(cachedPantry || []);
-        setShoppingList(cachedShopping || []);
-        const expiring = (cachedPantry || []).filter((item: PantryItem) =>
-          item.expirationDate &&
-          new Date(item.expirationDate).getTime() - Date.now() < 7 * 24 * 60 * 60 * 1000
-        );
-        setExpiringItems(expiring);
-      } catch (cacheErr) {
-        console.error('Falha também no cache local:', cacheErr);
-      }
-    }
-    setLoading(false);
-  }
-
-  // Cálculos de Estatísticas
   const pantryTotalValue = pantryItems.reduce((acc, curr) => acc + (curr.price || 0), 0);
   const wastedValue = expiringItems.reduce((acc, curr) => acc + (curr.price || 0), 0);
-  
-  // Próxima compra estimada
   const estimatedNextPurchase = shoppingList
     .filter(item => !item.isChecked)
     .reduce((acc, curr) => acc + (curr.price || 0) * (curr.quantity || 1), 0);
 
-  // Agrupar gastos recentes por tags para o gráfico de Rosca
   const expensesByTag: Record<string, number> = {};
   recentExpenses.forEach(item => {
     const tags = item.tags && item.tags.length > 0 ? item.tags : [t('others')];
@@ -93,7 +36,7 @@ export default function DashboardPage({ profileId }: DashboardPageProps) {
   const tagPercentages = Object.entries(expensesByTag).map(([tag, val]) => ({
     name: tag,
     value: val,
-    percent: (val / totalTagSpent) * 100
+    percent: (val / totalTagSpent) * 100,
   })).sort((a, b) => b.value - a.value);
 
   if (loading) {
@@ -144,7 +87,7 @@ export default function DashboardPage({ profileId }: DashboardPageProps) {
 
       {/* Seção Principal de Gráficos */}
       <div className="grid grid-2" style={{ gap: 'var(--space-lg)' }}>
-        {/* Gráfico de Barras - Histórico Mensal (recharts) */}
+        {/* Gráfico de Barras - Histórico Mensal */}
         <div className="glass-card" style={{ padding: 'var(--space-lg)', minHeight: '320px', display: 'flex', flexDirection: 'column' }}>
           <h3 style={{ marginBottom: 'var(--space-lg)' }}>{t('charts.monthlyTitle')}</h3>
           {monthlyExpenses.length > 0 ? (
@@ -180,10 +123,9 @@ export default function DashboardPage({ profileId }: DashboardPageProps) {
         {/* Gráfico de Pizza/Rosca - Divisão por Categoria */}
         <div className="glass-card" style={{ padding: 'var(--space-lg)', minHeight: '320px', display: 'flex', flexDirection: 'column' }}>
           <h3 style={{ marginBottom: 'var(--space-lg)' }}>{t('charts.categoryTitle')}</h3>
-          
+
           {tagPercentages.length > 0 ? (
             <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 'var(--space-lg)', flexWrap: 'wrap' }}>
-              {/* Gráfico de Donut SVG */}
               <div style={{ position: 'relative', width: '130px', height: '130px', flexShrink: 0 }}>
                 <svg viewBox="0 0 42 42" width="100%" height="100%">
                   <circle cx="21" cy="21" r="15.915" fill="transparent" stroke="rgba(255,255,255,0.05)" strokeWidth="4" />
@@ -193,14 +135,12 @@ export default function DashboardPage({ profileId }: DashboardPageProps) {
                     return tagPercentages.map((item, idx) => {
                       const color = colors[idx % colors.length];
                       const strokeDasharray = `${item.percent} ${100 - item.percent}`;
-                      const strokeDashoffset = 100 - accumulatedPercent + 25; // +25 para iniciar do topo (12 horas)
+                      const strokeDashoffset = 100 - accumulatedPercent + 25;
                       accumulatedPercent += item.percent;
                       return (
                         <circle
                           key={idx}
-                          cx="21"
-                          cy="21"
-                          r="15.915"
+                          cx="21" cy="21" r="15.915"
                           fill="transparent"
                           stroke={color}
                           strokeWidth={activeTagIndex === idx ? "5.5" : "4"}
@@ -234,22 +174,21 @@ export default function DashboardPage({ profileId }: DashboardPageProps) {
                 </div>
               </div>
 
-              {/* Legenda das Tags */}
               <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '8px', minWidth: '150px' }}>
                 {tagPercentages.slice(0, 4).map((item, idx) => {
                   const colors = ['#8b5cf6', '#06b6d4', '#ec4899', '#34d399', '#60a5fa'];
                   const color = colors[idx % colors.length];
                   return (
-                    <div 
-                      key={idx} 
-                      className="flex justify-between items-center" 
-                      style={{ 
-                        fontSize: '0.85rem', 
-                        cursor: 'pointer', 
-                        padding: '4px 8px', 
+                    <div
+                      key={idx}
+                      className="flex justify-between items-center"
+                      style={{
+                        fontSize: '0.85rem',
+                        cursor: 'pointer',
+                        padding: '4px 8px',
                         borderRadius: '6px',
                         background: activeTagIndex === idx ? 'rgba(255,255,255,0.05)' : 'transparent',
-                        transition: 'background 0.2s ease'
+                        transition: 'background 0.2s ease',
                       }}
                       onMouseEnter={() => setActiveTagIndex(idx)}
                       onMouseLeave={() => setActiveTagIndex(null)}
@@ -275,7 +214,6 @@ export default function DashboardPage({ profileId }: DashboardPageProps) {
 
       {/* Alertas Rápidos e Itens Críticos */}
       <div className="grid grid-2" style={{ gap: 'var(--space-lg)' }}>
-        {/* Desperdício e Próximos de Vencer */}
         <div className="glass-card" style={{ padding: 'var(--space-md)' }}>
           <h3>{t('alerts.urgentTitle')}</h3>
           {expiringItems.length > 0 ? (
@@ -305,7 +243,6 @@ export default function DashboardPage({ profileId }: DashboardPageProps) {
           )}
         </div>
 
-        {/* Itens em falta na dispensa */}
         <div className="glass-card" style={{ padding: 'var(--space-md)' }}>
           <h3>{t('alerts.shoppingTitle')}</h3>
           {shoppingList.filter(x => !x.isChecked).length > 0 ? (
