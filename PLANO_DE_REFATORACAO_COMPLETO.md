@@ -28,31 +28,33 @@ Focaram em resolver problemas críticos de concorrência, performance, padrão v
 
 ---
 
-## 🟡 Fase I — Desmembramento do Frontend (God Components) [Em andamento]
-**Problema:** Componentes React estão com muitas responsabilidades, lidando com lógica de negócios, chamadas de API, UI e efeitos complexos.
+## ✅ Fase I — Desmembramento do Frontend (God Components) [Concluída]
+**Commit:** `44e512c`
 
-**✅ Concluído:**
-- `services/api/` separado por domínio (`authApi`, `shoppingApi`, `pantryApi`, `recipesApi`, `dietApi`, `mealPlanApi`) — feito antes desta fase
-- Hooks extraídos: `useShoppingList`, `useRecipeTimer`, `useVoiceDictation`, `useWakeLock`, `useOfflineList`, `useRecipeForm` (novo), `useDashboardData` (novo)
-- `RecipeFormPage.tsx`: 358 → 269 linhas (13 estados + 3 loaders movidos para `useRecipeForm`)
-- `DashboardPage.tsx`: 340 → 277 linhas (5 fetches paralelos movidos para `useDashboardData`)
-- Bugfix: import path errado em `WeeklyMealPlan.tsx` (`../../../i18n/format` → `../../i18n/format`)
+- `CookingMode.tsx`: 333 → ~200 linhas — `useSwipeGesture` e `useSpeechCommands` extraídos
+- `ShoppingModeOverlay.tsx`: 316 → ~265 linhas — `useShoppingOverlay` hook + `ShoppingDrawer` sub-componente
+- `FamilySettingsSection.tsx`: 310 → 38 linhas — split em `FamilyGroupDrawer` e `MembersDrawer`
+- Hooks totais: `useShoppingList`, `useRecipeTimer`, `useVoiceDictation`, `useWakeLock`, `useOfflineList`, `useRecipeForm`, `useDashboardData`, `useSwipeGesture`, `useSpeechCommands`, `useShoppingOverlay`
 
-**🔜 Pendente:**
-- `ShoppingModeOverlay.tsx` (316 linhas) — candidato a extração de hook
-- `FamilySettingsSection.tsx` (310 linhas) — candidato a sub-componentes
-- `CookingMode.tsx` (333 linhas) — `useSpeechCommands` e `useSwipeGesture` ainda inline
+---
 
-### Fase J — Purificação do Backend (CQRS Avançado)
-**Problema:** Ainda temos controllers e handlers gordinhos e com múltiplas intenções.
-**Ação:**
-1. Arquivos gigantes como `AuthCommands.cs` e `ShoppingCommands.cs` continuarão sendo desmembrados em classes/arquivos unitários de 1 Comando / 1 Handler.
-2. Limpeza total do `AuthController` removendo qualquer lógica de persistência que ainda não esteja atrás do MediatR.
-3. Checagem de isolamento de DTOs: Garantir que não estamos expondo Entidades puras do Entity Framework para os Controllers, evitando referências circulares.
+## ✅ Fase J — Purificação do Backend (CQRS Avançado) [Concluída]
+**Commit:** `44e512c`
 
-### Fase K — Padronização, Anti-Patterns e Lint Estrito
-**Ação Final de Polimento:**
-1. Identificação final e quebra de qualquer arquivo com mais de 300 linhas de código (*Bad Smells*).
-2. Remoção de todos os "Any" (`any`) não justificados do TypeScript no Frontend.
-3. Varredura final arquitetural de Injeção de Dependências no C# (evitar instanciamento indevido, otimização de `Scoped` vs `Singleton`).
-4. Estabilização final de todos os testes unitários da aplicação pós-quebra de código.
+- `ShoppingCommands.cs` desmembrado em 6 arquivos individuais em `Features/Shopping/Commands/`
+- `AuthController`: removidas dependências `_refreshTokenRepo` e `_unitOfWork` (eram 8 → 6 args)
+- Novos commands: `RevokeRefreshTokenCommand`, `RotateRefreshTokenCommand`
+- `DeleteUserAccountCommand`: inclui revogação de refresh tokens
+- `UnauthorizedException` adicionada a `CustomExceptions.cs`
+- 428 testes passando (eram 365)
+
+---
+
+## ✅ Fase K — Padronização, Anti-Patterns e Lint Estrito [Concluída]
+**Commit:** `44e512c`
+
+- `styles: any` → `Record<string, React.CSSProperties>` em `CookingModeCarousel` e `CookingTimerControls`
+- `familyLogs: any[]` → `FamilyAuditLog[]` (novo tipo adicionado a `responses.ts`)
+- `meal: any` / `getDayMacros(dayEntries: any[])` → `MealPlanEntry` em `WeeklyMealPlan` e `DietDiary`
+- `MealPlanEntryDto.recipeId: string` → `string?` (corrige erro pré-existente)
+- DI auditada: `MediatorBus` como Singleton é seguro pois cria sub-escopos; `IUnitOfWork` e handlers como Scoped corretos
