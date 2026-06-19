@@ -19,7 +19,7 @@ export const shoppingApi = {
     formData.append('file', file);
     return request('/shopping/parse-receipt-ocr', { method: 'POST', body: formData });
   },
-  getFamilyLogs: (familyId: string): Promise<any[]> => request(`/shopping/family-logs?familyId=${familyId}`),
+  getFamilyLogs: (familyId: string): Promise<any[]> => request(`/shopping/family/logs?familyId=${familyId}`),
   getSuggestions: (q: string): Promise<{ name: string; unit?: string }[]> => request(`/shopping/suggestions?q=${encodeURIComponent(q)}`),
   getMonthlyExpenses: (months = 6): Promise<{
     label: string;

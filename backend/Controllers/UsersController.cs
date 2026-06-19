@@ -42,16 +42,24 @@ public class UsersController : BaseApiController
     public async Task<ActionResult<UserDto>> GetUser(string id)
     {
         var requestingUserId = _userContext.UserId;
-        var requester = requestingUserId != null ? await _mediator.QueryAsync(new GetUserByIdQuery(requestingUserId)) : null;
+        var permissions = HttpContext.Items["UserPermissions"] as CachedUserPermissions;
+        
+        // Fallback caso middleware de cache não tenha rodado
+        var requester = permissions == null && requestingUserId != null 
+            ? await _mediator.QueryAsync(new GetUserByIdQuery(requestingUserId)) 
+            : null;
+
+        var role = permissions?.Role ?? requester?.Role;
+        var familyId = permissions?.FamilyId ?? requester?.FamilyId;
 
         bool isSelf = id == requestingUserId;
-        bool isSystemAdmin = requester?.Role == Roles.SystemAdmin;
+        bool isSystemAdmin = role == Roles.SystemAdmin;
         bool isFamilyAdminOfTarget = false;
 
         var target = await _mediator.QueryAsync(new GetUserByIdQuery(id));
-        if (!isSelf && !isSystemAdmin && requester?.Role == Roles.FamilyAdmin)
+        if (!isSelf && !isSystemAdmin && role == Roles.FamilyAdmin)
         {
-            isFamilyAdminOfTarget = target?.FamilyId == requester.FamilyId && !string.IsNullOrEmpty(requester.FamilyId);
+            isFamilyAdminOfTarget = target?.FamilyId == familyId && !string.IsNullOrEmpty(familyId);
         }
 
         if (!isSelf && !isSystemAdmin && !isFamilyAdminOfTarget)

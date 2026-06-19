@@ -136,4 +136,25 @@ public class ShoppingControllerTests : ControllerTestBase
 
         result.Should().BeOfType<NoContentResult>();
     }
+
+    // ──── GetFamilyLogs ────
+
+    [Fact]
+    public async Task GetFamilyLogs_RetornaLogs_LimitadoA50()
+    {
+        var logs = new List<FamilyAuditLog>();
+        for (int i = 0; i < 60; i++)
+        {
+            logs.Add(new FamilyAuditLog { Action = $"A{i}", CreatedAt = DateTime.UtcNow.AddMinutes(-i) });
+        }
+        
+        MediatorMock.Setup(m => m.QueryAsync(It.IsAny<GetFamilyAuditLogsQuery>(), It.IsAny<CancellationToken>()))
+                    .ReturnsAsync(logs);
+
+        var result = await _sut.GetFamilyLogs("fam1");
+
+        var ok = result.Should().BeOfType<OkObjectResult>().Subject;
+        var returnedLogs = ok.Value.Should().BeAssignableTo<IEnumerable<FamilyAuditLog>>().Subject;
+        returnedLogs.Should().HaveCount(50);
+    }
 }

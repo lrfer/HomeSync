@@ -91,4 +91,32 @@ public class RequireSystemAdminAttributeTests
 
         nextMock.Verify(n => n(), Times.Once);
     }
+    [Fact]
+    public async Task OnActionExecutionAsync_Fallback_NotAdmin_LancaForbidden()
+    {
+        var filter = new RequireSystemAdminAttribute();
+        _userContextMock.Setup(u => u.UserId).Returns("u1");
+        
+        var user = new User { Id = "u1", Role = Roles.Member, AllowedTabs = [] };
+        var context = CreateContext(null, user);
+        var nextMock = new Mock<ActionExecutionDelegate>();
+
+        var act = async () => await filter.OnActionExecutionAsync(context, nextMock.Object);
+
+        await act.Should().ThrowAsync<ForbiddenException>().WithMessage("error.systemAdminGlobalAccessOnly");
+    }
+
+    [Fact]
+    public async Task OnActionExecutionAsync_Fallback_NullRequester_LancaForbidden()
+    {
+        var filter = new RequireSystemAdminAttribute();
+        _userContextMock.Setup(u => u.UserId).Returns("u1");
+        
+        var context = CreateContext(null, null);
+        var nextMock = new Mock<ActionExecutionDelegate>();
+
+        var act = async () => await filter.OnActionExecutionAsync(context, nextMock.Object);
+
+        await act.Should().ThrowAsync<ForbiddenException>().WithMessage("error.systemAdminGlobalAccessOnly");
+    }
 }

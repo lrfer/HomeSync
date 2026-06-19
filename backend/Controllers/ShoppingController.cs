@@ -293,10 +293,13 @@ public class ShoppingController : BaseApiController
     /// <response code="200">Lista de logs retornada com sucesso.</response>
     /// <response code="400">ID da família não informado.</response>
     /// <response code="401">Usuário não autenticado.</response>
-    [HttpGet("family-logs")]
+    [HttpGet("family/logs")]
+    [Filters.FamilyAccessFilter("error.onlyQueryOwnFamilyData")]
     [ProducesResponseType(typeof(List<FamilyAuditLog>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetFamilyLogs([FromQuery] string familyId)
     {
         if (string.IsNullOrEmpty(familyId))

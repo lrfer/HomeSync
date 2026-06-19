@@ -214,7 +214,7 @@ Abaixo estão listados todos os endpoints da API estruturados por componente:
 * **`GET /api/v1/shopping/last-price`**: Retorna o último preço praticado para um produto baseado no histórico de compras.
 * **`GET /api/v1/shopping/expenses`**: Consolida as compras feitas num período para fins de controle de gastos.
 * **`DELETE /api/v1/shopping/completed`**: Remove em lote todos os itens que já foram marcados como comprados.
-* **`GET /api/v1/shopping/family-logs`**: Retorna o log de atividades recentes e auditoria dos familiares.
+* **`GET /api/v1/shopping/family/logs`**: Retorna o log de atividades recentes e auditoria dos familiares (restrito à própria família via `[FamilyAccessFilter]`).
 * **`POST /api/v1/shopping/parse-receipt-ocr`**: Analisa a imagem de um cupom fiscal via OCR (Gemini), extrai produtos e preços e calcula o total gasto de forma inteligente.
 
 ### 6. Sistema e Auditoria (`api/v1/logs`)

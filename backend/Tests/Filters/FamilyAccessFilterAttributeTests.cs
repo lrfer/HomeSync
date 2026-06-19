@@ -109,4 +109,31 @@ public class FamilyAccessFilterAttributeTests
 
         nextMock.Verify(n => n(), Times.Once);
     }
+    [Fact]
+    public async Task OnActionExecutionAsync_Fallback_WrongFamily_LancaForbidden()
+    {
+        var filter = new FamilyAccessFilterAttribute("error");
+        _userContextMock.Setup(u => u.UserId).Returns("u1");
+        _userContextMock.Setup(u => u.FamilyId).Returns("fam1");
+        
+        var user = new User { Id = "u1", Role = Roles.Member, FamilyId = "fam1", AllowedTabs = [] };
+        var context = CreateContext("fam2", null, user);
+        var nextMock = new Mock<ActionExecutionDelegate>();
+
+        var act = async () => await filter.OnActionExecutionAsync(context, nextMock.Object);
+
+        await act.Should().ThrowAsync<ForbiddenException>().WithMessage("error");
+    }
+
+    [Fact]
+    public async Task OnActionExecutionAsync_NoFamilyIdArg_Sucesso()
+    {
+        var filter = new FamilyAccessFilterAttribute("error");
+        var context = CreateContext(null, new CachedUserPermissions(Roles.Member, new List<string>(), "fam1"), null);
+        var nextMock = new Mock<ActionExecutionDelegate>();
+
+        await filter.OnActionExecutionAsync(context, nextMock.Object);
+
+        nextMock.Verify(n => n(), Times.Once);
+    }
 }
