@@ -13,7 +13,6 @@ using Microsoft.AspNetCore.SignalR;
 using System;
 using System.Text;
 using System.IO;
-using System.Net.Http.Headers;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using System.Linq;
@@ -220,6 +219,23 @@ public class ShoppingController : BaseApiController
     public async Task<IActionResult> ClearCompleted()
     {
         await _mediator.SendAsync(new ClearCompletedShoppingItemsCommand());
+        await BroadcastChangeAsync();
+        return NoContent();
+    }
+
+    /// <summary>
+    /// Finaliza a lista de compras: abastece a dispensa com os itens marcados e remove todos os itens da lista.
+    /// Operação atômica — dispensa e lista são atualizadas na mesma transação.
+    /// </summary>
+    /// <param name="request">Nome da lista e IDs dos itens marcados como comprados.</param>
+    /// <response code="204">Lista finalizada e dispensa abastecida com sucesso.</response>
+    /// <response code="401">Usuário não autenticado.</response>
+    [HttpPost("finish")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> FinishShoppingList(FinishShoppingListRequest request)
+    {
+        await _mediator.SendAsync(new FinishShoppingListCommand(request.ListName, request.CheckedIds));
         await BroadcastChangeAsync();
         return NoContent();
     }

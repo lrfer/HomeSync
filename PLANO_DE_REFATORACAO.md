@@ -31,7 +31,7 @@ Esse mesmo desenho gera o workaround `trackedEntry` no `UpdateAsync`.
 
 ---
 
-## Fase B — Finalização de compras transacional (depende de A ✅) 🔴
+## Fase B — Finalização de compras transacional (depende de A ✅) ✅ CONCLUÍDA (2026-06-18)
 
 **Problema:** a regra "abastecer dispensa + limpar lista" roda no **frontend**, com `pantryApi.getAll()`
 dentro de loop (N+1 de rede) e sem atomicidade ([ShoppingListPage.tsx:52-115,257](frontend/src/pages/ShoppingListPage.tsx#L52)).
@@ -45,7 +45,9 @@ dentro de loop (N+1 de rede) e sem atomicidade ([ShoppingListPage.tsx:52-115,257
 3. Frontend: substituir as duas funções e `restockPantry` por **uma** chamada `shoppingApi.finish(...)`;
    eliminar a duplicação.
 
-**Aceite:** finalização = 1 request, atômica; dispensa não fica em estado parcial se a rede cair.
+**Resultado:** `FinishShoppingListCommand` + `POST /shopping/finish` + `shoppingApi.finish()`. `handleFinishShopping` e `handleFinishShoppingFromMode` unificadas. `restockPantry` removida (eliminado double-restock em `handleToggleCheck`). 420 testes passando.
+
+**Aceite:** finalização = 1 request, atômica; dispensa não fica em estado parcial se a rede cair. ✅
 
 ---
 

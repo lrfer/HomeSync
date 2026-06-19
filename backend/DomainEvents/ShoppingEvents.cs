@@ -114,3 +114,25 @@ public class ShoppingItemsBatchImportedEvent : IDomainEvent
         OccurredOn = DateTime.UtcNow;
     }
 }
+
+public class ShoppingListFinishedEvent : IDomainEvent
+{
+    public string ListName { get; }
+    public int CheckedCount { get; }
+    public int TotalCount { get; }
+    public string? ProfileId { get; }
+    public string? UserId { get; }
+    public string UserName { get; }
+    public DateTime OccurredOn { get; }
+
+    public ShoppingListFinishedEvent(string listName, int checkedCount, int totalCount, string? profileId, string? userId, string userName)
+    {
+        ListName = listName;
+        CheckedCount = checkedCount;
+        TotalCount = totalCount;
+        ProfileId = profileId;
+        UserId = userId;
+        UserName = userName;
+        OccurredOn = DateTime.UtcNow;
+    }
+}

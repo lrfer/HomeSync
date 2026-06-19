@@ -504,7 +504,9 @@ export const shoppingApi = {
     daysSinceLastBought: number;
     estimatedPrice: number | null;
     unit: string;
-  }[]> => request(`/shopping/smart-suggestions?limit=${limit}`)
+  }[]> => request(`/shopping/smart-suggestions?limit=${limit}`),
+  finish: (listName: string, checkedIds: string[]): Promise<void> =>
+    request('/shopping/finish', { method: 'POST', body: { listName, checkedIds } }),
 };
 
 // === Profiles API ===

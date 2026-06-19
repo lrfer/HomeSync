@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
-import { shoppingApi, pantryApi, recipesApi } from '../services/api';
-import { ShoppingItem, PantryItem, User } from '../types';
+import { shoppingApi, recipesApi } from '../services/api';
+import { ShoppingItem, User } from '../types';
 import { useSnackbar } from '../context/SnackbarContext';
 import { showMessage } from '../utils/showMessage';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -49,7 +49,7 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
     };
   }, []);
 
-  async function handleFinishShopping() {
+  async function handleFinishShopping(modeCheckedIds?: Set<string>, onSuccess?: () => void) {
     setConfirmState({
       title: 'Finalizar lista de compras?',
       message: 'Deseja realmente terminar as compras? Todos os itens marcados vão sair da lista e entrar na dispensa. Os itens que sobraram serão excluídos.',
@@ -59,53 +59,14 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
         setLoading(true);
         try {
           const activeListItems = items.filter(item => (item.listName || 'Geral') === selectedListName);
-          const checkedItems = activeListItems.filter(item => item.isChecked);
+          const checkedIds = modeCheckedIds
+            ? activeListItems.filter(item => item.id && modeCheckedIds.has(item.id)).map(item => item.id!)
+            : activeListItems.filter(item => item.isChecked).map(item => item.id!).filter(Boolean);
 
-          for (const item of checkedItems) {
-            await restockPantry(item);
-          }
-
-          for (const item of activeListItems) {
-            if (item.id) {
-              await shoppingApi.delete(item.id);
-            }
-          }
-
-          showSnackbar('Lista finalizada com sucesso! Dispensa abastecida.', 'success');
-          loadShoppingList();
-        } catch (err: any) {
-          alert('Erro ao finalizar lista: ' + err.message);
-        }
-        setLoading(false);
-      }
-    });
-  }
-
-  async function handleFinishShoppingFromMode(checkedIds: Set<string>, onSuccess: () => void) {
-    setConfirmState({
-      title: 'Finalizar lista de compras?',
-      message: 'Deseja realmente terminar as compras? Todos os itens marcados vão sair da lista e entrar na dispensa. Os itens que sobraram serão excluídos.',
-      danger: true,
-      onConfirm: async () => {
-        setConfirmState(null);
-        setLoading(true);
-        try {
-          const activeListItems = items.filter(item => (item.listName || 'Geral') === selectedListName);
-          const checkedItems = activeListItems.filter(item => item.id && checkedIds.has(item.id));
-
-          for (const item of checkedItems) {
-            await restockPantry(item);
-          }
-
-          for (const item of activeListItems) {
-            if (item.id) {
-              await shoppingApi.delete(item.id);
-            }
-          }
-
+          await shoppingApi.finish(selectedListName, checkedIds);
           showSnackbar('Lista finalizada com sucesso! Dispensa abastecida.', 'success');
           await loadShoppingList();
-          onSuccess();
+          onSuccess?.();
         } catch (err: any) {
           alert('Erro ao finalizar lista: ' + err.message);
         }
@@ -247,40 +208,12 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
 
     try {
       await shoppingApi.update(item.id, updated);
-      if (updated.isChecked) await restockPantry(item);
       loadShoppingList();
     } catch (err: any) {
       alert('Erro ao atualizar item: ' + err.message);
     }
   }
 
-  async function restockPantry(item: ShoppingItem) {
-    try {
-      const pantryItems = await pantryApi.getAll();
-      const existing = pantryItems.find(p => p.name.toLowerCase().trim() === item.name.toLowerCase().trim());
-
-      if (existing && existing.id) {
-        await pantryApi.update(existing.id, {
-          ...existing,
-          quantity: existing.quantity + item.quantity,
-          price: item.price || existing.price,
-          updatedAt: new Date().toISOString()
-        });
-      } else {
-        const newItem: PantryItem = {
-          name: item.name,
-          quantity: item.quantity,
-          unit: item.unit,
-          price: item.price,
-          profileId: profileId || undefined,
-          expirationDate: null
-        };
-        await pantryApi.create(newItem);
-      }
-    } catch (err) {
-      console.error('Erro ao abastecer dispensa automaticamente:', err);
-    }
-  }
 
   function handleDeleteItem(id: string) {
     setConfirmState({
@@ -410,7 +343,7 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
           profileId={profileId}
           selectedListName={selectedListName}
           onReload={loadShoppingList}
-          onFinishShoppingFromMode={handleFinishShoppingFromMode}
+          onFinishShoppingFromMode={handleFinishShopping}
         />
       )}
 
