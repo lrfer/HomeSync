@@ -28,15 +28,15 @@ export function ConfirmDialog({
     <div className="modal-overlay modal-overlay-center" onClick={onCancel}>
       <div className="modal-content modal-content-center" onClick={e => e.stopPropagation()}>
         <div className="modal-handle" />
-        <h3 style={{ marginBottom: 'var(--space-sm)' }}>{title}</h3>
-        <p style={{ color: 'var(--text-secondary)', marginBottom: 'var(--space-lg)', fontSize: '0.9rem', lineHeight: 1.5 }}>
+        <h3 className="u-mb-sm">{title}</h3>
+        <p className="u-text-secondary u-mb-lg u-text-base" style={{ lineHeight: 1.5 }}>
           {message}
         </p>
         <div className="flex gap-md">
-          <Button variant="secondary" style={{ flex: 1 }} onClick={onCancel}>
+          <Button variant="secondary" className="u-flex-1" onClick={onCancel}>
             {finalCancelLabel}
           </Button>
-          <Button variant={danger ? 'danger' : 'primary'} style={{ flex: 1 }} onClick={onConfirm}>
+          <Button variant={danger ? 'danger' : 'primary'} className="u-flex-1" onClick={onConfirm}>
             {finalConfirmLabel}
           </Button>
         </div>

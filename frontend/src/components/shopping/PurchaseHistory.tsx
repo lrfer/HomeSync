@@ -61,11 +61,11 @@ export function PurchaseHistory({ groupedPurchases, profileId, selectedListName,
 
   return (
     <div>
-      <div className="flex gap-sm" style={{ marginBottom: 'var(--space-md)', flexWrap: 'wrap' }}>
-        <Button variant="primary" style={{ flex: 1, whiteSpace: 'nowrap' }} onClick={() => setIsNfceModalOpen(true)}>
+      <div className="flex gap-sm u-mb-md u-flex-wrap">
+        <Button variant="primary" className="u-flex-1" style={{ whiteSpace: 'nowrap' }} onClick={() => setIsNfceModalOpen(true)}>
           {t('history.registerPurchase')}
         </Button>
-        <Button variant="secondary" style={{ flex: 1, whiteSpace: 'nowrap' }} onClick={() => setShowHistory(!showHistory)}>
+        <Button variant="secondary" className="u-flex-1" style={{ whiteSpace: 'nowrap' }} onClick={() => setShowHistory(!showHistory)}>
           {showHistory ? t('history.hideHistory') : t('history.showHistory')}
         </Button>
       </div>
@@ -77,24 +77,24 @@ export function PurchaseHistory({ groupedPurchases, profileId, selectedListName,
               {Object.entries(groupedPurchases).map(([dateStr, itemsList]) => {
                 const dayTotal = itemsList.reduce((sum, item) => sum + ((item.price || 0) * (item.quantity || 1)), 0);
                 return (
-                  <div key={dateStr} className="glass-card" style={{ padding: 'var(--space-md)' }}>
-                    <div className="flex justify-between items-center" style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.05)', paddingBottom: 8, marginBottom: 8 }}>
-                      <span style={{ fontWeight: 'bold', fontSize: '1.05rem' }}>📅 {dateStr}</span>
-                      <span style={{ color: 'var(--accent-success)', fontWeight: 'bold', fontSize: '1.05rem' }}>{t('history.total')} {formatCurrency(dayTotal)}</span>
+                  <div key={dateStr} className="glass-card u-p-md">
+                    <div className="flex justify-between items-center u-mb-2" style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.05)', paddingBottom: 8 }}>
+                      <span className="u-font-bold" style={{ fontSize: '1.05rem' }}>📅 {dateStr}</span>
+                      <span className="u-text-success u-font-bold" style={{ fontSize: '1.05rem' }}>{t('history.total')} {formatCurrency(dayTotal)}</span>
                     </div>
 
                     <div className="flex flex-col gap-sm">
                       {itemsList.map(item => (
                         <div key={item.id} className="flex justify-between items-center" style={{ padding: '6px 0', borderBottom: '1px solid rgba(255,255,255,0.02)' }}>
                           {editingHistoryItemId === item.id ? (
-                            <div className="flex flex-col gap-xs" style={{ width: '100%', background: 'var(--bg-secondary)', padding: '8px', borderRadius: 'var(--border-radius-sm)' }}>
+                            <div className="flex flex-col gap-xs u-w-full" style={{ background: 'var(--bg-secondary)', padding: '8px', borderRadius: 'var(--border-radius-sm)' }}>
                               <div className="grid grid-2" style={{ gap: '6px' }}>
-                                <input type="text" value={editHistoryName} onChange={e => setEditHistoryName(e.target.value)} placeholder={t('history.namePlaceholder')} style={{ padding: '6px', fontSize: '0.85rem' }} />
-                                <input type="text" value={editHistoryPrice} onChange={e => setEditHistoryPrice(e.target.value)} placeholder={t('history.pricePlaceholder')} style={{ padding: '6px', fontSize: '0.85rem' }} />
+                                <input type="text" value={editHistoryName} onChange={e => setEditHistoryName(e.target.value)} placeholder={t('history.namePlaceholder')} className="u-text-sm" style={{ padding: '6px' }} />
+                                <input type="text" value={editHistoryPrice} onChange={e => setEditHistoryPrice(e.target.value)} placeholder={t('history.pricePlaceholder')} className="u-text-sm" style={{ padding: '6px' }} />
                               </div>
                               <div className="grid grid-2" style={{ gap: '6px' }}>
-                                <input type="text" value={editHistoryQuantity} onChange={e => setEditHistoryQuantity(e.target.value)} placeholder={t('history.qtyPlaceholder')} style={{ padding: '6px', fontSize: '0.85rem' }} />
-                                <input type="text" value={editHistoryUnit} onChange={e => setEditHistoryUnit(e.target.value)} placeholder={t('history.unitPlaceholder')} style={{ padding: '6px', fontSize: '0.85rem' }} />
+                                <input type="text" value={editHistoryQuantity} onChange={e => setEditHistoryQuantity(e.target.value)} placeholder={t('history.qtyPlaceholder')} className="u-text-sm" style={{ padding: '6px' }} />
+                                <input type="text" value={editHistoryUnit} onChange={e => setEditHistoryUnit(e.target.value)} placeholder={t('history.unitPlaceholder')} className="u-text-sm" style={{ padding: '6px' }} />
                               </div>
                               <div className="flex gap-xs" style={{ marginTop: 6 }}>
                                 <Button variant="primary" size="sm" onClick={() => handleSaveHistoryEdit(item)}>{t('common:action.save')}</Button>
@@ -104,13 +104,13 @@ export function PurchaseHistory({ groupedPurchases, profileId, selectedListName,
                           ) : (
                             <>
                               <div>
-                                <span style={{ textTransform: 'capitalize', fontWeight: '500' }}>{item.name}</span>
-                                <span style={{ color: 'var(--text-secondary)', marginLeft: 6 }}>({item.quantity} {item.unit})</span>
+                                <span className="u-font-medium" style={{ textTransform: 'capitalize' }}>{item.name}</span>
+                                <span className="u-text-secondary" style={{ marginLeft: 6 }}>({item.quantity} {item.unit})</span>
                               </div>
                               <div className="flex items-center gap-sm">
-                                <span style={{ color: 'var(--accent-success)', fontWeight: 'bold' }}>
+                                <span className="u-text-success u-font-bold">
                                   {formatCurrency((item.price || 0) * (item.quantity || 1))}
-                                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 'normal', marginLeft: 4 }}>
+                                  <span className="u-text-xs u-text-secondary" style={{ fontWeight: 'normal', marginLeft: 4 }}>
                                     {`(${formatCurrency(item.price || 0)}/un)`}
                                   </span>
                                 </span>

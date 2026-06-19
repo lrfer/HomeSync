@@ -57,14 +57,9 @@ function ShoppingModeItem({
   return (
     <div
       onClick={onTap}
-      style={{
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        padding: '12px 16px', borderBottom: '1px solid var(--border-color)',
-        background: isLocallyChecked ? 'var(--bg-secondary)' : 'var(--bg-primary)',
-        opacity: isLocallyChecked ? 0.6 : 1, transition: 'all 0.2s ease', cursor: 'pointer', userSelect: 'none',
-      }}
+      className="u-flex u-items-center u-justify-between" style={{ padding: '12px 16px', borderBottom: '1px solid var(--border-color)', background: isLocallyChecked ? 'var(--bg-secondary)' : 'var(--bg-primary)', opacity: isLocallyChecked ? 0.6 : 1, transition: 'all 0.2s ease', cursor: 'pointer', userSelect: 'none' }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+      <div className="u-flex u-items-center u-gap-3">
         <div style={{
           width: 24, height: 24, borderRadius: '50%',
           border: `2px solid ${isLocallyChecked ? 'var(--success)' : 'var(--border-color)'}`,
@@ -73,14 +68,14 @@ function ShoppingModeItem({
         }}>
           {isLocallyChecked && <span style={{ color: '#fff', fontSize: '12px' }}>✓</span>}
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column' }}>
-          <span style={{ fontWeight: '500', fontSize: '1rem', textDecoration: isLocallyChecked ? 'line-through' : 'none' }}>
+        <div className="u-flex" style={{ flexDirection: 'column' }}>
+          <span className="u-font-medium u-text-base" style={{ textDecoration: isLocallyChecked ? 'line-through' : 'none' }}>
             {item.name}
           </span>
-          {!isPrimary && <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>{t('mode.alsoIn')} {getItemTags(item).join(', ')}</span>}
+          {!isPrimary && <span className="u-text-secondary" style={{ fontSize: '0.72rem' }}>{t('mode.alsoIn')} {getItemTags(item).join(', ')}</span>}
         </div>
       </div>
-      <div style={{ fontWeight: '600', color: 'var(--text-secondary)' }}>
+      <div className="u-font-semibold u-text-secondary">
         {item.quantity} {item.unit}
       </div>
     </div>
@@ -110,19 +105,15 @@ function ShoppingDrawer({
     <div className="shopping-drawer">
       <div className="shopping-drawer-header" onClick={onToggle}>
         <span>{tag}</span>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div className="u-flex u-items-center u-gap-2">
           {doneInGroup > 0 ? (
-            <span style={{ fontSize: '0.72rem', color: 'var(--success)', fontWeight: '600' }}>
+            <span className="u-font-semibold" style={{ fontSize: '0.72rem', color: 'var(--success)' }}>
               {doneInGroup}/{rows.length} ✓
             </span>
           ) : (
-            <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>{rows.length}</span>
+            <span className="u-text-secondary" style={{ fontSize: '0.72rem' }}>{rows.length}</span>
           )}
-          <span style={{
-            fontSize: '0.72rem', color: 'var(--text-secondary)',
-            display: 'inline-block', transition: 'transform 0.2s',
-            transform: isOpen ? 'rotate(180deg)' : undefined,
-          }}>▼</span>
+          <span className="u-text-secondary" style={{ fontSize: '0.72rem', display: 'inline-block', transition: 'transform 0.2s', transform: isOpen ? 'rotate(180deg)' : undefined }}>▼</span>
         </div>
       </div>
 
@@ -185,14 +176,14 @@ export function ShoppingModeOverlay({
   return (
     <div className="shopping-mode">
       <div className="shopping-mode-header">
-        <div style={{ minWidth: 0, flex: 1, paddingRight: '8px' }}>
+        <div className="u-flex-1" style={{ minWidth: 0, paddingRight: '8px' }}>
           <div style={{ fontWeight: '700', fontSize: '1.05rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             🛒 {selectedListName}
           </div>
-          <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: 1, display: 'flex', flexDirection: 'column', gap: '2px' }}>
+          <div className="u-text-secondary u-flex" style={{ fontSize: '0.72rem', marginTop: 1, flexDirection: 'column', gap: '2px' }}>
             <span>{t('mode.boughtCount', { checked: checkedCount, total: filteredItems.length })}</span>
             {checkedCount > 0 && (
-              <span style={{ color: 'var(--text-secondary)', fontStyle: 'italic', fontSize: '0.65rem' }}>
+              <span className="u-text-secondary" style={{ fontStyle: 'italic', fontSize: '0.65rem' }}>
                 {t('mode.doubleTapHint')}
               </span>
             )}
@@ -242,22 +233,22 @@ export function ShoppingModeOverlay({
         title={t('mode.exitModalTitle')}
         center
       >
-        <p style={{ marginBottom: 'var(--space-sm)' }} dangerouslySetInnerHTML={{ __html: t('mode.exitModalMarked', { count: checkedIds.size }) }} />
-        <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: 'var(--space-md)' }}>
+        <p className="u-mb-sm" dangerouslySetInnerHTML={{ __html: t('mode.exitModalMarked', { count: checkedIds.size }) }} />
+        <p className="u-text-sm u-text-secondary u-mb-md">
           {t('mode.exitModalAsk')}
         </p>
         <div className="flex gap-md">
-          <Button variant="secondary" style={{ flex: 1 }} onClick={() => handleConfirmExit(false)}>
+          <Button variant="secondary" className="u-flex-1" onClick={() => handleConfirmExit(false)}>
             {t('mode.exitModalNo')}
           </Button>
-          <Button variant="primary" style={{ flex: 1 }} onClick={() => handleConfirmExit(true)}>
+          <Button variant="primary" className="u-flex-1" onClick={() => handleConfirmExit(true)}>
             {t('mode.exitModalYes')}
           </Button>
         </div>
       </Modal>
 
-      <div style={{ padding: 'var(--space-md)', background: 'var(--bg-secondary)', borderTop: '1px solid var(--border-color)', display: 'flex', gap: '8px', flexShrink: 0 }}>
-        <Button variant="primary" size="lg" onClick={finish} disabled={markingBought} style={{ flex: 1 }}>
+      <div className="u-p-md u-flex" style={{ background: 'var(--bg-secondary)', borderTop: '1px solid var(--border-color)', gap: '8px', flexShrink: 0 }}>
+        <Button variant="primary" size="lg" onClick={finish} disabled={markingBought} className="u-flex-1">
           {t('list.finishList')}
         </Button>
       </div>

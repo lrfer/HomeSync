@@ -143,22 +143,22 @@ export function NfceImportModal({
   return (
     <Modal isOpen={isOpen} onClose={handleClose} title={t('nfce.modalTitle')}>
       {ocrLoading ? (
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 'var(--space-md)', padding: 'var(--space-lg) 0' }}>
+        <div className="u-flex u-items-center u-gap-md" style={{ flexDirection: 'column', padding: 'var(--space-lg) 0' }}>
           <div className="skeleton" style={{ width: 80, height: 80, borderRadius: '50%' }} />
-          <span style={{ fontWeight: '600', color: 'var(--accent-primary)' }}>{t('nfce.processing')}</span>
-          <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', textAlign: 'center' }}>
+          <span className="u-font-semibold u-text-accent">{t('nfce.processing')}</span>
+          <span className="u-text-sm u-text-secondary u-text-center">
             {t('nfce.waitGemini')}
           </span>
         </div>
       ) : nfceItems.length > 0 ? (
-        <div style={{ display: 'flex', flexDirection: 'column', height: '70dvh', gap: 'var(--space-md)' }}>
-          <h4 style={{ margin: 0, flexShrink: 0 }}>{t('nfce.confirmTitle')}</h4>
+        <div className="u-flex u-gap-md" style={{ flexDirection: 'column', height: '70dvh' }}>
+          <h4 className="u-m-0" style={{ flexShrink: 0 }}>{t('nfce.confirmTitle')}</h4>
 
           {/* Scrollable body */}
-          <div style={{ flex: 1, overflowY: 'auto', paddingRight: '4px', display: 'flex', flexDirection: 'column', gap: 'var(--space-md)' }}>
+          <div className="u-flex-1 u-flex u-gap-md" style={{ overflowY: 'auto', paddingRight: '4px', flexDirection: 'column' }}>
             <div>
-              <label className="form-label" style={{ fontSize: '0.85rem' }}>{t('nfce.purchaseDate')}</label>
-              <input type="date" value={purchaseDate} onChange={(e) => setPurchaseDate(e.target.value)} style={{ padding: '8px', width: '100%', fontSize: '0.9rem' }} />
+              <label className="form-label u-text-sm">{t('nfce.purchaseDate')}</label>
+              <input type="date" value={purchaseDate} onChange={(e) => setPurchaseDate(e.target.value)} className="u-w-full u-text-base" style={{ padding: '8px' }} />
             </div>
 
             <div className="flex flex-col gap-sm" style={{ border: '1px solid rgba(255,255,255,0.08)', borderRadius: 'var(--border-radius-md)', padding: '8px' }}>
@@ -177,7 +177,7 @@ export function NfceImportModal({
                   }}
                 >
                   {item.requiresManualReview && (
-                    <div style={{ fontSize: '0.75rem', color: 'var(--accent-danger)', fontWeight: 'bold', marginBottom: '4px' }}>
+                    <div className="u-text-xs u-text-danger u-font-bold" style={{ marginBottom: '4px' }}>
                       {t('nfce.manualReviewWarning')}
                     </div>
                   )}
@@ -205,18 +205,18 @@ export function NfceImportModal({
                         setNfceItems(updated);
                       }}
                       placeholder={t('nfce.productNamePlaceholder')}
-                      style={{ flex: 1, padding: '4px 8px', fontSize: '0.85rem' }}
+                      className="u-flex-1 u-text-sm" style={{ padding: '4px 8px' }}
                     />
                   </div>
                   {item.mappedFrom && (
-                    <div style={{ fontSize: '0.75rem', color: 'var(--accent-success)', paddingLeft: '24px', fontWeight: '600', marginTop: '-2px', marginBottom: '4px' }}>
+                    <div className="u-text-xs u-text-success u-font-semibold" style={{ paddingLeft: '24px', marginTop: '-2px', marginBottom: '4px' }}>
                       {t('nfce.mappedFrom', { name: item.mappedFrom })}
                     </div>
                   )}
 
                   <div className="grid grid-3" style={{ gap: '6px', paddingLeft: '24px' }}>
                     <div>
-                      <label style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>{t('nfce.qty')}</label>
+                      <label className="u-text-secondary" style={{ fontSize: '0.7rem' }}>{t('nfce.qty')}</label>
                       <input
                         type="text"
                         inputMode="decimal"
@@ -231,11 +231,11 @@ export function NfceImportModal({
                           }, 0);
                           setNfceTotal(newTotal);
                         }}
-                        style={{ padding: '4px 6px', fontSize: '0.8rem' }}
+                        className="u-text-sm" style={{ padding: '4px 6px' }}
                       />
                     </div>
                     <div>
-                      <label style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>{t('nfce.unit')}</label>
+                      <label className="u-text-secondary" style={{ fontSize: '0.7rem' }}>{t('nfce.unit')}</label>
                       <input
                         type="text"
                         value={item.unit}
@@ -244,11 +244,11 @@ export function NfceImportModal({
                           updated[idx].unit = e.target.value;
                           setNfceItems(updated);
                         }}
-                        style={{ padding: '4px 6px', fontSize: '0.8rem' }}
+                        className="u-text-sm" style={{ padding: '4px 6px' }}
                       />
                     </div>
                     <div>
-                      <label style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>{t('nfce.unitPrice')}</label>
+                      <label className="u-text-secondary" style={{ fontSize: '0.7rem' }}>{t('nfce.unitPrice')}</label>
                       <input
                         type="text"
                         inputMode="decimal"
@@ -263,7 +263,7 @@ export function NfceImportModal({
                           }, 0);
                           setNfceTotal(newTotal);
                         }}
-                        style={{ padding: '4px 6px', fontSize: '0.8rem' }}
+                        className="u-text-sm" style={{ padding: '4px 6px' }}
                       />
                     </div>
                   </div>
@@ -274,14 +274,14 @@ export function NfceImportModal({
 
           {/* Sticky footer */}
           <div style={{ flexShrink: 0, borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: 'var(--space-sm)' }}>
-            <div className="flex justify-between items-center" style={{ marginBottom: 'var(--space-sm)' }}>
-              <strong style={{ fontSize: '1rem' }}>{t('nfce.totalSelected')}</strong>
-              <strong style={{ color: 'var(--accent-success)', fontSize: '1.2rem' }}>{formatCurrency(nfceTotal)}</strong>
+            <div className="flex justify-between items-center u-mb-sm">
+              <strong className="u-text-base">{t('nfce.totalSelected')}</strong>
+              <strong className="u-text-success u-text-lg">{formatCurrency(nfceTotal)}</strong>
             </div>
 
             <div className="flex gap-md">
-              <Button type="button" variant="secondary" style={{ flex: 1 }} onClick={handleClose}>{t('common:action.cancel')}</Button>
-              <Button type="button" variant="primary" style={{ flex: 1 }} onClick={handleConfirmNfceImport} disabled={isNfceLoading}>
+              <Button type="button" variant="secondary" className="u-flex-1" onClick={handleClose}>{t('common:action.cancel')}</Button>
+              <Button type="button" variant="primary" className="u-flex-1" onClick={handleConfirmNfceImport} disabled={isNfceLoading}>
                 {isNfceLoading ? t('nfce.importingBtn') : t('nfce.confirmBtn')}
               </Button>
             </div>
@@ -289,17 +289,17 @@ export function NfceImportModal({
         </div>
       ) : (
         <div className="flex flex-col gap-md">
-          <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+          <p className="u-text-sm u-text-secondary">
             {t('nfce.description')}
           </p>
 
-          <label className="btn btn-primary" style={{ display: 'flex', width: '100%', padding: 'var(--space-md)', justifyContent: 'center', cursor: 'pointer', gap: 'var(--space-sm)', fontSize: '0.95rem', alignItems: 'center' }}>
+          <label className="btn btn-primary u-flex u-w-full u-p-md u-justify-center u-gap-sm u-items-center" style={{ cursor: 'pointer', fontSize: '0.95rem' }}>
             {t('nfce.takePhotoBtn')}
             <input type="file" accept="image/*" capture="environment" onChange={handleOcrUpload} style={{ display: 'none' }} />
           </label>
 
-          <div className="flex gap-md" style={{ marginTop: 'var(--space-sm)' }}>
-            <Button type="button" variant="secondary" style={{ flex: 1 }} onClick={handleClose}>{t('common:action.cancel')}</Button>
+          <div className="flex gap-md u-mt-sm">
+            <Button type="button" variant="secondary" className="u-flex-1" onClick={handleClose}>{t('common:action.cancel')}</Button>
           </div>
         </div>
       )}

@@ -127,12 +127,12 @@ export function WeeklyMealPlan({
         <span className="text-gradient">{t('planner.title')}</span>
       </h1>
 
-      <div className="flex justify-between items-center gap-sm" style={{ marginBottom: 'var(--space-lg)', flexWrap: 'wrap' }}>
+      <div className="flex justify-between items-center gap-sm u-mb-lg u-flex-wrap">
         <div className="flex items-center gap-sm" style={{ flex: '1 1 auto', minWidth: '200px' }}>
-          <label style={{ fontWeight: '600' }}>{t('planner.weekStart')}</label>
-          <input type="date" value={weekStart} onChange={(e) => setWeekStart(e.target.value)} style={{ width: 'auto', flex: 1, padding: 'var(--space-sm) var(--space-md)' }} />
+          <label className="u-font-semibold">{t('planner.weekStart')}</label>
+          <input type="date" value={weekStart} onChange={(e) => setWeekStart(e.target.value)} className="u-flex-1" style={{ width: 'auto', padding: 'var(--space-sm) var(--space-md)' }} />
         </div>
-        <div className="flex gap-sm" style={{ flex: '1 1 auto', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+        <div className="flex gap-sm u-flex-wrap" style={{ flex: '1 1 auto', justifyContent: 'flex-end' }}>
           <Button
             variant="primary"
             onClick={onGenerateAiPlan}
@@ -153,12 +153,12 @@ export function WeeklyMealPlan({
         </div>
       </div>
 
-      <div className={showAddPlanForm ? "grid grid-3" : "grid"} style={{ gap: 'var(--space-lg)', alignItems: 'start' }}>
+      <div className={`showAddPlanForm ? "grid grid-3" : "grid" u-gap-lg u-items-start`}>
         {/* Add meal form */}
         {showAddPlanForm && (
-          <div className="glass-card" style={{ padding: 'var(--space-md)' }}>
+          <div className="glass-card u-p-md">
             <h3>{t('planner.addMealTitle')}</h3>
-            <form onSubmit={handleAddMeal} className="flex flex-col gap-sm" style={{ marginTop: 'var(--space-md)' }}>
+            <form onSubmit={handleAddMeal} className="flex flex-col gap-sm u-mt-md">
               <div>
                 <label className="form-label">{t('planner.dayOfWeekLabel')}</label>
                 <select value={plannerDayIdx} onChange={(e) => setPlannerDayIdx(parseInt(e.target.value) || 0)}>
@@ -178,7 +178,7 @@ export function WeeklyMealPlan({
                   {recipes.map(r => <option key={r.id} value={r.title}>{r.title}</option>)}
                 </select>
                 <div style={{ marginTop: '6px' }}>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{t('planner.orManualLabel')}</span>
+                  <span className="u-text-xs u-text-secondary">{t('planner.orManualLabel')}</span>
                   <input type="text" placeholder={t('planner.manualPlaceholder')} value={plannerRecipeName} onChange={(e) => setPlannerRecipeName(e.target.value)} style={{ marginTop: '4px' }} />
                 </div>
               </div>
@@ -186,28 +186,28 @@ export function WeeklyMealPlan({
                 <label className="form-label">{t('planner.portionsLabel')}</label>
                 <input type="number" value={plannerPortions} onChange={(e) => setPlannerPortions(parseInt(e.target.value) || 2)} required />
               </div>
-              <Button type="submit" variant="primary" style={{ marginTop: 'var(--space-xs)' }}>{t('planner.submitMealBtn')}</Button>
+              <Button type="submit" variant="primary" className="u-mt-xs">{t('planner.submitMealBtn')}</Button>
             </form>
           </div>
         )}
 
         {/* Weekly grid */}
-        <div className="glass-card" style={{ padding: 'var(--space-md)', gridColumn: showAddPlanForm ? 'span 2' : 'span 3' }}>
+        <div className="glass-card u-p-md" style={{ gridColumn: showAddPlanForm ? 'span 2' : 'span 3' }}>
           <h3>{t('planner.boardTitle')}</h3>
           {plannerLoading ? (
-            <div className="skeleton" style={{ height: 200, width: '100%', marginTop: 'var(--space-md)' }} />
+            <div className="skeleton u-w-full u-mt-md" style={{ height: 200 }} />
           ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 'var(--space-md)', marginTop: 'var(--space-md)' }}>
+            <div className="u-gap-md u-mt-md" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))' }}>
               {DAYS_OF_WEEK.map((dayName, idx) => {
                 const dayEntries = entriesByDay[idx];
                 const dayMacros = getDayMacros(dayEntries);
                 return (
-                  <div key={idx} className="glass-card" style={{ padding: 'var(--space-md)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', minHeight: '200px', border: '1px solid rgba(255, 255, 255, 0.05)' }}>
+                  <div key={idx} className="glass-card u-p-md u-flex u-justify-between" style={{ flexDirection: 'column', minHeight: '200px', border: '1px solid rgba(255, 255, 255, 0.05)' }}>
                     <div>
                       <div className="flex justify-between items-center" style={{ marginBottom: '8px' }}>
-                        <h4 style={{ margin: 0, color: 'var(--accent-primary)', fontWeight: 'bold' }}>{dayName}</h4>
+                        <h4 className="u-m-0 u-text-accent u-font-bold">{dayName}</h4>
                         {dayMacros.calories > 0 && (
-                          <span style={{ fontSize: '0.75rem', padding: '2px 8px', borderRadius: '10px', background: 'rgba(99, 102, 241, 0.15)', color: 'var(--accent-primary)', fontWeight: 'bold' }}>
+                          <span className="u-text-xs u-text-accent u-font-bold" style={{ padding: '2px 8px', borderRadius: '10px', background: 'rgba(99, 102, 241, 0.15)' }}>
                             {dayMacros.calories} kcal
                           </span>
                         )}
@@ -217,24 +217,24 @@ export function WeeklyMealPlan({
                           <div style={{ height: '100%', background: 'var(--accent-primary)', width: `${Math.min(100, (dayMacros.calories / calorieGoal) * 100)}%` }} />
                         </div>
                       )}
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '12px' }}>
+                      <div className="u-flex" style={{ flexDirection: 'column', gap: '6px', marginBottom: '12px' }}>
                         {dayEntries.length > 0 ? (
                           dayEntries.map((entry, eIdx: number) => (
                             <div key={eIdx} className="flex justify-between items-center" style={{ background: 'var(--bg-secondary)', padding: '6px 8px', borderRadius: 'var(--border-radius-sm)', fontSize: '0.82rem' }}>
-                              <div style={{ flex: 1 }}>
+                              <div className="u-flex-1">
                                 <strong style={{ color: 'var(--accent-secondary)' }}>{mealTypeLabel(entry.mealType, t)}:</strong> {entry.recipeTitle}
-                                <span style={{ color: 'var(--text-secondary)', marginLeft: 4 }}>{`(${entry.servings}p)`}</span>
+                                <span className="u-text-secondary" style={{ marginLeft: 4 }}>{`(${entry.servings}p)`}</span>
                               </div>
                               <Button variant="danger" size="sm" style={{ minWidth: 0, marginLeft: 6 }} onClick={() => onDeleteMeal(idx, entry.mealType)}>✕</Button>
                             </div>
                           ))
                         ) : (
-                          <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}>{t('planner.noMeal')}</span>
+                          <span className="u-text-sm u-text-secondary" style={{ fontStyle: 'italic' }}>{t('planner.noMeal')}</span>
                         )}
                       </div>
                     </div>
                     {dayMacros.calories > 0 && (
-                      <div style={{ borderTop: '1px solid rgba(255, 255, 255, 0.05)', paddingTop: '8px', fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'flex', justifyContent: 'space-around' }}>
+                      <div className="u-text-xs u-text-secondary u-flex" style={{ borderTop: '1px solid rgba(255, 255, 255, 0.05)', paddingTop: '8px', justifyContent: 'space-around' }}>
                         <span>🍞 {dayMacros.carbs}g</span>
                         <span>🥩 {dayMacros.protein}g</span>
                         <span>🥑 {dayMacros.fat}g</span>
@@ -250,29 +250,29 @@ export function WeeklyMealPlan({
 
       {/* Smart Shopping List */}
       {(plannerShoppingList.length > 0 || shoppingListInfo) && (
-        <div className="glass-card" style={{ marginTop: 'var(--space-lg)', padding: 'var(--space-lg)' }}>
-          <h3 style={{ marginBottom: 'var(--space-md)' }}>{t('planner.shoppingListTitle')}</h3>
+        <div className="glass-card u-mt-lg u-p-lg">
+          <h3 className="u-mb-md">{t('planner.shoppingListTitle')}</h3>
           {shoppingListInfo && (
-            <div style={{ padding: 'var(--space-md)', borderRadius: 'var(--border-radius-md)', background: 'rgba(34, 197, 94, 0.1)', color: 'var(--accent-success)', border: '1px solid rgba(34, 197, 94, 0.2)', marginBottom: 'var(--space-md)' }}>
+            <div className="u-p-md u-text-success u-mb-md" style={{ borderRadius: 'var(--border-radius-md)', background: 'rgba(34, 197, 94, 0.1)', border: '1px solid rgba(34, 197, 94, 0.2)' }}>
               ✅ {shoppingListInfo}
             </div>
           )}
           {plannerShoppingList.length > 0 && (
             <>
-              <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: 'var(--space-md)' }}>
+              <p className="u-text-sm u-text-secondary u-mb-md">
                 {t('planner.shoppingListDesc')}
               </p>
-              <div className="grid grid-2" style={{ gap: 'var(--space-md)' }}>
+              <div className="grid grid-2 u-gap-md">
                 {plannerShoppingList.map((item, idx) => (
                   <div key={idx} className="flex justify-between items-center" style={{ padding: '8px 0', borderBottom: '1px solid var(--border-color)' }}>
                     <div>
-                      <span style={{ fontWeight: '600' }}>{item.name}</span>
-                      <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                      <span className="u-font-semibold">{item.name}</span>
+                      <div className="u-text-sm u-text-secondary">
                         {t('planner.shoppingListItemDesc', { needed: item.needed, required: item.required, inStock: item.inStock, unit: item.unit })}
                       </div>
                     </div>
                     {item.estimatedCost > 0 && (
-                      <span style={{ color: 'var(--accent-success)', fontWeight: 'bold' }}>
+                      <span className="u-text-success u-font-bold">
                         {t('planner.estimatedCost', { cost: formatCurrency(item.estimatedCost) })}
                       </span>
                     )}

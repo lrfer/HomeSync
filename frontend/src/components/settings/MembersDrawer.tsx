@@ -47,21 +47,21 @@ export function MembersDrawer({
         </div>
 
         {loading ? (
-          <div className="skeleton" style={{ height: 250, width: '100%' }} />
+          <div className="skeleton u-w-full" style={{ height: 250 }} />
         ) : (
-          <div className="flex flex-col gap-md" style={{ overflowY: 'auto', flex: 1 }}>
+          <div className="flex flex-col gap-md u-flex-1" style={{ overflowY: 'auto' }}>
             <h4>{t('members.countTitle', { count: members.length })}</h4>
             <div className="flex flex-col gap-sm">
               {members.map(member => {
                 const isSelf = member.id === currentUser.id;
                 return (
-                  <div key={member.id} className="glass-card" style={{ padding: 'var(--space-sm)', background: 'rgba(255,255,255,0.01)', border: '1px solid rgba(255,255,255,0.03)' }}>
+                  <div key={member.id} className="glass-card u-p-sm" style={{ background: 'rgba(255, 255, 255, 0.01)', border: '1px solid rgba(255, 255, 255, 0.03)' }}>
                     <div className="flex justify-between items-center">
                       <div>
-                        <h4 style={{ margin: 0, fontSize: '0.95rem' }}>{member.name} {isSelf && t('members.you')}</h4>
-                        <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>{member.email}</span>
+                        <h4 className="u-m-0" style={{ fontSize: '0.95rem' }}>{member.name} {isSelf && t('members.you')}</h4>
+                        <span className="u-text-secondary" style={{ fontSize: '0.78rem' }}>{member.email}</span>
                       </div>
-                      <span style={{ fontSize: '0.75rem', fontWeight: 'bold', color: 'var(--accent-primary)', textTransform: 'uppercase' }}>
+                      <span className="u-text-xs u-font-bold u-text-accent" style={{ textTransform: 'uppercase' }}>
                         {member.role === 'SystemAdmin' ? t('roles.SysAdmin') : member.role === 'FamilyAdmin' ? t('roles.FamilyAdmin') : t('roles.Member')}
                       </span>
                     </div>
@@ -69,19 +69,19 @@ export function MembersDrawer({
                     {isAdmin && !isSelf && (
                       <div style={{ marginTop: '10px', paddingTop: '8px', borderTop: '1px solid rgba(255,255,255,0.05)' }}>
                         <div className="flex justify-between items-center" style={{ marginBottom: '8px' }}>
-                          <span style={{ fontSize: '0.8rem' }}>{t('members.roleLabel')}</span>
-                          <select value={member.role} onChange={(e) => onUpdateMemberRole(member.id!, e.target.value, member.allowedTabs)} style={{ padding: '4px', fontSize: '0.8rem' }}>
+                          <span className="u-text-sm">{t('members.roleLabel')}</span>
+                          <select value={member.role} onChange={(e) => onUpdateMemberRole(member.id!, e.target.value, member.allowedTabs)} className="u-text-sm" style={{ padding: '4px' }}>
                             <option value="Member">{t('roles.Member')}</option>
                             <option value="FamilyAdmin">{t('roles.FamilyAdmin')}</option>
                           </select>
                         </div>
                         <div className="flex flex-col gap-xs">
-                          <span style={{ fontSize: '0.8rem' }}>{t('members.permsLabel')}</span>
-                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '4px' }}>
+                          <span className="u-text-sm">{t('members.permsLabel')}</span>
+                          <div className="u-flex u-flex-wrap" style={{ gap: '6px', marginTop: '4px' }}>
                             {TABS.map(tab => {
                               const isChecked = member.allowedTabs?.includes(tab.key);
                               return (
-                                <label key={tab.key} className="custom-checkbox-container" style={{ padding: '4px 8px', fontSize: '0.75rem' }}>
+                                <label key={tab.key} className="custom-checkbox-container u-text-xs" style={{ padding: '4px 8px' }}>
                                   <input type="checkbox" checked={isChecked} onChange={() => {
                                     const nextTabs = isChecked
                                       ? member.allowedTabs.filter(k => k !== tab.key)
@@ -96,7 +96,7 @@ export function MembersDrawer({
                           </div>
                         </div>
                         {(currentUser.role === 'SystemAdmin' || (currentUser.role === 'FamilyAdmin' && currentUser.allowedTabs?.includes('remove_member'))) && (
-                          <Button variant="danger" size="sm" style={{ marginTop: '10px', width: '100%' }} onClick={() => onRemoveFromFamily(member.id!)}>
+                          <Button variant="danger" size="sm" className="u-w-full" style={{ marginTop: '10px' }} onClick={() => onRemoveFromFamily(member.id!)}>
                             {t('members.removeBtn')}
                           </Button>
                         )}
@@ -107,20 +107,20 @@ export function MembersDrawer({
               })}
             </div>
 
-            <h4 style={{ marginTop: 'var(--space-md)' }}>{t('members.historyTitle')}</h4>
-            <div style={{ overflowY: 'auto', maxHeight: '250px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <h4 className="u-mt-md">{t('members.historyTitle')}</h4>
+            <div className="u-flex" style={{ overflowY: 'auto', maxHeight: '250px', flexDirection: 'column', gap: '8px' }}>
               {familyLogs.length > 0 ? (
                 familyLogs.map(log => (
-                  <div key={log.id} style={{ fontSize: '0.8rem', padding: '8px', borderRadius: 'var(--border-radius-sm)', background: 'var(--bg-secondary)', border: '1px solid rgba(255,255,255,0.03)' }}>
-                    <div className="flex justify-between" style={{ marginBottom: '4px', color: 'var(--text-secondary)', fontSize: '0.72rem' }}>
+                  <div key={log.id} className="u-text-sm" style={{ padding: '8px', borderRadius: 'var(--border-radius-sm)', background: 'var(--bg-secondary)', border: '1px solid rgba(255, 255, 255, 0.03)' }}>
+                    <div className="flex justify-between u-text-secondary" style={{ marginBottom: '4px', fontSize: '0.72rem' }}>
                       <span><strong>{log.userName}</strong></span>
                       <span>{new Date(log.createdAt).toLocaleString('pt-BR')}</span>
                     </div>
-                    <div style={{ color: 'var(--text-primary)' }}>{log.action}</div>
+                    <div className="u-text-primary">{log.action}</div>
                   </div>
                 ))
               ) : (
-                <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', textAlign: 'center', margin: '10px 0' }}>{t('members.noActivity')}</p>
+                <p className="u-text-secondary u-text-center" style={{ fontSize: '0.82rem', margin: '10px 0' }}>{t('members.noActivity')}</p>
               )}
             </div>
           </div>

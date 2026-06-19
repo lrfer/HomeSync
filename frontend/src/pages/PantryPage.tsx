@@ -184,15 +184,15 @@ export default function PantryPage({ profileId }: PantryPageProps) {
           onCancel={() => setConfirmState(null)}
         />
       )}
-      <div style={{ marginBottom: 'var(--space-lg)' }}>
+      <div className="u-mb-lg">
         <h1 className="section-title" style={{ margin: '0 0 var(--space-md) 0' }}>
           <span className="text-gradient">{t('page.title')}</span>
         </h1>
-        <div className="flex gap-sm" style={{ flexWrap: 'wrap' }}>
+        <div className="flex gap-sm u-flex-wrap">
           <Button
             variant="secondary"
             onClick={() => setIsOcrModalOpen(true)}
-            style={{ flex: 1, whiteSpace: 'nowrap' }}
+            className="u-flex-1" style={{ whiteSpace: 'nowrap' }}
           >
             {t('page.photoAdd')}
           </Button>
@@ -202,14 +202,14 @@ export default function PantryPage({ profileId }: PantryPageProps) {
               if (showAddForm) setInitialFormValues(null);
               setShowAddForm(!showAddForm);
             }}
-            style={{ flex: 1, whiteSpace: 'nowrap' }}
+            className="u-flex-1" style={{ whiteSpace: 'nowrap' }}
           >
             {showAddForm ? t('page.close') : t('page.newItem')}
           </Button>
           <Button
             variant="secondary"
             onClick={() => setShowStock(!showStock)}
-            style={{ flex: 1, whiteSpace: 'nowrap' }}
+            className="u-flex-1" style={{ whiteSpace: 'nowrap' }}
           >
             {showStock ? t('page.hideStock') : t('page.showStock')}
           </Button>
@@ -218,12 +218,12 @@ export default function PantryPage({ profileId }: PantryPageProps) {
 
       {/* Alertas de Vencimento */}
       {expiringItems.length > 0 && (
-        <div className="glass-card" style={{ borderLeft: '4px solid var(--accent-danger)', padding: 'var(--space-md)', marginBottom: 'var(--space-lg)' }}>
-          <h3 style={{ color: 'var(--accent-danger)', marginBottom: 'var(--space-sm)' }}>{t('page.wasteAlertTitle')}</h3>
-          <p style={{ fontSize: '0.9rem', marginBottom: 'var(--space-sm)' }}>{t('page.wasteAlertMsg')}</p>
+        <div className="glass-card u-p-md u-mb-lg" style={{ borderLeft: '4px solid var(--accent-danger)' }}>
+          <h3 className="u-text-danger u-mb-sm">{t('page.wasteAlertTitle')}</h3>
+          <p className="u-text-base u-mb-sm">{t('page.wasteAlertMsg')}</p>
           <ul style={{ paddingLeft: 'var(--space-md)' }}>
             {expiringItems.map(item => (
-              <li key={item.id} style={{ fontSize: '0.9rem', margin: '4px 0' }}>
+              <li key={item.id} className="u-text-base" style={{ margin: '4px 0' }}>
                 <strong>{item.name}</strong> - {t('page.expiresIn')} {item.expirationDate ? new Date(item.expirationDate).toLocaleDateString() : ''} ({t('page.qty')} {item.quantity} {item.unit})
               </li>
             ))}
@@ -231,10 +231,10 @@ export default function PantryPage({ profileId }: PantryPageProps) {
         </div>
       )}
 
-      <div className={showAddForm ? "grid grid-2" : ""} style={{ gap: 'var(--space-lg)', alignItems: 'start' }}>
+      <div className={`showAddForm ? "grid grid-2" : "" u-gap-lg u-items-start`}>
         {/* Adicionar novo item */}
         {showAddForm && (
-          <div className="glass-card" style={{ padding: 'var(--space-md)' }}>
+          <div className="glass-card u-p-md">
             <h3>{t('page.formTitle')}</h3>
             <PantryItemForm
               onSubmit={handleFormSubmit}
@@ -258,20 +258,20 @@ export default function PantryPage({ profileId }: PantryPageProps) {
       {/* MODAL: ESCANEAR PRODUTO / TABELA NUTRICIONAL */}
       <Modal isOpen={isOcrModalOpen} onClose={() => setIsOcrModalOpen(false)} title={t('page.ocrModalTitle')}>
         {ocrLoading ? (
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 'var(--space-md)', padding: 'var(--space-lg) 0' }}>
+          <div className="u-flex u-items-center u-gap-md" style={{ flexDirection: 'column', padding: 'var(--space-lg) 0' }}>
             <div className="skeleton" style={{ width: 80, height: 80, borderRadius: '50%' }} />
-            <span style={{ fontWeight: '600', color: 'var(--accent-primary)' }}>{t('page.processing')}</span>
-            <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', textAlign: 'center' }}>
+            <span className="u-font-semibold u-text-accent">{t('page.processing')}</span>
+            <span className="u-text-sm u-text-secondary u-text-center">
               {t('page.waitGemini')}
             </span>
           </div>
         ) : (
           <div className="flex flex-col gap-md">
-            <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+            <p className="u-text-sm u-text-secondary">
               {t('page.ocrDescription')}
             </p>
 
-            <label className="btn btn-primary" style={{ display: 'flex', width: '100%', padding: 'var(--space-md)', justifyContent: 'center', cursor: 'pointer', gap: 'var(--space-sm)', fontSize: '0.95rem', alignItems: 'center' }}>
+            <label className="btn btn-primary u-flex u-w-full u-p-md u-justify-center u-gap-sm u-items-center" style={{ cursor: 'pointer', fontSize: '0.95rem' }}>
               {t('page.takePhotoBtn')}
               <input
                 type="file"
@@ -282,8 +282,8 @@ export default function PantryPage({ profileId }: PantryPageProps) {
               />
             </label>
 
-            <div className="flex gap-md" style={{ marginTop: 'var(--space-sm)' }}>
-              <Button type="button" variant="secondary" style={{ flex: 1 }} onClick={() => setIsOcrModalOpen(false)}>
+            <div className="flex gap-md u-mt-sm">
+              <Button type="button" variant="secondary" className="u-flex-1" onClick={() => setIsOcrModalOpen(false)}>
                 {t('common:action.cancel')}
               </Button>
             </div>

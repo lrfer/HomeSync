@@ -55,20 +55,20 @@ export function AccountSettingsSection({ isOpen, onClose }: AccountSettingsSecti
           <h3>{t('account.title')}</h3>
           <button className="drawer-close" onClick={onClose}>✕</button>
         </div>
-        <form onSubmit={handleChangePassword} className="flex flex-col gap-sm" style={{ marginTop: 'var(--space-sm)' }}>
+        <form onSubmit={handleChangePassword} className="flex flex-col gap-sm u-mt-sm">
           <div>
-            <label className="form-label" style={{ fontSize: '0.85rem' }}>{t('account.currentPass')}</label>
-            <input type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required style={{ width: '100%', padding: '10px', background: 'var(--bg-secondary)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 'var(--border-radius-sm)', color: 'var(--text-primary)', outline: 'none' }} />
+            <label className="form-label u-text-sm">{t('account.currentPass')}</label>
+            <input type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required className="u-w-full u-text-primary" style={{ padding: '10px', background: 'var(--bg-secondary)', border: '1px solid rgba(255, 255, 255, 0.08)', borderRadius: 'var(--border-radius-sm)', outline: 'none' }} />
           </div>
           <div>
-            <label className="form-label" style={{ fontSize: '0.85rem' }}>{t('account.newPass')}</label>
-            <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required style={{ width: '100%', padding: '10px', background: 'var(--bg-secondary)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 'var(--border-radius-sm)', color: 'var(--text-primary)', outline: 'none' }} />
+            <label className="form-label u-text-sm">{t('account.newPass')}</label>
+            <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required className="u-w-full u-text-primary" style={{ padding: '10px', background: 'var(--bg-secondary)', border: '1px solid rgba(255, 255, 255, 0.08)', borderRadius: 'var(--border-radius-sm)', outline: 'none' }} />
           </div>
           <div>
-            <label className="form-label" style={{ fontSize: '0.85rem' }}>{t('account.confirmPass')}</label>
-            <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required style={{ width: '100%', padding: '10px', background: 'var(--bg-secondary)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 'var(--border-radius-sm)', color: 'var(--text-primary)', outline: 'none' }} />
+            <label className="form-label u-text-sm">{t('account.confirmPass')}</label>
+            <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required className="u-w-full u-text-primary" style={{ padding: '10px', background: 'var(--bg-secondary)', border: '1px solid rgba(255, 255, 255, 0.08)', borderRadius: 'var(--border-radius-sm)', outline: 'none' }} />
           </div>
-          <Button type="submit" variant="primary" size="lg" style={{ width: '100%', marginTop: 'var(--space-sm)' }} disabled={passwordLoading}>
+          <Button type="submit" variant="primary" size="lg" className="u-w-full u-mt-sm" disabled={passwordLoading}>
             {passwordLoading ? t('account.changing') : t('account.updateBtn')}
           </Button>
         </form>

@@ -23,13 +23,13 @@ export function PreferencesSection({ isOpen, onClose }: PreferencesSectionProps)
           <button className="drawer-close" onClick={onClose}>✕</button>
         </div>
         
-        <div className="flex flex-col gap-sm" style={{ marginTop: 'var(--space-sm)' }}>
+        <div className="flex flex-col gap-sm u-mt-sm">
           <div>
-            <label className="form-label" style={{ fontSize: '0.85rem' }}>{t('preferences.language')}</label>
+            <label className="form-label u-text-sm">{t('preferences.language')}</label>
             <select 
               value={i18n.language} 
               onChange={(e) => handleLanguageChange(e.target.value)}
-              style={{ width: '100%', padding: '10px', background: 'var(--bg-secondary)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 'var(--border-radius-sm)', color: 'var(--text-primary)', outline: 'none' }}
+              className="u-w-full u-text-primary" style={{ padding: '10px', background: 'var(--bg-secondary)', border: '1px solid rgba(255, 255, 255, 0.08)', borderRadius: 'var(--border-radius-sm)', outline: 'none' }}
             >
               <option value="pt-BR">Português (Brasil)</option>
               <option value="en">English</option>

@@ -34,7 +34,7 @@ export function Modal({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="modal-handle" />
-        {title && <h3 style={{ marginBottom: 'var(--space-md)' }}>{title}</h3>}
+        {title && <h3 className="u-mb-md">{title}</h3>}
         {children}
       </div>
     </div>

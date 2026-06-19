@@ -31,7 +31,7 @@ export function CookingTimerControls({
         </>
       ) : (
         <>
-          <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginRight: 6 }}>⏰</span>
+          <span className="u-text-xs u-text-secondary" style={{ marginRight: 6 }}>⏰</span>
           {[1, 5, 10, 15].map(m => (
             <button key={m} style={styles.presetBtn} onClick={() => addTime(m * 60)}>{`${m}m`}</button>
           ))}

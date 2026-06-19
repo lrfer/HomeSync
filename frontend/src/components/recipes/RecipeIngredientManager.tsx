@@ -103,32 +103,32 @@ export function RecipeIngredientManager({
   }
 
   return (
-    <div className="glass-card" style={{ padding: 'var(--space-md)' }}>
-      <h3 style={{ marginBottom: 'var(--space-md)' }}>{t('ingredient.title')}</h3>
+    <div className="glass-card u-p-md">
+      <h3 className="u-mb-md">{t('ingredient.title')}</h3>
 
       {ingredients.length > 0 && (
         <>
-          <ul style={{ listStyle: 'none', padding: 0, marginBottom: 'var(--space-md)' }}>
+          <ul className="u-mb-md" style={{ listStyle: 'none', padding: 0 }}>
             {ingredients.map((ing, idx) => (
               <li key={idx} className="flex justify-between items-center" style={{ padding: '8px 0', borderBottom: '1px solid var(--border-color)' }}>
                 <div>
                   <strong>{ing.quantity} {ing.unit}</strong> {ing.name}
-                  {ing.estimatedCost! > 0 && <span style={{ color: 'var(--accent-success)', marginLeft: 8 }}>{t('ingredient.costVal', { cost: formatCurrency(ing.estimatedCost!) })}</span>}
-                  {ing.substitutes && ing.substitutes.length > 0 && <span style={{ color: 'var(--text-secondary)', fontSize: '0.8rem', marginLeft: 8 }}>{t('ingredient.subVal', { subs: ing.substitutes.join(', ') })}</span>}
+                  {ing.estimatedCost! > 0 && <span className="u-text-success" style={{ marginLeft: 8 }}>{t('ingredient.costVal', { cost: formatCurrency(ing.estimatedCost!) })}</span>}
+                  {ing.substitutes && ing.substitutes.length > 0 && <span className="u-text-secondary u-text-sm" style={{ marginLeft: 8 }}>{t('ingredient.subVal', { subs: ing.substitutes.join(', ') })}</span>}
                 </div>
                 <Button type="button" variant="danger" size="sm" onClick={() => handleRemoveIngredient(idx)}>✕</Button>
               </li>
             ))}
           </ul>
-          <div className="flex justify-between items-center" style={{ margin: 'var(--space-md) 0', padding: '10px 0', borderTop: '1px dashed var(--border-color)', fontWeight: 'bold' }}>
+          <div className="flex justify-between items-center u-font-bold" style={{ margin: 'var(--space-md) 0', padding: '10px 0', borderTop: '1px dashed var(--border-color)' }}>
             <span>{t('ingredient.estimatedCost')}</span>
-            <span style={{ color: 'var(--accent-success)', fontSize: '1.1rem' }}>{formatCurrency(getEstimatedRecipeCost())}</span>
+            <span className="u-text-success" style={{ fontSize: '1.1rem' }}>{formatCurrency(getEstimatedRecipeCost())}</span>
           </div>
         </>
       )}
 
-      <div className="flex flex-col gap-sm" style={{ background: 'var(--bg-secondary)', padding: 'var(--space-sm)', borderRadius: 'var(--border-radius-md)' }}>
-        <div className="grid grid-3" style={{ gap: 'var(--space-sm)' }}>
+      <div className="flex flex-col gap-sm u-p-sm" style={{ background: 'var(--bg-secondary)', borderRadius: 'var(--border-radius-md)' }}>
+        <div className="grid grid-3 u-gap-sm">
           <div>
             <label className="form-label">{t('ingredient.nameLabel')}</label>
             <AutocompleteInput
@@ -165,7 +165,7 @@ export function RecipeIngredientManager({
           </div>
         </div>
 
-        <div className="grid grid-2" style={{ gap: 'var(--space-sm)' }}>
+        <div className="grid grid-2 u-gap-sm">
           <div>
             <label className="form-label">{t('ingredient.costLabel')}</label>
             <input
@@ -194,9 +194,9 @@ export function RecipeIngredientManager({
           </Button>
 
           {(showMacroForm || ingMacros.calories > 0) && (
-            <div className="grid grid-4" style={{ gap: 'var(--space-xs)', marginTop: 'var(--space-sm)' }}>
+            <div className="grid grid-4 u-gap-xs u-mt-sm">
               <div>
-                <label className="form-label" style={{ fontSize: '0.75rem' }}>{t('ingredient.kcal')}</label>
+                <label className="form-label u-text-xs">{t('ingredient.kcal')}</label>
                 <input
                   type="number"
                   value={ingMacros.calories}
@@ -204,7 +204,7 @@ export function RecipeIngredientManager({
                 />
               </div>
               <div>
-                <label className="form-label" style={{ fontSize: '0.75rem' }}>{t('ingredient.carbs')}</label>
+                <label className="form-label u-text-xs">{t('ingredient.carbs')}</label>
                 <input
                   type="number"
                   value={ingMacros.carbs}
@@ -212,7 +212,7 @@ export function RecipeIngredientManager({
                 />
               </div>
               <div>
-                <label className="form-label" style={{ fontSize: '0.75rem' }}>{t('ingredient.proteins')}</label>
+                <label className="form-label u-text-xs">{t('ingredient.proteins')}</label>
                 <input
                   type="number"
                   value={ingMacros.proteins}
@@ -220,7 +220,7 @@ export function RecipeIngredientManager({
                 />
               </div>
               <div>
-                <label className="form-label" style={{ fontSize: '0.75rem' }}>{t('ingredient.fats')}</label>
+                <label className="form-label u-text-xs">{t('ingredient.fats')}</label>
                 <input
                   type="number"
                   value={ingMacros.fats}
@@ -231,7 +231,7 @@ export function RecipeIngredientManager({
           )}
         </div>
 
-        <Button type="button" variant="primary" style={{ marginTop: 'var(--space-xs)' }} onClick={handleAddIngredient}>
+        <Button type="button" variant="primary" className="u-mt-xs" onClick={handleAddIngredient}>
           {t('ingredient.addBtn')}
         </Button>
       </div>

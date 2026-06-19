@@ -180,7 +180,7 @@ export const AutocompleteInput: React.FC<AutocompleteInputProps> = ({
   };
 
   return (
-    <div ref={containerRef} style={{ position: 'relative', width: '100%' }}>
+    <div ref={containerRef} className="u-w-full" style={{ position: 'relative' }}>
       <input
         type="text"
         id={id}
@@ -210,7 +210,7 @@ export const AutocompleteInput: React.FC<AutocompleteInputProps> = ({
                 onMouseEnter={() => setHighlightedIndex(index)}
                 className={`autocomplete-item ${isHighlighted ? 'highlighted' : ''}`}
               >
-                <div style={{ display: 'flex', alignItems: 'baseline' }}>
+                <div className="u-flex" style={{ alignItems: 'baseline' }}>
                   {highlightMatch(suggestion.name, value)}
                   {predictedUnit && (
                     <span className="autocomplete-predicted-unit">

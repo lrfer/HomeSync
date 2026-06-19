@@ -108,50 +108,50 @@ export function FamilyGroupDrawer({
           </div>
 
           {loading ? (
-            <div className="skeleton" style={{ height: 100, width: '100%' }} />
+            <div className="skeleton u-w-full" style={{ height: 100 }} />
           ) : currentUser.familyId ? (
-            <div className="flex flex-col gap-md" style={{ marginTop: 'var(--space-sm)' }}>
+            <div className="flex flex-col gap-md u-mt-sm">
               <p><strong>{t('family.accessCode')}</strong></p>
-              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                <code style={{ fontSize: '1.4rem', fontWeight: 'bold', background: 'var(--bg-secondary)', padding: '6px 12px', borderRadius: 'var(--border-radius-sm)', color: 'var(--accent-primary)', fontFamily: 'monospace', width: '100%', textAlign: 'center' }}>
+              <div className="u-flex u-items-center" style={{ gap: '8px' }}>
+                <code className="u-font-bold u-text-accent u-w-full u-text-center" style={{ fontSize: '1.4rem', background: 'var(--bg-secondary)', padding: '6px 12px', borderRadius: 'var(--border-radius-sm)', fontFamily: 'monospace' }}>
                   {familyDisplayCode}
                 </code>
               </div>
-              <Button variant="secondary" style={{ width: '100%' }} onClick={() => { navigator.clipboard.writeText(familyDisplayCode); showSnackbar(t('family.copiedMsg'), 'success'); }}>
+              <Button variant="secondary" className="u-w-full" onClick={() => { navigator.clipboard.writeText(familyDisplayCode); showSnackbar(t('family.copiedMsg'), 'success'); }}>
                 {t('family.copyBtn')}
               </Button>
 
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: 'var(--space-md)', padding: 'var(--space-md)', background: 'rgba(255, 255, 255, 0.02)', borderRadius: 'var(--border-radius-md)', border: '1px solid rgba(255, 255, 255, 0.05)' }}>
-                <span style={{ fontSize: '0.85rem', marginBottom: 'var(--space-sm)', color: 'var(--text-secondary)' }}>{t('family.scanQr')}</span>
+              <div className="u-flex u-items-center u-mt-md u-p-md" style={{ flexDirection: 'column', background: 'rgba(255, 255, 255, 0.02)', borderRadius: 'var(--border-radius-md)', border: '1px solid rgba(255, 255, 255, 0.05)' }}>
+                <span className="u-text-sm u-mb-sm u-text-secondary">{t('family.scanQr')}</span>
                 <div style={{ background: '#FFFFFF', padding: '12px', borderRadius: '8px', display: 'inline-block' }}>
                   <QRCodeSVG value={familyDisplayCode} size={150} bgColor="#FFFFFF" fgColor="#000000" level="H" />
                 </div>
               </div>
 
-              <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', lineHeight: '1.4' }}>
+              <p className="u-text-secondary" style={{ fontSize: '0.82rem', lineHeight: '1.4' }}>
                 {t('family.shareMsg')}
               </p>
 
-              <Button variant="danger" style={{ marginTop: 'var(--space-md)', width: '100%' }} onClick={() => setShowLeaveModal(true)}>
+              <Button variant="danger" className="u-mt-md u-w-full" onClick={() => setShowLeaveModal(true)}>
                 {t('family.leaveBtn')}
               </Button>
             </div>
           ) : (
-            <div className="flex flex-col gap-md" style={{ marginTop: 'var(--space-sm)' }}>
-              <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>{t('family.noFamily')}</p>
+            <div className="flex flex-col gap-md u-mt-sm">
+              <p className="u-text-base u-text-secondary">{t('family.noFamily')}</p>
 
               <form onSubmit={handleCreateFamily} className="flex flex-col gap-xs" style={{ borderTop: '1px solid rgba(255,255,255,0.05)', paddingTop: '16px' }}>
                 <label className="form-label">{t('family.createTitle')}</label>
-                <div style={{ display: 'flex', gap: '8px' }}>
-                  <input type="text" placeholder={t('family.createPlaceholder')} value={familyName} onChange={(e) => setFamilyName(e.target.value)} style={{ flex: 1, padding: '8px' }} disabled={createFamilyLoading || joinFamilyLoading} required />
+                <div className="u-flex" style={{ gap: '8px' }}>
+                  <input type="text" placeholder={t('family.createPlaceholder')} value={familyName} onChange={(e) => setFamilyName(e.target.value)} className="u-flex-1" style={{ padding: '8px' }} disabled={createFamilyLoading || joinFamilyLoading} required />
                   <Button type="submit" variant="primary" disabled={createFamilyLoading || joinFamilyLoading}>{createFamilyLoading ? t('family.creatingBtn') : t('family.createBtn')}</Button>
                 </div>
               </form>
 
               <form onSubmit={handleJoinFamily} className="flex flex-col gap-xs" style={{ borderTop: '1px solid rgba(255,255,255,0.05)', paddingTop: '16px' }}>
                 <label className="form-label">{t('family.joinTitle')}</label>
-                <div style={{ display: 'flex', gap: '8px' }}>
-                  <input type="text" placeholder={t('family.joinPlaceholder')} value={familyCode} onChange={(e) => setFamilyCode(e.target.value)} style={{ flex: 1, padding: '8px' }} disabled={createFamilyLoading || joinFamilyLoading} required />
+                <div className="u-flex" style={{ gap: '8px' }}>
+                  <input type="text" placeholder={t('family.joinPlaceholder')} value={familyCode} onChange={(e) => setFamilyCode(e.target.value)} className="u-flex-1" style={{ padding: '8px' }} disabled={createFamilyLoading || joinFamilyLoading} required />
                   <Button type="submit" variant="primary" disabled={createFamilyLoading || joinFamilyLoading}>{joinFamilyLoading ? t('family.joiningBtn') : t('family.joinBtn')}</Button>
                 </div>
               </form>
@@ -161,23 +161,23 @@ export function FamilyGroupDrawer({
       </div>
 
       <Modal isOpen={showLeaveModal} onClose={() => setShowLeaveModal(false)} title={t('leaveModal.title')} maxWidth={400} center zIndex={9999}>
-        <div style={{ textAlign: 'center' }}>
+        <div className="u-text-center">
           {isOnlyFamilyAdmin && members.length > 1 && (
-            <div style={{ background: 'rgba(245, 158, 11, 0.1)', border: '1px solid rgba(245, 158, 11, 0.4)', borderRadius: 'var(--border-radius-md)', padding: '10px 14px', marginBottom: 'var(--space-md)', textAlign: 'left' }}>
-              <p style={{ color: '#f59e0b', fontSize: '0.82rem', margin: 0, lineHeight: 1.5 }}>{t('leaveModal.adminWarn')}</p>
+            <div className="u-mb-md" style={{ background: 'rgba(245, 158, 11, 0.1)', border: '1px solid rgba(245, 158, 11, 0.4)', borderRadius: 'var(--border-radius-md)', padding: '10px 14px', textAlign: 'left' }}>
+              <p className="u-m-0" style={{ color: '#f59e0b', fontSize: '0.82rem', lineHeight: 1.5 }}>{t('leaveModal.adminWarn')}</p>
             </div>
           )}
           {isOnlyFamilyAdmin && members.length === 1 && (
-            <div style={{ background: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239, 68, 68, 0.4)', borderRadius: 'var(--border-radius-md)', padding: '10px 14px', marginBottom: 'var(--space-md)', textAlign: 'left' }}>
-              <p style={{ color: 'var(--danger)', fontSize: '0.82rem', margin: 0, lineHeight: 1.5 }}>{t('leaveModal.deleteWarn')}</p>
+            <div className="u-mb-md" style={{ background: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239, 68, 68, 0.4)', borderRadius: 'var(--border-radius-md)', padding: '10px 14px', textAlign: 'left' }}>
+              <p className="u-m-0" style={{ color: 'var(--danger)', fontSize: '0.82rem', lineHeight: 1.5 }}>{t('leaveModal.deleteWarn')}</p>
             </div>
           )}
-          <p style={{ color: 'var(--text-secondary)', marginBottom: 'var(--space-lg)', fontSize: '0.9rem', lineHeight: '1.5' }}>
+          <p className="u-text-secondary u-mb-lg u-text-base" style={{ lineHeight: '1.5' }}>
             {t('leaveModal.desc')}
           </p>
           <div className="flex gap-md">
-            <Button variant="secondary" style={{ flex: 1 }} onClick={() => setShowLeaveModal(false)} disabled={leavingLoading}>{t('leaveModal.cancelBtn')}</Button>
-            <Button variant="danger" style={{ flex: 1 }} onClick={handleLeaveFamily} disabled={leavingLoading}>
+            <Button variant="secondary" className="u-flex-1" onClick={() => setShowLeaveModal(false)} disabled={leavingLoading}>{t('leaveModal.cancelBtn')}</Button>
+            <Button variant="danger" className="u-flex-1" onClick={handleLeaveFamily} disabled={leavingLoading}>
               {leavingLoading ? t('leaveModal.leavingBtn') : t('leaveModal.confirmBtn')}
             </Button>
           </div>

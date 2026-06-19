@@ -109,7 +109,7 @@ export function PantryItemForm({ onSubmit, initialValues }: PantryItemFormProps)
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-sm" style={{ marginTop: 'var(--space-md)' }}>
+    <form onSubmit={handleSubmit} className="flex flex-col gap-sm u-mt-md">
       <div>
         <label className="form-label">{t('form.nameLabel')}</label>
         <AutocompleteInput
@@ -131,7 +131,7 @@ export function PantryItemForm({ onSubmit, initialValues }: PantryItemFormProps)
         />
       </div>
 
-      <div className="grid grid-3" style={{ gap: 'var(--space-sm)' }}>
+      <div className="grid grid-3 u-gap-sm">
         <div>
           <label className="form-label">{t('form.qtyLabel')}</label>
           <input type="number" placeholder={t('form.qtyPlaceholder')} value={quantity} onChange={(e) => setQuantity(e.target.value)} required />
@@ -157,7 +157,7 @@ export function PantryItemForm({ onSubmit, initialValues }: PantryItemFormProps)
         </div>
       </div>
 
-      <div className="grid grid-2" style={{ gap: 'var(--space-sm)' }}>
+      <div className="grid grid-2 u-gap-sm">
         <div>
           <label className="form-label">{t('form.expirationLabel')}</label>
           <input type="date" value={expirationDate} onChange={(e) => setExpirationDate(e.target.value)} />
@@ -168,7 +168,7 @@ export function PantryItemForm({ onSubmit, initialValues }: PantryItemFormProps)
         </div>
       </div>
 
-      <div className="grid grid-2" style={{ gap: 'var(--space-sm)' }}>
+      <div className="grid grid-2 u-gap-sm">
         <div>
           <label className="form-label">{t('form.barcodeLabel')}</label>
           <input type="text" placeholder={t('form.barcodePlaceholder')} value={barcode} onChange={(e) => setBarcode(e.target.value)} onBlur={handleBarcodeBlur} />
@@ -185,11 +185,11 @@ export function PantryItemForm({ onSubmit, initialValues }: PantryItemFormProps)
         </Button>
 
         {showMacros && (
-          <div style={{ marginTop: 'var(--space-sm)' }}>
-            <div style={{ marginBottom: 'var(--space-xs)' }}>
-              <label className="form-label" style={{ fontSize: '0.75rem' }}>
+          <div className="u-mt-sm">
+            <div className="u-mb-xs">
+              <label className="form-label u-text-xs">
                 {t('form.portionLabel')}
-                <span style={{ color: 'var(--text-secondary)', fontWeight: 'normal', marginLeft: 4 }}>
+                <span className="u-text-secondary" style={{ fontWeight: 'normal', marginLeft: 4 }}>
                   {t('form.portionNote')}
                 </span>
               </label>
@@ -202,26 +202,26 @@ export function PantryItemForm({ onSubmit, initialValues }: PantryItemFormProps)
                 style={{ maxWidth: '120px' }}
               />
             </div>
-            <div className="grid grid-4" style={{ gap: 'var(--space-xs)' }}>
+            <div className="grid grid-4 u-gap-xs">
               <div>
-                <label className="form-label" style={{ fontSize: '0.75rem' }}>{t('form.kcal')}</label>
+                <label className="form-label u-text-xs">{t('form.kcal')}</label>
                 <input type="number" value={calories} onChange={(e) => setCalories(e.target.value)} />
               </div>
               <div>
-                <label className="form-label" style={{ fontSize: '0.75rem' }}>{t('form.carbs')}</label>
+                <label className="form-label u-text-xs">{t('form.carbs')}</label>
                 <input type="number" value={carbs} onChange={(e) => setCarbs(e.target.value)} />
               </div>
               <div>
-                <label className="form-label" style={{ fontSize: '0.75rem' }}>{t('form.proteins')}</label>
+                <label className="form-label u-text-xs">{t('form.proteins')}</label>
                 <input type="number" value={proteins} onChange={(e) => setProteins(e.target.value)} />
               </div>
               <div>
-                <label className="form-label" style={{ fontSize: '0.75rem' }}>{t('form.fats')}</label>
+                <label className="form-label u-text-xs">{t('form.fats')}</label>
                 <input type="number" value={fats} onChange={(e) => setFats(e.target.value)} />
               </div>
             </div>
             {portionSize !== '100' && portionSize !== '' && (
-              <p style={{ fontSize: '0.72rem', color: 'var(--accent-primary)', marginTop: 4 }}>
+              <p className="u-text-accent u-mt-1" style={{ fontSize: '0.72rem' }}>
                 {t('form.normalizeNote', { portion: portionSize, unit: unit === 'unidade' ? 'un' : unit })}
               </p>
             )}
@@ -229,7 +229,7 @@ export function PantryItemForm({ onSubmit, initialValues }: PantryItemFormProps)
         )}
       </div>
 
-      <Button type="submit" variant="primary" style={{ marginTop: 'var(--space-xs)' }}>
+      <Button type="submit" variant="primary" className="u-mt-xs">
         {t('form.submitBtn')}
       </Button>
     </form>

@@ -147,11 +147,11 @@ export function DietAddEntryForm({
   }
 
   return (
-    <div className="glass-card" style={{ padding: 'var(--space-md)' }}>
+    <div className="glass-card u-p-md">
       <h3>{t('form.title')}</h3>
       <div className="flex gap-sm" style={{ margin: 'var(--space-md) 0' }}>
         {(['manual', 'receita', 'dispensa'] as const).map(type => (
-          <Button key={type} type="button" variant={inputType === type ? 'primary' : 'secondary'} style={{ flex: 1 }} onClick={() => setInputType(type)}>
+          <Button key={type} type="button" variant={inputType === type ? 'primary' : 'secondary'} className="u-flex-1" onClick={() => setInputType(type)}>
             {type === 'manual' ? t('form.typeManual') : type === 'receita' ? t('form.typeRecipe') : t('form.typePantry')}
           </Button>
         ))}
@@ -179,33 +179,33 @@ export function DietAddEntryForm({
           <label className="form-label">{t('form.nameLabel')}</label>
           <input type="text" placeholder={t('form.namePlaceholder')} value={name} onChange={(e) => setName(e.target.value)} required disabled={inputType !== 'manual'} />
         </div>
-        <div className="grid grid-3" style={{ gap: 'var(--space-sm)' }}>
+        <div className="grid grid-3 u-gap-sm">
           <div><label className="form-label">{t('form.qtyLabel')}</label><input type="number" placeholder="100" value={quantity} onChange={(e) => setQuantity(e.target.value)} required /></div>
           <div><label className="form-label">{t('form.unitLabel')}</label><input type="text" value={unit} onChange={(e) => setUnit(e.target.value)} required disabled={inputType !== 'manual'} /></div>
           <div><label className="form-label">{t('form.timeLabel')}</label><input type="time" value={hour} onChange={(e) => setHour(e.target.value)} required /></div>
         </div>
-        <div className="grid grid-4" style={{ gap: 'var(--space-xs)' }}>
-          <div><label className="form-label" style={{ fontSize: '0.75rem' }}>{t('form.kcal')}</label><input type="number" value={calories} onChange={(e) => setCalories(e.target.value)} required disabled={inputType !== 'manual'} /></div>
-          <div><label className="form-label" style={{ fontSize: '0.75rem' }}>{t('form.carbs')}</label><input type="number" value={carbs} onChange={(e) => setCarbs(e.target.value)} required disabled={inputType !== 'manual'} /></div>
-          <div><label className="form-label" style={{ fontSize: '0.75rem' }}>{t('form.proteins')}</label><input type="number" value={proteins} onChange={(e) => setProteins(e.target.value)} required disabled={inputType !== 'manual'} /></div>
-          <div><label className="form-label" style={{ fontSize: '0.75rem' }}>{t('form.fats')}</label><input type="number" value={fats} onChange={(e) => setFats(e.target.value)} required disabled={inputType !== 'manual'} /></div>
+        <div className="grid grid-4 u-gap-xs">
+          <div><label className="form-label u-text-xs">{t('form.kcal')}</label><input type="number" value={calories} onChange={(e) => setCalories(e.target.value)} required disabled={inputType !== 'manual'} /></div>
+          <div><label className="form-label u-text-xs">{t('form.carbs')}</label><input type="number" value={carbs} onChange={(e) => setCarbs(e.target.value)} required disabled={inputType !== 'manual'} /></div>
+          <div><label className="form-label u-text-xs">{t('form.proteins')}</label><input type="number" value={proteins} onChange={(e) => setProteins(e.target.value)} required disabled={inputType !== 'manual'} /></div>
+          <div><label className="form-label u-text-xs">{t('form.fats')}</label><input type="number" value={fats} onChange={(e) => setFats(e.target.value)} required disabled={inputType !== 'manual'} /></div>
         </div>
         {inputType === 'dispensa' && (
-          <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: '0.9rem', marginTop: 5 }}>
+          <label className="u-flex u-items-center u-gap-2 u-text-base" style={{ cursor: 'pointer', marginTop: 5 }}>
             <input type="checkbox" checked={deductFromPantry} onChange={(e) => setDeductFromPantry(e.target.checked)} />
             {t('form.deductPantryLabel')}
           </label>
         )}
         {inputType === 'manual' && (
-          <div style={{ marginTop: 10, background: 'var(--bg-secondary)', padding: 'var(--space-sm)', borderRadius: 'var(--border-radius-md)' }}>
-            <label className="form-label" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div className="u-p-sm" style={{ marginTop: 10, background: 'var(--bg-secondary)', borderRadius: 'var(--border-radius-md)' }}>
+            <label className="form-label u-flex u-justify-between u-items-center">
               <span>{t('form.ocrLabel')}</span>
-              {ocrLoading && <span style={{ fontSize: '0.8rem' }}>{t('form.ocrProcessing')}</span>}
+              {ocrLoading && <span className="u-text-sm">{t('form.ocrProcessing')}</span>}
             </label>
             <input type="file" accept="image/*" onChange={handleOcrUpload} disabled={ocrLoading} />
           </div>
         )}
-        <Button type="submit" variant="primary" style={{ marginTop: 'var(--space-xs)' }}>{t('form.submitBtn')}</Button>
+        <Button type="submit" variant="primary" className="u-mt-xs">{t('form.submitBtn')}</Button>
       </form>
     </div>
   );

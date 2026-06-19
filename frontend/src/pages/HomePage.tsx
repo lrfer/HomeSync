@@ -86,10 +86,7 @@ export default function HomePage({ profileId }: HomePageProps) {
         {recipe.imageUrl ? (
           <img src={recipe.imageUrl} alt={recipe.title} className="recipe-card-image" />
         ) : (
-          <div className="recipe-card-image" style={{
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontSize: '3rem', background: 'var(--bg-tertiary)'
-          }}>
+          <div className="recipe-card-image u-flex u-items-center u-justify-center u-text-3xl" style={{ background: 'var(--bg-tertiary)' }}>
             🍽️
           </div>
         )}
@@ -102,17 +99,15 @@ export default function HomePage({ profileId }: HomePageProps) {
           </div>
           {showScores && (
             <div style={{ marginTop: 6 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <div style={{
-                  flex: 1, height: 6, background: 'rgba(255,255,255,0.1)', borderRadius: 3, overflow: 'hidden'
-                }}>
+              <div className="u-flex u-items-center u-gap-1">
+                <div className="u-flex-1" style={{ height: 6, background: 'rgba(255, 255, 255, 0.1)', borderRadius: 3, overflow: 'hidden' }}>
                   <div style={{
                     width: `${match}%`, height: '100%',
                     background: match === 100 ? 'var(--success)' : match >= 50 ? 'var(--accent-primary)' : 'var(--warning)',
                     borderRadius: 3, transition: 'width 0.4s'
                   }} />
                 </div>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
+                <span className="u-text-xs u-text-secondary" style={{ whiteSpace: 'nowrap' }}>
                   {t('home.availableMatch', { match })}
                 </span>
               </div>
@@ -156,7 +151,7 @@ export default function HomePage({ profileId }: HomePageProps) {
       {activeTab === 'todas' && (
         <>
           {/* Barra de Pesquisa */}
-          <div className="search-bar" style={{ marginBottom: 'var(--space-lg)' }}>
+          <div className="search-bar u-mb-lg">
             <span className="search-icon">🔍</span>
             <input
               type="text"
@@ -167,7 +162,7 @@ export default function HomePage({ profileId }: HomePageProps) {
           </div>
 
           {/* Filtros de categoria */}
-          <div className="flex gap-sm" style={{ marginBottom: 'var(--space-lg)', flexWrap: 'wrap' }}>
+          <div className="flex gap-sm u-mb-lg u-flex-wrap">
             <button
               className={`tag ${!filterCategory ? 'tag-category' : ''}`}
               onClick={() => setFilterCategory('')}
@@ -193,7 +188,7 @@ export default function HomePage({ profileId }: HomePageProps) {
                 <div key={i} className="glass-card recipe-card">
                   <div className="skeleton" style={{ height: 180 }} />
                   <div className="recipe-card-body">
-                    <div className="skeleton" style={{ height: 20, width: '70%', marginBottom: 8 }} />
+                    <div className="skeleton u-mb-2" style={{ height: 20, width: '70%' }} />
                     <div className="skeleton" style={{ height: 14, width: '50%' }} />
                   </div>
                 </div>
@@ -209,9 +204,9 @@ export default function HomePage({ profileId }: HomePageProps) {
             <div className="empty-state">
               <div className="empty-state-icon">📖</div>
               <p>{t('home.emptyAllTitle')}</p>
-              <p style={{ fontSize: '0.85rem', marginTop: 8 }}>
+              <p className="u-text-sm u-mt-2">
                 <Trans i18nKey="home.emptyAllDesc" t={t}>
-                  Clique no botão <strong style={{ color: 'var(--accent-primary)' }}>＋</strong> para adicionar sua primeira receita!
+                  Clique no botão <strong className="u-text-accent">＋</strong> para adicionar sua primeira receita!
                 </Trans>
               </p>
             </div>
@@ -221,7 +216,7 @@ export default function HomePage({ profileId }: HomePageProps) {
 
       {activeTab === 'sugestoes' && (
         <>
-          <p style={{ color: 'var(--text-secondary)', marginBottom: 'var(--space-lg)', fontSize: '0.9rem' }}>
+          <p className="u-text-secondary u-mb-lg u-text-base">
             {t('home.suggestionsDesc')}
           </p>
 
@@ -231,8 +226,8 @@ export default function HomePage({ profileId }: HomePageProps) {
                 <div key={i} className="glass-card recipe-card">
                   <div className="skeleton" style={{ height: 180 }} />
                   <div className="recipe-card-body">
-                    <div className="skeleton" style={{ height: 20, width: '70%', marginBottom: 8 }} />
-                    <div className="skeleton" style={{ height: 6, width: '100%' }} />
+                    <div className="skeleton u-mb-2" style={{ height: 20, width: '70%' }} />
+                    <div className="skeleton u-w-full" style={{ height: 6 }} />
                   </div>
                 </div>
               ))}
@@ -247,7 +242,7 @@ export default function HomePage({ profileId }: HomePageProps) {
             <div className="empty-state">
               <div className="empty-state-icon">🧊</div>
               <p>{t('home.emptySuggTitle')}</p>
-              <p style={{ fontSize: '0.85rem', marginTop: 8 }}>
+              <p className="u-text-sm u-mt-2">
                 {t('home.emptySuggDesc')}
               </p>
             </div>

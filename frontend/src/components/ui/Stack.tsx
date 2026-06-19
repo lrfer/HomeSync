@@ -17,7 +17,7 @@ export interface StackProps extends React.HTMLAttributes<HTMLDivElement> {
 
 /**
  * Primitivo de layout flex. Encapsula o padrão repetido
- * `style={{ display: 'flex', flexDirection, gap, alignItems, justifyContent }}`.
+ * `className="u-flex" style={{ flexDirection, gap, alignItems, justifyContent }}`.
  * Estilos adicionais passados em `style` são mesclados (têm precedência),
  * de modo que a saída visual é idêntica ao inline-style equivalente.
  */

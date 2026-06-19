@@ -133,21 +133,21 @@ export default function SettingsPage() {
         <span className="text-gradient">{t('title')}</span>
       </h1>
 
-      <div className="grid grid-2" style={{ gap: 'var(--space-lg)', alignItems: 'start' }}>
+      <div className="grid grid-2 u-gap-lg u-items-start">
         {/* Left: User card + settings list */}
         <div className="flex flex-col gap-md">
-          <div className="glass-card" style={{ padding: 'var(--space-md)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-md)' }}>
-              <div style={{ fontSize: '3rem' }}>👤</div>
+          <div className="glass-card u-p-md">
+            <div className="u-flex u-items-center u-gap-md">
+              <div className="u-text-3xl">👤</div>
               <div>
-                <h3 style={{ margin: 0 }}>{currentUser.name}</h3>
-                <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>{currentUser.email}</span>
-                <div style={{ fontSize: '0.78rem', marginTop: '4px', textTransform: 'uppercase', color: 'var(--accent-primary)', fontWeight: 'bold' }}>
+                <h3 className="u-m-0">{currentUser.name}</h3>
+                <span className="u-text-sm u-text-secondary">{currentUser.email}</span>
+                <div className="u-text-accent u-font-bold" style={{ fontSize: '0.78rem', marginTop: '4px', textTransform: 'uppercase' }}>
                   {currentUser.role === 'SystemAdmin' ? t('roles.SysAdmin') : currentUser.role === 'FamilyAdmin' ? t('roles.FamilyAdmin') : t('roles.Member')}
                 </div>
               </div>
             </div>
-            <Button variant="danger" style={{ marginTop: 'var(--space-md)', width: '100%' }} onClick={handleLogout}>
+            <Button variant="danger" className="u-mt-md u-w-full" onClick={handleLogout}>
               {t('logout')}
             </Button>
           </div>
@@ -177,14 +177,14 @@ export default function SettingsPage() {
         {/* Right: SystemAdmin panel */}
         <div className="flex flex-col gap-md">
           {currentUser.role === 'SystemAdmin' && !isCapacitor() && (
-            <div className="glass-card" style={{ padding: 'var(--space-md)', border: '1px solid var(--accent-success)' }}>
-              <h3 style={{ color: 'var(--accent-success)' }}>{t('admin.title')}</h3>
-              <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>{t('admin.desc')}</p>
-              <div style={{ maxHeight: '400px', overflowY: 'auto', marginTop: 'var(--space-md)' }}>
+            <div className="glass-card u-p-md" style={{ border: '1px solid var(--accent-success)' }}>
+              <h3 className="u-text-success">{t('admin.title')}</h3>
+              <p className="u-text-sm u-text-secondary">{t('admin.desc')}</p>
+              <div className="u-mt-md" style={{ maxHeight: '400px', overflowY: 'auto' }}>
                 {allUsers.map(user => (
-                  <div key={user.id} style={{ fontSize: '0.85rem', padding: '6px 0', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+                  <div key={user.id} className="u-text-sm" style={{ padding: '6px 0', borderBottom: '1px solid rgba(255, 255, 255, 0.05)' }}>
                     <strong>{user.name}</strong> {`(${user.email}) - ${user.role}`}
-                    <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{t('family.family')}: {user.familyId || t('admin.noFamily')}</div>
+                    <div className="u-text-xs u-text-secondary">{t('family.family')}: {user.familyId || t('admin.noFamily')}</div>
                   </div>
                 ))}
               </div>
