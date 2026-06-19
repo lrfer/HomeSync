@@ -45,9 +45,9 @@ dotnet test --collect:"XPlat Code Coverage"
 
 > Os testes de integração (`AuthIntegrationTests`, `PantryIntegrationTests`, `RecipeIntegrationTests`) sobem um PostgreSQL real via Testcontainers — o Docker precisa estar rodando.
 
-### Frontend — Jest (92 testes)
+### Frontend — Jest (99 testes)
 
-Cobre utilitários (`macroCalculator`, `platform`, `showMessage`), serviços (`conversions`, `logger`) e contextos React (`AuthContext`, `SnackbarContext`).
+Cobre utilitários (`macroCalculator`, `platform`, `showMessage`, `mealTypes`), serviços (`conversions`, `logger`), contextos React (`AuthContext`, `SnackbarContext`) e os primeiros testes de componente (`DietDiary` — regressão de renderização).
 
 ```powershell
 cd A:\HomeSync\frontend
@@ -61,6 +61,17 @@ npm run test:watch
 # Com relatório de cobertura
 npm run test:coverage
 ```
+
+### Frontend — Type-check (sem testes)
+
+A partir de 2026-06-19 o `npm run build` **roda o TypeScript antes do Vite** (`tsc -p tsconfig.build.json && vite build`), então erros de tipo passam a quebrar o build (antes o `vite build` só transpilava). Para checar tipos isoladamente, sem buildar:
+
+```powershell
+cd A:\HomeSync\frontend
+npm run typecheck   # tsc -p tsconfig.build.json (exclui os arquivos de teste)
+```
+
+> O `tsconfig.build.json` exclui `**/*.test.ts(x)` e `__tests__/`, então o gate valida só o código de produção. O `system-admin` já fazia type-check no build (`tsc -b`).
 
 ---
 
@@ -185,11 +196,14 @@ VITE_API_BASE_URL=https://abc123.ngrok-free.app/api/v1
 cd A:\HomeSync\frontend
 
 # Build do app web com a URL do ngrok embutida
+# (agora roda tsc primeiro — se houver erro de tipo, o build falha de propósito)
 npm run build
 
 # Sincronizar os arquivos web com o projeto Android
 npx cap sync android
 ```
+
+> Se o `npm run build` falhar com erros de TypeScript, rode `npm run typecheck` para ver a lista completa e corrija antes de prosseguir. Antes, com `vite build` puro, esses erros vazavam para o APK silenciosamente.
 
 ### Passo 6 — Instalar e rodar no dispositivo
 
