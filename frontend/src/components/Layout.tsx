@@ -6,6 +6,7 @@ import { getSyncQueue } from '../services/offlineSync';
 import { useAuth } from '../context/AuthContext';
 import { isNative } from '../utils/platform';
 import styles from './Header.module.css';
+import { useTheme } from '../context/ThemeContext';
 
 interface LayoutProps {
   isOnline: boolean;
@@ -18,22 +19,9 @@ export default function Layout({ isOnline }: LayoutProps) {
   const isNativeApp = isNative();
   const { t } = useTranslation('common');
   const [pendingSyncCount, setPendingSyncCount] = useState(0);
-  const [isLight, setIsLight] = useState(() => {
-    return document.documentElement.classList.contains('light-theme');
-  });
-
-  const handleToggleTheme = () => {
-    const nextLight = !isLight;
-    if (nextLight) {
-      document.documentElement.classList.add('light-theme');
-      localStorage.setItem('theme', 'light');
-    } else {
-      document.documentElement.classList.remove('light-theme');
-      localStorage.setItem('theme', 'dark');
-    }
-    setIsLight(nextLight);
-    window.dispatchEvent(new Event('theme-changed'));
-  };
+  
+  const { theme, toggleTheme } = useTheme();
+  const isLight = theme === 'light';
 
   const updateQueueCount = async () => {
     try {
@@ -48,18 +36,12 @@ export default function Layout({ isOnline }: LayoutProps) {
     updateQueueCount();
     window.addEventListener('offline-queue-changed', updateQueueCount);
     window.addEventListener('online', updateQueueCount);
-    
-    const syncTheme = () => {
-      setIsLight(document.documentElement.classList.contains('light-theme'));
-    };
-    window.addEventListener('theme-changed', syncTheme);
 
     return () => {
       window.removeEventListener('offline-queue-changed', updateQueueCount);
       window.removeEventListener('online', updateQueueCount);
-      window.removeEventListener('theme-changed', syncTheme);
     };
-  }, [isLight]);
+  }, []);
 
   const hasAccess = useCallback((tab: string) => {
     const allowedTabs = currentUser?.allowedTabs || ["recipes", "shopping", "pantry", "diet", "dashboard"];
@@ -159,7 +141,7 @@ export default function Layout({ isOnline }: LayoutProps) {
             {!isNativeApp && <span className={styles.statusSpan}>{isOnline ? t('status.online') : t('status.offline')}</span>}
           </button>
           <button
-            onClick={handleToggleTheme}
+            onClick={toggleTheme}
             data-tooltip={isLight ? t('theme.dark') : t('theme.light')}
             className={`header-tooltip ${styles.btnTheme}`}
           >

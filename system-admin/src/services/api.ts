@@ -31,8 +31,8 @@ export async function registerUser(email: string, password: string) {
 
 // ── Users ─────────────────────────────────────────────────────────────────────
 
-export async function fetchUsers(): Promise<User[]> {
-  const res = await authFetch(`${API_BASE}/auth/users`);
+export async function fetchUsers(signal?: AbortSignal): Promise<User[]> {
+  const res = await authFetch(`${API_BASE}/auth/users`, { signal });
   if (!res.ok) throw new Error('Não foi possível carregar os usuários.');
   return res.json();
 }
@@ -61,8 +61,8 @@ export async function deleteUser(userId: string) {
 
 // ── Families ──────────────────────────────────────────────────────────────────
 
-export async function fetchFamilies(): Promise<Family[]> {
-  const res = await authFetch(`${API_BASE}/auth/families`);
+export async function fetchFamilies(signal?: AbortSignal): Promise<Family[]> {
+  const res = await authFetch(`${API_BASE}/auth/families`, { signal });
   if (!res.ok) throw new Error('Não foi possível carregar as famílias.');
   return res.json();
 }

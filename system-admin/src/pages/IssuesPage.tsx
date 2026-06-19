@@ -84,7 +84,7 @@ export default function IssuesPage() {
     if (!currentUser) return;
     setIsReopening(true);
     try {
-      await reopenIssue(number, currentUser.id!);
+      await reopenIssue(number);
       setIssues(prev => prev.map(i => i.number === number ? { ...i, state: 'open', state_reason: null } : i));
       if (selectedIssue?.number === number) {
         setSelectedIssue((prev: any) => ({ ...prev, state: 'open', state_reason: null }));
@@ -102,7 +102,7 @@ export default function IssuesPage() {
     setIsCommentsOpen(true);
     setIsCommentsLoading(true);
     try {
-      setComments(await fetchIssueComments(number, currentUser.id!));
+      setComments(await fetchIssueComments(number));
     } catch {
       // non-critical
     } finally {
@@ -115,7 +115,7 @@ export default function IssuesPage() {
     if (!currentUser || !selectedIssue || !newCommentText.trim() || isSubmitting) return;
     setIsSubmitting(true);
     try {
-      const newComment = await addIssueComment(selectedIssue.number, currentUser.id!, newCommentText.trim());
+      const newComment = await addIssueComment(selectedIssue.number, newCommentText.trim());
       setComments(prev => [...prev, newComment]);
       setNewCommentText('');
     } catch (err: any) {

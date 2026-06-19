@@ -35,10 +35,10 @@ Tabela de acompanhamento das melhorias e correções no ecossistema do HomeSync.
 - [x] Implementar paginação local em memória no `offlineInterceptor.ts` para modo offline
 
 ### Passo 6: Modais, Performance e Estilização no Frontend
-- [ ] Criar o CSS Module `UsersPage.module.css` e remover estilos inline em `UsersPage.tsx`
-- [ ] Aplicar `useDeferredValue` para a busca de usuários e `AbortController` para as chamadas de rede em `UsersPage.tsx`
-- [ ] Criar formulário administrativo composto `UserForm.tsx`, `EditUserModal.tsx` e `DeleteUserModal.tsx` com confirmação e cascata
-- [ ] Sincronizar o estado do tema de forma puramente declarativa em `Layout.tsx`
+- [x] Criar o CSS Module `UsersPage.module.css` e remover estilos inline em `UsersPage.tsx`
+- [x] Aplicar `useDeferredValue` para a busca de usuários e `AbortController` para as chamadas de rede em `UsersPage.tsx`
+- [x] Criar formulário administrativo composto `UserForm.tsx`, `EditUserModal.tsx` e `DeleteUserModal.tsx` com confirmação e cascata
+- [x] Sincronizar o estado do tema de forma puramente declarativa em `Layout.tsx`
 
 ### Passo 7: Testes e QA
 - [ ] Adicionar testes de unidade fornecendo tokens cancelados para os handlers em `backend/Tests`

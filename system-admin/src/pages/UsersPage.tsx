@@ -1,7 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useDeferredValue } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { fetchUsers, fetchFamilies, updateUserRole, deleteUser } from '../services/api';
 import type { User, Family } from '../types';
+import styles from './UsersPage.module.css';
+import { EditUserModal } from '../components/EditUserModal';
+import { DeleteUserModal } from '../components/DeleteUserModal';
 
 const ITEMS_PER_PAGE = 7;
 
@@ -23,6 +26,7 @@ export default function UsersPage() {
 
   // Filters
   const [searchTerm, setSearchTerm] = useState('');
+  const deferredSearchTerm = useDeferredValue(searchTerm);
   const [roleFilter, setRoleFilter] = useState('all');
   const [familyFilter, setFamilyFilter] = useState('all');
   const [currentPage, setCurrentPage] = useState(1);
@@ -33,21 +37,42 @@ export default function UsersPage() {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchTerm, roleFilter, familyFilter]);
+  }, [deferredSearchTerm, roleFilter, familyFilter]);
 
   useEffect(() => {
     if (!currentUser) return;
     setIsLoading(true);
     setError('');
-    Promise.all([fetchUsers(), fetchFamilies()])
-      .then(([u, f]) => { setUsers(u); setFamilies(f); })
-      .catch(err => setError(err.message || 'Erro ao carregar dados.'))
-      .finally(() => setIsLoading(false));
+
+    const controller = new AbortController();
+
+    Promise.all([
+      fetchUsers(controller.signal),
+      fetchFamilies(controller.signal)
+    ])
+      .then(([u, f]) => {
+        setUsers(u);
+        setFamilies(f);
+      })
+      .catch(err => {
+        if (err.name !== 'AbortError') {
+          setError(err.message || 'Erro ao carregar dados.');
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setIsLoading(false);
+        }
+      });
+
+    return () => {
+      controller.abort();
+    };
   }, [currentUser]);
 
   const filteredUsers = users.filter(u => {
-    const matchesSearch = (u.name ?? '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-      u.email.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesSearch = (u.name ?? '').toLowerCase().includes(deferredSearchTerm.toLowerCase()) ||
+      u.email.toLowerCase().includes(deferredSearchTerm.toLowerCase());
     const matchesRole = roleFilter === 'all' || u.role === roleFilter;
     const matchesFamily = familyFilter === 'all' ||
       (familyFilter === 'none' && !u.familyId) ||
@@ -60,13 +85,8 @@ export default function UsersPage() {
   const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
   const paginatedUsers = filteredUsers.slice(startIndex, startIndex + ITEMS_PER_PAGE);
 
-  const toggleAllowedTab = (tabName: string) => {
-    if (!editingUser) return;
-    const tabs = editingUser.allowedTabs || [];
-    setEditingUser({
-      ...editingUser,
-      allowedTabs: tabs.includes(tabName) ? tabs.filter(t => t !== tabName) : [...tabs, tabName],
-    });
+  const handleUserChange = (updatedUser: User) => {
+    setEditingUser(updatedUser);
   };
 
   const handleSavePermissions = async (e: React.FormEvent) => {
@@ -95,15 +115,15 @@ export default function UsersPage() {
     }
   };
 
-  if (isLoading) return <div style={{ padding: '40px', textAlign: 'center', color: 'hsl(var(--text-dim))' }}>Carregando...</div>;
+  if (isLoading) return <div className={styles.loadingContainer}>Carregando...</div>;
   if (error) return <div className="alert-error">{error}</div>;
 
   return (
     <>
       <div className="table-container animate-fade-in">
-        <div className="table-header-toolbar" style={{ backgroundColor: 'hsla(224, 18%, 15%, 0.2)' }}>
-          <div style={{ display: 'flex', gap: '12px', flexGrow: 1, flexWrap: 'wrap' }}>
-            <div className="search-input-wrapper" style={{ minWidth: '280px' }}>
+        <div className={styles.toolbar}>
+          <div className={styles.filtersWrapper}>
+            <div className={`search-input-wrapper ${styles.searchInputWrapper}`}>
               <span className="search-icon">🔍</span>
               <input
                 type="text"
@@ -125,7 +145,7 @@ export default function UsersPage() {
               {families.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
             </select>
           </div>
-          <div style={{ fontSize: '13px', color: 'hsl(var(--text-muted))', fontWeight: 500 }}>
+          <div className={styles.toolbarCount}>
             Mostrando <strong>{Math.min(totalItems, startIndex + 1)}-{Math.min(totalItems, startIndex + ITEMS_PER_PAGE)}</strong> de <strong>{totalItems}</strong>
           </div>
         </div>
@@ -133,12 +153,12 @@ export default function UsersPage() {
         <table className="admin-table">
           <thead>
             <tr>
-              <th style={{ width: '80px' }}>#</th>
+              <th className={styles.indexHeader}>#</th>
               <th>Usuário</th>
               <th>Cargo / Status</th>
               <th>Família / Grupo</th>
               <th>Abas Permitidas</th>
-              <th style={{ width: '120px', textAlign: 'center' }}>Ações</th>
+              <th className={styles.actionsHeader}>Ações</th>
             </tr>
           </thead>
           <tbody>
@@ -151,7 +171,7 @@ export default function UsersPage() {
                   : 'linear-gradient(135deg, #0ea5e9, #0284c7)';
               return (
                 <tr key={u.id}>
-                  <td style={{ color: 'hsl(var(--text-muted))', fontWeight: 600 }}>{startIndex + index + 1}</td>
+                  <td className={styles.indexCell}>{startIndex + index + 1}</td>
                   <td>
                     <div className="user-cell">
                       <div className="user-avatar" style={{ background: avatarBg }}>
@@ -160,37 +180,37 @@ export default function UsersPage() {
                       <div>
                         <div className="user-info-name">{u.name || 'Sem Nome'}</div>
                         <div className="user-info-email">{u.email}</div>
-                        <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.4)', fontFamily: 'monospace', marginTop: '2px' }}>ID: {u.id}</div>
+                        <div className={styles.userId}>ID: {u.id}</div>
                       </div>
                     </div>
                   </td>
                   <td>
-                    <span className={`badge ${u.role === 'SystemAdmin' ? 'system-admin' : u.role === 'FamilyAdmin' ? 'family-admin' : 'member'}`} style={{ textTransform: 'uppercase', fontSize: '10px' }}>
+                    <span className={`badge ${u.role === 'SystemAdmin' ? 'system-admin' : u.role === 'FamilyAdmin' ? 'family-admin' : 'member'} ${styles.badgeRole}`}>
                       {u.role === 'SystemAdmin' ? '🛡️ Master Admin' : u.role === 'FamilyAdmin' ? '🏠 Admin Família' : '👥 Membro'}
                     </span>
                   </td>
                   <td>
-                    <span style={{ fontSize: '13px', fontWeight: 500, color: userFamily ? 'inherit' : 'hsl(var(--text-dim))' }}>
+                    <span className={`${styles.groupCell} ${!userFamily ? styles.groupCellNone : ''}`}>
                       {userFamily ? `🏠 ${userFamily.name}` : 'Nenhum grupo'}
                     </span>
                   </td>
                   <td>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                    <div className={styles.tabsContainer}>
                       {u.allowedTabs?.map(tab => (
-                        <span key={tab} style={{ fontSize: '10px', padding: '2px 6px', borderRadius: '4px', backgroundColor: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)' }}>
+                        <span key={tab} className={styles.tabBadge}>
                           {TAB_LABELS[tab] ?? tab}
                         </span>
                       ))}
                       {(!u.allowedTabs || u.allowedTabs.length === 0) && (
-                        <span style={{ fontSize: '11px', color: '#ef4444' }}>Nenhum acesso</span>
+                        <span className={styles.noAccessBadge}>Nenhum acesso</span>
                       )}
                     </div>
                   </td>
                   <td>
-                    <div className="actions-cell" style={{ justifyContent: 'center' }}>
-                      <button className="btn-action" title="Editar Cargo/Abas" onClick={() => setEditingUser({ ...u })} style={{ padding: '6px 10px', fontSize: '14px' }}>✏️</button>
+                    <div className={styles.actionsCell}>
+                      <button className={`btn-action ${styles.btnAction}`} title="Editar Cargo/Abas" onClick={() => setEditingUser({ ...u })}>✏️</button>
                       {u.id !== currentUser?.id && (
-                        <button className="btn-action danger" title="Excluir Usuário" onClick={() => setDeletingUser(u)} style={{ padding: '6px 10px', fontSize: '14px' }}>🗑️</button>
+                        <button className={`btn-action danger ${styles.btnAction}`} title="Excluir Usuário" onClick={() => setDeletingUser(u)}>🗑️</button>
                       )}
                     </div>
                   </td>
@@ -199,7 +219,7 @@ export default function UsersPage() {
             })}
             {paginatedUsers.length === 0 && (
               <tr>
-                <td colSpan={6} style={{ textAlign: 'center', color: 'hsl(var(--text-dim))', padding: '40px' }}>
+                <td colSpan={6} className={styles.noResultsCell}>
                   Nenhum usuário correspondente aos filtros.
                 </td>
               </tr>
@@ -207,85 +227,52 @@ export default function UsersPage() {
           </tbody>
         </table>
 
-        <div style={{ padding: '16px 24px', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px', borderTop: '1px solid hsl(var(--border-subtle))' }}>
-          <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="btn btn-secondary" style={{ padding: '6px 12px', fontSize: '12px', opacity: currentPage === 1 ? 0.4 : 1 }}>Anterior</button>
-          <div style={{ display: 'flex', gap: '6px' }}>
+        <div className={styles.paginationContainer}>
+          <button 
+            onClick={() => setCurrentPage(p => Math.max(1, p - 1))} 
+            disabled={currentPage === 1} 
+            className={`btn btn-secondary ${styles.paginationBtn} ${currentPage === 1 ? styles.paginationBtnDisabled : ''}`}
+          >
+            Anterior
+          </button>
+          <div className={styles.paginationPages}>
             {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
-              <button key={page} onClick={() => setCurrentPage(page)} style={{ padding: '6px 12px', borderRadius: '6px', border: '1px solid hsl(var(--border-subtle))', fontSize: '12px', fontWeight: 600, cursor: 'pointer', backgroundColor: currentPage === page ? 'hsl(var(--color-primary))' : 'hsl(var(--bg-surface-elevated))', color: '#ffffff', transition: 'all 0.2s' }}>{page}</button>
+              <button 
+                key={page} 
+                onClick={() => setCurrentPage(page)} 
+                className={`${styles.pageBtn} ${currentPage === page ? styles.pageBtnActive : ''}`}
+              >
+                {page}
+              </button>
             ))}
           </div>
-          <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} className="btn btn-secondary" style={{ padding: '6px 12px', fontSize: '12px', opacity: currentPage === totalPages ? 0.4 : 1 }}>Próximo</button>
+          <button 
+            onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} 
+            disabled={currentPage === totalPages} 
+            className={`btn btn-secondary ${styles.paginationBtn} ${currentPage === totalPages ? styles.paginationBtnDisabled : ''}`}
+          >
+            Próximo
+          </button>
         </div>
       </div>
 
       {/* Edit User Modal */}
       {editingUser && (
-        <div className="modal-overlay">
-          <div className="modal-content">
-            <div className="modal-header">
-              <h3 className="modal-title">Editar Permissões & Cargos</h3>
-              <button className="btn-close-modal" onClick={() => setEditingUser(null)}>✕</button>
-            </div>
-            <form onSubmit={handleSavePermissions}>
-              <div className="modal-body" style={{ maxHeight: '70vh', overflowY: 'auto' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '10px' }}>
-                  <div className="user-avatar" style={{ width: '48px', height: '48px', fontSize: '16px', background: 'linear-gradient(135deg, #f97316, #ea580c)' }}>
-                    {editingUser.name ? editingUser.name.substring(0, 2).toUpperCase() : 'US'}
-                  </div>
-                  <div>
-                    <div style={{ fontWeight: 700 }}>{editingUser.name || 'Sem Nome'}</div>
-                    <div style={{ fontSize: '13px', color: 'hsl(var(--text-muted))' }}>{editingUser.email}</div>
-                    <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.4)', fontFamily: 'monospace', marginTop: '2px' }}>ID: {editingUser.id}</div>
-                  </div>
-                </div>
-                <div className="form-group">
-                  <label className="form-label" htmlFor="role-select">Cargo (Perfil de Acesso)</label>
-                  <select id="role-select" className="filter-select" style={{ width: '100%' }} value={editingUser.role} onChange={e => setEditingUser({ ...editingUser, role: e.target.value as any })}>
-                    <option value="Member">Membro (Membro da Família)</option>
-                    <option value="FamilyAdmin">Admin Família (Administrador da Família)</option>
-                    <option value="SystemAdmin">SysAdmin (Administrador Geral)</option>
-                  </select>
-                </div>
-                <div className="form-group">
-                  <label className="form-label">Abas Permitidas no Aplicativo</label>
-                  <div className="tabs-checkbox-grid">
-                    {Object.entries(TAB_LABELS).map(([key, label]) => (
-                      <label key={key} className="custom-checkbox-container">
-                        <input type="checkbox" checked={editingUser.allowedTabs?.includes(key)} onChange={() => toggleAllowedTab(key)} />
-                        <span className="custom-checkbox-indicator" />
-                        <span>{label}</span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              </div>
-              <div className="modal-footer">
-                <button type="button" className="btn btn-secondary" onClick={() => setEditingUser(null)}>Cancelar</button>
-                <button type="submit" className="btn btn-primary">Salvar Alterações</button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <EditUserModal 
+          user={editingUser}
+          onUserChange={handleUserChange}
+          onSubmit={handleSavePermissions}
+          onClose={() => setEditingUser(null)}
+        />
       )}
 
       {/* Delete User Modal */}
       {deletingUser && (
-        <div className="modal-overlay">
-          <div className="modal-content" style={{ maxWidth: '450px' }}>
-            <div className="modal-header">
-              <h3 className="modal-title" style={{ color: '#ef4444' }}>⚠️ Confirmar Exclusão</h3>
-              <button className="btn-close-modal" onClick={() => setDeletingUser(null)}>✕</button>
-            </div>
-            <div className="modal-body">
-              <p>Tem certeza que deseja excluir o usuário <strong>{deletingUser.name || 'Sem Nome'}</strong> ({deletingUser.email})?</p>
-              <p style={{ color: 'hsl(var(--text-muted))', fontSize: '13px' }}>Esta ação é permanente e removerá o registro do usuário de toda a base de dados.</p>
-            </div>
-            <div className="modal-footer">
-              <button type="button" className="btn btn-secondary" onClick={() => setDeletingUser(null)}>Cancelar</button>
-              <button type="button" className="btn btn-danger" onClick={handleDeleteUser}>Sim, Excluir Usuário</button>
-            </div>
-          </div>
-        </div>
+        <DeleteUserModal 
+          user={deletingUser}
+          onConfirm={handleDeleteUser}
+          onClose={() => setDeletingUser(null)}
+        />
       )}
     </>
   );

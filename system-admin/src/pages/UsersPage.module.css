@@ -1,0 +1,142 @@
+.loadingContainer {
+  padding: 40px;
+  text-align: center;
+  color: hsl(var(--text-dim));
+}
+
+.toolbar {
+  background-color: hsla(224, 18%, 15%, 0.2);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 24px;
+}
+
+.filtersWrapper {
+  display: flex;
+  gap: 12px;
+  flex-grow: 1;
+  flex-wrap: wrap;
+}
+
+.searchInputWrapper {
+  min-width: 280px;
+}
+
+.toolbarCount {
+  font-size: 13px;
+  color: hsl(var(--text-muted));
+  font-weight: 500;
+}
+
+.indexHeader {
+  width: 80px;
+}
+
+.actionsHeader {
+  width: 120px;
+  text-align: center;
+}
+
+.indexCell {
+  color: hsl(var(--text-muted));
+  font-weight: 600;
+}
+
+.userId {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.4);
+  font-family: monospace;
+  margin-top: 2px;
+}
+
+.badgeRole {
+  text-transform: uppercase;
+  font-size: 10px;
+}
+
+.groupCell {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.groupCellNone {
+  color: hsl(var(--text-dim));
+}
+
+.tabsContainer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.tabBadge {
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background-color: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.noAccessBadge {
+  font-size: 11px;
+  color: #ef4444;
+}
+
+.actionsCell {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.btnAction {
+  padding: 6px 10px;
+  font-size: 14px;
+}
+
+.noResultsCell {
+  text-align: center;
+  color: hsl(var(--text-dim));
+  padding: 40px;
+}
+
+.paginationContainer {
+  padding: 16px 24px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid hsl(var(--border-subtle));
+}
+
+.paginationBtn {
+  padding: 6px 12px;
+  font-size: 12px;
+}
+
+.paginationBtnDisabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.paginationPages {
+  display: flex;
+  gap: 6px;
+}
+
+.pageBtn {
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: 1px solid hsl(var(--border-subtle));
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  background-color: hsl(var(--bg-surface-elevated));
+  color: #ffffff;
+  transition: all 0.2s;
+}
+
+.pageBtnActive {
+  background-color: hsl(var(--color-primary)) !important;
+}
