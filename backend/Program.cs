@@ -256,7 +256,7 @@ while (retries > 0)
                         Id = Guid.NewGuid().ToString(),
                         Email = cleanEmail,
                         Name = "Admin",
-                        Role = "SystemAdmin",
+                        Role = Roles.SystemAdmin,
                         PasswordHash = HomeSync.Api.Helpers.PasswordHasher.HashPassword(adminSeedPassword),
                         AllowedTabs = new List<string> { "recipes", "shopping", "pantry", "diet", "dashboard", "remove_member" }
                     };

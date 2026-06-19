@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using HomeSync.Api.Models;
 
 namespace HomeSync.Api.DTOs.Requests;
 
@@ -10,7 +11,7 @@ public class UpdateMemberRequest
     /// <summary>
     /// A nova função (Role) do membro da família (ex: Admin, Member).
     /// </summary>
-    public string Role { get; set; } = "Member";
+    public string Role { get; set; } = Roles.Member;
 
     /// <summary>
     /// Lista de abas que este membro tem permissão para visualizar e interagir (ex: recipes, shopping, pantry, diet, dashboard).

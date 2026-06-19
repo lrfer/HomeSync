@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using HomeSync.Api.Models;
 
 namespace HomeSync.Api.DTOs.Responses;
 
@@ -35,7 +36,7 @@ public class UserDto
     /// <summary>
     /// Função de permissão do usuário (ex: SystemAdmin, FamilyAdmin, Member).
     /// </summary>
-    public string Role { get; set; } = "Member";
+    public string Role { get; set; } = Roles.Member;
 
     /// <summary>
     /// Abas às quais o usuário tem permissão de acesso.

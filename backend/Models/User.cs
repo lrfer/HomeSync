@@ -16,7 +16,7 @@ public class User : IEntity
     /// <summary>
     /// Roles: "SystemAdmin" | "FamilyAdmin" | "Member"
     /// </summary>
-    public string Role { get; set; } = "Member";
+    public string Role { get; set; } = Roles.Member;
 
     /// <summary>
     /// Permissões de telas/abas visíveis.
@@ -33,13 +33,13 @@ public class User : IEntity
 
     public void UpdatePrivileges(string role, List<string> allowedTabs)
     {
-        if (role != "SystemAdmin" && role != "FamilyAdmin" && role != "Member")
+        if (!Roles.IsValid(role))
         {
             throw new ArgumentException("error.invalidRole");
         }
         Role = role;
         AllowedTabs = allowedTabs ?? new List<string>();
-        if (role == "SystemAdmin" && !AllowedTabs.Contains("remove_member"))
+        if (role == Roles.SystemAdmin && !AllowedTabs.Contains("remove_member"))
         {
             AllowedTabs.Add("remove_member");
         }

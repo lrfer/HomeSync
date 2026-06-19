@@ -5,6 +5,10 @@ public static class Roles
     public const string SystemAdmin = "SystemAdmin";
     public const string FamilyAdmin = "FamilyAdmin";
     public const string Member = "Member";
+
+    public static readonly string[] All = { SystemAdmin, FamilyAdmin, Member };
+
+    public static bool IsValid(string? role) => role is not null && Array.IndexOf(All, role) >= 0;
 }
 
 public static class AllowedTabs

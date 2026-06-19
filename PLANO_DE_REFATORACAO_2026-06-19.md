@@ -12,7 +12,7 @@
 | Fase | Tema | Severidade | Esforço | Risco | Status |
 |---|---|---|---|---|---|
 | **R1** | Bugs reais + gate de type-check | 🔴 | Baixo | Baixo | ✅ 2026-06-19 |
-| **R2** | Padronização backend (roles, fallback morto) | 🟠 | Baixo | Baixo | ⏳ R1.3 já feito |
+| **R2** | Padronização backend (roles, fallback morto) | 🟠 | Baixo | Baixo | ✅ 2026-06-19 |
 | **R3** | Quebra de god classes (AuthController) | 🟠 | Médio | Médio | — |
 | **R4** | Performance backend (N+1) | 🟡 | Baixo | Baixo | — |
 | **R5** | Type safety frontend (`any`, tsconfig) | 🟡 | Médio | Baixo | ⏳ R5.1 feito |
@@ -48,7 +48,9 @@ Ordem recomendada: **R1 → R2 → R4 → R8** (quick wins) e depois **R3 → R5
 
 ---
 
-## 🟠 Fase R2 — Padronização do backend
+## 🟠 Fase R2 — Padronização do backend  ✅ CONCLUÍDA (2026-06-19)
+
+> R1.3 (fallback) já fora feito na R1. R2.1 concluído: adicionados `Roles.All`/`Roles.IsValid` e substituídos os literais em `User.cs`, `UpdateMemberRequest.cs`, `UserDto.cs`, `Program.cs`. O literal `"remove_member"` em `User.UpdatePrivileges` foi mantido (é uma *tab*, não role, e o nome da classe `AllowedTabs` colide com a propriedade homônima — tratar em cleanup à parte).
 
 ### R2.1 · Strings mágicas de Role
 - **Arquivos:** `backend/Models/User.cs:36-42`, `backend/DTOs/Requests/UpdateMemberRequest.cs:13`, `backend/DTOs/Responses/UserDto.cs:38`, `backend/Program.cs:259`
