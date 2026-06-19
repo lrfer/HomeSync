@@ -24,14 +24,14 @@ public class ShoppingController : BaseApiController
 {
     private readonly IMediatorBus _mediator;
     private readonly IHubContext<SyncHub> _hubContext;
-    private readonly IIAService _iaService;
+    private readonly IAiAssistantService _iaService;
     private readonly IUserContext _userContext;
     private readonly IOcrSanitizerService _ocrSanitizerService;
 
     public ShoppingController(
         IMediatorBus mediator,
         IHubContext<SyncHub> hubContext,
-        IIAService iaService,
+        IAiAssistantService iaService,
         IUserContext userContext,
         IOcrSanitizerService ocrSanitizerService)
     {

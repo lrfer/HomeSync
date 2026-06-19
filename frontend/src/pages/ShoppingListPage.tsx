@@ -1,19 +1,17 @@
 import { useState, useEffect, useRef } from 'react';
-import { shoppingApi, recipesApi } from '../services/api';
-import { ShoppingItem, User } from '../types';
+import { shoppingApi } from '../services/api';
+import { ShoppingItem } from '../types';
 import { useSnackbar } from '../context/SnackbarContext';
 import { showMessage } from '../utils/showMessage';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import { isOnline, getLocalShopping, setLocalShopping } from '../services/offlineSync';
-import { sendPresenceNotification } from '../services/signalr';
 import { CoShoppersBadge } from '../components/shopping/CoShoppersBadge';
-import { syncShoppingWidgetData } from '../services/widgetSync';
 import { ShoppingChecklist } from '../components/shopping/ShoppingChecklist';
 import { PurchaseHistory } from '../components/shopping/PurchaseHistory';
 import { ExpensesReport } from '../components/shopping/ExpensesReport';
 import { Modal } from '../components/Modal';
 import { Button } from '../components/ui';
 import { useTranslation } from 'react-i18next';
+import { useShoppingList } from '../hooks/useShoppingList';
 
 interface ShoppingListPageProps {
   profileId: string | null;
@@ -26,8 +24,20 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
   const [confirmState, setConfirmState] = useState<{ title: string; message: string; danger?: boolean; onConfirm: () => void } | null>(null);
 
   const [activeTab, setActiveTab] = useState<'list' | 'purchases' | 'expenses'>('list');
-  const [items, setItems] = useState<ShoppingItem[]>([]);
-  const [loading, setLoading] = useState(true);
+
+  const {
+    items,
+    loading,
+    setLoading,
+    allTags,
+    selectedListName,
+    setSelectedListName,
+    customListNames,
+    addCustomListName,
+    removeCustomListName,
+    activeCoShoppers,
+    loadShoppingList
+  } = useShoppingList(profileId);
 
   const [showFinishButton, setShowFinishButton] = useState(true);
   const scrollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -78,132 +88,11 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
     });
   }
 
-  // Co-shopping real-time presence
-  const [currentUser, setCurrentUser] = useState<User | null>(null);
-  const [activeCoShoppers, setActiveCoShoppers] = useState<Record<string, { userName: string; timestamp: number }>>({});
-
-  // List management
-  const [selectedListName, setSelectedListName] = useState('Geral');
   const [newListName, setNewListName] = useState('');
   const [isNewListModalOpen, setIsNewListModalOpen] = useState(false);
   const [isListSelectorOpen, setIsListSelectorOpen] = useState(false);
-  const [customListNames, setCustomListNames] = useState<string[]>(() => {
-    try {
-      const saved = localStorage.getItem('customListNames');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
 
   const [selectedTag, setSelectedTag] = useState('');
-  const [allTags, setAllTags] = useState<string[]>([]);
-
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem('currentUser');
-      if (saved) setCurrentUser(JSON.parse(saved));
-    } catch (e) {
-      console.error(e);
-    }
-  }, []);
-
-  useEffect(() => {
-    localStorage.setItem('customListNames', JSON.stringify(customListNames));
-  }, [customListNames]);
-
-  useEffect(() => {
-    if (!currentUser || !profileId) return;
-
-    sendPresenceNotification(profileId, currentUser.id, currentUser.name || currentUser.email, true);
-    const interval = setInterval(() => {
-      sendPresenceNotification(profileId, currentUser.id, currentUser.name || currentUser.email, true);
-    }, 4000);
-
-    const handlePresence = (e: Event) => {
-      const customEvent = e as CustomEvent;
-      const { userId, userName, isShoppingPage } = customEvent.detail;
-      if (userId === currentUser.id) return;
-
-      setActiveCoShoppers(prev => {
-        const next = { ...prev };
-        if (isShoppingPage) {
-          next[userId] = { userName, timestamp: Date.now() };
-        } else {
-          delete next[userId];
-        }
-        return next;
-      });
-    };
-
-    window.addEventListener('signalr-user-presence', handlePresence);
-
-    const cleanupInterval = setInterval(() => {
-      setActiveCoShoppers(prev => {
-        const next = { ...prev };
-        const now = Date.now();
-        let changed = false;
-        for (const [uid, shopper] of Object.entries(next)) {
-          if (now - shopper.timestamp > 10000) {
-            delete next[uid];
-            changed = true;
-          }
-        }
-        return changed ? next : prev;
-      });
-    }, 4000);
-
-    return () => {
-      clearInterval(interval);
-      clearInterval(cleanupInterval);
-      window.removeEventListener('signalr-user-presence', handlePresence);
-      sendPresenceNotification(profileId, currentUser.id, currentUser.name || currentUser.email, false);
-    };
-  }, [currentUser, profileId]);
-
-  useEffect(() => {
-    loadShoppingList();
-    const handleSync = () => loadShoppingList();
-    window.addEventListener('shopping-sync-updated', handleSync);
-    return () => window.removeEventListener('shopping-sync-updated', handleSync);
-  }, [profileId]);
-
-  async function loadShoppingList() {
-    setLoading(true);
-    try {
-      let data: ShoppingItem[] = [];
-      if (isOnline()) {
-        data = await shoppingApi.getAll();
-        setItems(data || []);
-        await setLocalShopping(data || []);
-      } else {
-        data = await getLocalShopping();
-        setItems(data || []);
-      }
-
-      const tags = new Set<string>();
-      data.forEach(item => { item.tags?.forEach(t => tags.add(t)); });
-
-      try {
-        const recipes = isOnline() ? await recipesApi.getAll() : [];
-        recipes.forEach(r => { r.tags?.forEach(t => tags.add(t)); });
-      } catch (e) {
-        console.error('Erro ao carregar tags de receitas:', e);
-      }
-
-      setAllTags(Array.from(tags));
-      syncShoppingWidgetData(data).catch(() => {});
-    } catch (err) {
-      console.error('Erro ao carregar lista de compras:', err);
-      try {
-        const cached = await getLocalShopping();
-        setItems(cached || []);
-      } catch (cacheErr) {
-        console.error(cacheErr);
-      }
-    }
-    setLoading(false);
-  }
 
   async function handleToggleCheck(item: ShoppingItem) {
     if (!item.id) return;
@@ -235,24 +124,7 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
     });
   }
 
-  function handleClearCompleted() {
-    setConfirmState({
-      title: t('clear.title'),
-      message: t('clear.message'),
-      onConfirm: async () => {
-        setConfirmState(null);
-        try {
-          await shoppingApi.clearCompleted();
-          loadShoppingList();
-        } catch (err: any) {
-          alert(t('clear.error') + err.message);
-        }
-      },
-    });
-  }
-
   const activeListItems = items.filter(item => (item.listName || 'Geral') === selectedListName);
-  const listNames = Array.from(new Set(['Geral', ...customListNames, ...items.map(item => item.listName || 'Geral')]));
   const pendingItems = items.filter(item => !item.isChecked && (item.listName || 'Geral') === selectedListName);
   const filteredItems = pendingItems.filter(item => !selectedTag || item.tags?.includes(selectedTag));
 
@@ -283,10 +155,8 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
         <h1 className="section-title" style={{ margin: 0 }}>
           <span className="text-gradient">{t('list.title')}</span>
         </h1>
-        <CoShoppersBadge activeCoShoppers={activeCoShoppers} />
       </div>
 
-      {/* Tabs */}
       <div className="tab-bar">
         {(['list', 'purchases', 'expenses'] as const).map((tab) => {
           const labels = { list: t('list.tabList'), purchases: t('list.tabPurchases'), expenses: t('list.tabExpenses') };
@@ -302,35 +172,23 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
         })}
       </div>
 
-      {/* List selector (hidden on expenses tab) */}
       {activeTab !== 'expenses' && (
         <div className="glass-card flex justify-between items-center" style={{ padding: 'var(--space-sm) var(--space-md)', marginBottom: 'var(--space-md)', gap: 'var(--space-md)', flexWrap: 'wrap' }}>
-          <div className="flex items-center gap-sm" style={{ flex: 1 }}>
-            <span style={{ fontSize: '0.9rem', fontWeight: '600', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>{t('list.activeList')}</span>
-            <button
+          <button
               onClick={() => setIsListSelectorOpen(true)}
-              style={{
-                display: 'flex', alignItems: 'center', gap: 6,
-                padding: '6px 12px',
-                background: 'var(--bg-secondary)',
-                border: '1px solid var(--border-color)',
-                borderRadius: 'var(--border-radius-md)',
-                color: 'var(--text-primary)',
-                cursor: 'pointer',
-                fontSize: '0.9rem',
-                fontWeight: '600',
-                flex: 1,
-                maxWidth: 220,
-                justifyContent: 'space-between',
-              }}
+              className="flex items-center gap-2 bg-[var(--bg-secondary)] p-2 rounded-lg border border-[var(--border-color)] hover:bg-[var(--bg-hover)] transition-colors"
             >
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{selectedListName}</span>
-              <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', flexShrink: 0 }}>▼</span>
+              <div className="flex flex-col">
+                <span className="text-xs text-[var(--text-secondary)]">{t('list.currentList', 'Lista Atual')}</span>
+                <span className="font-bold text-sm leading-tight truncate max-w-[120px]">
+                  {selectedListName}
+                </span>
+              </div>
+              <svg className="w-4 h-4 ml-1 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+              </svg>
             </button>
-          </div>
-          <Button variant="secondary" size="sm" onClick={() => setIsNewListModalOpen(true)}>
-            {t('list.newList')}
-          </Button>
+            <CoShoppersBadge activeCoShoppers={activeCoShoppers} />
         </div>
       )}
 
@@ -364,76 +222,92 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
         <ExpensesReport profileId={profileId} />
       )}
 
-      {/* MODAL: SELETOR DE LISTA */}
-      <Modal isOpen={isListSelectorOpen} onClose={() => setIsListSelectorOpen(false)} title={t('list.selectList')} maxWidth={360}>
-        <div className="flex flex-col gap-xs">
-          {listNames.map(name => (
-            <button
-              key={name}
-              onClick={() => { setSelectedListName(name); setIsListSelectorOpen(false); }}
-              style={{
-                display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                padding: '12px 16px',
-                background: selectedListName === name ? 'rgba(139,92,246,0.12)' : 'var(--bg-secondary)',
-                border: `1px solid ${selectedListName === name ? 'var(--accent-primary)' : 'var(--border-color)'}`,
-                borderRadius: 'var(--border-radius-md)',
-                color: selectedListName === name ? 'var(--accent-primary)' : 'var(--text-primary)',
-                cursor: 'pointer',
-                fontSize: '0.95rem',
-                fontWeight: selectedListName === name ? '700' : '500',
-                textAlign: 'left',
-              }}
-            >
-              <span>{name}</span>
-              {selectedListName === name && <span style={{ fontSize: '1rem' }}>✓</span>}
-            </button>
-          ))}
-          <Button
-            variant="secondary"
-            style={{ marginTop: 'var(--space-sm)' }}
-            onClick={() => { setIsListSelectorOpen(false); setIsNewListModalOpen(true); }}
-          >
-            {t('list.newList')}
-          </Button>
-        </div>
-      </Modal>
-
-      {/* MODAL: NOVA LISTA */}
-      <Modal isOpen={isNewListModalOpen} onClose={() => setIsNewListModalOpen(false)} title={t('list.createList')} maxWidth={400}>
-        <div className="flex flex-col gap-sm">
-          <div>
-            <label className="form-label">{t('list.listName')}</label>
-            <input
-              type="text"
-              placeholder={t('list.listNamePlaceholder')}
-              value={newListName}
-              onChange={(e) => setNewListName(e.target.value)}
-              style={{ width: '100%', padding: '10px', background: 'var(--bg-primary)', border: '1px solid var(--border-color)', borderRadius: 'var(--border-radius-md)', color: 'var(--text-primary)', outline: 'none' }}
-              required
-            />
-          </div>
-          <div className="flex gap-md" style={{ marginTop: 'var(--space-sm)' }}>
-            <Button variant="secondary" style={{ flex: 1 }} onClick={() => setIsNewListModalOpen(false)}>{t('common:action.cancel')}</Button>
+      <Modal
+        isOpen={isListSelectorOpen}
+        onClose={() => setIsListSelectorOpen(false)}
+        title="Selecionar Lista"
+      >
+          <div className="flex flex-col gap-2 p-2">
             <Button
-              variant="primary"
-              style={{ flex: 1 }}
-              onClick={() => {
-                if (newListName.trim()) {
-                  const nameVal = newListName.trim();
-                  if (!customListNames.includes(nameVal)) {
-                    setCustomListNames([...customListNames, nameVal]);
-                  }
-                  setSelectedListName(nameVal);
-                  setNewListName('');
-                  setIsNewListModalOpen(false);
-                }
-              }}
+              variant={selectedListName === 'Geral' ? 'primary' : 'ghost'}
+              onClick={() => { setSelectedListName('Geral'); setIsListSelectorOpen(false); }}
+              className="justify-start w-full"
             >
-              {t('list.createAndActivate')}
+              {t('list.general', 'Geral')}
+            </Button>
+            {customListNames.map(name => (
+              <div key={name} className="flex gap-2">
+                <Button
+                  variant={selectedListName === name ? 'primary' : 'ghost'}
+                  onClick={() => { setSelectedListName(name); setIsListSelectorOpen(false); }}
+                  className="justify-start flex-1"
+                >
+                  {name}
+                </Button>
+                <Button
+                  variant="danger"
+                  onClick={() => removeCustomListName(name)}
+                  className="flex-none px-3"
+                >
+                  ✕
+                </Button>
+              </div>
+            ))}
+            <div className="h-px bg-[var(--border-color)] my-2" />
+            <Button
+              variant="ghost"
+              onClick={() => { setIsListSelectorOpen(false); setIsNewListModalOpen(true); }}
+              className="justify-center text-[var(--accent-primary)]"
+            >
+              + {t('list.newList', 'Nova Lista')}
             </Button>
           </div>
-        </div>
-      </Modal>
+        </Modal>
+
+        <Modal isOpen={isNewListModalOpen} onClose={() => setIsNewListModalOpen(false)} title={t('list.createList')} maxWidth={400}>
+          <div className="flex flex-col gap-sm">
+            <div>
+              <label className="form-label">{t('list.listName')}</label>
+              <input
+                type="text"
+                placeholder={t('list.listNamePlaceholder')}
+                value={newListName}
+                onChange={(e) => setNewListName(e.target.value)}
+                style={{ width: '100%', padding: '10px', background: 'var(--bg-primary)', border: '1px solid var(--border-color)', borderRadius: 'var(--border-radius-md)', color: 'var(--text-primary)', outline: 'none' }}
+                required
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    if (newListName.trim()) {
+                      const nameVal = newListName.trim();
+                      addCustomListName(nameVal);
+                      setSelectedListName(nameVal);
+                      setNewListName('');
+                      setIsNewListModalOpen(false);
+                    }
+                  }
+                }}
+              />
+            </div>
+            <div className="flex gap-md" style={{ marginTop: 'var(--space-sm)' }}>
+              <Button variant="secondary" style={{ flex: 1 }} onClick={() => setIsNewListModalOpen(false)}>{t('common:action.cancel')}</Button>
+              <Button
+                variant="primary"
+                style={{ flex: 1 }}
+                onClick={() => {
+                  if (newListName.trim()) {
+                    const nameVal = newListName.trim();
+                    addCustomListName(nameVal);
+                    setSelectedListName(nameVal);
+                    setNewListName('');
+                    setIsNewListModalOpen(false);
+                  }
+                }}
+              >
+                {t('list.createAndActivate')}
+              </Button>
+            </div>
+          </div>
+        </Modal>
 
       {activeTab === 'list' && activeListItems.length > 0 && (
         <div

@@ -1,4 +1,4 @@
-ï»¿using System;
+using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
@@ -353,9 +353,9 @@ namespace HomeSync.Api.Migrations
                 columns: new[] { "Id", "Barcode", "Brand", "Calories", "Carbs", "Fats", "Fiber", "IngredienteBaseId", "Name", "Proteins", "Sodium" },
                 values: new object[,]
                 {
-                    { 2, "7891000100109", "NestlÃ©", 370.0, 85.0, 1.5, 5.0, null, "achocolatado em pÃ³ nescau", 3.5, 120.0 },
-                    { 3, "7896005800049", "PiraquÃª", 480.0, 60.0, 24.0, 2.0, null, "biscoito de queijo piraquÃª", 8.0, 800.0 },
-                    { 1, "7891000077067", "NestlÃ©", 325.0, 54.0, 8.0, 0.0, 4, "leite condensado moÃ§a", 7.2000000000000002, 85.0 }
+                    { 2, "7891000100109", "Nestlé", 370.0, 85.0, 1.5, 5.0, null, "achocolatado em pó nescau", 3.5, 120.0 },
+                    { 3, "7896005800049", "Piraquê", 480.0, 60.0, 24.0, 2.0, null, "biscoito de queijo piraquê", 8.0, 800.0 },
+                    { 1, "7891000077067", "Nestlé", 325.0, 54.0, 8.0, 0.0, 4, "leite condensado moça", 7.2000000000000002, 85.0 }
                 });
 
             migrationBuilder.InsertData(

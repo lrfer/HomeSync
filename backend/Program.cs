@@ -81,7 +81,7 @@ builder.Services.AddSingleton<ITokenService, TokenService>();
 builder.Services.AddSingleton<UnitConverterService>();
 builder.Services.AddScoped<IOcrSanitizerService, OcrSanitizerService>();
 builder.Services.AddScoped<IMacronutrientEngine, MacronutrientEngine>();
-builder.Services.AddTransient<IIAService, GeminiService>();
+builder.Services.AddTransient<IAiAssistantService, GeminiService>();
 builder.Services.AddTransient<IEmailService, HomeSync.Api.Services.Implementations.SmtpEmailService>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddTransient<IUserContext, UserContext>();

@@ -9,6 +9,7 @@ import { RecipeStepManager } from '../components/recipes/RecipeStepManager';
 import { calcRecipeMacros } from '../utils/macroCalculator';
 import { Button, Chip } from '../components/ui';
 import { useTranslation } from 'react-i18next';
+import { useVoiceDictation } from '../hooks/useVoiceDictation';
 
 interface RecipeFormPageProps {
   profileId: string | null;
@@ -41,14 +42,6 @@ export default function RecipeFormPage({ profileId }: RecipeFormPageProps) {
   const { isRecording, startVoiceRecognition } = useVoiceDictation((resultText) => {
     setDescription(prev => prev ? prev + ' ' + resultText : resultText);
   });
-
-  useEffect(() => {
-    loadPantry();
-    loadExistingTags();
-    if (isEdit) {
-      loadRecipe();
-    }
-  }, [id, profileId]);
 
   async function loadPantry() {
     try {
@@ -119,17 +112,17 @@ export default function RecipeFormPage({ profileId }: RecipeFormPageProps) {
     const payload: Recipe = {
       title,
       description,
-      prepTimeMinutes: prepTime || 0,
+      prepTime: prepTime || 0,
       servings: servings || 1,
       ingredients,
-      instructions: steps.map(s => s.trim()).filter(Boolean),
+      steps: steps.map(s => s.trim()).filter(Boolean),
       imageUrl,
       tags: tagsInput ? tagsInput.split(',').map(t => t.trim()).filter(Boolean) : [],
-      macronutrients: {
+      macros: {
         calories: recipeMacros.calories,
         carbs: recipeMacros.carbs,
-        fat: recipeMacros.fats,
-        protein: recipeMacros.proteins
+        fats: recipeMacros.fats,
+        proteins: recipeMacros.proteins
       },
       profileId: profileId || undefined
     };

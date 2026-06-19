@@ -23,10 +23,6 @@ export default function DashboardPage({ profileId }: DashboardPageProps) {
   const [monthlyExpenses, setMonthlyExpenses] = useState<{ label: string; totalSpent: number; itemCount: number }[]>([]);
   const { t, i18n } = useTranslation(['dashboard']);
 
-  useEffect(() => {
-    loadDashboardData();
-  }, [profileId]);
-
   async function loadDashboardData() {
     setLoading(true);
     try {

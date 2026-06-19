@@ -18,7 +18,7 @@ public class PantryControllerTests : ControllerTestBase
     public PantryControllerTests()
     {
         var userRepoMock = new Mock<IRepository<User>>();
-        var iaMock = new Mock<IIAService>();
+        var iaMock = new Mock<IAiAssistantService>();
         var macroMock = new Mock<IMacronutrientEngine>();
 
         _sut = new PantryController(

@@ -15,7 +15,6 @@ import { useTranslation } from 'react-i18next';
 export default function SettingsPage() {
   const { showSnackbar } = useSnackbar();
   const { currentUser, setCurrentUser, logout: handleLogout } = useAuth();
-  if (!currentUser) return null;
 
   const [confirmState, setConfirmState] = useState<{ title: string; message: string; onConfirm: () => void } | null>(null);
   const [family, setFamily] = useState<Family | null>(null);
@@ -31,6 +30,7 @@ export default function SettingsPage() {
 
   useEffect(() => {
     loadSettingsData();
+   
   }, [currentUser?.familyId, currentUser?.role]);
 
   async function loadSettingsData(silent = false) {
@@ -112,6 +112,8 @@ export default function SettingsPage() {
     });
   }
 
+  if (!currentUser) return null;
+
   return (
     <div>
       {confirmState && (
@@ -163,7 +165,7 @@ export default function SettingsPage() {
                     <p>{item.desc}</p>
                   </div>
                 </div>
-                <span className="settings-item-arrow">➔</span>
+                <span className="settings-item-arrow">{'\u2794'}</span>
               </div>
             ))}
           </div>
@@ -178,7 +180,7 @@ export default function SettingsPage() {
               <div style={{ maxHeight: '400px', overflowY: 'auto', marginTop: 'var(--space-md)' }}>
                 {allUsers.map(user => (
                   <div key={user.id} style={{ fontSize: '0.85rem', padding: '6px 0', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                    <strong>{user.name}</strong> ({user.email}) - {user.role}
+                    <strong>{user.name}</strong> {`(${user.email}) - ${user.role}`}
                     <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{t('family.family')}: {user.familyId || t('admin.noFamily')}</div>
                   </div>
                 ))}

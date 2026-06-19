@@ -1,0 +1,75 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using HomeSync.Api.Architecture.CQRS;
+using HomeSync.Api.Models;
+using HomeSync.Api.Repositories;
+using Microsoft.Extensions.Caching.Memory;
+
+namespace HomeSync.Api.Features.Auth.Commands;
+
+public record RemoveFromFamilyCommand(string RequestingUserId, string TargetUserId) : ICommand;
+
+public class RemoveFromFamilyCommandHandler : ICommandHandler<RemoveFromFamilyCommand>
+{
+    private readonly IRepository<User> _userRepository;
+    private readonly IMemoryCache _memoryCache;
+    private readonly IMediatorBus _mediator;
+
+    public RemoveFromFamilyCommandHandler(IRepository<User> userRepository, IMemoryCache memoryCache, IMediatorBus mediator)
+    {
+        _userRepository = userRepository;
+        _memoryCache = memoryCache;
+        _mediator = mediator;
+    }
+
+    public async Task HandleAsync(RemoveFromFamilyCommand command, CancellationToken cancellationToken = default)
+    {
+        var requester = await _userRepository.GetByIdAsync(command.RequestingUserId);
+        if (requester == null)
+        {
+            throw new Exceptions.NotFoundException("error.userNotFound");
+        }
+
+        bool isAllowed = false;
+        if (requester.Role == Roles.SystemAdmin)
+        {
+            isAllowed = true;
+        }
+        else if (requester.Role == Roles.FamilyAdmin && requester.AllowedTabs.Contains(AllowedTabs.RemoveMember))
+        {
+            var targetCheck = await _userRepository.GetByIdAsync(command.TargetUserId);
+            if (targetCheck != null && targetCheck.FamilyId == requester.FamilyId)
+            {
+                isAllowed = true;
+            }
+        }
+
+        if (!isAllowed)
+        {
+            throw new Exceptions.ForbiddenException("Apenas Administradores do Sistema ou Administradores da Família com a permissão específica podem remover membros.");
+        }
+
+        var user = await _userRepository.GetByIdAsync(command.TargetUserId);
+        if (user == null)
+        {
+            throw new Exceptions.NotFoundException("error.userNotFound");
+        }
+
+        if (!string.IsNullOrEmpty(user.FamilyId) && user.Role == Roles.FamilyAdmin)
+        {
+            await _mediator.SendAsync(new HandleFamilyAdminTransferCommand(user.Id!, user.FamilyId));
+        }
+
+        user.FamilyId = null;
+        user.Role = Roles.Member;
+        user.AllowedTabs = new List<string> { AllowedTabs.Recipes, AllowedTabs.Shopping, AllowedTabs.Pantry, AllowedTabs.Diet, AllowedTabs.Dashboard };
+        
+        await _userRepository.UpdateAsync(user.Id!, user);
+
+        var cacheEntryOptions = new MemoryCacheEntryOptions()
+            .SetAbsoluteExpiration(TimeSpan.FromMinutes(30));
+        _memoryCache.Set(CacheKeys.GetUserPermissionsKey(user.Id!), (user.Role, user.AllowedTabs), cacheEntryOptions);
+    }
+}

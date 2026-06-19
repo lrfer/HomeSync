@@ -75,11 +75,11 @@ public class DeleteMealPlanCommandHandler : ICommandHandler<DeleteMealPlanComman
 public class GenerateWeeklyMealPlanCommandHandler : ICommandHandler<GenerateWeeklyMealPlanCommand, Models.MealPlan>
 {
     private readonly IMediatorBus _mediator;
-    private readonly IIAService _iaService;
+    private readonly IAiAssistantService _iaService;
 
     public GenerateWeeklyMealPlanCommandHandler(
         IMediatorBus mediator,
-        IIAService iaService)
+        IAiAssistantService iaService)
     {
         _mediator = mediator;
         _iaService = iaService;

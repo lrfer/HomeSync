@@ -20,10 +20,6 @@ export function ExpensesReport({ profileId }: ExpensesReportProps) {
   const [expensesData, setExpensesData] = useState<{ totalSpent: number; items: ShoppingItem[] }>({ totalSpent: 0, items: [] });
   const [loadingExpenses, setLoadingExpenses] = useState(false);
 
-  useEffect(() => {
-    loadExpensesReport();
-  }, [fromDate, toDate, profileId]);
-
   async function loadExpensesReport() {
     setLoadingExpenses(true);
     try {
@@ -34,6 +30,11 @@ export function ExpensesReport({ profileId }: ExpensesReportProps) {
     }
     setLoadingExpenses(false);
   }
+
+  useEffect(() => {
+    loadExpensesReport();
+   
+  }, [fromDate, toDate, profileId]);
 
   const expensesByTag: Record<string, number> = {};
   expensesData.items?.forEach(item => {

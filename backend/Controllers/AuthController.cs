@@ -5,6 +5,7 @@ using HomeSync.Api.DTOs.Responses;
 using HomeSync.Api.Repositories;
 using HomeSync.Api.Architecture.CQRS;
 using HomeSync.Api.Features.Auth;
+using HomeSync.Api.Features.Auth.Commands;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.AspNetCore.Hosting;
@@ -57,19 +58,7 @@ public class AuthController : BaseApiController
         return userId;
     }
 
-    private async Task<string> IssueRefreshTokenAsync(string userId)
-    {
-        var tokenString = _tokenService.GenerateRefreshToken();
-        await _refreshTokenRepo.CreateAsync(new Models.RefreshToken
-        {
-            Id = Guid.NewGuid().ToString(),
-            UserId = userId,
-            Token = tokenString,
-            ExpiresAt = DateTime.UtcNow.AddDays(30),
-            CreatedAt = DateTime.UtcNow
-        });
-        return tokenString;
-    }
+
 
     /// <summary>
     /// Realiza a autenticação do usuário com base no e-mail e senha.
@@ -105,7 +94,7 @@ public class AuthController : BaseApiController
         }
 
         var token = _tokenService.GenerateToken(user);
-        var refreshToken = await IssueRefreshTokenAsync(user.Id!);
+        var refreshToken = await _mediator.SendAsync(new IssueRefreshTokenCommand(user.Id!));
         await _unitOfWork.CommitAsync();
         var userDto = Mapper.Map<UserDto>(user);
         return Ok(new AuthResponseDto { User = userDto, Token = token, RefreshToken = refreshToken });
@@ -129,7 +118,7 @@ public class AuthController : BaseApiController
             return Unauthorized(new { message = "Código TOTP inválido ou sessão expirada." });
 
         var token = _tokenService.GenerateToken(user);
-        var refreshToken = await IssueRefreshTokenAsync(user.Id!);
+        var refreshToken = await _mediator.SendAsync(new IssueRefreshTokenCommand(user.Id!));
         await _unitOfWork.CommitAsync();
         var userDto = Mapper.Map<UserDto>(user);
         return Ok(new AuthResponseDto { User = userDto, Token = token, RefreshToken = refreshToken });
@@ -254,7 +243,7 @@ public class AuthController : BaseApiController
         await _mediator.SendAsync(new CreateUserCommand(user));
 
         var token = _tokenService.GenerateToken(user);
-        var refreshToken = await IssueRefreshTokenAsync(user.Id!);
+        var refreshToken = await _mediator.SendAsync(new IssueRefreshTokenCommand(user.Id!));
         await _unitOfWork.CommitAsync();
         var userDto = Mapper.Map<UserDto>(user);
         return Ok(new AuthResponseDto { User = userDto, Token = token, RefreshToken = refreshToken });
@@ -383,7 +372,7 @@ public class AuthController : BaseApiController
         await _refreshTokenRepo.UpdateAsync(stored.Id!, stored);
 
         var newAccessToken = _tokenService.GenerateToken(user);
-        var newRefreshToken = await IssueRefreshTokenAsync(user.Id!);
+        var newRefreshToken = await _mediator.SendAsync(new IssueRefreshTokenCommand(user.Id!));
         await _unitOfWork.CommitAsync();
         return Ok(new AuthResponseDto
         {
@@ -675,52 +664,7 @@ public class AuthController : BaseApiController
     {
         var requestingUserId = GetRequiredUserId("Identificação do solicitante é necessária.");
 
-        var requester = await _mediator.QueryAsync(new GetUserByIdQuery(requestingUserId));
-        if (requester == null)
-        {
-            throw new Exceptions.NotFoundException("error.userNotFound");
-        }
-
-        bool isAllowed = false;
-        if (requester.Role == Roles.SystemAdmin)
-        {
-            isAllowed = true;
-        }
-        else if (requester.Role == Roles.FamilyAdmin && requester.AllowedTabs.Contains(AllowedTabs.RemoveMember))
-        {
-            var targetUser = await _mediator.QueryAsync(new GetUserByIdQuery(id));
-            if (targetUser != null && targetUser.FamilyId == requester.FamilyId)
-            {
-                isAllowed = true;
-            }
-        }
-
-        if (!isAllowed)
-        {
-            throw new Exceptions.ForbiddenException("Apenas Administradores do Sistema ou Administradores da Família com a permissão específica podem remover membros.");
-        }
-
-        var user = await _mediator.QueryAsync(new GetUserByIdQuery(id));
-        if (user == null)
-        {
-            throw new Exceptions.NotFoundException("error.userNotFound");
-        }
-
-        // Transferir cargo de admin antes de remover (se necessário)
-        if (!string.IsNullOrEmpty(user.FamilyId) && user.Role == Roles.FamilyAdmin)
-        {
-            await _mediator.SendAsync(new HandleFamilyAdminTransferCommand(id, user.FamilyId));
-        }
-
-        user.FamilyId = null;
-        user.Role = Roles.Member;
-        // Resetar allowedTabs para o padrão de membro independente
-        user.AllowedTabs = new List<string> { AllowedTabs.Recipes, AllowedTabs.Shopping, AllowedTabs.Pantry, AllowedTabs.Diet, AllowedTabs.Dashboard };
-        await _mediator.SendAsync(new UpdateUserCommand(id, user));
-
-        var cacheEntryOptions = new MemoryCacheEntryOptions()
-            .SetAbsoluteExpiration(TimeSpan.FromMinutes(30));
-        _memoryCache.Set(CacheKeys.GetUserPermissionsKey(id), (user.Role, user.AllowedTabs), cacheEntryOptions);
+        await _mediator.SendAsync(new RemoveFromFamilyCommand(requestingUserId, id));
 
         return NoContent();
     }
@@ -740,19 +684,7 @@ public class AuthController : BaseApiController
     {
         var requestingUserId = GetRequiredUserId("Identificação do solicitante é necessária.");
 
-        var user = await _mediator.QueryAsync(new GetUserByIdQuery(requestingUserId));
-        if (user == null)
-        {
-            throw new Exceptions.NotFoundException("Usuário não encontrado.");
-        }
-
-        if (string.IsNullOrEmpty(user.PasswordHash) || !Helpers.PasswordHasher.VerifyPassword(request.CurrentPassword, user.PasswordHash))
-        {
-            throw new Exceptions.BadRequestException("Senha atual incorreta.");
-        }
-
-        user.PasswordHash = Helpers.PasswordHasher.HashPassword(request.NewPassword);
-        await _mediator.SendAsync(new UpdateUserCommand(requestingUserId, user));
+        await _mediator.SendAsync(new ChangePasswordCommand(requestingUserId, request));
 
         return Ok(new { success = true, message = "Senha alterada com sucesso." });
     }

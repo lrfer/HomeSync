@@ -7,7 +7,7 @@ import { showMessage } from '../utils/showMessage';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Button } from '../components/ui';
 import { useTranslation } from 'react-i18next';
-import { formatCurrency } from '../../i18n/format';
+import { formatCurrency } from '../i18n/format';
 
 interface RecipeDetailPageProps {
   profileId: string | null;
@@ -26,10 +26,6 @@ export default function RecipeDetailPage({ profileId }: RecipeDetailPageProps) {
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [cookingLoading, setCookingLoading] = useState(false);
 
-  useEffect(() => {
-    loadRecipe();
-  }, [id]);
-
   async function loadRecipe() {
     if (!id) return;
     setLoading(true);
@@ -42,6 +38,11 @@ export default function RecipeDetailPage({ profileId }: RecipeDetailPageProps) {
     }
     setLoading(false);
   }
+
+  useEffect(() => {
+    loadRecipe();
+   
+  }, [id]);
 
   async function handleDirectCook() {
     if (!id || !recipe) return;

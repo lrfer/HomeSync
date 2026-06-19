@@ -135,7 +135,6 @@ describe('SnackbarProvider', () => {
 
     expect(screen.getByText('🟢')).toBeTruthy();
   });
-});
 
   it('remove snackbar automaticamente após 4 segundos', async () => {
     jest.useFakeTimers();

@@ -23,7 +23,7 @@ public class PantryController : BaseApiController
     private readonly IMediatorBus _mediator;
     private readonly IHubContext<SyncHub> _hubContext;
     private readonly IRepository<User> _userRepository;
-    private readonly IIAService _iaService;
+    private readonly IAiAssistantService _iaService;
     private readonly IUserContext _userContext;
     private readonly IMacronutrientEngine _macronutrientEngine;
 
@@ -31,7 +31,7 @@ public class PantryController : BaseApiController
         IMediatorBus mediator,
         IHubContext<SyncHub> hubContext,
         IRepository<User> userRepository,
-        IIAService iaService,
+        IAiAssistantService iaService,
         IUserContext userContext,
         IMacronutrientEngine macronutrientEngine)
     {

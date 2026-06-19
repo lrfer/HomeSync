@@ -35,7 +35,7 @@ export function useOfflineList<T>(
     } finally {
       setLoading(false);
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+   
   }, [fetchApi, getLocal, setLocal, ...deps]);
 
   useEffect(() => {

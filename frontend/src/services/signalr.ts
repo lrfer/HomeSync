@@ -35,7 +35,7 @@ export function startSyncConnection(familyId: string, onUpdate: (type: 'pantry' 
   // Para a conexão anterior (await) antes de iniciar a nova, evitando race condition
   const stopThenStart = async () => {
     if (prevConnection) {
-      try { await prevConnection.stop(); } catch {}
+      try { await prevConnection.stop(); } catch { /* ignore */ }
     }
     // Se foi substituída novamente durante o stop, abandona
     if (connection !== newConnection) return;

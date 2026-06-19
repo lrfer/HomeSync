@@ -26,10 +26,41 @@ export default defineConfig([
       'react-refresh': reactRefresh
     },
     rules: {
+      // 1. Regras Recomendadas Base
       ...js.configs.recommended.rules,
       ...tseslint.configs.recommended.rules,
       ...reactHooks.configs.recommended.rules,
-      'i18next/no-literal-string': ['warn', { markupOnly: true, ignoreAttribute: ['className', 'style', 'type', 'id', 'name', 'variant', 'size'] }]
+
+      // 2. React Hooks (Essencial para evitar bugs no React)
+      'react-hooks/rules-of-hooks': 'error',
+      'react-hooks/exhaustive-deps': 'warn',
+
+      // 3. React Refresh (Boas práticas para Vite)
+      'react-refresh/only-export-components': [
+        'warn',
+        { allowConstantExport: true },
+      ],
+
+      // 4. Regras de TypeScript
+      'no-undef': 'off', // Correto deixar off: O próprio TypeScript já faz essa checagem de forma melhor.
+
+      // Substituímos o no-unused-vars nativo pela versão do TypeScript
+      'no-unused-vars': 'off',
+      '@typescript-eslint/no-unused-vars': [
+        'warn',
+        { argsIgnorePattern: '^_' } // Permite variáveis não usadas se começarem com "_" (ex: _event)
+      ],
+
+      // Impede usar uma variável antes de ser criada, mas com suporte ao TS
+      'no-use-before-define': 'off',
+      '@typescript-eslint/no-use-before-define': 'error',
+
+      // 5. Boas Práticas Gerais
+      'no-empty': 'warn', // Avisa sobre blocos de código vazios esquecidos
+
+      // 6. Internacionalização (i18n)
+      // Mude para 'warn' se quiser mapear textos sem tradução no futuro, ou deixe 'off' por enquanto.
+      'i18next/no-literal-string': 'warn'
     }
   },
 ])

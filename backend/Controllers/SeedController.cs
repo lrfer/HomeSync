@@ -5,6 +5,7 @@ using HomeSync.Api.Features.Auth;
 using HomeSync.Api.Features.Pantry;
 using HomeSync.Api.Features.Diet;
 using HomeSync.Api.Features.Recipes;
+using HomeSync.Api.Features.Auth.Commands;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Hosting;

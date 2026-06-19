@@ -1,3 +1,4 @@
+using HomeSync.Api.Features.Auth.Commands;
 using FluentAssertions;
 using HomeSync.Api.Controllers;
 using HomeSync.Api.DTOs.Responses;

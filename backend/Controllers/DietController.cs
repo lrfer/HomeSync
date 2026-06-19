@@ -19,9 +19,9 @@ namespace HomeSync.Api.Controllers;
 public class DietController : BaseApiController
 {
     private readonly IMediatorBus _mediator;
-    private readonly IIAService _iaService;
+    private readonly IAiAssistantService _iaService;
 
-    public DietController(IMediatorBus mediator, IIAService iaService)
+    public DietController(IMediatorBus mediator, IAiAssistantService iaService)
     {
         _mediator = mediator;
         _iaService = iaService;

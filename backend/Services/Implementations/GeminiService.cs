@@ -13,7 +13,7 @@ using Microsoft.Extensions.Logging;
 
 namespace HomeSync.Api.Services;
 
-public class GeminiService : IIAService
+public class GeminiService : IAiAssistantService
 {
     private readonly IConfiguration _config;
     private readonly IHttpClientFactory _httpClientFactory;

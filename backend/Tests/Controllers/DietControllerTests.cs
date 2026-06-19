@@ -16,7 +16,7 @@ public class DietControllerTests : ControllerTestBase
 
     public DietControllerTests()
     {
-        var iaMock = new Mock<IIAService>();
+        var iaMock = new Mock<IAiAssistantService>();
         _sut = new DietController(MediatorMock.Object, iaMock.Object);
         SetupControllerContext(_sut);
     }

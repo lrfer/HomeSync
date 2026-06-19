@@ -7,7 +7,7 @@ using HomeSync.Api.Models;
 
 namespace HomeSync.Api.Services;
 
-public interface IIAService
+public interface IAiAssistantService
 {
     Task<List<NfceItem>> ParseReceiptOcrAsync(string base64Image);
     Task<PantryOcrResponse> ParseProductOcrAsync(string base64Image);

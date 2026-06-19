@@ -6,11 +6,11 @@ import { Recipe } from '../types';
 import { useSnackbar } from '../context/SnackbarContext';
 import { isCapacitor } from '../utils/platform';
 import { useWakeLock } from '../hooks/useWakeLock';
-import { CookingTimerCircle } from './recipes/CookingTimerCircle';
+import { CookingModeCarousel } from './recipes/CookingModeCarousel';
+import { CookingTimerControls } from './recipes/CookingTimerControls';
 import { styles } from './recipes/CookingMode.styles';
 import { useTranslation } from 'react-i18next';
-
-const NativeTimerService = registerPlugin<any>('TimerService');
+import { useRecipeTimer } from '../hooks/useRecipeTimer';
 
 export default function CookingMode() {
   const { id } = useParams<{ id: string }>();
@@ -21,11 +21,16 @@ export default function CookingMode() {
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
   const { t } = useTranslation(['recipes']);
 
-  // Timer
-  const [timerSeconds, setTimerSeconds] = useState(0);
-  const [timerActive, setTimerActive] = useState(false);
-  const [initialTimerSeconds, setInitialTimerSeconds] = useState(0);
-  const timerIntervalRef = useRef<any>(null);
+  const {
+    timerSeconds,
+    timerActive,
+    initialTimerSeconds,
+    toggleTimer,
+    resetTimer,
+    addTime,
+    setTimerSeconds,
+    setInitialTimerSeconds
+  } = useRecipeTimer(recipe, currentStepIndex);
 
   // Wake Lock Hook
   const { isScreenActive, toggleWakeLock, requestWakeLock } = useWakeLock();
@@ -50,68 +55,18 @@ export default function CookingMode() {
   const touchStartY = useRef(0);
   const swiping = useRef(false);
 
-  useEffect(() => {
-    loadRecipe();
-    if ('speechSynthesis' in window) setSpeechSynth(window.speechSynthesis);
-    if (isCapacitor()) {
-      NativeTimerService.requestNotificationPermission?.().catch(() => {});
-    }
-  }, [id]);
-
-  // Native timer service
-  const startNativeTimer = async (seconds: number) => {
-    if (!isCapacitor()) return;
-    try {
-      await NativeTimerService.startTimer({
-        seconds,
-        message: t('cooking.nativeTimerTitle', { step: currentStepIndex + 1, title: recipe?.title || 'Receita' })
-      });
-    } catch (e) { console.error(t('cooking.nativeTimerError'), e); }
-  };
-
-  const stopNativeTimer = async () => {
-    if (!isCapacitor()) return;
-    try { await NativeTimerService.stopTimer(); } catch (e) {}
-  };
-
-  // Reset timer when step changes
-  useEffect(() => {
-    if (recipe) {
-      stopNativeTimer();
-      if (timerIntervalRef.current) { clearInterval(timerIntervalRef.current); timerIntervalRef.current = null; }
-      const pre = (recipe as any).stepTimers?.[currentStepIndex];
-      if (pre && pre > 0) { setTimerSeconds(pre); setInitialTimerSeconds(pre); }
-      else { setTimerSeconds(0); setInitialTimerSeconds(0); }
-      setTimerActive(false);
-    }
-  }, [currentStepIndex, recipe]);
-
-  // Timer countdown
-  useEffect(() => {
-    if (timerIntervalRef.current) { clearInterval(timerIntervalRef.current); timerIntervalRef.current = null; }
-    if (timerActive && timerSeconds > 0) {
-      timerIntervalRef.current = setInterval(() => {
-        setTimerSeconds(s => {
-          if (s <= 1) {
-            clearInterval(timerIntervalRef.current);
-            timerIntervalRef.current = null;
-            setTimerActive(false);
-            setTimeout(() => playAlarm(), 50);
-            return 0;
-          }
-          return s - 1;
-        });
-      }, 1000);
-    }
-    return () => { if (timerIntervalRef.current) { clearInterval(timerIntervalRef.current); timerIntervalRef.current = null; } };
-  }, [timerActive]);
-
   async function loadRecipe() {
     if (!id) return;
     try { const data = await recipesApi.getById(id); setRecipe(data); }
     catch (err) { console.error(err); }
     setLoading(false);
   }
+
+  useEffect(() => {
+    loadRecipe();
+    if ('speechSynthesis' in window) setSpeechSynth(window.speechSynthesis);
+   
+  }, [id]);
 
   function speakText(text: string) {
     if (!speechSynth) return;
@@ -120,47 +75,20 @@ export default function CookingMode() {
   }
 
   useEffect(() => {
-    if (recipe?.instructions?.[currentStepIndex]) {
+    if (recipe?.steps?.[currentStepIndex]) {
       speakText(`Passo ${currentStepIndex + 1}: ${recipe.steps[currentStepIndex]}`);
     }
   }, [currentStepIndex, recipe]);
-
-  function playAlarm() {
-    if ('vibrate' in navigator) navigator.vibrate([500, 250, 500, 250, 500]);
-    speakText(t('cooking.alarmMsg'));
-    try {
-      const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
-      [0, 0.3, 0.6].forEach(t => {
-        const osc = ctx.createOscillator(); const gain = ctx.createGain();
-        osc.type = 'sine'; osc.frequency.setValueAtTime(1200, ctx.currentTime + t);
-        gain.gain.setValueAtTime(0.3, ctx.currentTime + t);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.15);
-        osc.connect(gain); gain.connect(ctx.destination);
-        osc.start(ctx.currentTime + t); osc.stop(ctx.currentTime + t + 0.15);
-      });
-    } catch (e) {}
-  }
 
   function handleStartTimer(minutes: number) {
     const secs = minutes * 60;
     setTimerSeconds(secs);
     setInitialTimerSeconds(secs);
-    setTimerActive(true);
-    startNativeTimer(secs);
-  }
-
-  function handleToggleTimer() {
-    if (timerActive) { setTimerActive(false); stopNativeTimer(); }
-    else if (timerSeconds > 0) { setTimerActive(true); startNativeTimer(timerSeconds); }
-  }
-
-  function handleResetTimer() {
-    setTimerActive(false); setTimerSeconds(0); setInitialTimerSeconds(0); stopNativeTimer();
-    if (timerIntervalRef.current) { clearInterval(timerIntervalRef.current); timerIntervalRef.current = null; }
+    addTime(secs); // this handles startNativeTimer
   }
 
   async function handleFinishCooking() {
-    handleResetTimer();
+    resetTimer();
     if (speechSynth) speechSynth.cancel();
     
     const activeProfile = localStorage.getItem('activeProfileId');
@@ -176,13 +104,13 @@ export default function CookingMode() {
   }
 
   function handleExit() {
-    handleResetTimer();
+    resetTimer();
     if (speechSynth) speechSynth.cancel();
     navigate(-1);
   }
 
   // ===== SWIPE GESTURE HANDLERS =====
-  const totalSteps = recipe?.instructions?.length || 0;
+  const totalSteps = recipe?.steps?.length || 0;
 
   const goNext = useCallback(() => {
     if (currentStepIndex < totalSteps - 1) setCurrentStepIndex(i => i + 1);
@@ -209,7 +137,7 @@ export default function CookingMode() {
         } else if (text.includes('voltar') || text.includes('anterior') || text.includes('back') || text.includes('retornar')) {
           goPrev();
         } else if (text.includes('repetir') || text.includes('repeat') || text.includes('falar novamente') || text.includes('ler') || text.includes('fale')) {
-          if (recipe?.instructions?.[currentStepIndex]) {
+          if (recipe?.steps?.[currentStepIndex]) {
             speakText(recipe.steps[currentStepIndex]);
           }
         }
@@ -280,7 +208,6 @@ export default function CookingMode() {
   if (!recipe) return <div className="empty-state">{t('cooking.notFound')}</div>;
 
   const currentStepText = hasSteps ? (recipe.steps[currentStepIndex] || '') : t('cooking.noSteps');
-  const formatTime = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, '0')}`;
 
   return (
     <div style={styles.container as any}>
@@ -326,52 +253,28 @@ export default function CookingMode() {
         </div>
       )}
 
-      {/* Main swipeable content area */}
-      <div
-        style={styles.mainContent as any}
-        onTouchStart={handleTouchStart}
-        onTouchEnd={handleTouchEnd}
-      >
-        <span style={styles.stepLabel as any}>
-          {t('cooking.stepOf', { current: currentStepIndex + 1, total: totalSteps })}
-        </span>
-        <p style={styles.stepText as any}>{currentStepText}</p>
-
-        {/* Swipe hint */}
-        <div style={styles.swipeHint as any}>
-          {t('cooking.swipeHint')}
-        </div>
-
-        {/* Timer circular display - starts FULL orange, drains as time passes */}
-        <CookingTimerCircle
-          timerActive={timerActive}
-          timerSeconds={timerSeconds}
-          initialTimerSeconds={initialTimerSeconds}
-          styles={styles}
-        />
-      </div>
+      <CookingModeCarousel
+        currentStepIndex={currentStepIndex}
+        totalSteps={totalSteps}
+        currentStepText={currentStepText}
+        timerActive={timerActive}
+        timerSeconds={timerSeconds}
+        initialTimerSeconds={initialTimerSeconds}
+        styles={styles}
+        handleTouchStart={handleTouchStart}
+        handleTouchEnd={handleTouchEnd}
+      />
 
       {/* Bottom controls */}
       <div style={styles.bottomBar as any}>
-        {/* Timer presets / controls */}
-        <div style={styles.timerRow as any}>
-          {timerSeconds > 0 ? (
-            <>
-              <button style={{ ...(styles.timerBtn as any), background: timerActive ? '#f59e0b' : '#22c55e' }} onClick={handleToggleTimer}>
-                {timerActive ? '⏸' : '▶'}
-              </button>
-              <span style={styles.timerText as any}>{formatTime(timerSeconds)}</span>
-              <button style={{ ...(styles.timerBtn as any), background: '#ef4444' }} onClick={handleResetTimer}>✕</button>
-            </>
-          ) : (
-            <>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginRight: 6 }}>⏰</span>
-              {[1, 5, 10, 15].map(m => (
-                <button key={m} style={styles.presetBtn as any} onClick={() => handleStartTimer(m)}>{m}m</button>
-              ))}
-            </>
-          )}
-        </div>
+        <CookingTimerControls
+          timerSeconds={timerSeconds}
+          timerActive={timerActive}
+          toggleTimer={toggleTimer}
+          resetTimer={resetTimer}
+          addTime={addTime}
+          styles={styles}
+        />
 
         {/* Navigation */}
         <div style={styles.navRow as any}>

@@ -22,11 +22,6 @@ export default function HomePage({ profileId }: HomePageProps) {
   const navigate = useNavigate();
   const { t } = useTranslation('recipes');
 
-  useEffect(() => { loadRecipes(); }, [profileId]);
-  useEffect(() => {
-    if (activeTab === 'sugestoes' && suggestions.length === 0) loadSuggestions();
-  }, [activeTab]);
-
   async function loadRecipes() {
     setLoading(true);
     try {
@@ -53,6 +48,13 @@ export default function HomePage({ profileId }: HomePageProps) {
     }
     setSuggestionsLoading(false);
   }
+
+   
+  useEffect(() => { loadRecipes(); }, [profileId]);
+  useEffect(() => {
+    if (activeTab === 'sugestoes' && suggestions.length === 0) loadSuggestions();
+   
+  }, [activeTab]);
 
   const categories = [...new Set(recipes.map(r => (r as any).category).filter(Boolean))];
 

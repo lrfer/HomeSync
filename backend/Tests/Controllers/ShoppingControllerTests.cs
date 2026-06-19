@@ -16,7 +16,7 @@ public class ShoppingControllerTests : ControllerTestBase
 
     public ShoppingControllerTests()
     {
-        var iaMock = new Mock<IIAService>();
+        var iaMock = new Mock<IAiAssistantService>();
         var ocrMock = new Mock<IOcrSanitizerService>();
 
         _sut = new ShoppingController(

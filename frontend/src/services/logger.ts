@@ -92,7 +92,7 @@ export function setupGlobalErrorHandlers() {
         userId = user.id || '';
         userEmail = user.email || '';
       }
-    } catch {}
+    } catch { /* ignore error */ }
 
     const log: ClientLog = {
       level: 'Error',
@@ -119,7 +119,7 @@ export function setupGlobalErrorHandlers() {
         userId = user.id || '';
         userEmail = user.email || '';
       }
-    } catch {}
+    } catch { /* ignore error */ }
 
     const reason = event.reason;
     const message = reason instanceof Error ? reason.message : String(reason);

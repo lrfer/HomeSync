@@ -5,6 +5,7 @@ using HomeSync.Api.Models;
 using HomeSync.Api.Services;
 using HomeSync.Api.Architecture.CQRS;
 using HomeSync.Api.Features.Auth;
+using HomeSync.Api.Features.Auth.Commands;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using System.Collections.Generic;
