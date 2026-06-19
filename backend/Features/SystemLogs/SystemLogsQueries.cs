@@ -253,6 +253,18 @@ public class GetTableDataQueryHandler : IQueryHandler<GetTableDataQuery, (List<J
         _context = context;
     }
 
+    private static string? TryGetStringValue(Dictionary<string, object?> dict, params string[] candidateKeys)
+    {
+        foreach (var k in candidateKeys)
+        {
+            if (dict.TryGetValue(k, out var val) && val != null)
+            {
+                return val.ToString();
+            }
+        }
+        return null;
+    }
+
     public async Task<(List<JsonElement> Items, long TotalItems, int TotalPages)> HandleAsync(GetTableDataQuery query, CancellationToken cancellationToken = default)
     {
         var validTables = _context.Model.GetEntityTypes()
@@ -285,6 +297,7 @@ public class GetTableDataQueryHandler : IQueryHandler<GetTableDataQuery, (List<J
 
             var totalPages = (int)Math.Ceiling((double)totalItems / query.PageSize);
             var itemsList = new List<JsonElement>();
+            var rawRows = new List<Dictionary<string, object?>>();
 
             using (var dataCmd = connection.CreateCommand())
             {
@@ -304,19 +317,124 @@ public class GetTableDataQueryHandler : IQueryHandler<GetTableDataQuery, (List<J
                 {
                     while (await reader.ReadAsync(cancellationToken))
                     {
-                        var rowDict = new Dictionary<string, object?>();
+                        var rowDict = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
                         for (int i = 0; i < reader.FieldCount; i++)
                         {
                             var name = reader.GetName(i);
                             var val = reader.IsDBNull(i) ? null : reader.GetValue(i);
                             rowDict[name] = val;
                         }
-                        
-                        var json = JsonSerializer.Serialize(rowDict);
-                        var elem = JsonSerializer.Deserialize<JsonElement>(json);
-                        itemsList.Add(elem);
+                        rawRows.Add(rowDict);
                     }
                 }
+            }
+
+            var familyIds = new HashSet<string>();
+            var profileIds = new HashSet<string>();
+            var userIds = new HashSet<string>();
+            var baseIngredientIds = new HashSet<int>();
+
+            foreach (var row in rawRows)
+            {
+                var fVal = TryGetStringValue(row, "FamilyId", "family_id");
+                if (fVal != null) familyIds.Add(fVal);
+
+                var pVal = TryGetStringValue(row, "ProfileId", "profile_id");
+                if (pVal != null) profileIds.Add(pVal);
+
+                var uVal = TryGetStringValue(row, "UserId", "user_id");
+                if (uVal != null) userIds.Add(uVal);
+
+                var biVal = TryGetStringValue(row, "BaseIngredientId", "base_ingredient_id");
+                if (biVal != null && int.TryParse(biVal, out var biId))
+                    baseIngredientIds.Add(biId);
+            }
+
+            var familyMap = new Dictionary<string, string>();
+            if (familyIds.Count > 0)
+            {
+                var resolved = await _context.Families
+                    .Where(f => familyIds.Contains(f.Id!))
+                    .Select(f => new { f.Id, f.Name })
+                    .ToListAsync(cancellationToken);
+                foreach (var f in resolved)
+                {
+                    if (f.Id != null) familyMap[f.Id] = f.Name;
+                }
+            }
+
+            var profileMap = new Dictionary<string, string>();
+            if (profileIds.Count > 0)
+            {
+                var resolved = await _context.UserProfiles
+                    .Where(p => profileIds.Contains(p.Id!))
+                    .Select(p => new { p.Id, p.Name })
+                    .ToListAsync(cancellationToken);
+                foreach (var p in resolved)
+                {
+                    if (p.Id != null) profileMap[p.Id] = p.Name;
+                }
+            }
+
+            var userMap = new Dictionary<string, string>();
+            if (userIds.Count > 0)
+            {
+                var resolved = await _context.Users
+                    .Where(u => userIds.Contains(u.Id!))
+                    .Select(u => new { u.Id, u.Name })
+                    .ToListAsync(cancellationToken);
+                foreach (var u in resolved)
+                {
+                    if (u.Id != null) userMap[u.Id] = u.Name;
+                }
+            }
+
+            var baseIngredientMap = new Dictionary<int, string>();
+            if (baseIngredientIds.Count > 0)
+            {
+                var resolved = await _context.BaseIngredients
+                    .Where(bi => baseIngredientIds.Contains(bi.Id))
+                    .Select(bi => new { bi.Id, bi.Name })
+                    .ToListAsync(cancellationToken);
+                foreach (var bi in resolved)
+                {
+                    baseIngredientMap[bi.Id] = bi.Name;
+                }
+            }
+
+            foreach (var row in rawRows)
+            {
+                var fId = TryGetStringValue(row, "FamilyId", "family_id");
+                if (fId != null)
+                {
+                    familyMap.TryGetValue(fId, out var fName);
+                    row["Family"] = new { Id = fId, Name = fName ?? "Desconhecido" };
+                }
+
+                var pId = TryGetStringValue(row, "ProfileId", "profile_id");
+                if (pId != null)
+                {
+                    profileMap.TryGetValue(pId, out var pName);
+                    row["Profile"] = new { Id = pId, Name = pName ?? "Desconhecido" };
+                }
+
+                var uId = TryGetStringValue(row, "UserId", "user_id");
+                if (uId != null)
+                {
+                    userMap.TryGetValue(uId, out var uName);
+                    row["User"] = new { Id = uId, Name = uName ?? "Desconhecido" };
+                }
+
+                var biVal = TryGetStringValue(row, "BaseIngredientId", "base_ingredient_id");
+                if (biVal != null && int.TryParse(biVal, out var biId))
+                {
+                    baseIngredientMap.TryGetValue(biId, out var biName);
+                    row["BaseIngredient"] = new { Id = biId, Name = biName ?? "Desconhecido" };
+                }
+
+                var json = JsonSerializer.Serialize(row);
+                var elem = JsonSerializer.Deserialize<JsonElement>(json);
+                itemsList.Add(elem);
             }
 
             return (itemsList, totalItems, totalPages);

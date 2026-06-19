@@ -39,15 +39,23 @@ public class RecipesControllerTests : ControllerTestBase
             new() { Id = "r1", Title = "Bolo de cenoura" },
             new() { Id = "r2", Title = "Frango grelhado" }
         };
+        var pagedResult = new HomeSync.Api.DTOs.Responses.PagedResult<Recipe>
+        {
+            Items = recipes,
+            CurrentPage = 1,
+            PageSize = 12,
+            TotalItems = 2,
+            TotalPages = 1
+        };
         MediatorMock.Setup(m => m.QueryAsync(It.IsAny<GetAllRecipesQuery>(), It.IsAny<CancellationToken>()))
-                    .ReturnsAsync(recipes);
+                    .ReturnsAsync(pagedResult);
 
         var result = await _sut.GetAll();
 
         var ok = result.Result.Should().BeOfType<OkObjectResult>().Subject;
-        var dtos = ok.Value.Should().BeOfType<List<RecipeDto>>().Subject;
-        dtos.Should().HaveCount(2);
-        dtos[0].Title.Should().Be("Bolo de cenoura");
+        var pagedDto = ok.Value.Should().BeOfType<HomeSync.Api.DTOs.Responses.PagedResult<RecipeDto>>().Subject;
+        pagedDto.Items.Should().HaveCount(2);
+        pagedDto.Items[0].Title.Should().Be("Bolo de cenoura");
     }
 
     // ──── GetById ────

@@ -1,7 +1,7 @@
 using HomeSync.Api.Models;
-using HomeSync.Api.Repositories;
+using HomeSync.Api.Repositories.Interfaces;
 
-namespace HomeSync.Api.Repositories;
+namespace HomeSync.Api.Repositories.Implementations;
 
 public class DietLogRepository : SqlRepository<DietLog>, IDietLogRepository
 {

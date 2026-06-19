@@ -16,8 +16,8 @@ public class CreatePantryItemCommandHandlerTests
     public CreatePantryItemCommandHandlerTests()
     {
         _repoMock
-            .Setup(r => r.CreateAsync(It.IsAny<PantryItem>()))
-            .ReturnsAsync((PantryItem p) => p);
+            .Setup(r => r.CreateAsync(It.IsAny<PantryItem>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((PantryItem p, CancellationToken ct) => p);
 
         _sut = new CreatePantryItemCommandHandler(_repoMock.Object, _contextMock.Object);
     }
@@ -55,7 +55,7 @@ public class CreatePantryItemCommandHandlerTests
 
         await _sut.HandleAsync(new CreatePantryItemCommand(new PantryItem { Name = "Macarrão" }));
 
-        _repoMock.Verify(r => r.CreateAsync(It.IsAny<PantryItem>()), Times.Once);
+        _repoMock.Verify(r => r.CreateAsync(It.IsAny<PantryItem>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]

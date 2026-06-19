@@ -6,6 +6,7 @@ using HomeSync.Api.Architecture.CQRS;
 using HomeSync.Api.Features.SystemLogs;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -44,6 +45,7 @@ public class LogsController : BaseApiController
     /// Retorna a lista paginada de logs para o administrador do sistema.
     /// </summary>
     [HttpGet]
+    [Authorize(Roles = Roles.SystemAdmin)]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetLogs(
@@ -55,11 +57,6 @@ public class LogsController : BaseApiController
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 10)
     {
-        if (!User.IsInRole(Roles.SystemAdmin))
-        {
-            throw new Exceptions.ForbiddenException("Apenas administradores do sistema podem visualizar os logs.");
-        }
-
         var (logs, totalItems, totalPages) = await _mediator.QueryAsync(new GetSystemLogsQuery(level, source, search, from, to, page, pageSize));
 
         return Ok(new
@@ -75,15 +72,11 @@ public class LogsController : BaseApiController
     /// Limpa todos os logs do banco de dados.
     /// </summary>
     [HttpDelete]
+    [Authorize(Roles = Roles.SystemAdmin)]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> ClearLogs()
     {
-        if (!User.IsInRole(Roles.SystemAdmin))
-        {
-            throw new Exceptions.ForbiddenException("Apenas administradores do sistema podem limpar os logs.");
-        }
-
         await _mediator.SendAsync(new ClearSystemLogsCommand());
         return Ok(new { success = true, message = "Todos os logs foram excluídos com sucesso." });
     }
@@ -92,15 +85,11 @@ public class LogsController : BaseApiController
     /// Retorna o tamanho de armazenamento do banco e alertas de limite.
     /// </summary>
     [HttpGet("db-stats")]
+    [Authorize(Roles = Roles.SystemAdmin)]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetDbStats()
     {
-        if (!User.IsInRole(Roles.SystemAdmin))
-        {
-            throw new Exceptions.ForbiddenException("Apenas administradores do sistema podem visualizar as estatísticas.");
-        }
-
         var stats = await _mediator.QueryAsync(new GetDbStatsQuery());
         return Ok(stats);
     }
@@ -109,15 +98,11 @@ public class LogsController : BaseApiController
     /// Retorna a lista de tabelas do banco de dados.
     /// </summary>
     [HttpGet("db-tables")]
+    [Authorize(Roles = Roles.SystemAdmin)]
     [ProducesResponseType(typeof(List<string>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetDbTables()
     {
-        if (!User.IsInRole(Roles.SystemAdmin))
-        {
-            throw new Exceptions.ForbiddenException("Apenas administradores do sistema podem visualizar as tabelas do banco.");
-        }
-
         var tables = await _mediator.QueryAsync(new GetDbTablesQuery());
         return Ok(tables);
     }
@@ -126,6 +111,7 @@ public class LogsController : BaseApiController
     /// Retorna dados brutos formatados em JSON de uma tabela do banco de dados.
     /// </summary>
     [HttpGet("db-tables/{tableName}")]
+    [Authorize(Roles = Roles.SystemAdmin)]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
@@ -134,11 +120,6 @@ public class LogsController : BaseApiController
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 10)
     {
-        if (!User.IsInRole(Roles.SystemAdmin))
-        {
-            throw new Exceptions.ForbiddenException("Apenas administradores do sistema podem visualizar registros do banco.");
-        }
-
         var (items, totalItems, totalPages) = await _mediator.QueryAsync(new GetTableDataQuery(tableName, page, pageSize));
 
         return Ok(new
@@ -155,16 +136,12 @@ public class LogsController : BaseApiController
     /// Cria uma issue no repositório configurado no GitHub relatando um bug com classificação aprimorada.
     /// </summary>
     [HttpPost("report-bug")]
+    [Authorize(Roles = Roles.SystemAdmin)]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> ReportBug([FromBody] ReportBugRequestDto request)
     {
-        if (!User.IsInRole(Roles.SystemAdmin))
-        {
-            throw new Exceptions.ForbiddenException("Apenas administradores do sistema podem reportar bugs.");
-        }
-
         if (request == null || string.IsNullOrWhiteSpace(request.Title))
         {
             throw new Exceptions.BadRequestException("Título do bug é obrigatório.");
@@ -178,15 +155,11 @@ public class LogsController : BaseApiController
     /// Retorna a lista de issues do GitHub.
     /// </summary>
     [HttpGet("github-issues")]
+    [Authorize(Roles = Roles.SystemAdmin)]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetGitHubIssues()
     {
-        if (!User.IsInRole(Roles.SystemAdmin))
-        {
-            throw new Exceptions.ForbiddenException("Apenas administradores do sistema podem visualizar as issues.");
-        }
-
         var issues = await _mediator.QueryAsync(new GetGitHubIssuesQuery());
         return Ok(issues);
     }
@@ -195,15 +168,11 @@ public class LogsController : BaseApiController
     /// Retorna a linha do tempo (timeline) de uma issue específica do GitHub.
     /// </summary>
     [HttpGet("github-issues/{issueNumber}/timeline")]
+    [Authorize(Roles = Roles.SystemAdmin)]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetGitHubIssueTimeline(int issueNumber)
     {
-        if (!User.IsInRole(Roles.SystemAdmin))
-        {
-            throw new Exceptions.ForbiddenException("Apenas administradores do sistema podem visualizar a linha do tempo das issues.");
-        }
-
         var timeline = await _mediator.QueryAsync(new GetGitHubIssueTimelineQuery(issueNumber));
         return Ok(timeline);
     }
@@ -212,15 +181,11 @@ public class LogsController : BaseApiController
     /// Fecha/finaliza uma issue específica no GitHub.
     /// </summary>
     [HttpPatch("github-issues/{issueNumber}/close")]
+    [Authorize(Roles = Roles.SystemAdmin)]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> CloseGitHubIssue(int issueNumber, [FromQuery] string? stateReason)
     {
-        if (!User.IsInRole(Roles.SystemAdmin))
-        {
-            throw new Exceptions.ForbiddenException("Apenas administradores do sistema podem fechar as issues.");
-        }
-
         var result = await _mediator.SendAsync(new CloseGitHubIssueCommand(issueNumber, stateReason));
         return Ok(result);
     }
@@ -229,15 +194,11 @@ public class LogsController : BaseApiController
     /// Reabre uma issue específica no GitHub.
     /// </summary>
     [HttpPatch("github-issues/{issueNumber}/reopen")]
+    [Authorize(Roles = Roles.SystemAdmin)]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> ReopenGitHubIssue(int issueNumber)
     {
-        if (!User.IsInRole(Roles.SystemAdmin))
-        {
-            throw new Exceptions.ForbiddenException("Apenas administradores do sistema podem reabrir as issues.");
-        }
-
         var result = await _mediator.SendAsync(new ReopenGitHubIssueCommand(issueNumber));
         return Ok(result);
     }
@@ -246,15 +207,11 @@ public class LogsController : BaseApiController
     /// Retorna os comentários de uma issue específica do GitHub.
     /// </summary>
     [HttpGet("github-issues/{issueNumber}/comments")]
+    [Authorize(Roles = Roles.SystemAdmin)]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetGitHubIssueComments(int issueNumber)
     {
-        if (!User.IsInRole(Roles.SystemAdmin))
-        {
-            throw new Exceptions.ForbiddenException("Apenas administradores do sistema podem visualizar os comentários das issues.");
-        }
-
         var comments = await _mediator.QueryAsync(new GetGitHubIssueCommentsQuery(issueNumber));
         return Ok(comments);
     }
@@ -263,16 +220,12 @@ public class LogsController : BaseApiController
     /// Adiciona um novo comentário em uma issue específica do GitHub.
     /// </summary>
     [HttpPost("github-issues/{issueNumber}/comments")]
+    [Authorize(Roles = Roles.SystemAdmin)]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> CreateGitHubIssueComment(int issueNumber, [FromBody] CreateCommentRequestDto request)
     {
-        if (!User.IsInRole(Roles.SystemAdmin))
-        {
-            throw new Exceptions.ForbiddenException("Apenas administradores do sistema podem comentar nas issues.");
-        }
-
         if (request == null || string.IsNullOrWhiteSpace(request.Body))
         {
             throw new Exceptions.BadRequestException("O corpo do comentário é obrigatório.");

@@ -32,8 +32,8 @@ public class GetDietLogsByRangeQueryHandlerTests
             new() { Id = "log-2", Date = new DateTime(2026, 6, 2), ProfileId = "profile-1" },
         };
         _repoMock
-            .Setup(r => r.FindAsync(It.IsAny<Expression<Func<DietLog, bool>>>()))
-            .ReturnsAsync(logs);
+            .Setup(r => r.FindAsync(It.IsAny<ISpecification<DietLog>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<DietLog> { logs[1], logs[2], logs[0] });
 
         var result = await _sut.HandleAsync(new GetDietLogsByRangeQuery(from, to));
 
@@ -47,7 +47,7 @@ public class GetDietLogsByRangeQueryHandlerTests
     public async Task Handle_SemLogsNoIntervalo_RetornaListaVazia()
     {
         _repoMock
-            .Setup(r => r.FindAsync(It.IsAny<Expression<Func<DietLog, bool>>>()))
+            .Setup(r => r.FindAsync(It.IsAny<ISpecification<DietLog>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<DietLog>());
 
         var result = await _sut.HandleAsync(new GetDietLogsByRangeQuery(
@@ -60,12 +60,12 @@ public class GetDietLogsByRangeQueryHandlerTests
     public async Task Handle_ChamaFindAsyncUmaVez()
     {
         _repoMock
-            .Setup(r => r.FindAsync(It.IsAny<Expression<Func<DietLog, bool>>>()))
+            .Setup(r => r.FindAsync(It.IsAny<ISpecification<DietLog>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<DietLog>());
 
         await _sut.HandleAsync(new GetDietLogsByRangeQuery(DateTime.UtcNow, DateTime.UtcNow.AddDays(7)));
 
-        _repoMock.Verify(r => r.FindAsync(It.IsAny<Expression<Func<DietLog, bool>>>()), Times.Once);
+        _repoMock.Verify(r => r.FindAsync(It.IsAny<ISpecification<DietLog>>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -74,7 +74,7 @@ public class GetDietLogsByRangeQueryHandlerTests
         var dia = new DateTime(2026, 6, 15);
         var log = new DietLog { Id = "log-15", Date = dia, ProfileId = "profile-1" };
         _repoMock
-            .Setup(r => r.FindAsync(It.IsAny<Expression<Func<DietLog, bool>>>()))
+            .Setup(r => r.FindAsync(It.IsAny<ISpecification<DietLog>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<DietLog> { log });
 
         var result = await _sut.HandleAsync(new GetDietLogsByRangeQuery(dia, dia));

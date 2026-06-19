@@ -45,7 +45,7 @@ public class GetUserByIdQueryHandler : IQueryHandler<GetUserByIdQuery, User?>
 
     public async Task<User?> HandleAsync(GetUserByIdQuery query, CancellationToken cancellationToken = default)
     {
-        return await _userRepository.GetByIdAsync(query.Id);
+        return await _userRepository.GetByIdAsync(query.Id, cancellationToken);
     }
 }
 
@@ -61,7 +61,7 @@ public class GetUserByEmailQueryHandler : IQueryHandler<GetUserByEmailQuery, Use
     public async Task<User?> HandleAsync(GetUserByEmailQuery query, CancellationToken cancellationToken = default)
     {
         var cleanEmail = query.Email.ToLowerInvariant().Trim();
-        return await _userRepository.FindOneAsync(u => u.Email.ToLower() == cleanEmail);
+        return await _userRepository.FindOneAsync(u => u.Email.ToLower() == cleanEmail, cancellationToken);
     }
 }
 
@@ -76,7 +76,7 @@ public class GetFamilyMembersQueryHandler : IQueryHandler<GetFamilyMembersQuery,
 
     public async Task<List<User>> HandleAsync(GetFamilyMembersQuery query, CancellationToken cancellationToken = default)
     {
-        return await _userRepository.FindAsync(u => u.FamilyId == query.FamilyId);
+        return await _userRepository.FindAsync(u => u.FamilyId == query.FamilyId, cancellationToken);
     }
 }
 
@@ -91,7 +91,7 @@ public class GetFamilyByIdQueryHandler : IQueryHandler<GetFamilyByIdQuery, Famil
 
     public async Task<Family?> HandleAsync(GetFamilyByIdQuery query, CancellationToken cancellationToken = default)
     {
-        return await _familyRepository.GetByIdAsync(query.Id);
+        return await _familyRepository.GetByIdAsync(query.Id, cancellationToken);
     }
 }
 
@@ -107,7 +107,7 @@ public class GetFamilyByCodeQueryHandler : IQueryHandler<GetFamilyByCodeQuery, F
     public async Task<Family?> HandleAsync(GetFamilyByCodeQuery query, CancellationToken cancellationToken = default)
     {
         var cleanCode = query.Code.ToUpperInvariant().Trim();
-        return await _familyRepository.FindOneAsync(f => f.FamilyCode == cleanCode);
+        return await _familyRepository.FindOneAsync(f => f.FamilyCode == cleanCode, cancellationToken);
     }
 }
 
@@ -122,7 +122,7 @@ public class GetAllUsersQueryHandler : IQueryHandler<GetAllUsersQuery, List<User
 
     public async Task<List<User>> HandleAsync(GetAllUsersQuery query, CancellationToken cancellationToken = default)
     {
-        return await _userRepository.GetAllAsync();
+        return await _userRepository.GetAllAsync(cancellationToken);
     }
 }
 
@@ -137,7 +137,7 @@ public class GetAllFamiliesQueryHandler : IQueryHandler<GetAllFamiliesQuery, Lis
 
     public async Task<List<Family>> HandleAsync(GetAllFamiliesQuery query, CancellationToken cancellationToken = default)
     {
-        return await _familyRepository.GetAllAsync();
+        return await _familyRepository.GetAllAsync(cancellationToken);
     }
 }
 
@@ -155,7 +155,7 @@ public class GetAllProfilesQueryHandler : IQueryHandler<GetAllProfilesQuery, Lis
     public async Task<List<UserProfile>> HandleAsync(GetAllProfilesQuery query, CancellationToken cancellationToken = default)
     {
         var ownerId = _userContext.FamilyId ?? _userContext.UserId;
-        return await _profileRepository.FindAsync(p => p.OwnerId == null || p.OwnerId == ownerId);
+        return await _profileRepository.FindAsync(p => p.OwnerId == null || p.OwnerId == ownerId, cancellationToken);
     }
 }
 
@@ -170,7 +170,7 @@ public class GetProfileByIdQueryHandler : IQueryHandler<GetProfileByIdQuery, Use
 
     public async Task<UserProfile?> HandleAsync(GetProfileByIdQuery query, CancellationToken cancellationToken = default)
     {
-        return await _profileRepository.GetByIdAsync(query.Id);
+        return await _profileRepository.GetByIdAsync(query.Id, cancellationToken);
     }
 }
 
@@ -198,16 +198,16 @@ public class ExportUserDataQueryHandler : IQueryHandler<ExportUserDataQuery, obj
 
     public async Task<object> HandleAsync(ExportUserDataQuery query, CancellationToken cancellationToken = default)
     {
-        var user = await _userRepository.GetByIdAsync(query.UserId);
+        var user = await _userRepository.GetByIdAsync(query.UserId, cancellationToken);
         if (user == null)
         {
             throw new Exceptions.NotFoundException("error.userNotFound");
         }
 
-        var recipes = await _recipeRepository.FindAsync(r => r.ProfileId == query.UserId);
-        var pantryItems = await _pantryRepository.FindAsync(p => p.ProfileId == query.UserId);
-        var shoppingItems = await _shoppingRepository.FindAsync(s => s.ProfileId == query.UserId);
-        var dietLogs = await _dietLogRepository.FindAsync(d => d.ProfileId == query.UserId);
+        var recipes = await _recipeRepository.FindAsync(r => r.ProfileId == query.UserId, cancellationToken);
+        var pantryItems = await _pantryRepository.FindAsync(p => p.ProfileId == query.UserId, cancellationToken);
+        var shoppingItems = await _shoppingRepository.FindAsync(s => s.ProfileId == query.UserId, cancellationToken);
+        var dietLogs = await _dietLogRepository.FindAsync(d => d.ProfileId == query.UserId, cancellationToken);
 
         return new
         {

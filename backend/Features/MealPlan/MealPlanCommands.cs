@@ -87,9 +87,9 @@ public class GenerateWeeklyMealPlanCommandHandler : ICommandHandler<GenerateWeek
 
     public async Task<Models.MealPlan> HandleAsync(GenerateWeeklyMealPlanCommand command, CancellationToken cancellationToken = default)
     {
-        var recipes = await _mediator.QueryAsync(new Recipes.GetAllRecipesQuery(), cancellationToken);
+        var recipesResult = await _mediator.QueryAsync(new Recipes.GetAllRecipesQuery(), cancellationToken);
         var pantry = await _mediator.QueryAsync(new Pantry.GetPantryItemsQuery(), cancellationToken);
-        var generatedPlan = await _iaService.GenerateWeeklyMealPlanAsync(recipes, pantry, command.WeekStart);
+        var generatedPlan = await _iaService.GenerateWeeklyMealPlanAsync(recipesResult.Items, pantry, command.WeekStart);
         return await _mediator.SendAsync(new UpsertMealPlanCommand(generatedPlan));
     }
 }

@@ -1,4 +1,6 @@
 using System.Security.Claims;
+using System.Reflection;
+using System.Linq;
 using FluentAssertions;
 using HomeSync.Api.Controllers;
 using HomeSync.Api.DTOs.Requests;
@@ -6,6 +8,7 @@ using HomeSync.Api.Features.SystemLogs;
 using HomeSync.Api.Models;
 using HomeSync.Api.Services;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 using Moq;
 
 namespace HomeSync.Api.Tests.Controllers;
@@ -66,13 +69,15 @@ public class LogsControllerTests : ControllerTestBase
     }
 
     [Fact]
-    public async Task GetLogs_NaoAdmin_LancaForbiddenException()
+    public void GetLogs_TemAtributoAuthorizeComRoleAdmin()
     {
-        SetupControllerContext(_sut, CriarMembro());
+        var method = typeof(LogsController).GetMethod(nameof(LogsController.GetLogs));
+        var attribute = method?.GetCustomAttributes(typeof(AuthorizeAttribute), true)
+            .Cast<AuthorizeAttribute>()
+            .FirstOrDefault();
 
-        var act = async () => await _sut.GetLogs();
-
-        await act.Should().ThrowAsync<Exceptions.ForbiddenException>();
+        attribute.Should().NotBeNull();
+        attribute!.Roles.Should().Contain(Roles.SystemAdmin);
     }
 
     // ──── ClearLogs ────
@@ -91,12 +96,14 @@ public class LogsControllerTests : ControllerTestBase
     }
 
     [Fact]
-    public async Task ClearLogs_NaoAdmin_LancaForbiddenException()
+    public void ClearLogs_TemAtributoAuthorizeComRoleAdmin()
     {
-        SetupControllerContext(_sut, CriarMembro());
+        var method = typeof(LogsController).GetMethod(nameof(LogsController.ClearLogs));
+        var attribute = method?.GetCustomAttributes(typeof(AuthorizeAttribute), true)
+            .Cast<AuthorizeAttribute>()
+            .FirstOrDefault();
 
-        var act = async () => await _sut.ClearLogs();
-
-        await act.Should().ThrowAsync<Exceptions.ForbiddenException>();
+        attribute.Should().NotBeNull();
+        attribute!.Roles.Should().Contain(Roles.SystemAdmin);
     }
 }

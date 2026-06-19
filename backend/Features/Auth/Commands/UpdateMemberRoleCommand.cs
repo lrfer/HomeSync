@@ -32,16 +32,16 @@ public class UpdateMemberRoleCommandHandler : ICommandHandler<UpdateMemberRoleCo
     {
         if (string.IsNullOrEmpty(command.RequestingUserId))
         {
-            throw new Exceptions.BadRequestException("Identificação do solicitante é necessária.");
+            throw new Exceptions.BadRequestException("error.requesterIdRequired");
         }
 
-        var requester = await _userRepository.GetByIdAsync(command.RequestingUserId);
+        var requester = await _userRepository.GetByIdAsync(command.RequestingUserId, cancellationToken);
         if (requester == null)
         {
             throw new Exceptions.NotFoundException("error.userNotFound");
         }
 
-        var user = await _userRepository.GetByIdAsync(command.TargetUserId);
+        var user = await _userRepository.GetByIdAsync(command.TargetUserId, cancellationToken);
         if (user == null)
         {
             throw new Exceptions.NotFoundException("error.userNotFound");
@@ -57,12 +57,12 @@ public class UpdateMemberRoleCommandHandler : ICommandHandler<UpdateMemberRoleCo
         {
             if (user.FamilyId != requester.FamilyId)
             {
-                throw new Exceptions.ForbiddenException("Você só pode gerenciar membros da sua própria família.");
+                throw new Exceptions.ForbiddenException("error.onlyManageOwnFamily");
             }
 
             if (request.Role == Roles.SystemAdmin || user.Role == Roles.SystemAdmin)
             {
-                throw new Exceptions.ForbiddenException("Apenas Administradores do Sistema podem gerenciar cargos de SystemAdmin.");
+                throw new Exceptions.ForbiddenException("error.systemAdminOnlyManageSystemAdmin");
             }
 
             bool isTransitioningToFamilyAdmin = user.Role != Roles.FamilyAdmin && request.Role == Roles.FamilyAdmin;
@@ -86,7 +86,7 @@ public class UpdateMemberRoleCommandHandler : ICommandHandler<UpdateMemberRoleCo
 
                 if (targetHadRemoveMember != requestHasRemoveMember)
                 {
-                    throw new Exceptions.ForbiddenException("Apenas Administradores do Sistema podem conceder ou revogar a permissão de remover membros.");
+                    throw new Exceptions.ForbiddenException("error.systemAdminOnlyManageRemoveMemberPermission");
                 }
             }
 
@@ -94,10 +94,10 @@ public class UpdateMemberRoleCommandHandler : ICommandHandler<UpdateMemberRoleCo
         }
         else
         {
-            throw new Exceptions.ForbiddenException("Você não tem permissão para alterar cargos ou permissões.");
+            throw new Exceptions.ForbiddenException("error.noPermissionToModifyRoles");
         }
 
-        await _userRepository.UpdateAsync(command.TargetUserId, user);
+        await _userRepository.UpdateAsync(command.TargetUserId, user, cancellationToken);
 
         var cacheEntryOptions = new MemoryCacheEntryOptions()
             .SetAbsoluteExpiration(TimeSpan.FromMinutes(30));

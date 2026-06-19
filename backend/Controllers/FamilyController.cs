@@ -71,7 +71,7 @@ public class FamilyController : BaseApiController
         var success = await _mediator.SendAsync(new JoinFamilyCommand(userId, request.FamilyCode));
         if (!success)
         {
-            throw new Exceptions.BadRequestException("Código de família inválido ou usuário não encontrado.");
+            throw new Exceptions.BadRequestException("error.invalidFamilyCodeOrUserNotFound");
         }
 
         var user = await _mediator.QueryAsync(new GetUserByIdQuery(userId));
@@ -82,7 +82,7 @@ public class FamilyController : BaseApiController
             _memoryCache.Set(CacheKeys.GetUserPermissionsKey(userId), (user.Role, user.AllowedTabs), cacheEntryOptions);
         }
 
-        return OkMapOrNotFound<UserDto>(user, "Usuário não encontrado.");
+        return OkMapOrNotFound<UserDto>(user, "error.userNotFound");
     }
 
     /// <summary>
@@ -104,7 +104,7 @@ public class FamilyController : BaseApiController
 
         if (!isOwnFamily && !isSystemAdmin)
         {
-            throw new Exceptions.ForbiddenException("Acesso negado: você só pode consultar membros da sua própria família.");
+            throw new Exceptions.ForbiddenException("error.onlyQueryOwnFamily");
         }
 
         var members = await _mediator.QueryAsync(new GetFamilyMembersQuery(familyId));
@@ -152,7 +152,7 @@ public class FamilyController : BaseApiController
 
         if (!isOwnFamily && !isSystemAdmin)
         {
-            throw new Exceptions.ForbiddenException("Acesso negado: você só pode consultar os dados da sua própria família.");
+            throw new Exceptions.ForbiddenException("error.onlyQueryOwnFamilyData");
         }
 
         var family = await _mediator.QueryAsync(new GetFamilyByIdQuery(familyId));
@@ -174,7 +174,7 @@ public class FamilyController : BaseApiController
         var requester = requestingUserId != null ? await _mediator.QueryAsync(new GetUserByIdQuery(requestingUserId)) : null;
         if (requester == null || requester.Role != Roles.SystemAdmin)
         {
-            throw new Exceptions.ForbiddenException("Apenas Administradores do Sistema têm acesso global.");
+            throw new Exceptions.ForbiddenException("error.systemAdminGlobalAccessOnly");
         }
 
         var families = await _mediator.QueryAsync(new GetAllFamiliesQuery());
@@ -195,7 +195,7 @@ public class FamilyController : BaseApiController
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> RemoveFromFamily(string id)
     {
-        var requestingUserId = _userContext.GetRequiredUserId("Identificação do solicitante é necessária.");
+        var requestingUserId = _userContext.GetRequiredUserId("error.requesterIdRequired");
 
         await _mediator.SendAsync(new RemoveFromFamilyCommand(requestingUserId, id));
 
@@ -219,7 +219,7 @@ public class FamilyController : BaseApiController
         var user = await _mediator.QueryAsync(new GetUserByIdQuery(userId));
         if (user == null)
         {
-            throw new Exceptions.NotFoundException("Usuário não encontrado.");
+            throw new Exceptions.NotFoundException("error.userNotFound");
         }
 
         // Se o usuário é FamilyAdmin, transferir o cargo antes de sair

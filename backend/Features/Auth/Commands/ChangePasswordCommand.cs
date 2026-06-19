@@ -21,18 +21,18 @@ public class ChangePasswordCommandHandler : ICommandHandler<ChangePasswordComman
 
     public async Task HandleAsync(ChangePasswordCommand command, CancellationToken cancellationToken = default)
     {
-        var user = await _userRepository.GetByIdAsync(command.UserId);
+        var user = await _userRepository.GetByIdAsync(command.UserId, cancellationToken);
         if (user == null)
         {
-            throw new Exceptions.NotFoundException("Usuário não encontrado.");
+            throw new Exceptions.NotFoundException("error.userNotFound");
         }
 
         if (string.IsNullOrEmpty(user.PasswordHash) || !Helpers.PasswordHasher.VerifyPassword(command.Request.CurrentPassword, user.PasswordHash))
         {
-            throw new Exceptions.BadRequestException("Senha atual incorreta.");
+            throw new Exceptions.BadRequestException("error.currentPasswordIncorrect");
         }
 
         user.PasswordHash = Helpers.PasswordHasher.HashPassword(command.Request.NewPassword);
-        await _userRepository.UpdateAsync(command.UserId, user);
+        await _userRepository.UpdateAsync(command.UserId, user, cancellationToken);
     }
 }

@@ -25,9 +25,9 @@ public class GetPantryItemsQueryHandlerTests
         _repoMock
             .Setup(r => r.FindAsync(It.IsAny<ISpecification<PantryItem>>()))
             .ReturnsAsync([
-                new PantryItem { Name = "Sal",   ProfileId = "profile-1" },
                 new PantryItem { Name = "Arroz", ProfileId = "profile-1" },
                 new PantryItem { Name = "Feijão", ProfileId = "profile-1" },
+                new PantryItem { Name = "Sal",   ProfileId = "profile-1" },
             ]);
 
         var result = await _sut.HandleAsync(new GetPantryItemsQuery());

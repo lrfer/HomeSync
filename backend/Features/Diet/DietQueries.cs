@@ -37,7 +37,7 @@ public class GetDietLogByDateQueryHandler : IQueryHandler<GetDietLogByDateQuery,
         return await _dietLogRepository.FindOneAsync(d => 
             d.Date >= startOfDay && 
             d.Date < endOfDay && 
-            (string.IsNullOrEmpty(profileId) || d.ProfileId == profileId));
+            (string.IsNullOrEmpty(profileId) || d.ProfileId == profileId), cancellationToken);
     }
 }
 
@@ -58,10 +58,7 @@ public class GetDietLogsByRangeQueryHandler : IQueryHandler<GetDietLogsByRangeQu
         var start = DateTime.SpecifyKind(query.From.Date, DateTimeKind.Utc);
         var end = DateTime.SpecifyKind(query.To.Date, DateTimeKind.Utc);
         
-        var items = await _dietLogRepository.FindAsync(d => 
-            d.Date >= start && 
-            d.Date <= end && 
-            (string.IsNullOrEmpty(profileId) || d.ProfileId == profileId));
-        return items.OrderBy(d => d.Date).ToList();
+        var spec = new Repositories.Specifications.DietLogsByRangeSpec(start, end, profileId);
+        return await _dietLogRepository.FindAsync(spec, cancellationToken);
     }
 }

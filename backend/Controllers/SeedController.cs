@@ -114,8 +114,8 @@ public class SeedController : BaseApiController
         }
 
         // 3. Adicionar Receitas
-        var recipes = await _mediator.QueryAsync(new GetAllRecipesQuery());
-        if (recipes.Count == 0)
+        var recipesResult = await _mediator.QueryAsync(new GetAllRecipesQuery());
+        if (recipesResult.Items.Count == 0)
         {
             await _mediator.SendAsync(new CreateRecipeCommand(new Recipe
             {

@@ -14,7 +14,7 @@ public class CreateUserCommandHandlerTests
 
     public CreateUserCommandHandlerTests()
     {
-        _repoMock.Setup(r => r.CreateAsync(It.IsAny<User>())).ReturnsAsync((User u) => u);
+        _repoMock.Setup(r => r.CreateAsync(It.IsAny<User>(), It.IsAny<CancellationToken>())).ReturnsAsync((User u, CancellationToken ct) => u);
         _sut = new CreateUserCommandHandler(_repoMock.Object);
     }
 
@@ -56,6 +56,6 @@ public class CreateUserCommandHandlerTests
 
         await _sut.HandleAsync(new CreateUserCommand(user));
 
-        _repoMock.Verify(r => r.CreateAsync(It.IsAny<User>()), Times.Once);
+        _repoMock.Verify(r => r.CreateAsync(It.IsAny<User>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 }

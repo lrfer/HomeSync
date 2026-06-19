@@ -126,7 +126,7 @@ public class AuthController : BaseApiController
         var existingUser = await _mediator.QueryAsync(new GetUserByEmailQuery(cleanEmail));
         if (existingUser != null)
         {
-            throw new Exceptions.ConflictException("Este e-mail já está cadastrado no sistema.");
+            throw new Exceptions.ConflictException("error.emailAlreadyRegistered");
         }
 
         string? familyId = null;
@@ -135,7 +135,7 @@ public class AuthController : BaseApiController
             var matchedFamily = await _mediator.QueryAsync(new GetFamilyByCodeQuery(request.FamilyCode.Trim()));
             if (matchedFamily == null)
             {
-                throw new Exceptions.BadRequestException("Código de família inválido.");
+                throw new Exceptions.BadRequestException("error.invalidFamilyCode");
             }
             familyId = matchedFamily.Id;
         }

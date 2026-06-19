@@ -33,7 +33,7 @@ public class GetRecipesByAvailableIngredientsQueryHandlerTests
         var recipe = MakeRecipe("Omelete", ("ovo", 2), ("sal", 5));
         _mediatorMock
             .Setup(m => m.QueryAsync(It.IsAny<GetAllRecipesQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new List<Recipe> { recipe });
+            .ReturnsAsync(new HomeSync.Api.DTOs.Responses.PagedResult<Recipe> { Items = new List<Recipe> { recipe } });
 
         var pantry = new List<PantryItem> { MakePantry("ovo", 6), MakePantry("sal", 10) };
         var result = await _sut.HandleAsync(new GetRecipesByAvailableIngredientsQuery(pantry, ExactMatch: true));
@@ -47,7 +47,7 @@ public class GetRecipesByAvailableIngredientsQueryHandlerTests
         var recipe = MakeRecipe("Bolo", ("farinha", 200), ("leite", 300));
         _mediatorMock
             .Setup(m => m.QueryAsync(It.IsAny<GetAllRecipesQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new List<Recipe> { recipe });
+            .ReturnsAsync(new HomeSync.Api.DTOs.Responses.PagedResult<Recipe> { Items = new List<Recipe> { recipe } });
 
         var pantry = new List<PantryItem> { MakePantry("farinha", 500) }; // falta leite
         var result = await _sut.HandleAsync(new GetRecipesByAvailableIngredientsQuery(pantry, ExactMatch: true));
@@ -61,7 +61,7 @@ public class GetRecipesByAvailableIngredientsQueryHandlerTests
         var recipe = MakeRecipe("Arroz", ("arroz", 200), ("alho", 10));
         _mediatorMock
             .Setup(m => m.QueryAsync(It.IsAny<GetAllRecipesQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new List<Recipe> { recipe });
+            .ReturnsAsync(new HomeSync.Api.DTOs.Responses.PagedResult<Recipe> { Items = new List<Recipe> { recipe } });
 
         var pantry = new List<PantryItem> { MakePantry("arroz", 500) }; // sem alho
         var result = await _sut.HandleAsync(new GetRecipesByAvailableIngredientsQuery(pantry, ExactMatch: false));
@@ -75,7 +75,7 @@ public class GetRecipesByAvailableIngredientsQueryHandlerTests
         var recipe = MakeRecipe("Sopa", ("batata", 300));
         _mediatorMock
             .Setup(m => m.QueryAsync(It.IsAny<GetAllRecipesQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new List<Recipe> { recipe });
+            .ReturnsAsync(new HomeSync.Api.DTOs.Responses.PagedResult<Recipe> { Items = new List<Recipe> { recipe } });
 
         var pantry = new List<PantryItem> { MakePantry("cenoura", 200) }; // ingrediente diferente
         var result = await _sut.HandleAsync(new GetRecipesByAvailableIngredientsQuery(pantry, ExactMatch: false));
@@ -89,7 +89,7 @@ public class GetRecipesByAvailableIngredientsQueryHandlerTests
         var recipe = MakeRecipe("Panqueca", ("farinha", 500));
         _mediatorMock
             .Setup(m => m.QueryAsync(It.IsAny<GetAllRecipesQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new List<Recipe> { recipe });
+            .ReturnsAsync(new HomeSync.Api.DTOs.Responses.PagedResult<Recipe> { Items = new List<Recipe> { recipe } });
 
         var pantry = new List<PantryItem> { MakePantry("farinha", 100) }; // menos que 500 necessário
         var result = await _sut.HandleAsync(new GetRecipesByAvailableIngredientsQuery(pantry, ExactMatch: true));
@@ -119,7 +119,7 @@ public class GetRecipesByAvailableIngredientsQueryHandlerTests
         };
         _mediatorMock
             .Setup(m => m.QueryAsync(It.IsAny<GetAllRecipesQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new List<Recipe> { recipe });
+            .ReturnsAsync(new HomeSync.Api.DTOs.Responses.PagedResult<Recipe> { Items = new List<Recipe> { recipe } });
 
         var pantry = new List<PantryItem> { MakePantry("margarina", 100) }; // alternativo disponível
         var result = await _sut.HandleAsync(new GetRecipesByAvailableIngredientsQuery(pantry, ExactMatch: true));
@@ -133,7 +133,7 @@ public class GetRecipesByAvailableIngredientsQueryHandlerTests
         var recipe = MakeRecipe("Frango", ("frango", 300));
         _mediatorMock
             .Setup(m => m.QueryAsync(It.IsAny<GetAllRecipesQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new List<Recipe> { recipe });
+            .ReturnsAsync(new HomeSync.Api.DTOs.Responses.PagedResult<Recipe> { Items = new List<Recipe> { recipe } });
 
         var result = await _sut.HandleAsync(new GetRecipesByAvailableIngredientsQuery(new List<PantryItem>(), ExactMatch: false));
 
@@ -146,7 +146,7 @@ public class GetRecipesByAvailableIngredientsQueryHandlerTests
         var recipe = MakeRecipe("Salada", ("alface", 100));
         _mediatorMock
             .Setup(m => m.QueryAsync(It.IsAny<GetAllRecipesQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new List<Recipe> { recipe });
+            .ReturnsAsync(new HomeSync.Api.DTOs.Responses.PagedResult<Recipe> { Items = new List<Recipe> { recipe } });
 
         var pantry = new List<PantryItem> { MakePantry("ALFACE", 200) }; // pantry em maiúsculas
         var result = await _sut.HandleAsync(new GetRecipesByAvailableIngredientsQuery(pantry, ExactMatch: true));

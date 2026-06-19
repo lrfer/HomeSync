@@ -38,7 +38,7 @@ public class GetMealPlanByWeekQueryHandler : IQueryHandler<GetMealPlanByWeekQuer
         return await _mealPlanRepository.FindOneAsync(m => 
             m.WeekStartDate >= start && 
             m.WeekStartDate < end && 
-            (string.IsNullOrEmpty(profileId) || m.ProfileId == profileId));
+            (string.IsNullOrEmpty(profileId) || m.ProfileId == profileId), cancellationToken);
     }
 }
 
@@ -66,7 +66,7 @@ public class GenerateMealPlanShoppingListQueryHandler : IQueryHandler<GenerateMe
         var plan = await _mealPlanRepository.FindOneAsync(m => 
             m.WeekStartDate >= start && 
             m.WeekStartDate < end && 
-            (string.IsNullOrEmpty(profileId) || m.ProfileId == profileId));
+            (string.IsNullOrEmpty(profileId) || m.ProfileId == profileId), cancellationToken);
 
         if (plan is null)
         {

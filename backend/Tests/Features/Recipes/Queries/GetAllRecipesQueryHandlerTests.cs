@@ -24,15 +24,15 @@ public class GetAllRecipesQueryHandlerTests
     {
         _contextMock.Setup(c => c.ActiveProfileId).Returns("profile-1");
         _repoMock
-            .Setup(r => r.FindAsync(It.IsAny<Expression<Func<Recipe, bool>>>()))
+            .Setup(r => r.FindAsync(It.IsAny<ISpecification<Recipe>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync([
                 new Recipe { Title = "Bolo", ProfileId = "profile-1", CreatedAt = DateTime.UtcNow },
             ]);
 
         var result = await _sut.HandleAsync(new GetAllRecipesQuery());
 
-        result.Should().HaveCount(1);
-        result[0].Title.Should().Be("Bolo");
+        result.Items.Should().HaveCount(1);
+        result.Items[0].Title.Should().Be("Bolo");
     }
 
     [Fact]
@@ -41,16 +41,16 @@ public class GetAllRecipesQueryHandlerTests
         var agora = DateTime.UtcNow;
         _contextMock.Setup(c => c.ActiveProfileId).Returns("profile-1");
         _repoMock
-            .Setup(r => r.FindAsync(It.IsAny<Expression<Func<Recipe, bool>>>()))
+            .Setup(r => r.FindAsync(It.IsAny<ISpecification<Recipe>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync([
-                new Recipe { Title = "Antiga", ProfileId = "profile-1", CreatedAt = agora.AddDays(-5) },
                 new Recipe { Title = "Nova",   ProfileId = "profile-1", CreatedAt = agora.AddDays(-1) },
+                new Recipe { Title = "Antiga", ProfileId = "profile-1", CreatedAt = agora.AddDays(-5) },
             ]);
 
         var result = await _sut.HandleAsync(new GetAllRecipesQuery());
 
-        result[0].Title.Should().Be("Nova");
-        result[1].Title.Should().Be("Antiga");
+        result.Items[0].Title.Should().Be("Nova");
+        result.Items[1].Title.Should().Be("Antiga");
     }
 
     [Fact]
@@ -58,11 +58,33 @@ public class GetAllRecipesQueryHandlerTests
     {
         _contextMock.Setup(c => c.ActiveProfileId).Returns("profile-1");
         _repoMock
-            .Setup(r => r.FindAsync(It.IsAny<Expression<Func<Recipe, bool>>>()))
+            .Setup(r => r.FindAsync(It.IsAny<ISpecification<Recipe>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync([]);
 
         var result = await _sut.HandleAsync(new GetAllRecipesQuery());
 
-        result.Should().BeEmpty();
+        result.Items.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Handle_ComPaginacao_RetornaResultadoPaginado()
+    {
+        _contextMock.Setup(c => c.ActiveProfileId).Returns("profile-1");
+        _repoMock
+            .Setup(r => r.CountAsync(It.IsAny<ISpecification<Recipe>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(15);
+        _repoMock
+            .Setup(r => r.FindAsync(It.IsAny<ISpecification<Recipe>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([
+                new Recipe { Title = "Bolo 1", ProfileId = "profile-1", CreatedAt = DateTime.UtcNow }
+            ]);
+
+        var result = await _sut.HandleAsync(new GetAllRecipesQuery(Page: 2, PageSize: 10));
+
+        result.Items.Should().HaveCount(1);
+        result.CurrentPage.Should().Be(2);
+        result.PageSize.Should().Be(10);
+        result.TotalItems.Should().Be(15);
+        result.TotalPages.Should().Be(2);
     }
 }

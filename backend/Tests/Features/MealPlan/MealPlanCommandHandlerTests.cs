@@ -197,12 +197,15 @@ public class MealPlanQueryHandlerTests
 
         // Receita: 2 porções precisam de 500g de farinha
         _mediatorMock
-            .Setup(m => m.QueryAsync(It.IsAny<GetRecipeByIdQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Recipe
+            .Setup(m => m.QueryAsync(It.IsAny<GetRecipesByIdsQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<Recipe>
             {
-                Id = "recipe-1",
-                Servings = 2,
-                Ingredients = [new Ingredient { Name = "farinha", Quantity = 500, Unit = "g" }]
+                new()
+                {
+                    Id = "recipe-1",
+                    Servings = 2,
+                    Ingredients = [new Ingredient { Name = "farinha", Quantity = 500, Unit = "g" }]
+                }
             });
 
         var sut = new GenerateMealPlanShoppingListQueryHandler(_mediatorMock.Object, _repoMock.Object, _contextMock.Object);
@@ -237,12 +240,15 @@ public class MealPlanQueryHandlerTests
 
         // Receita: precisa de 10g de sal
         _mediatorMock
-            .Setup(m => m.QueryAsync(It.IsAny<GetRecipeByIdQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Recipe
+            .Setup(m => m.QueryAsync(It.IsAny<GetRecipesByIdsQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<Recipe>
             {
-                Id = "recipe-1",
-                Servings = 1,
-                Ingredients = [new Ingredient { Name = "sal", Quantity = 10, Unit = "g" }]
+                new()
+                {
+                    Id = "recipe-1",
+                    Servings = 1,
+                    Ingredients = [new Ingredient { Name = "sal", Quantity = 10, Unit = "g" }]
+                }
             });
 
         var sut = new GenerateMealPlanShoppingListQueryHandler(_mediatorMock.Object, _repoMock.Object, _contextMock.Object);

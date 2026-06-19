@@ -26,7 +26,7 @@ public class RemoveFromFamilyCommandHandler : ICommandHandler<RemoveFromFamilyCo
 
     public async Task HandleAsync(RemoveFromFamilyCommand command, CancellationToken cancellationToken = default)
     {
-        var requester = await _userRepository.GetByIdAsync(command.RequestingUserId);
+        var requester = await _userRepository.GetByIdAsync(command.RequestingUserId, cancellationToken);
         if (requester == null)
         {
             throw new Exceptions.NotFoundException("error.userNotFound");
@@ -39,7 +39,7 @@ public class RemoveFromFamilyCommandHandler : ICommandHandler<RemoveFromFamilyCo
         }
         else if (requester.Role == Roles.FamilyAdmin && requester.AllowedTabs.Contains(AllowedTabs.RemoveMember))
         {
-            var targetCheck = await _userRepository.GetByIdAsync(command.TargetUserId);
+            var targetCheck = await _userRepository.GetByIdAsync(command.TargetUserId, cancellationToken);
             if (targetCheck != null && targetCheck.FamilyId == requester.FamilyId)
             {
                 isAllowed = true;
@@ -48,10 +48,10 @@ public class RemoveFromFamilyCommandHandler : ICommandHandler<RemoveFromFamilyCo
 
         if (!isAllowed)
         {
-            throw new Exceptions.ForbiddenException("Apenas Administradores do Sistema ou Administradores da Família com a permissão específica podem remover membros.");
+            throw new Exceptions.ForbiddenException("error.onlyAdminsCanRemoveMembers");
         }
 
-        var user = await _userRepository.GetByIdAsync(command.TargetUserId);
+        var user = await _userRepository.GetByIdAsync(command.TargetUserId, cancellationToken);
         if (user == null)
         {
             throw new Exceptions.NotFoundException("error.userNotFound");
@@ -59,14 +59,14 @@ public class RemoveFromFamilyCommandHandler : ICommandHandler<RemoveFromFamilyCo
 
         if (!string.IsNullOrEmpty(user.FamilyId) && user.Role == Roles.FamilyAdmin)
         {
-            await _mediator.SendAsync(new HandleFamilyAdminTransferCommand(user.Id!, user.FamilyId));
+            await _mediator.SendAsync(new HandleFamilyAdminTransferCommand(user.Id!, user.FamilyId), cancellationToken);
         }
 
         user.FamilyId = null;
         user.Role = Roles.Member;
         user.AllowedTabs = new List<string> { AllowedTabs.Recipes, AllowedTabs.Shopping, AllowedTabs.Pantry, AllowedTabs.Diet, AllowedTabs.Dashboard };
         
-        await _userRepository.UpdateAsync(user.Id!, user);
+        await _userRepository.UpdateAsync(user.Id!, user, cancellationToken);
 
         var cacheEntryOptions = new MemoryCacheEntryOptions()
             .SetAbsoluteExpiration(TimeSpan.FromMinutes(30));

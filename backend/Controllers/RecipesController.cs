@@ -40,12 +40,20 @@ public class RecipesController : BaseApiController
     /// <response code="200">Lista de receitas retornada com sucesso.</response>
     /// <response code="401">Usuário não autenticado.</response>
     [HttpGet]
-    [ProducesResponseType(typeof(List<RecipeDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(HomeSync.Api.DTOs.Responses.PagedResult<RecipeDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public async Task<ActionResult<List<RecipeDto>>> GetAll()
+    public async Task<ActionResult<HomeSync.Api.DTOs.Responses.PagedResult<RecipeDto>>> GetAll([FromQuery] int? page = null, [FromQuery] int? pageSize = null)
     {
-        var recipes = await Mediator.QueryAsync(new GetAllRecipesQuery());
-        return OkMap<List<RecipeDto>>(recipes);
+        var pagedRecipes = await Mediator.QueryAsync(new GetAllRecipesQuery(page, pageSize));
+        var mappedItems = Mapper.Map<List<RecipeDto>>(pagedRecipes.Items);
+        return Ok(new HomeSync.Api.DTOs.Responses.PagedResult<RecipeDto>
+        {
+            Items = mappedItems,
+            CurrentPage = pagedRecipes.CurrentPage,
+            PageSize = pagedRecipes.PageSize,
+            TotalItems = pagedRecipes.TotalItems,
+            TotalPages = pagedRecipes.TotalPages
+        });
     }
 
     /// <summary>
@@ -78,8 +86,8 @@ public class RecipesController : BaseApiController
     {
         if (string.IsNullOrWhiteSpace(q))
         {
-            var recipes = await Mediator.QueryAsync(new GetAllRecipesQuery());
-            return OkMap<List<RecipeDto>>(recipes);
+            var pagedRecipes = await Mediator.QueryAsync(new GetAllRecipesQuery());
+            return OkMap<List<RecipeDto>>(pagedRecipes.Items);
         }
         var results = await Mediator.QueryAsync(new SearchRecipesQuery(q));
         return OkMap<List<RecipeDto>>(results);
@@ -113,8 +121,8 @@ public class RecipesController : BaseApiController
     {
         if (tags == null || tags.Count == 0)
         {
-            var recipes = await Mediator.QueryAsync(new GetAllRecipesQuery());
-            return OkMap<List<RecipeDto>>(recipes);
+            var pagedRecipes = await Mediator.QueryAsync(new GetAllRecipesQuery());
+            return OkMap<List<RecipeDto>>(pagedRecipes.Items);
         }
         var results = await Mediator.QueryAsync(new GetRecipesByTagsQuery(tags));
         return OkMap<List<RecipeDto>>(results);

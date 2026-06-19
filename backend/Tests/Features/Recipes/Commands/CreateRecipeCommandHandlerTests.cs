@@ -16,8 +16,8 @@ public class CreateRecipeCommandHandlerTests
     public CreateRecipeCommandHandlerTests()
     {
         _repoMock
-            .Setup(r => r.CreateAsync(It.IsAny<Recipe>()))
-            .ReturnsAsync((Recipe r) => r);
+            .Setup(r => r.CreateAsync(It.IsAny<Recipe>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Recipe r, CancellationToken ct) => r);
 
         _sut = new CreateRecipeCommandHandler(_repoMock.Object, _contextMock.Object);
     }
@@ -41,7 +41,7 @@ public class CreateRecipeCommandHandlerTests
 
         await _sut.HandleAsync(new CreateRecipeCommand(new Recipe { Title = "Salada" }));
 
-        _repoMock.Verify(r => r.CreateAsync(It.IsAny<Recipe>()), Times.Once);
+        _repoMock.Verify(r => r.CreateAsync(It.IsAny<Recipe>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]

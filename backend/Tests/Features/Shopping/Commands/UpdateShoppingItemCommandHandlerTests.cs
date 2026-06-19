@@ -6,6 +6,7 @@ using HomeSync.Api.Models;
 using HomeSync.Api.Repositories;
 using HomeSync.Api.Services;
 using Moq;
+using System.Linq.Expressions;
 
 namespace HomeSync.Api.Tests.Features.Shopping.Commands;
 
@@ -28,20 +29,20 @@ public class UpdateShoppingItemCommandHandlerTests
     [Fact]
     public async Task Handle_ItemNaoEncontrado_NaoPublicaEvento_ChamaUpdateAsync()
     {
-        _repoMock.Setup(r => r.GetByIdAsync("item-1")).ReturnsAsync((ShoppingItem?)null);
+        _repoMock.Setup(r => r.GetByIdAsync("item-1", It.IsAny<CancellationToken>())).ReturnsAsync((ShoppingItem?)null);
         var sut = CreateSut();
 
         await sut.HandleAsync(new UpdateShoppingItemCommand("item-1", new ShoppingItem { Name = "Leite" }));
 
         _dispatcherMock.Verify(d => d.Publish(It.IsAny<IDomainEvent>()), Times.Never);
-        _repoMock.Verify(r => r.UpdateAsync("item-1", It.IsAny<ShoppingItem>()), Times.Once);
+        _repoMock.Verify(r => r.UpdateAsync("item-1", It.IsAny<ShoppingItem>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
     public async Task Handle_IsCheckedSemAlteracao_PublicaShoppingItemEditedEvent()
     {
         var existing = new ShoppingItem { Id = "item-1", Name = "Leite", IsChecked = false };
-        _repoMock.Setup(r => r.GetByIdAsync("item-1")).ReturnsAsync(existing);
+        _repoMock.Setup(r => r.GetByIdAsync("item-1", It.IsAny<CancellationToken>())).ReturnsAsync(existing);
         var sut = CreateSut();
         ShoppingItemEditedEvent? captured = null;
         _dispatcherMock
@@ -58,19 +59,19 @@ public class UpdateShoppingItemCommandHandlerTests
     public async Task Handle_IsCheckedSemAlteracao_ChamaUpdateAsync()
     {
         var existing = new ShoppingItem { Id = "item-1", IsChecked = true };
-        _repoMock.Setup(r => r.GetByIdAsync("item-1")).ReturnsAsync(existing);
+        _repoMock.Setup(r => r.GetByIdAsync("item-1", It.IsAny<CancellationToken>())).ReturnsAsync(existing);
         var sut = CreateSut();
 
         await sut.HandleAsync(new UpdateShoppingItemCommand("item-1", new ShoppingItem { IsChecked = true }));
 
-        _repoMock.Verify(r => r.UpdateAsync("item-1", It.IsAny<ShoppingItem>()), Times.Once);
+        _repoMock.Verify(r => r.UpdateAsync("item-1", It.IsAny<ShoppingItem>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
     public async Task Handle_ToggleParaUnchecked_PublicaShoppingItemCheckedEvent()
     {
         var existing = new ShoppingItem { Id = "item-1", Name = "Arroz", IsChecked = true };
-        _repoMock.Setup(r => r.GetByIdAsync("item-1")).ReturnsAsync(existing);
+        _repoMock.Setup(r => r.GetByIdAsync("item-1", It.IsAny<CancellationToken>())).ReturnsAsync(existing);
         var sut = CreateSut();
         ShoppingItemCheckedEvent? captured = null;
         _dispatcherMock
@@ -88,19 +89,19 @@ public class UpdateShoppingItemCommandHandlerTests
     public async Task Handle_ToggleParaUnchecked_ChamaUpdateAsync()
     {
         var existing = new ShoppingItem { Id = "item-1", IsChecked = true };
-        _repoMock.Setup(r => r.GetByIdAsync("item-1")).ReturnsAsync(existing);
+        _repoMock.Setup(r => r.GetByIdAsync("item-1", It.IsAny<CancellationToken>())).ReturnsAsync(existing);
         var sut = CreateSut();
 
         await sut.HandleAsync(new UpdateShoppingItemCommand("item-1", new ShoppingItem { IsChecked = false }));
 
-        _repoMock.Verify(r => r.UpdateAsync("item-1", It.IsAny<ShoppingItem>()), Times.Once);
+        _repoMock.Verify(r => r.UpdateAsync("item-1", It.IsAny<ShoppingItem>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
     public async Task Handle_ToggleParaChecked_NomeVazio_PublicaCheckedEvent()
     {
         var existing = new ShoppingItem { Id = "item-1", Name = "", IsChecked = false };
-        _repoMock.Setup(r => r.GetByIdAsync("item-1")).ReturnsAsync(existing);
+        _repoMock.Setup(r => r.GetByIdAsync("item-1", It.IsAny<CancellationToken>())).ReturnsAsync(existing);
         var sut = CreateSut();
         ShoppingItemCheckedEvent? captured = null;
         _dispatcherMock
@@ -117,7 +118,7 @@ public class UpdateShoppingItemCommandHandlerTests
     public async Task Handle_ToggleParaChecked_PassaActiveProfileIdNoEvento()
     {
         var existing = new ShoppingItem { Id = "item-1", Name = "Leite", IsChecked = false };
-        _repoMock.Setup(r => r.GetByIdAsync("item-1")).ReturnsAsync(existing);
+        _repoMock.Setup(r => r.GetByIdAsync("item-1", It.IsAny<CancellationToken>())).ReturnsAsync(existing);
         var sut = CreateSut();
         ShoppingItemCheckedEvent? captured = null;
         _dispatcherMock
@@ -133,12 +134,12 @@ public class UpdateShoppingItemCommandHandlerTests
     public async Task Handle_DefineProfileIdDoContexto()
     {
         var existing = new ShoppingItem { Id = "item-1", IsChecked = false };
-        _repoMock.Setup(r => r.GetByIdAsync("item-1")).ReturnsAsync(existing);
+        _repoMock.Setup(r => r.GetByIdAsync("item-1", It.IsAny<CancellationToken>())).ReturnsAsync(existing);
         var sut = CreateSut();
         ShoppingItem? capturedItem = null;
         _repoMock
-            .Setup(r => r.UpdateAsync(It.IsAny<string>(), It.IsAny<ShoppingItem>()))
-            .Callback<string, ShoppingItem>((_, s) => capturedItem = s);
+            .Setup(r => r.UpdateAsync(It.IsAny<string>(), It.IsAny<ShoppingItem>(), It.IsAny<CancellationToken>()))
+            .Callback<string, ShoppingItem, CancellationToken>((_, s, ct) => capturedItem = s);
 
         await sut.HandleAsync(new UpdateShoppingItemCommand("item-1", new ShoppingItem { IsChecked = false }));
 

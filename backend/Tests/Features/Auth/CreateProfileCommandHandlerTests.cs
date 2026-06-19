@@ -18,8 +18,8 @@ public class CreateProfileCommandHandlerTests
     public CreateProfileCommandHandlerTests()
     {
         _repoMock
-            .Setup(r => r.CreateAsync(It.IsAny<UserProfile>()))
-            .ReturnsAsync((UserProfile p) => p);
+            .Setup(r => r.CreateAsync(It.IsAny<UserProfile>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((UserProfile p, CancellationToken ct) => p);
 
         _sut = new CreateProfileCommandHandler(_repoMock.Object, _contextMock.Object);
     }
@@ -73,7 +73,7 @@ public class CreateProfileCommandHandlerTests
 
         await _sut.HandleAsync(new CreateProfileCommand(new UserProfile { Name = "Perfil" }));
 
-        _repoMock.Verify(r => r.CreateAsync(It.IsAny<UserProfile>()), Times.Once);
+        _repoMock.Verify(r => r.CreateAsync(It.IsAny<UserProfile>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]

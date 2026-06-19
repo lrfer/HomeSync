@@ -37,7 +37,7 @@ public class CreatePantryItemCommandHandler : ICommandHandler<CreatePantryItemCo
         item.ProfileId = _userContext.ActiveProfileId;
         item.CreatedAt = DateTime.UtcNow;
         item.UpdatedAt = DateTime.UtcNow;
-        await _pantryRepository.CreateAsync(item);
+        await _pantryRepository.CreateAsync(item, cancellationToken);
         return item;
     }
 }
@@ -58,7 +58,7 @@ public class UpdatePantryItemCommandHandler : ICommandHandler<UpdatePantryItemCo
         var item = command.Item;
         item.ProfileId = _userContext.ActiveProfileId;
         item.UpdatedAt = DateTime.UtcNow;
-        await _pantryRepository.UpdateAsync(command.Id, item);
+        await _pantryRepository.UpdateAsync(command.Id, item, cancellationToken);
     }
 }
 
@@ -76,29 +76,24 @@ public class DeductPantryItemQuantityCommandHandler : ICommandHandler<DeductPant
         const int maxAttempts = 5;
         for (int attempt = 1; attempt <= maxAttempts; attempt++)
         {
-            var item = await _pantryRepository.GetByIdAsync(command.Id);
-            if (item == null)
-            {
-                return;
-            }
-
-            var deduct = item.DeductQuantity(command.QuantityUsed);
-            if (deduct <= 0)
+            var item = await _pantryRepository.GetByIdAsync(command.Id, cancellationToken);
+            if (item == null || item.DeductQuantity(command.QuantityUsed) <= 0)
             {
                 return;
             }
 
             try
             {
-                await _pantryRepository.UpdateAsync(command.Id, item);
+                await _pantryRepository.UpdateAsync(command.Id, item, cancellationToken);
                 return;
+            }
+            catch (InvalidOperationException) when (attempt < maxAttempts)
+            {
+                // Retry concurrency
             }
             catch (InvalidOperationException)
             {
-                if (attempt == maxAttempts)
-                {
-                    throw new Exceptions.ConflictException("Não foi possível atualizar o item da despensa devido a conflitos de concorrência.");
-                }
+                throw new Exceptions.ConflictException("error.pantryItemConcurrencyConflict");
             }
         }
     }
@@ -115,6 +110,6 @@ public class DeletePantryItemCommandHandler : ICommandHandler<DeletePantryItemCo
 
     public async Task HandleAsync(DeletePantryItemCommand command, CancellationToken cancellationToken = default)
     {
-        await _pantryRepository.DeleteAsync(command.Id);
+        await _pantryRepository.DeleteAsync(command.Id, cancellationToken);
     }
 }

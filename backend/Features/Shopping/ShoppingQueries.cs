@@ -54,7 +54,7 @@ public class GetShoppingItemsQueryHandler : IQueryHandler<GetShoppingItemsQuery,
     {
         var profileId = _userContext.ActiveProfileId;
         var items = await _shoppingItemRepository.FindAsync(s => 
-            string.IsNullOrEmpty(profileId) || s.ProfileId == profileId);
+            string.IsNullOrEmpty(profileId) || s.ProfileId == profileId, cancellationToken);
         return items.OrderBy(s => s.IsChecked).ThenByDescending(s => s.CreatedAt).ToList();
     }
 }
@@ -72,7 +72,7 @@ public class GetShoppingItemByIdQueryHandler : IQueryHandler<GetShoppingItemById
 
     public async Task<ShoppingItem?> HandleAsync(GetShoppingItemByIdQuery query, CancellationToken cancellationToken = default)
     {
-        var item = await _shoppingItemRepository.GetByIdAsync(query.Id);
+        var item = await _shoppingItemRepository.GetByIdAsync(query.Id, cancellationToken);
         if (item == null) return null;
 
         var profileId = _userContext.ActiveProfileId;
@@ -110,7 +110,7 @@ public class GetLastShoppingItemPriceQueryHandler : IQueryHandler<GetLastShoppin
             s.Name.ToLower() == cleanName && 
             s.Price != null && 
             s.IsChecked == true && 
-            (string.IsNullOrEmpty(profileId) || s.ProfileId == profileId));
+            (string.IsNullOrEmpty(profileId) || s.ProfileId == profileId), cancellationToken);
         
         var lastShopping = shoppingItems.OrderByDescending(s => s.CheckedAt).FirstOrDefault();
         if (lastShopping != null) return lastShopping.Price;
@@ -118,7 +118,7 @@ public class GetLastShoppingItemPriceQueryHandler : IQueryHandler<GetLastShoppin
         var pantryItems = await _pantryItemRepository.FindAsync(p => 
             p.Name.ToLower() == cleanName && 
             p.Price != null && 
-            (string.IsNullOrEmpty(profileId) || p.ProfileId == profileId));
+            (string.IsNullOrEmpty(profileId) || p.ProfileId == profileId), cancellationToken);
 
         var lastPantry = pantryItems.OrderByDescending(p => p.UpdatedAt).FirstOrDefault();
         return lastPantry?.Price;
@@ -146,7 +146,7 @@ public class GetShoppingExpensesQueryHandler : IQueryHandler<GetShoppingExpenses
             s.CheckedAt >= start && 
             s.CheckedAt <= end && 
             s.IsChecked == true && 
-            (string.IsNullOrEmpty(profileId) || s.ProfileId == profileId));
+            (string.IsNullOrEmpty(profileId) || s.ProfileId == profileId), cancellationToken);
 
         var sortedItems = items.OrderByDescending(s => s.CheckedAt).ToList();
         var total = sortedItems.Sum(i => (i.Price ?? 0) * i.Quantity);
@@ -166,7 +166,7 @@ public class GetFamilyAuditLogsQueryHandler : IQueryHandler<GetFamilyAuditLogsQu
 
     public async Task<List<FamilyAuditLog>> HandleAsync(GetFamilyAuditLogsQuery query, CancellationToken cancellationToken = default)
     {
-        return await _auditLogRepository.FindAsync(l => l.FamilyId == query.FamilyId);
+        return await _auditLogRepository.FindAsync(l => l.FamilyId == query.FamilyId, cancellationToken);
     }
 }
 
@@ -216,18 +216,18 @@ public class GetShoppingSuggestionsQueryHandler : IQueryHandler<GetShoppingSugge
         var now = DateTime.UtcNow;
 
         // 1. Catálogo local de ingredientes e sinônimos
-        var baseIngredients = _dbContext.BaseIngredients
+        var baseIngredients = await _dbContext.BaseIngredients
             .Where(i => i.Name.ToLower().Contains(queryClean))
-            .ToList();
+            .ToListAsync(cancellationToken);
         foreach (var i in baseIngredients)
         {
             AddScore(i.Name, 100.0 + (i.UsageFrequency * 10.0));
         }
 
-        var synonyms = _dbContext.Synonyms
+        var synonyms = await _dbContext.Synonyms
             .Include(s => s.BaseIngredient)
             .Where(s => s.Term.ToLower().Contains(queryClean))
-            .ToList();
+            .ToListAsync(cancellationToken);
         foreach (var s in synonyms)
         {
             if (s.BaseIngredient != null)
@@ -237,10 +237,10 @@ public class GetShoppingSuggestionsQueryHandler : IQueryHandler<GetShoppingSugge
         }
 
         // 2. Histórico de compras (PurchaseHistories) - Peso maior, amortecido por recência (time-decay)
-        var histories = _dbContext.PurchaseHistories
+        var histories = await _dbContext.PurchaseHistories
             .Where(h => h.ProfileId == activeProfileId && h.Name.ToLower().Contains(queryClean))
             .Select(h => new { h.Name, h.TimesBought, h.LastBoughtAt })
-            .ToList();
+            .ToListAsync(cancellationToken);
         foreach (var h in histories)
         {
             double days = (now - h.LastBoughtAt.ToUniversalTime()).TotalDays;
@@ -251,10 +251,10 @@ public class GetShoppingSuggestionsQueryHandler : IQueryHandler<GetShoppingSugge
         }
 
         // 3. Itens na lista de compras (ShoppingItems) - peso médio amortecido por data
-        var shoppingItems = _dbContext.ShoppingItems
+        var shoppingItems = await _dbContext.ShoppingItems
             .Where(s => s.ProfileId == activeProfileId && s.Name.ToLower().Contains(queryClean))
             .Select(s => new { s.Name, s.CreatedAt })
-            .ToList();
+            .ToListAsync(cancellationToken);
         foreach (var s in shoppingItems)
         {
             double days = (now - s.CreatedAt.ToUniversalTime()).TotalDays;
@@ -263,10 +263,10 @@ public class GetShoppingSuggestionsQueryHandler : IQueryHandler<GetShoppingSugge
         }
 
         // 4. Itens na dispensa (PantryItems) - peso médio amortecido por data
-        var pantryItems = _dbContext.PantryItems
+        var pantryItems = await _dbContext.PantryItems
             .Where(p => p.ProfileId == activeProfileId && p.Name.ToLower().Contains(queryClean))
             .Select(p => new { p.Name, p.UpdatedAt })
-            .ToList();
+            .ToListAsync(cancellationToken);
         foreach (var p in pantryItems)
         {
             var updatedAt = p.UpdatedAt;
@@ -276,36 +276,36 @@ public class GetShoppingSuggestionsQueryHandler : IQueryHandler<GetShoppingSugge
         }
 
         // 5. Nomes de receitas (Recipes) - peso fixo baixo
-        var recipeTitles = _dbContext.Recipes
+        var recipeTitles = await _dbContext.Recipes
             .Where(r => r.ProfileId == activeProfileId && r.Title.ToLower().Contains(queryClean))
             .Select(r => r.Title)
-            .ToList();
+            .ToListAsync(cancellationToken);
         foreach (var title in recipeTitles)
         {
             AddScore(title, 2.0);
         }
 
         // 6. Catálogos local e global de produtos
-        var localComerciaisList = _dbContext.CommercialProducts
+        var localComerciaisList = await _dbContext.CommercialProducts
             .Where(p => p.Name.ToLower().Contains(queryClean))
             .Select(p => p.Name)
-            .ToList();
+            .ToListAsync(cancellationToken);
         foreach (var name in localComerciaisList)
         {
             AddScore(name, 0.1);
         }
 
-        var globalProductsList = _dbContext.GlobalProducts
+        var globalProductsList = await _dbContext.GlobalProducts
             .Where(g => g.Name.ToLower().Contains(queryClean))
             .Select(g => g.Name)
-            .ToList();
+            .ToListAsync(cancellationToken);
         foreach (var name in globalProductsList)
         {
             AddScore(name, 0.1);
         }
 
         // Carrega todos os ingredientes base para resolver unidades padrão em memória
-        var allIngredients = _dbContext.BaseIngredients.ToList();
+        var allIngredients = await _dbContext.BaseIngredients.ToListAsync(cancellationToken);
 
         // Processamento final das sugestões
         var sortedSuggestions = scores.Keys
@@ -450,7 +450,7 @@ public class GetMonthlyExpensesQueryHandler
         var items = await _shoppingRepo.FindAsync(s =>
             s.IsChecked &&
             s.CheckedAt >= startOfCutoff &&
-            (string.IsNullOrEmpty(profileId) || s.ProfileId == profileId));
+            (string.IsNullOrEmpty(profileId) || s.ProfileId == profileId), cancellationToken);
 
         // Construir série completa dos últimos N meses (incluindo meses sem compras = 0)
         var now = DateTime.UtcNow;

@@ -18,130 +18,15 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// === Configuração do PostgreSQL ===
-builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
+// === HomeSync Services Registration ===
+builder.Services
+    .AddHomeSyncDatabase(builder.Configuration)
+    .AddHomeSyncRepositories()
+    .AddHomeSyncCqrs()
+    .AddHomeSyncServices()
+    .AddHomeSyncAuthentication(builder.Configuration, builder.Environment.IsDevelopment())
+    .AddHomeSyncAuthorization();
 
-// === Registrar Repositórios SQL ===
-builder.Services.AddScoped(typeof(IRepository<>), typeof(SqlRepository<>));
-builder.Services.AddScoped<IRecipeRepository, RecipeRepository>();
-builder.Services.AddScoped<IDietLogRepository, DietLogRepository>();
-
-// === Registrar CQRS e Eventos de Domínio ===
-builder.Services.AddSingleton<HomeSync.Api.Architecture.Events.DomainEventDispatcher>();
-builder.Services.AddSingleton<HomeSync.Api.Architecture.Events.IDomainEventDispatcher>(sp => sp.GetRequiredService<HomeSync.Api.Architecture.Events.DomainEventDispatcher>());
-builder.Services.AddHostedService(sp => sp.GetRequiredService<HomeSync.Api.Architecture.Events.DomainEventDispatcher>());
-builder.Services.AddSingleton<HomeSync.Api.Architecture.CQRS.IMediatorBus, HomeSync.Api.Architecture.CQRS.MediatorBus>();
-builder.Services.AddScoped<HomeSync.Api.Architecture.CQRS.IUnitOfWork, HomeSync.Api.Architecture.CQRS.EfUnitOfWork>();
-
-// Handlers
-builder.Services.AddScoped<HomeSync.Api.DomainEvents.ShoppingEventsHandler>();
-builder.Services.AddScoped<HomeSync.Api.Architecture.Events.IDomainEventHandler<HomeSync.Api.DomainEvents.RecipeCookedEvent>, HomeSync.Api.DomainEvents.RecipeCookedEventHandler>();
-builder.Services.AddScoped<HomeSync.Api.Architecture.Events.IDomainEventHandler<HomeSync.Api.DomainEvents.ShoppingItemCreatedEvent>>(sp => sp.GetRequiredService<HomeSync.Api.DomainEvents.ShoppingEventsHandler>());
-builder.Services.AddScoped<HomeSync.Api.Architecture.Events.IDomainEventHandler<HomeSync.Api.DomainEvents.ShoppingItemCheckedEvent>>(sp => sp.GetRequiredService<HomeSync.Api.DomainEvents.ShoppingEventsHandler>());
-builder.Services.AddScoped<HomeSync.Api.Architecture.Events.IDomainEventHandler<HomeSync.Api.DomainEvents.ShoppingItemEditedEvent>>(sp => sp.GetRequiredService<HomeSync.Api.DomainEvents.ShoppingEventsHandler>());
-builder.Services.AddScoped<HomeSync.Api.Architecture.Events.IDomainEventHandler<HomeSync.Api.DomainEvents.ShoppingItemDeletedEvent>>(sp => sp.GetRequiredService<HomeSync.Api.DomainEvents.ShoppingEventsHandler>());
-builder.Services.AddScoped<HomeSync.Api.Architecture.Events.IDomainEventHandler<HomeSync.Api.DomainEvents.ShoppingItemsClearedEvent>>(sp => sp.GetRequiredService<HomeSync.Api.DomainEvents.ShoppingEventsHandler>());
-builder.Services.AddScoped<HomeSync.Api.Architecture.Events.IDomainEventHandler<HomeSync.Api.DomainEvents.ShoppingItemsBatchImportedEvent>>(sp => sp.GetRequiredService<HomeSync.Api.DomainEvents.ShoppingEventsHandler>());
-builder.Services.AddScoped<HomeSync.Api.Architecture.Events.IDomainEventHandler<HomeSync.Api.DomainEvents.ShoppingItemCheckedEvent>, HomeSync.Api.DomainEvents.ShoppingItemCheckedBusinessHandler>();
-// === Automatic registration of CQRS Handlers ===
-var assemblies = new[] { typeof(Program).Assembly };
-foreach (var assembly in assemblies)
-{
-    var types = assembly.GetTypes().Where(t => !t.IsAbstract && !t.IsInterface);
-    foreach (var type in types)
-    {
-        var commandHandlerInterfaces = type.GetInterfaces()
-            .Where(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(HomeSync.Api.Architecture.CQRS.ICommandHandler<>));
-        foreach (var @interface in commandHandlerInterfaces)
-        {
-            builder.Services.AddScoped(@interface, type);
-        }
-
-        var commandResultHandlerInterfaces = type.GetInterfaces()
-            .Where(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(HomeSync.Api.Architecture.CQRS.ICommandHandler<,>));
-        foreach (var @interface in commandResultHandlerInterfaces)
-        {
-            builder.Services.AddScoped(@interface, type);
-        }
-
-        var queryHandlerInterfaces = type.GetInterfaces()
-            .Where(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(HomeSync.Api.Architecture.CQRS.IQueryHandler<,>));
-        foreach (var @interface in queryHandlerInterfaces)
-        {
-            builder.Services.AddScoped(@interface, type);
-        }
-    }
-}
-
-// === Registrar Serviços ===
-builder.Services.AddMemoryCache();
-builder.Services.AddHttpClient();
-builder.Services.AddSingleton<ITokenService, TokenService>();
-builder.Services.AddSingleton<UnitConverterService>();
-builder.Services.AddScoped<IOcrSanitizerService, OcrSanitizerService>();
-builder.Services.AddScoped<IMacronutrientEngine, MacronutrientEngine>();
-builder.Services.AddTransient<IAiAssistantService, GeminiService>();
-builder.Services.AddTransient<IEmailService, HomeSync.Api.Services.Implementations.SmtpEmailService>();
-builder.Services.AddHttpContextAccessor();
-builder.Services.AddTransient<IUserContext, UserContext>();
-
-// === JWT Bearer Authentication ===
-var secret = builder.Configuration["Jwt:Secret"];
-if (builder.Environment.IsProduction() && string.IsNullOrEmpty(secret))
-{
-    throw new InvalidOperationException("Chave secreta JWT (Jwt:Secret) não está configurada para o ambiente de produção!");
-}
-secret ??= "SuperSecretKeyForHomeSyncDevelopmentPhaseOnly2026!";
-var key = Encoding.UTF8.GetBytes(secret);
-
-builder.Services.AddAuthentication(options =>
-{
-    options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-    options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
-})
-.AddJwtBearer(options =>
-{
-    options.RequireHttpsMetadata = false;
-    options.SaveToken = true;
-    options.TokenValidationParameters = new TokenValidationParameters
-    {
-        ValidateIssuerSigningKey = true,
-        IssuerSigningKey = new SymmetricSecurityKey(key),
-        ValidateIssuer = true,
-        ValidIssuer = "homesync-api",
-        ValidateAudience = true,
-        ValidAudience = "homesync-app",
-        ClockSkew = TimeSpan.Zero
-    };
-    options.Events = new JwtBearerEvents
-    {
-        OnMessageReceived = context =>
-        {
-            // Fallback: aceita o token via query string "access_token" para o hub SignalR.
-            // O fluxo principal usa accessTokenFactory no cliente, que envia o JWT via
-            // header Authorization no handshake WebSocket (processado automaticamente pelo pipeline).
-            // Este fallback mantém compatibilidade com clientes legados ou testes manuais.
-            var accessToken = context.Request.Query["access_token"];
-            var path = context.HttpContext.Request.Path;
-            if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/api/sync-hub"))
-            {
-                context.Token = accessToken;
-            }
-            return Task.CompletedTask;
-        }
-    };
-});
-
-// === Autorização com Políticas de Tab ===
-builder.Services.AddScoped<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, HomeSync.Api.Authorization.TabAuthorizationHandler>();
-builder.Services.AddAuthorization(options =>
-{
-    options.AddPolicy("RequiresRecipes",  p => p.Requirements.Add(new HomeSync.Api.Authorization.TabRequirement(HomeSync.Api.Models.AllowedTabs.Recipes)));
-    options.AddPolicy("RequiresShopping", p => p.Requirements.Add(new HomeSync.Api.Authorization.TabRequirement(HomeSync.Api.Models.AllowedTabs.Shopping)));
-    options.AddPolicy("RequiresPantry",   p => p.Requirements.Add(new HomeSync.Api.Authorization.TabRequirement(HomeSync.Api.Models.AllowedTabs.Pantry)));
-    options.AddPolicy("RequiresDiet",     p => p.Requirements.Add(new HomeSync.Api.Authorization.TabRequirement(HomeSync.Api.Models.AllowedTabs.Diet)));
-});
 
 // === AutoMapper & FluentValidation ===
 builder.Services.AddAutoMapper(cfg => {}, typeof(Program));
@@ -240,7 +125,10 @@ while (retries > 0)
         using (var scope = app.Services.CreateScope())
         {
             var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            await dbContext.Database.MigrateAsync();
+            if (app.Environment.IsDevelopment())
+            {
+                await dbContext.Database.MigrateAsync();
+            }
 
             // Auto-seed do superadmin se ele não existir no PostgreSQL
             var adminSeedEmail = builder.Configuration["AdminSeed:Email"];

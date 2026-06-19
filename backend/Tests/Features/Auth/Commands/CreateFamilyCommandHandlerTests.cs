@@ -18,15 +18,15 @@ public class CreateFamilyCommandHandlerTests
     {
         // Código único — FindOneAsync retorna null para simular que não existe conflito
         _familyRepoMock
-            .Setup(r => r.FindOneAsync(It.IsAny<Expression<Func<Family, bool>>>()))
+            .Setup(r => r.FindOneAsync(It.IsAny<Expression<Func<Family, bool>>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((Family?)null);
 
         _familyRepoMock
-            .Setup(r => r.CreateAsync(It.IsAny<Family>()))
-            .ReturnsAsync((Family f) => f);
+            .Setup(r => r.CreateAsync(It.IsAny<Family>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Family f, CancellationToken ct) => f);
 
         _userRepoMock
-            .Setup(r => r.UpdateAsync(It.IsAny<string>(), It.IsAny<User>()))
+            .Setup(r => r.UpdateAsync(It.IsAny<string>(), It.IsAny<User>(), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
 
         _sut = new CreateFamilyCommandHandler(_familyRepoMock.Object, _userRepoMock.Object);
@@ -35,7 +35,7 @@ public class CreateFamilyCommandHandlerTests
     [Fact]
     public async Task Handle_CriaFamiliaComNomeCorreto()
     {
-        _userRepoMock.Setup(r => r.GetByIdAsync("user-1")).ReturnsAsync((User?)null);
+        _userRepoMock.Setup(r => r.GetByIdAsync("user-1", It.IsAny<CancellationToken>())).ReturnsAsync((User?)null);
 
         var result = await _sut.HandleAsync(new CreateFamilyCommand("Família Silva", "user-1"));
 
@@ -46,7 +46,7 @@ public class CreateFamilyCommandHandlerTests
     [Fact]
     public async Task Handle_GeraFamilyCodeDe6Caracteres()
     {
-        _userRepoMock.Setup(r => r.GetByIdAsync("user-1")).ReturnsAsync((User?)null);
+        _userRepoMock.Setup(r => r.GetByIdAsync("user-1", It.IsAny<CancellationToken>())).ReturnsAsync((User?)null);
 
         var result = await _sut.HandleAsync(new CreateFamilyCommand("Família", "user-1"));
 
@@ -57,7 +57,7 @@ public class CreateFamilyCommandHandlerTests
     [Fact]
     public async Task Handle_DefineCreatedAtComoUtcNow()
     {
-        _userRepoMock.Setup(r => r.GetByIdAsync("user-1")).ReturnsAsync((User?)null);
+        _userRepoMock.Setup(r => r.GetByIdAsync("user-1", It.IsAny<CancellationToken>())).ReturnsAsync((User?)null);
 
         var antes = DateTime.UtcNow;
         var result = await _sut.HandleAsync(new CreateFamilyCommand("Família", "user-1"));
@@ -70,7 +70,7 @@ public class CreateFamilyCommandHandlerTests
     public async Task Handle_PromoveCreatorParaFamilyAdmin_QuandoExiste()
     {
         var creator = new User { Id = "user-1", Email = "admin@test.com", Role = Roles.Member, AllowedTabs = new List<string>() };
-        _userRepoMock.Setup(r => r.GetByIdAsync("user-1")).ReturnsAsync(creator);
+        _userRepoMock.Setup(r => r.GetByIdAsync("user-1", It.IsAny<CancellationToken>())).ReturnsAsync(creator);
 
         await _sut.HandleAsync(new CreateFamilyCommand("Família", "user-1"));
 
@@ -81,7 +81,7 @@ public class CreateFamilyCommandHandlerTests
     public async Task Handle_AssociaFamilyIdAoCreator_QuandoExiste()
     {
         var creator = new User { Id = "user-1", Email = "admin@test.com", Role = Roles.Member, AllowedTabs = new List<string>() };
-        _userRepoMock.Setup(r => r.GetByIdAsync("user-1")).ReturnsAsync(creator);
+        _userRepoMock.Setup(r => r.GetByIdAsync("user-1", It.IsAny<CancellationToken>())).ReturnsAsync(creator);
 
         var result = await _sut.HandleAsync(new CreateFamilyCommand("Família", "user-1"));
 
@@ -91,10 +91,10 @@ public class CreateFamilyCommandHandlerTests
     [Fact]
     public async Task Handle_ChamaCreateAsync_UmaVez()
     {
-        _userRepoMock.Setup(r => r.GetByIdAsync("user-1")).ReturnsAsync((User?)null);
+        _userRepoMock.Setup(r => r.GetByIdAsync("user-1", It.IsAny<CancellationToken>())).ReturnsAsync((User?)null);
 
         await _sut.HandleAsync(new CreateFamilyCommand("Família", "user-1"));
 
-        _familyRepoMock.Verify(r => r.CreateAsync(It.IsAny<Family>()), Times.Once);
+        _familyRepoMock.Verify(r => r.CreateAsync(It.IsAny<Family>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 }

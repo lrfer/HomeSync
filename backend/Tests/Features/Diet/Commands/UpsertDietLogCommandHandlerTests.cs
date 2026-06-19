@@ -24,17 +24,17 @@ public class UpsertDietLogCommandHandlerTests
     public async Task Handle_SemRegistroExistente_ChamaCreateAsync()
     {
         _repoMock
-            .Setup(r => r.FindOneAsync(It.IsAny<Expression<Func<DietLog, bool>>>()))
+            .Setup(r => r.FindOneAsync(It.IsAny<Expression<Func<DietLog, bool>>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((DietLog?)null);
         _repoMock
-            .Setup(r => r.CreateAsync(It.IsAny<DietLog>()))
-            .ReturnsAsync((DietLog d) => d);
+            .Setup(r => r.CreateAsync(It.IsAny<DietLog>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((DietLog d, CancellationToken ct) => d);
 
         var log = new DietLog { Date = new DateTime(2026, 6, 18) };
         await _sut.HandleAsync(new UpsertDietLogCommand(log));
 
-        _repoMock.Verify(r => r.CreateAsync(It.IsAny<DietLog>()), Times.Once);
-        _repoMock.Verify(r => r.UpdateAsync(It.IsAny<string>(), It.IsAny<DietLog>()), Times.Never);
+        _repoMock.Verify(r => r.CreateAsync(It.IsAny<DietLog>(), It.IsAny<CancellationToken>()), Times.Once);
+        _repoMock.Verify(r => r.UpdateAsync(It.IsAny<string>(), It.IsAny<DietLog>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -42,16 +42,16 @@ public class UpsertDietLogCommandHandlerTests
     {
         var existing = new DietLog { Id = "log-existing", ProfileId = "profile-1" };
         _repoMock
-            .Setup(r => r.FindOneAsync(It.IsAny<Expression<Func<DietLog, bool>>>()))
+            .Setup(r => r.FindOneAsync(It.IsAny<Expression<Func<DietLog, bool>>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(existing);
         _repoMock
-            .Setup(r => r.UpdateAsync(It.IsAny<string>(), It.IsAny<DietLog>()))
+            .Setup(r => r.UpdateAsync(It.IsAny<string>(), It.IsAny<DietLog>(), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
 
         var log = new DietLog { Date = new DateTime(2026, 6, 18) };
         var result = await _sut.HandleAsync(new UpsertDietLogCommand(log));
 
-        _repoMock.Verify(r => r.UpdateAsync("log-existing", log), Times.Once);
+        _repoMock.Verify(r => r.UpdateAsync("log-existing", log, It.IsAny<CancellationToken>()), Times.Once);
         result.Id.Should().Be("log-existing");
     }
 
@@ -59,11 +59,11 @@ public class UpsertDietLogCommandHandlerTests
     public async Task Handle_NormalizaDataParaUTCStartOfDay()
     {
         _repoMock
-            .Setup(r => r.FindOneAsync(It.IsAny<Expression<Func<DietLog, bool>>>()))
+            .Setup(r => r.FindOneAsync(It.IsAny<Expression<Func<DietLog, bool>>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((DietLog?)null);
         _repoMock
-            .Setup(r => r.CreateAsync(It.IsAny<DietLog>()))
-            .ReturnsAsync((DietLog d) => d);
+            .Setup(r => r.CreateAsync(It.IsAny<DietLog>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((DietLog d, CancellationToken ct) => d);
 
         var log = new DietLog { Date = new DateTime(2026, 6, 18, 14, 30, 0) };
         var result = await _sut.HandleAsync(new UpsertDietLogCommand(log));
@@ -76,11 +76,11 @@ public class UpsertDietLogCommandHandlerTests
     public async Task Handle_DefineProfileIdDoContexto()
     {
         _repoMock
-            .Setup(r => r.FindOneAsync(It.IsAny<Expression<Func<DietLog, bool>>>()))
+            .Setup(r => r.FindOneAsync(It.IsAny<Expression<Func<DietLog, bool>>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((DietLog?)null);
         _repoMock
-            .Setup(r => r.CreateAsync(It.IsAny<DietLog>()))
-            .ReturnsAsync((DietLog d) => d);
+            .Setup(r => r.CreateAsync(It.IsAny<DietLog>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((DietLog d, CancellationToken ct) => d);
 
         var log = new DietLog { Date = new DateTime(2026, 6, 18) };
         var result = await _sut.HandleAsync(new UpsertDietLogCommand(log));

@@ -19,8 +19,8 @@ public class CreateShoppingItemCommandHandlerTests
     public CreateShoppingItemCommandHandlerTests()
     {
         _repoMock
-            .Setup(r => r.CreateAsync(It.IsAny<ShoppingItem>()))
-            .ReturnsAsync((ShoppingItem s) => s);
+            .Setup(r => r.CreateAsync(It.IsAny<ShoppingItem>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((ShoppingItem s, CancellationToken ct) => s);
         _sut = new CreateShoppingItemCommandHandler(_repoMock.Object, _dispatcherMock.Object, _contextMock.Object);
     }
 
@@ -57,7 +57,7 @@ public class CreateShoppingItemCommandHandlerTests
 
         await _sut.HandleAsync(new CreateShoppingItemCommand(new ShoppingItem { Name = "Arroz" }));
 
-        _repoMock.Verify(r => r.CreateAsync(It.IsAny<ShoppingItem>()), Times.Once);
+        _repoMock.Verify(r => r.CreateAsync(It.IsAny<ShoppingItem>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]

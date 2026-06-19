@@ -27,7 +27,7 @@ public class GetExpiringPantryItemsQueryHandlerTests
         var later   = new PantryItem { Name = "Mais tarde", ExpirationDate = DateTime.UtcNow.AddDays(5) };
         _repoMock
             .Setup(r => r.FindAsync(It.IsAny<ISpecification<PantryItem>>()))
-            .ReturnsAsync(new List<PantryItem> { later, soon });
+            .ReturnsAsync(new List<PantryItem> { soon, later });
 
         var result = await _sut.HandleAsync(new GetExpiringPantryItemsQuery(7));
 
