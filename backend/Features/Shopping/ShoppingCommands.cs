@@ -3,8 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using HomeSync.Api.Architecture.CQRS;
 using HomeSync.Api.Models;
+using HomeSync.Api.Models.Nutrition;
 using HomeSync.Api.Repositories;
 using HomeSync.Api.DomainEvents;
 using HomeSync.Api.Architecture.Events;
@@ -105,19 +108,22 @@ public class UpdateShoppingItemCommandHandler : ICommandHandler<UpdateShoppingIt
     private readonly IDomainEventDispatcher _domainEventDispatcher;
     private readonly IUserContext _userContext;
     private readonly AppDbContext _dbContext;
+    private readonly ILogger<UpdateShoppingItemCommandHandler> _logger;
 
     public UpdateShoppingItemCommandHandler(
         IRepository<ShoppingItem> shoppingItemRepository,
         IRepository<PurchaseHistory> purchaseHistoryRepository,
         IDomainEventDispatcher domainEventDispatcher,
         IUserContext userContext,
-        AppDbContext dbContext)
+        AppDbContext dbContext,
+        ILogger<UpdateShoppingItemCommandHandler> logger)
     {
         _shoppingItemRepository = shoppingItemRepository;
         _purchaseHistoryRepository = purchaseHistoryRepository;
         _domainEventDispatcher = domainEventDispatcher;
         _userContext = userContext;
         _dbContext = dbContext;
+        _logger = logger;
     }
 
     public async Task HandleAsync(UpdateShoppingItemCommand command, CancellationToken cancellationToken = default)
@@ -146,24 +152,24 @@ public class UpdateShoppingItemCommandHandler : ICommandHandler<UpdateShoppingIt
                         var cleanName = item.Name.Trim();
                         var activeProfileId = _userContext.ActiveProfileId;
                         
-                        // Increment FrequenciaUso in IngredienteBase
+                        // Incrementa UsageFrequency no catálogo local
                         var lowerName = cleanName.ToLowerInvariant();
-                        var ingBase = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.FirstOrDefaultAsync(
-                            _dbContext.IngredientesBases, i => i.Name.ToLower() == lowerName, cancellationToken);
-                        
+                        var ingBase = await _dbContext.BaseIngredients
+                            .FirstOrDefaultAsync(i => i.Name.ToLower() == lowerName, cancellationToken);
+
                         if (ingBase != null)
                         {
-                            ingBase.FrequenciaUso++;
+                            ingBase.UsageFrequency++;
                         }
                         else
                         {
-                            var syn = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.FirstOrDefaultAsync(
-                                Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.Include(_dbContext.Sinonimos, s => s.IngredienteBase),
-                                s => s.Termo.ToLower() == lowerName, cancellationToken);
-                            
-                            if (syn != null && syn.IngredienteBase != null)
+                            var syn = await _dbContext.Synonyms
+                                .Include(s => s.BaseIngredient)
+                                .FirstOrDefaultAsync(s => s.Term.ToLower() == lowerName, cancellationToken);
+
+                            if (syn != null && syn.BaseIngredient != null)
                             {
-                                syn.IngredienteBase.FrequenciaUso++;
+                                syn.BaseIngredient.UsageFrequency++;
                             }
                         }
                         var historyEntry = await _purchaseHistoryRepository.FindOneAsync(h =>
@@ -191,7 +197,7 @@ public class UpdateShoppingItemCommandHandler : ICommandHandler<UpdateShoppingIt
                     }
                     catch (Exception ex)
                     {
-                        Console.WriteLine($"Error updating PurchaseHistory/FrequenciaUso: {ex.Message}");
+                        _logger.LogWarning(ex, "Falha ao atualizar PurchaseHistory/UsageFrequency para o item {Name}", item.Name);
                     }
                 }
             }

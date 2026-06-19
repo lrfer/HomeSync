@@ -11,9 +11,9 @@ public interface IRepository<T> where T : class, IEntity
     Task<T?> FindOneAsync(Expression<Func<T, bool>> filterExpression);
     Task<T?> FindOneAsync(ISpecification<T> spec);
     Task<T?> GetByIdAsync(string id);
-    Task<T> CreateAsync(T document);
-    Task CreateBatchAsync(IEnumerable<T> documents);
-    Task UpdateAsync(string id, T document);
+    Task<T> CreateAsync(T entity);
+    Task CreateBatchAsync(IEnumerable<T> entities);
+    Task UpdateAsync(string id, T entity);
     Task DeleteAsync(string id);
     Task DeleteManyAsync(Expression<Func<T, bool>> filterExpression);
 }

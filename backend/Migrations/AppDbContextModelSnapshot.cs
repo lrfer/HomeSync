@@ -183,6 +183,281 @@ namespace HomeSync.Api.Migrations
                     b.ToTable("MealPlans");
                 });
 
+            modelBuilder.Entity("HomeSync.Api.Models.Nutrition.BaseIngredient", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<double>("Calories")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("Carbs")
+                        .HasColumnType("double precision");
+
+                    b.Property<string>("DefaultUnit")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<double>("Fats")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("Fiber")
+                        .HasColumnType("double precision");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<double>("Proteins")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("Sodium")
+                        .HasColumnType("double precision");
+
+                    b.Property<int>("UsageFrequency")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("BaseIngredients");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Calories = 124.0,
+                            Carbs = 25.800000000000001,
+                            DefaultUnit = "kg",
+                            Fats = 1.0,
+                            Fiber = 1.8,
+                            Name = "arroz integral",
+                            Proteins = 2.6000000000000001,
+                            Sodium = 1.0,
+                            UsageFrequency = 10
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Calories = 159.0,
+                            Carbs = 0.0,
+                            DefaultUnit = "kg",
+                            Fats = 2.5,
+                            Fiber = 0.0,
+                            Name = "peito de frango",
+                            Proteins = 32.0,
+                            Sodium = 50.0,
+                            UsageFrequency = 25
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Calories = 76.0,
+                            Carbs = 13.6,
+                            DefaultUnit = "kg",
+                            Fats = 0.5,
+                            Fiber = 8.5,
+                            Name = "feijao carioca",
+                            Proteins = 4.7999999999999998,
+                            Sodium = 2.0,
+                            UsageFrequency = 8
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Calories = 60.0,
+                            Carbs = 4.7000000000000002,
+                            DefaultUnit = "L",
+                            Fats = 3.2999999999999998,
+                            Fiber = 0.0,
+                            Name = "leite integral",
+                            Proteins = 3.0,
+                            Sodium = 50.0,
+                            UsageFrequency = 15
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Calories = 98.0,
+                            Carbs = 26.0,
+                            DefaultUnit = "un",
+                            Fats = 0.29999999999999999,
+                            Fiber = 2.0,
+                            Name = "banana prata",
+                            Proteins = 1.3,
+                            Sodium = 0.0,
+                            UsageFrequency = 12
+                        },
+                        new
+                        {
+                            Id = 6,
+                            Calories = 155.0,
+                            Carbs = 1.1000000000000001,
+                            DefaultUnit = "un",
+                            Fats = 11.0,
+                            Fiber = 0.0,
+                            Name = "ovo cozido",
+                            Proteins = 13.0,
+                            Sodium = 124.0,
+                            UsageFrequency = 20
+                        },
+                        new
+                        {
+                            Id = 7,
+                            Calories = 160.0,
+                            Carbs = 38.0,
+                            DefaultUnit = "kg",
+                            Fats = 0.29999999999999999,
+                            Fiber = 1.8,
+                            Name = "mandioca",
+                            Proteins = 1.3,
+                            Sodium = 2.0,
+                            UsageFrequency = 5
+                        });
+                });
+
+            modelBuilder.Entity("HomeSync.Api.Models.Nutrition.CommercialProduct", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Barcode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<int?>("BaseIngredientId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Brand")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<double>("Calories")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("Carbs")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("Fats")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("Fiber")
+                        .HasColumnType("double precision");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<double>("Proteins")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("Sodium")
+                        .HasColumnType("double precision");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Barcode")
+                        .IsUnique();
+
+                    b.HasIndex("BaseIngredientId");
+
+                    b.ToTable("CommercialProducts");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Barcode = "7891000077067",
+                            BaseIngredientId = 4,
+                            Brand = "Nestlé",
+                            Calories = 325.0,
+                            Carbs = 54.0,
+                            Fats = 8.0,
+                            Fiber = 0.0,
+                            Name = "leite condensado moça",
+                            Proteins = 7.2000000000000002,
+                            Sodium = 85.0
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Barcode = "7891000100109",
+                            Brand = "Nestlé",
+                            Calories = 370.0,
+                            Carbs = 85.0,
+                            Fats = 1.5,
+                            Fiber = 5.0,
+                            Name = "achocolatado em pó nescau",
+                            Proteins = 3.5,
+                            Sodium = 120.0
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Barcode = "7896005800049",
+                            Brand = "Piraquê",
+                            Calories = 480.0,
+                            Carbs = 60.0,
+                            Fats = 24.0,
+                            Fiber = 2.0,
+                            Name = "biscoito de queijo piraquê",
+                            Proteins = 8.0,
+                            Sodium = 800.0
+                        });
+                });
+
+            modelBuilder.Entity("HomeSync.Api.Models.Nutrition.Synonym", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BaseIngredientId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Term")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BaseIngredientId");
+
+                    b.HasIndex("Term");
+
+                    b.ToTable("Synonyms");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            BaseIngredientId = 7,
+                            Term = "macaxeira"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            BaseIngredientId = 7,
+                            Term = "aipim"
+                        });
+                });
+
             modelBuilder.Entity("HomeSync.Api.Models.PantryItem", b =>
                 {
                     b.Property<string>("Id")
@@ -450,281 +725,6 @@ namespace HomeSync.Api.Migrations
                     b.ToTable("ShoppingItems");
                 });
 
-            modelBuilder.Entity("HomeSync.Api.Models.Sqlite.IngredienteBase", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<double>("Calories")
-                        .HasColumnType("double precision");
-
-                    b.Property<double>("Carbs")
-                        .HasColumnType("double precision");
-
-                    b.Property<double>("Fats")
-                        .HasColumnType("double precision");
-
-                    b.Property<double>("Fiber")
-                        .HasColumnType("double precision");
-
-                    b.Property<int>("FrequenciaUso")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
-
-                    b.Property<double>("Proteins")
-                        .HasColumnType("double precision");
-
-                    b.Property<double>("Sodium")
-                        .HasColumnType("double precision");
-
-                    b.Property<string>("UnidadePadrao")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("Name")
-                        .IsUnique();
-
-                    b.ToTable("IngredientesBases");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            Calories = 124.0,
-                            Carbs = 25.800000000000001,
-                            Fats = 1.0,
-                            Fiber = 1.8,
-                            FrequenciaUso = 10,
-                            Name = "arroz integral",
-                            Proteins = 2.6000000000000001,
-                            Sodium = 1.0,
-                            UnidadePadrao = "kg"
-                        },
-                        new
-                        {
-                            Id = 2,
-                            Calories = 159.0,
-                            Carbs = 0.0,
-                            Fats = 2.5,
-                            Fiber = 0.0,
-                            FrequenciaUso = 25,
-                            Name = "peito de frango",
-                            Proteins = 32.0,
-                            Sodium = 50.0,
-                            UnidadePadrao = "kg"
-                        },
-                        new
-                        {
-                            Id = 3,
-                            Calories = 76.0,
-                            Carbs = 13.6,
-                            Fats = 0.5,
-                            Fiber = 8.5,
-                            FrequenciaUso = 8,
-                            Name = "feijao carioca",
-                            Proteins = 4.7999999999999998,
-                            Sodium = 2.0,
-                            UnidadePadrao = "kg"
-                        },
-                        new
-                        {
-                            Id = 4,
-                            Calories = 60.0,
-                            Carbs = 4.7000000000000002,
-                            Fats = 3.2999999999999998,
-                            Fiber = 0.0,
-                            FrequenciaUso = 15,
-                            Name = "leite integral",
-                            Proteins = 3.0,
-                            Sodium = 50.0,
-                            UnidadePadrao = "L"
-                        },
-                        new
-                        {
-                            Id = 5,
-                            Calories = 98.0,
-                            Carbs = 26.0,
-                            Fats = 0.29999999999999999,
-                            Fiber = 2.0,
-                            FrequenciaUso = 12,
-                            Name = "banana prata",
-                            Proteins = 1.3,
-                            Sodium = 0.0,
-                            UnidadePadrao = "un"
-                        },
-                        new
-                        {
-                            Id = 6,
-                            Calories = 155.0,
-                            Carbs = 1.1000000000000001,
-                            Fats = 11.0,
-                            Fiber = 0.0,
-                            FrequenciaUso = 20,
-                            Name = "ovo cozido",
-                            Proteins = 13.0,
-                            Sodium = 124.0,
-                            UnidadePadrao = "un"
-                        },
-                        new
-                        {
-                            Id = 7,
-                            Calories = 160.0,
-                            Carbs = 38.0,
-                            Fats = 0.29999999999999999,
-                            Fiber = 1.8,
-                            FrequenciaUso = 5,
-                            Name = "mandioca",
-                            Proteins = 1.3,
-                            Sodium = 2.0,
-                            UnidadePadrao = "kg"
-                        });
-                });
-
-            modelBuilder.Entity("HomeSync.Api.Models.Sqlite.ProdutoComercial", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("Barcode")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
-
-                    b.Property<string>("Brand")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
-
-                    b.Property<double>("Calories")
-                        .HasColumnType("double precision");
-
-                    b.Property<double>("Carbs")
-                        .HasColumnType("double precision");
-
-                    b.Property<double>("Fats")
-                        .HasColumnType("double precision");
-
-                    b.Property<double>("Fiber")
-                        .HasColumnType("double precision");
-
-                    b.Property<int?>("IngredienteBaseId")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
-
-                    b.Property<double>("Proteins")
-                        .HasColumnType("double precision");
-
-                    b.Property<double>("Sodium")
-                        .HasColumnType("double precision");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("Barcode")
-                        .IsUnique();
-
-                    b.HasIndex("IngredienteBaseId");
-
-                    b.ToTable("ProdutosComerciais");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            Barcode = "7891000077067",
-                            Brand = "Nestlé",
-                            Calories = 325.0,
-                            Carbs = 54.0,
-                            Fats = 8.0,
-                            Fiber = 0.0,
-                            IngredienteBaseId = 4,
-                            Name = "leite condensado moça",
-                            Proteins = 7.2000000000000002,
-                            Sodium = 85.0
-                        },
-                        new
-                        {
-                            Id = 2,
-                            Barcode = "7891000100109",
-                            Brand = "Nestlé",
-                            Calories = 370.0,
-                            Carbs = 85.0,
-                            Fats = 1.5,
-                            Fiber = 5.0,
-                            Name = "achocolatado em pó nescau",
-                            Proteins = 3.5,
-                            Sodium = 120.0
-                        },
-                        new
-                        {
-                            Id = 3,
-                            Barcode = "7896005800049",
-                            Brand = "Piraquê",
-                            Calories = 480.0,
-                            Carbs = 60.0,
-                            Fats = 24.0,
-                            Fiber = 2.0,
-                            Name = "biscoito de queijo piraquê",
-                            Proteins = 8.0,
-                            Sodium = 800.0
-                        });
-                });
-
-            modelBuilder.Entity("HomeSync.Api.Models.Sqlite.Sinonimo", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<int>("IngredienteBaseId")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Termo")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("IngredienteBaseId");
-
-                    b.HasIndex("Termo");
-
-                    b.ToTable("Sinonimos");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            IngredienteBaseId = 7,
-                            Termo = "macaxeira"
-                        },
-                        new
-                        {
-                            Id = 2,
-                            IngredienteBaseId = 7,
-                            Termo = "aipim"
-                        });
-                });
-
             modelBuilder.Entity("HomeSync.Api.Models.SystemLog", b =>
                 {
                     b.Property<string>("Id")
@@ -850,31 +850,31 @@ namespace HomeSync.Api.Migrations
                     b.ToTable("UserProfiles");
                 });
 
-            modelBuilder.Entity("HomeSync.Api.Models.Sqlite.ProdutoComercial", b =>
+            modelBuilder.Entity("HomeSync.Api.Models.Nutrition.CommercialProduct", b =>
                 {
-                    b.HasOne("HomeSync.Api.Models.Sqlite.IngredienteBase", "IngredienteBase")
-                        .WithMany("ProdutosComerciais")
-                        .HasForeignKey("IngredienteBaseId");
+                    b.HasOne("HomeSync.Api.Models.Nutrition.BaseIngredient", "BaseIngredient")
+                        .WithMany("CommercialProducts")
+                        .HasForeignKey("BaseIngredientId");
 
-                    b.Navigation("IngredienteBase");
+                    b.Navigation("BaseIngredient");
                 });
 
-            modelBuilder.Entity("HomeSync.Api.Models.Sqlite.Sinonimo", b =>
+            modelBuilder.Entity("HomeSync.Api.Models.Nutrition.Synonym", b =>
                 {
-                    b.HasOne("HomeSync.Api.Models.Sqlite.IngredienteBase", "IngredienteBase")
-                        .WithMany("Sinonimos")
-                        .HasForeignKey("IngredienteBaseId")
+                    b.HasOne("HomeSync.Api.Models.Nutrition.BaseIngredient", "BaseIngredient")
+                        .WithMany("Synonyms")
+                        .HasForeignKey("BaseIngredientId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.Navigation("IngredienteBase");
+                    b.Navigation("BaseIngredient");
                 });
 
-            modelBuilder.Entity("HomeSync.Api.Models.Sqlite.IngredienteBase", b =>
+            modelBuilder.Entity("HomeSync.Api.Models.Nutrition.BaseIngredient", b =>
                 {
-                    b.Navigation("ProdutosComerciais");
+                    b.Navigation("CommercialProducts");
 
-                    b.Navigation("Sinonimos");
+                    b.Navigation("Synonyms");
                 });
 #pragma warning restore 612, 618
         }

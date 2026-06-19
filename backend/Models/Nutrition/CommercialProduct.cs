@@ -1,9 +1,9 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
-namespace HomeSync.Api.Models.Sqlite;
+namespace HomeSync.Api.Models.Nutrition;
 
-public class ProdutoComercial
+public class CommercialProduct
 {
     [Key]
     public int Id { get; set; }
@@ -19,7 +19,7 @@ public class ProdutoComercial
     [MaxLength(200)]
     public string Name { get; set; } = string.Empty;
 
-    // Specific macros per 100g/100ml for this product
+    // Macros per 100g/100ml for this product
     public double Calories { get; set; }
     public double Carbs { get; set; }
     public double Proteins { get; set; }
@@ -27,9 +27,9 @@ public class ProdutoComercial
     public double Fiber { get; set; }
     public double Sodium { get; set; }
 
-    // Backup Ingredient Relationship
-    public int? IngredienteBaseId { get; set; }
+    // Backup ingredient relationship
+    public int? BaseIngredientId { get; set; }
 
-    [ForeignKey("IngredienteBaseId")]
-    public IngredienteBase? IngredienteBase { get; set; }
+    [ForeignKey("BaseIngredientId")]
+    public BaseIngredient? BaseIngredient { get; set; }
 }

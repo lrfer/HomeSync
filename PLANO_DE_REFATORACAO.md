@@ -72,7 +72,7 @@ fogem do padrão por overrides ad-hoc, não por cor base.
 
 ---
 
-## Fase D — Nomenclatura & limpeza backend 🟡
+## Fase D — Nomenclatura & limpeza backend ✅ CONCLUÍDA (2026-06-19)
 
 **Problema:** termos legados de bancos antigos e PT/EN misturados.
 
@@ -90,7 +90,9 @@ fogem do padrão por overrides ad-hoc, não por cor base.
 4. `Console.WriteLine` → `ILogger`; parar de engolir exceção silenciosamente
    ([ShoppingCommands.cs:190](backend/Features/Shopping/ShoppingCommands.cs#L190)).
 
-**Aceite:** build + migration aplicada; suíte verde.
+**Resultado:** Todos os tipos renomeados (namespace `Models.Nutrition` com `BaseIngredient`, `CommercialProduct`, `Synonym`). Parâmetros `document`→`entity` em IRepository/SqlRepository. Migration `20260619023922_RenameNutritionModels` usando `RenameTable`/`RenameColumn` (preserva dados). `ILogger` injetado em `UpdateShoppingItemCommandHandler` com `LogWarning` no catch. Fully-qualified `Microsoft.EntityFrameworkCore.*` removidos. `SystemLogsQueries` também atualizado. Teste de handler atualizado com `NullLogger`. **420 testes passando.**
+
+**Aceite:** build + migration gerada com rename; suíte verde. ✅
 
 ---
 

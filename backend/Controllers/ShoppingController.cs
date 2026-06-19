@@ -3,7 +3,6 @@ using HomeSync.Api.DTOs.Requests;
 using HomeSync.Api.DTOs.Responses;
 using HomeSync.Api.Hubs;
 using HomeSync.Api.Models;
-using HomeSync.Api.Models.Sqlite;
 using HomeSync.Api.Repositories;
 using HomeSync.Api.Services;
 using HomeSync.Api.Architecture.CQRS;

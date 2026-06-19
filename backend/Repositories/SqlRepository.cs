@@ -46,40 +46,40 @@ public class SqlRepository<T> : IRepository<T> where T : class, IEntity
         return await _dbSet.FirstOrDefaultAsync(x => x.Id == id);
     }
 
-    public async Task<T> CreateAsync(T document)
+    public async Task<T> CreateAsync(T entity)
     {
-        if (string.IsNullOrEmpty(document.Id))
+        if (string.IsNullOrEmpty(entity.Id))
         {
-            document.Id = Guid.NewGuid().ToString();
+            entity.Id = Guid.NewGuid().ToString();
         }
         else
         {
-            var existing = await GetByIdAsync(document.Id);
+            var existing = await GetByIdAsync(entity.Id);
             if (existing != null)
             {
                 return existing;
             }
         }
-        await _dbSet.AddAsync(document);
-        return document;
+        await _dbSet.AddAsync(entity);
+        return entity;
     }
 
-    public async Task CreateBatchAsync(IEnumerable<T> documents)
+    public async Task CreateBatchAsync(IEnumerable<T> entities)
     {
         var toAdd = new List<T>();
-        foreach (var doc in documents)
+        foreach (var entity in entities)
         {
-            if (string.IsNullOrEmpty(doc.Id))
+            if (string.IsNullOrEmpty(entity.Id))
             {
-                doc.Id = Guid.NewGuid().ToString();
-                toAdd.Add(doc);
+                entity.Id = Guid.NewGuid().ToString();
+                toAdd.Add(entity);
             }
             else
             {
-                var existing = await GetByIdAsync(doc.Id);
+                var existing = await GetByIdAsync(entity.Id);
                 if (existing == null)
                 {
-                    toAdd.Add(doc);
+                    toAdd.Add(entity);
                 }
             }
         }
@@ -89,19 +89,19 @@ public class SqlRepository<T> : IRepository<T> where T : class, IEntity
         }
     }
 
-    public Task UpdateAsync(string id, T document)
+    public Task UpdateAsync(string id, T entity)
     {
-        var entry = _context.Entry(document);
+        var entry = _context.Entry(entity);
         if (entry.State == EntityState.Detached)
         {
             var local = _dbSet.Local.FirstOrDefault(e => e.Id == id);
             if (local != null)
             {
-                _context.Entry(local).CurrentValues.SetValues(document);
+                _context.Entry(local).CurrentValues.SetValues(entity);
             }
             else
             {
-                _dbSet.Attach(document);
+                _dbSet.Attach(entity);
                 entry.State = EntityState.Modified;
             }
         }

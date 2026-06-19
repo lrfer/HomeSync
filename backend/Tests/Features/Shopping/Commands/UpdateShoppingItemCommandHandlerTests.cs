@@ -6,6 +6,7 @@ using HomeSync.Api.Models;
 using HomeSync.Api.Repositories;
 using HomeSync.Api.Services;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Moq;
 
 namespace HomeSync.Api.Tests.Features.Shopping.Commands;
@@ -31,8 +32,11 @@ public class UpdateShoppingItemCommandHandlerTests
         _contextMock.Setup(c => c.UserName).Returns("Ana");
     }
 
+    private static ILogger<UpdateShoppingItemCommandHandler> NullLogger =>
+        new Mock<ILogger<UpdateShoppingItemCommandHandler>>().Object;
+
     private UpdateShoppingItemCommandHandler CreateSut() =>
-        new(_repoMock.Object, _historyMock.Object, _dispatcherMock.Object, _contextMock.Object, CreateEmptyDbContext());
+        new(_repoMock.Object, _historyMock.Object, _dispatcherMock.Object, _contextMock.Object, CreateEmptyDbContext(), NullLogger);
 
     [Fact]
     public async Task Handle_ItemNaoEncontrado_NaoPublicaEvento_ChamaUpdateAsync()

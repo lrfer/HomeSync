@@ -215,24 +215,24 @@ public class GetShoppingSuggestionsQueryHandler : IQueryHandler<GetShoppingSugge
 
         var now = DateTime.UtcNow;
 
-        // 1. Catálogo local de IngredientesBases e Sinonimos
-        var baseIngredients = _dbContext.IngredientesBases
+        // 1. Catálogo local de ingredientes e sinônimos
+        var baseIngredients = _dbContext.BaseIngredients
             .Where(i => i.Name.ToLower().Contains(queryClean))
             .ToList();
         foreach (var i in baseIngredients)
         {
-            AddScore(i.Name, 100.0 + (i.FrequenciaUso * 10.0));
+            AddScore(i.Name, 100.0 + (i.UsageFrequency * 10.0));
         }
 
-        var synonyms = _dbContext.Sinonimos
-            .Include(s => s.IngredienteBase)
-            .Where(s => s.Termo.ToLower().Contains(queryClean))
+        var synonyms = _dbContext.Synonyms
+            .Include(s => s.BaseIngredient)
+            .Where(s => s.Term.ToLower().Contains(queryClean))
             .ToList();
         foreach (var s in synonyms)
         {
-            if (s.IngredienteBase != null)
+            if (s.BaseIngredient != null)
             {
-                AddScore(s.IngredienteBase.Name, 80.0 + (s.IngredienteBase.FrequenciaUso * 10.0));
+                AddScore(s.BaseIngredient.Name, 80.0 + (s.BaseIngredient.UsageFrequency * 10.0));
             }
         }
 
@@ -285,8 +285,8 @@ public class GetShoppingSuggestionsQueryHandler : IQueryHandler<GetShoppingSugge
             AddScore(title, 2.0);
         }
 
-        // 6. Catálogos do SQLite local e global
-        var localComerciaisList = _dbContext.ProdutosComerciais
+        // 6. Catálogos local e global de produtos
+        var localComerciaisList = _dbContext.CommercialProducts
             .Where(p => p.Name.ToLower().Contains(queryClean))
             .Select(p => p.Name)
             .ToList();
@@ -304,8 +304,8 @@ public class GetShoppingSuggestionsQueryHandler : IQueryHandler<GetShoppingSugge
             AddScore(name, 0.1);
         }
 
-        // Carrega todos os IngredientesBases relevantes do banco para resolver unidades padrão em memória
-        var allIngredients = _dbContext.IngredientesBases.ToList();
+        // Carrega todos os ingredientes base para resolver unidades padrão em memória
+        var allIngredients = _dbContext.BaseIngredients.ToList();
 
         // Processamento final das sugestões
         var sortedSuggestions = scores.Keys
@@ -332,7 +332,7 @@ public class GetShoppingSuggestionsQueryHandler : IQueryHandler<GetShoppingSugge
 
                 // Tenta associar a unidade padrão se existir o IngredienteBase
                 var matchingIngredient = allIngredients.FirstOrDefault(i => i.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
-                var unit = matchingIngredient?.UnidadePadrao;
+                var unit = matchingIngredient?.DefaultUnit;
 
                 return new
                 {

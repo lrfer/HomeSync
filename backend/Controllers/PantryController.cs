@@ -3,6 +3,7 @@ using HomeSync.Api.DTOs.Requests;
 using HomeSync.Api.DTOs.Responses;
 using HomeSync.Api.Hubs;
 using HomeSync.Api.Models;
+using HomeSync.Api.Models.Nutrition;
 using HomeSync.Api.Repositories;
 using HomeSync.Api.Services;
 using HomeSync.Api.Architecture.CQRS;
@@ -251,7 +252,7 @@ public class PantryController : BaseApiController
     /// </summary>
     /// <param name="request">Dados do produto e macros.</param>
     [HttpPost("crowdsource")]
-    [ProducesResponseType(typeof(HomeSync.Api.Models.Sqlite.ProdutoComercial), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(CommercialProduct), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> Crowdsource(CrowdsourceProductRequest request)

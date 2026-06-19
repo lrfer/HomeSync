@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using System.Text.Json;
 using HomeSync.Api.Models;
-using HomeSync.Api.Models.Sqlite;
+using HomeSync.Api.Models.Nutrition;
 
 namespace HomeSync.Api.Repositories;
 
@@ -12,9 +12,9 @@ public class AppDbContext : DbContext
     }
 
     // Catálogo nutricional de referência
-    public DbSet<IngredienteBase> IngredientesBases { get; set; } = null!;
-    public DbSet<ProdutoComercial> ProdutosComerciais { get; set; } = null!;
-    public DbSet<Sinonimo> Sinonimos { get; set; } = null!;
+    public DbSet<BaseIngredient> BaseIngredients { get; set; } = null!;
+    public DbSet<CommercialProduct> CommercialProducts { get; set; } = null!;
+    public DbSet<Synonym> Synonyms { get; set; } = null!;
 
     // Entidades operacionais
     public DbSet<User> Users { get; set; } = null!;
@@ -37,16 +37,16 @@ public class AppDbContext : DbContext
         base.OnModelCreating(modelBuilder);
 
         // --- Catálogo local de referência nutricional ---
-        modelBuilder.Entity<IngredienteBase>()
+        modelBuilder.Entity<BaseIngredient>()
             .HasIndex(i => i.Name)
             .IsUnique();
 
-        modelBuilder.Entity<ProdutoComercial>()
+        modelBuilder.Entity<CommercialProduct>()
             .HasIndex(p => p.Barcode)
             .IsUnique();
 
-        modelBuilder.Entity<Sinonimo>()
-            .HasIndex(s => s.Termo);
+        modelBuilder.Entity<Synonym>()
+            .HasIndex(s => s.Term);
 
         // --- Concurrency Checks (OCC) for SQL ---
         modelBuilder.Entity<User>().Property(x => x.Version).IsConcurrencyToken();
@@ -138,66 +138,66 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<DietLog>().Property(e => e.Entries).HasConversion(dietEntryListConverter, dietEntryListComparer);
         modelBuilder.Entity<MealPlan>().Property(e => e.Entries).HasConversion(mealPlanEntryListConverter, mealPlanEntryListComparer);
 
-        // --- Seed data for IngredienteBase ---
-        modelBuilder.Entity<IngredienteBase>().HasData(
-            new IngredienteBase { Id = 1, Name = "arroz integral", Calories = 124, Carbs = 25.8, Proteins = 2.6, Fats = 1.0, Fiber = 1.8, Sodium = 1, UnidadePadrao = "kg", FrequenciaUso = 10 },
-            new IngredienteBase { Id = 2, Name = "peito de frango", Calories = 159, Carbs = 0, Proteins = 32.0, Fats = 2.5, Fiber = 0, Sodium = 50, UnidadePadrao = "kg", FrequenciaUso = 25 },
-            new IngredienteBase { Id = 3, Name = "feijao carioca", Calories = 76, Carbs = 13.6, Proteins = 4.8, Fats = 0.5, Fiber = 8.5, Sodium = 2, UnidadePadrao = "kg", FrequenciaUso = 8 },
-            new IngredienteBase { Id = 4, Name = "leite integral", Calories = 60, Carbs = 4.7, Proteins = 3.0, Fats = 3.3, Fiber = 0, Sodium = 50, UnidadePadrao = "L", FrequenciaUso = 15 },
-            new IngredienteBase { Id = 5, Name = "banana prata", Calories = 98, Carbs = 26.0, Proteins = 1.3, Fats = 0.3, Fiber = 2.0, Sodium = 0, UnidadePadrao = "un", FrequenciaUso = 12 },
-            new IngredienteBase { Id = 6, Name = "ovo cozido", Calories = 155, Carbs = 1.1, Proteins = 13.0, Fats = 11.0, Fiber = 0, Sodium = 124, UnidadePadrao = "un", FrequenciaUso = 20 },
-            new IngredienteBase { Id = 7, Name = "mandioca", Calories = 160, Carbs = 38.0, Proteins = 1.3, Fats = 0.3, Fiber = 1.8, Sodium = 2, UnidadePadrao = "kg", FrequenciaUso = 5 }
+        // --- Seed data for BaseIngredient ---
+        modelBuilder.Entity<BaseIngredient>().HasData(
+            new BaseIngredient { Id = 1, Name = "arroz integral", Calories = 124, Carbs = 25.8, Proteins = 2.6, Fats = 1.0, Fiber = 1.8, Sodium = 1, DefaultUnit = "kg", UsageFrequency = 10 },
+            new BaseIngredient { Id = 2, Name = "peito de frango", Calories = 159, Carbs = 0, Proteins = 32.0, Fats = 2.5, Fiber = 0, Sodium = 50, DefaultUnit = "kg", UsageFrequency = 25 },
+            new BaseIngredient { Id = 3, Name = "feijao carioca", Calories = 76, Carbs = 13.6, Proteins = 4.8, Fats = 0.5, Fiber = 8.5, Sodium = 2, DefaultUnit = "kg", UsageFrequency = 8 },
+            new BaseIngredient { Id = 4, Name = "leite integral", Calories = 60, Carbs = 4.7, Proteins = 3.0, Fats = 3.3, Fiber = 0, Sodium = 50, DefaultUnit = "L", UsageFrequency = 15 },
+            new BaseIngredient { Id = 5, Name = "banana prata", Calories = 98, Carbs = 26.0, Proteins = 1.3, Fats = 0.3, Fiber = 2.0, Sodium = 0, DefaultUnit = "un", UsageFrequency = 12 },
+            new BaseIngredient { Id = 6, Name = "ovo cozido", Calories = 155, Carbs = 1.1, Proteins = 13.0, Fats = 11.0, Fiber = 0, Sodium = 124, DefaultUnit = "un", UsageFrequency = 20 },
+            new BaseIngredient { Id = 7, Name = "mandioca", Calories = 160, Carbs = 38.0, Proteins = 1.3, Fats = 0.3, Fiber = 1.8, Sodium = 2, DefaultUnit = "kg", UsageFrequency = 5 }
         );
 
-        // --- Seed data for Sinonimo ---
-        modelBuilder.Entity<Sinonimo>().HasData(
-            new Sinonimo { Id = 1, Termo = "macaxeira", IngredienteBaseId = 7 },
-            new Sinonimo { Id = 2, Termo = "aipim", IngredienteBaseId = 7 }
+        // --- Seed data for Synonym ---
+        modelBuilder.Entity<Synonym>().HasData(
+            new Synonym { Id = 1, Term = "macaxeira", BaseIngredientId = 7 },
+            new Synonym { Id = 2, Term = "aipim", BaseIngredientId = 7 }
         );
 
-        // --- Seed data for ProdutoComercial (popular products) ---
-        modelBuilder.Entity<ProdutoComercial>().HasData(
-            new ProdutoComercial 
-            { 
-                Id = 1, 
-                Barcode = "7891000077067", 
-                Brand = "Nestlé", 
-                Name = "leite condensado moça", 
-                Calories = 325, 
-                Carbs = 54.0, 
-                Proteins = 7.2, 
-                Fats = 8.0, 
-                Fiber = 0, 
+        // --- Seed data for CommercialProduct (popular products) ---
+        modelBuilder.Entity<CommercialProduct>().HasData(
+            new CommercialProduct
+            {
+                Id = 1,
+                Barcode = "7891000077067",
+                Brand = "Nestlé",
+                Name = "leite condensado moça",
+                Calories = 325,
+                Carbs = 54.0,
+                Proteins = 7.2,
+                Fats = 8.0,
+                Fiber = 0,
                 Sodium = 85,
-                IngredienteBaseId = 4
+                BaseIngredientId = 4
             },
-            new ProdutoComercial 
-            { 
-                Id = 2, 
-                Barcode = "7891000100109", 
-                Brand = "Nestlé", 
-                Name = "achocolatado em pó nescau", 
-                Calories = 370, 
-                Carbs = 85.0, 
-                Proteins = 3.5, 
-                Fats = 1.5, 
-                Fiber = 5.0, 
+            new CommercialProduct
+            {
+                Id = 2,
+                Barcode = "7891000100109",
+                Brand = "Nestlé",
+                Name = "achocolatado em pó nescau",
+                Calories = 370,
+                Carbs = 85.0,
+                Proteins = 3.5,
+                Fats = 1.5,
+                Fiber = 5.0,
                 Sodium = 120,
-                IngredienteBaseId = null
+                BaseIngredientId = null
             },
-            new ProdutoComercial 
-            { 
-                Id = 3, 
-                Barcode = "7896005800049", 
-                Brand = "Piraquê", 
-                Name = "biscoito de queijo piraquê", 
-                Calories = 480, 
-                Carbs = 60.0, 
-                Proteins = 8.0, 
-                Fats = 24.0, 
-                Fiber = 2.0, 
+            new CommercialProduct
+            {
+                Id = 3,
+                Barcode = "7896005800049",
+                Brand = "Piraquê",
+                Name = "biscoito de queijo piraquê",
+                Calories = 480,
+                Carbs = 60.0,
+                Proteins = 8.0,
+                Fats = 24.0,
+                Fiber = 2.0,
                 Sodium = 800,
-                IngredienteBaseId = null
+                BaseIngredientId = null
             }
         );
     }

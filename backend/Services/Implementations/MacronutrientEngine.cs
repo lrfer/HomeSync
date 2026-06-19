@@ -2,7 +2,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using HomeSync.Api.DTOs.Responses;
 using HomeSync.Api.Models;
-using HomeSync.Api.Models.Sqlite;
+using HomeSync.Api.Models.Nutrition;
 using HomeSync.Api.Repositories;
 
 namespace HomeSync.Api.Services;
@@ -28,16 +28,16 @@ public class MacronutrientEngine : IMacronutrientEngine
 
     public async Task<ProductNutritionDto> LookupNutritionAsync(string? barcode, string? name)
     {
-        // 1. Busca no catálogo local (PostgreSQL)
+        // 1. Busca no catálogo local
         if (!string.IsNullOrWhiteSpace(barcode))
         {
-            var localProduct = await _dbContext.ProdutosComerciais
-                .Include(p => p.IngredienteBase)
+            var localProduct = await _dbContext.CommercialProducts
+                .Include(p => p.BaseIngredient)
                 .FirstOrDefaultAsync(p => p.Barcode == barcode);
 
             if (localProduct != null)
             {
-                return MapToDto(localProduct, "LocalSqlite", false);
+                return MapToDto(localProduct, "LocalCatalog", false);
             }
         }
 
@@ -45,24 +45,22 @@ public class MacronutrientEngine : IMacronutrientEngine
         if (!string.IsNullOrWhiteSpace(name))
         {
             var normalizedName = name.Trim().ToLowerInvariant();
-            
-            // Try exact/partial match in commercial products
-            var localProductByName = await _dbContext.ProdutosComerciais
-                .Include(p => p.IngredienteBase)
+
+            var localProductByName = await _dbContext.CommercialProducts
+                .Include(p => p.BaseIngredient)
                 .FirstOrDefaultAsync(p => p.Name.Contains(normalizedName) || normalizedName.Contains(p.Name));
 
             if (localProductByName != null)
             {
-                return MapToDto(localProductByName, "LocalSqlite", false);
+                return MapToDto(localProductByName, "LocalCatalog", false);
             }
 
-            // Try exact/partial match in base ingredients
-            var baseIngredient = await _dbContext.IngredientesBases
+            var baseIngredient = await _dbContext.BaseIngredients
                 .FirstOrDefaultAsync(i => i.Name.Contains(normalizedName) || normalizedName.Contains(i.Name));
 
             if (baseIngredient != null)
             {
-                return MapToDto(baseIngredient, "LocalSqlite", false);
+                return MapToDto(baseIngredient, "LocalCatalog", false);
             }
         }
 
@@ -75,7 +73,7 @@ public class MacronutrientEngine : IMacronutrientEngine
                 if (globalProduct != null)
                 {
                     // Persiste no catálogo local
-                    var cachedProduct = new ProdutoComercial
+                    var cachedProduct = new CommercialProduct
                     {
                         Barcode = globalProduct.Barcode,
                         Brand = globalProduct.Brand,
@@ -88,7 +86,7 @@ public class MacronutrientEngine : IMacronutrientEngine
                         Sodium = globalProduct.MacrosPer100.Sodium
                     };
 
-                    _dbContext.ProdutosComerciais.Add(cachedProduct);
+                    _dbContext.CommercialProducts.Add(cachedProduct);
                     await _dbContext.SaveChangesAsync();
 
                     return new ProductNutritionDto
@@ -119,8 +117,8 @@ public class MacronutrientEngine : IMacronutrientEngine
             var offProduct = await FetchFromOpenFoodFactsAsync(barcode);
             if (offProduct != null)
             {
-                // Cache it in SQLite
-                _dbContext.ProdutosComerciais.Add(offProduct);
+                // Cache it in local catalog
+                _dbContext.CommercialProducts.Add(offProduct);
                 await _dbContext.SaveChangesAsync();
 
                 return MapToDto(offProduct, "OpenFoodFacts", false);
@@ -134,7 +132,7 @@ public class MacronutrientEngine : IMacronutrientEngine
             foreach (var word in words)
             {
                 if (word.Length < 3) continue;
-                var baseIngredient = await _dbContext.IngredientesBases
+                var baseIngredient = await _dbContext.BaseIngredients
                     .FirstOrDefaultAsync(i => i.Name.Contains(word));
 
                 if (baseIngredient != null)
@@ -174,14 +172,13 @@ public class MacronutrientEngine : IMacronutrientEngine
         };
     }
 
-    public async Task<ProdutoComercial> CrowdsourceProductAsync(string barcode, string name, string brand, Macros macros, string profileId)
+    public async Task<CommercialProduct> CrowdsourceProductAsync(string barcode, string name, string brand, Macros macros, string profileId)
     {
         if (string.IsNullOrWhiteSpace(barcode))
         {
             throw new ArgumentException("Código de barras é obrigatório para cadastrar um produto global.");
         }
 
-        // Check if already exists in global
         var existingGlobal = await _globalProductRepo.FindOneAsync(gp => gp.Barcode == barcode);
         if (existingGlobal == null)
         {
@@ -197,12 +194,12 @@ public class MacronutrientEngine : IMacronutrientEngine
         }
 
         // Persiste ou atualiza no catálogo local
-        var localProduct = await _dbContext.ProdutosComerciais
+        var localProduct = await _dbContext.CommercialProducts
             .FirstOrDefaultAsync(p => p.Barcode == barcode);
 
         if (localProduct == null)
         {
-            localProduct = new ProdutoComercial
+            localProduct = new CommercialProduct
             {
                 Barcode = barcode,
                 Name = name.ToLowerInvariant(),
@@ -214,7 +211,7 @@ public class MacronutrientEngine : IMacronutrientEngine
                 Fiber = macros.Fiber,
                 Sodium = macros.Sodium
             };
-            _dbContext.ProdutosComerciais.Add(localProduct);
+            _dbContext.CommercialProducts.Add(localProduct);
         }
         else
         {
@@ -226,14 +223,14 @@ public class MacronutrientEngine : IMacronutrientEngine
             localProduct.Fats = macros.Fats;
             localProduct.Fiber = macros.Fiber;
             localProduct.Sodium = macros.Sodium;
-            _dbContext.ProdutosComerciais.Update(localProduct);
+            _dbContext.CommercialProducts.Update(localProduct);
         }
 
         await _dbContext.SaveChangesAsync();
         return localProduct;
     }
 
-    private async Task<ProdutoComercial?> FetchFromOpenFoodFactsAsync(string barcode)
+    private async Task<CommercialProduct?> FetchFromOpenFoodFactsAsync(string barcode)
     {
         try
         {
@@ -292,7 +289,7 @@ public class MacronutrientEngine : IMacronutrientEngine
                 }
             }
 
-            return new ProdutoComercial
+            return new CommercialProduct
             {
                 Barcode = barcode,
                 Brand = brand ?? "Desconhecido",
@@ -312,7 +309,7 @@ public class MacronutrientEngine : IMacronutrientEngine
         }
     }
 
-    private ProductNutritionDto MapToDto(ProdutoComercial product, string source, bool isGeneric)
+    private ProductNutritionDto MapToDto(CommercialProduct product, string source, bool isGeneric)
     {
         return new ProductNutritionDto
         {
@@ -330,7 +327,7 @@ public class MacronutrientEngine : IMacronutrientEngine
         };
     }
 
-    private ProductNutritionDto MapToDto(IngredienteBase ingredient, string source, bool isGeneric)
+    private ProductNutritionDto MapToDto(BaseIngredient ingredient, string source, bool isGeneric)
     {
         return new ProductNutritionDto
         {

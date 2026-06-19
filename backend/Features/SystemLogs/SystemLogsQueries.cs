@@ -172,8 +172,8 @@ public class GetDbStatsQueryHandler : IQueryHandler<GetDbStatsQuery, object>
             var mealPlansCount = await _context.MealPlans.CountAsync(cancellationToken);
             var dietLogsCount = await _context.DietLogs.CountAsync(cancellationToken);
             var userProfilesCount = await _context.UserProfiles.CountAsync(cancellationToken);
-            var ingredientesBasesCount = await _context.IngredientesBases.CountAsync(cancellationToken);
-            var produtosComerciaisCount = await _context.ProdutosComerciais.CountAsync(cancellationToken);
+            var ingredientesBasesCount = await _context.BaseIngredients.CountAsync(cancellationToken);
+            var produtosComerciaisCount = await _context.CommercialProducts.CountAsync(cancellationToken);
 
             return new
             {

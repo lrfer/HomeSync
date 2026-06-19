@@ -1,8 +1,8 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace HomeSync.Api.Models.Sqlite;
+namespace HomeSync.Api.Models.Nutrition;
 
-public class IngredienteBase
+public class BaseIngredient
 {
     [Key]
     public int Id { get; set; }
@@ -20,13 +20,13 @@ public class IngredienteBase
     public double Sodium { get; set; }
 
     // Popularity and defaults
-    public int FrequenciaUso { get; set; } = 0;
-    
+    public int UsageFrequency { get; set; } = 0;
+
     [Required]
     [MaxLength(50)]
-    public string UnidadePadrao { get; set; } = "g";
+    public string DefaultUnit { get; set; } = "g";
 
-    // Relationship
-    public ICollection<ProdutoComercial> ProdutosComerciais { get; set; } = new List<ProdutoComercial>();
-    public ICollection<Sinonimo> Sinonimos { get; set; } = new List<Sinonimo>();
+    // Relationships
+    public ICollection<CommercialProduct> CommercialProducts { get; set; } = new List<CommercialProduct>();
+    public ICollection<Synonym> Synonyms { get; set; } = new List<Synonym>();
 }
