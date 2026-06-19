@@ -305,9 +305,11 @@ HomeSync/
 │   │   └── App.tsx
 │   └── package.json
 ├── system-admin/              # Painel administrativo (React)
+├── tools/                     # Utilitários de dev one-off (ver tools/README.md)
+├── docs/                      # Auditorias e planos históricos
 ├── docker-compose.yml         # Orquestração de serviços
-├── PLANO_CODE_SMELLS.md       # Plano de refatoração de code smells (em andamento)
-├── analysis_code_smells.md    # Auditoria de code smells (referência)
+├── PLANO_DE_REFATORACAO_2026-06-19.md  # Plano de refatoração ativo (fases R1–R8)
+├── COMO_EXECUTAR.md           # Guia de execução
 └── README.md                  # Este arquivo
 ```
 
@@ -315,7 +317,7 @@ HomeSync/
 
 ## 🤝 Contribuindo
 
-1. Consulte `PLANO_CODE_SMELLS.md` para o plano de refatoração em andamento.
+1. Consulte `PLANO_DE_REFATORACAO_2026-06-19.md` para o plano de refatoração em andamento.
 2. Siga os padrões CQRS e Repository no backend.
 3. Use FluentValidation para validar requisições.
 4. Adicione ownership checks (injetar `IUserContext` e comparar contra `FamilyId ?? UserId`).

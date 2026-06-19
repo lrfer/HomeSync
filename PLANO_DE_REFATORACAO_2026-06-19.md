@@ -18,7 +18,7 @@
 | **R5** | Type safety frontend (`any`, tsconfig) | 🟡 | Médio | Baixo | ⏳ R5.1 feito |
 | **R6** | Primitivos de UI / inline styles | 🟡 | Alto | Médio | — |
 | **R7** | Cobertura de testes de UI | 🟡 | Alto | Baixo | — |
-| **R8** | Organização do repositório | ⚪ | Baixo | Baixo | — |
+| **R8** | Organização do repositório | ⚪ | Baixo | Baixo | ✅ 2026-06-19 |
 
 Ordem recomendada: **R1 → R2 → R4 → R8** (quick wins) e depois **R3 → R5 → R6 → R7** (estruturais).
 
@@ -114,11 +114,13 @@ Ordem recomendada: **R1 → R2 → R4 → R8** (quick wins) e depois **R3 → R5
 
 ---
 
-## ⚪ Fase R8 — Organização do repositório
+## ⚪ Fase R8 — Organização do repositório  ✅ CONCLUÍDA (2026-06-19)
 
-- **`tools/`:** apenas 2 HTMLs utilitários (`add-icon-background.html`, `crop-logo-variants.html`). Mover para `tools/dev/` e documentar no README que são one-off de design.
-- **Raiz poluída:** `analysis_code_smells.md`, `PLANO_DE_TESTES.md`, `task.md`, `COMO_EXECUTAR.md`, este plano → mover para `/docs`.
-- **Impacto:** raiz limpa; sem efeito em build/runtime.
+- **`tools/`:** HTMLs movidos para `tools/dev/` + `tools/README.md` explicando que são one-off de design (fora do build/CI). ✅
+- **Docs históricos:** `analysis_code_smells.md`, `PLANO_DE_TESTES.md`, `task.md` movidos para `docs/` (via `git mv`, preserva histórico). ✅
+- **Decisão (desvio do plano original):** `README.md`, `COMO_EXECUTAR.md` e o **plano ativo** (`PLANO_DE_REFATORACAO_2026-06-19.md`) **permanecem na raiz** — README é convenção, COMO_EXECUTAR é citado no setup, e o plano é referenciado pela memória/contexto e está em atualização contínua.
+- **README:** árvore de arquivos e seção "Contribuindo" atualizadas (removidas referências ao `PLANO_CODE_SMELLS.md` já deletado).
+- **Impacto:** raiz mais limpa; sem efeito em build/runtime.
 
 ---
 
