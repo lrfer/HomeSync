@@ -115,7 +115,7 @@ public class TabAuthorizationHandlerTests
         var cache = NovaCache();
         cache.Set(
             CacheKeys.GetUserPermissionsKey("user-1"),
-            (Roles.Member, new List<string> { "pantry" }));
+            new CachedUserPermissions(Roles.Member, new List<string> { "pantry" }, "fam-1"));
 
         var handler = CriarHandler(cache);
         var ctx = CriarContexto("pantry",

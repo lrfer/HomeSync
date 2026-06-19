@@ -50,7 +50,7 @@ public class FamilyController : BaseApiController
         {
             var cacheEntryOptions = new MemoryCacheEntryOptions()
                 .SetAbsoluteExpiration(TimeSpan.FromMinutes(30));
-            _memoryCache.Set(CacheKeys.GetUserPermissionsKey(creatorUserId), (creator.Role, creator.AllowedTabs), cacheEntryOptions);
+            _memoryCache.Set(CacheKeys.GetUserPermissionsKey(creatorUserId), new CachedUserPermissions(creator.Role, creator.AllowedTabs, creator.FamilyId), cacheEntryOptions);
         }
         return OkMap<FamilyDto>(family);
     }
@@ -79,7 +79,7 @@ public class FamilyController : BaseApiController
         {
             var cacheEntryOptions = new MemoryCacheEntryOptions()
                 .SetAbsoluteExpiration(TimeSpan.FromMinutes(30));
-            _memoryCache.Set(CacheKeys.GetUserPermissionsKey(userId), (user.Role, user.AllowedTabs), cacheEntryOptions);
+            _memoryCache.Set(CacheKeys.GetUserPermissionsKey(userId), new CachedUserPermissions(user.Role, user.AllowedTabs, user.FamilyId), cacheEntryOptions);
         }
 
         return OkMapOrNotFound<UserDto>(user, "error.userNotFound");
@@ -191,24 +191,7 @@ public class FamilyController : BaseApiController
     {
         var userId = _userContext.GetRequiredUserId();
 
-        var user = await _mediator.QueryAsync(new GetUserByIdQuery(userId));
-        if (user == null)
-        {
-            throw new Exceptions.NotFoundException("error.userNotFound");
-        }
-
-        // Se o usuário é FamilyAdmin, transferir o cargo antes de sair
-        if (!string.IsNullOrEmpty(user.FamilyId) && user.Role == Roles.FamilyAdmin)
-        {
-            await _mediator.SendAsync(new HandleFamilyAdminTransferCommand(userId, user.FamilyId));
-        }
-
-        user.FamilyId = null;
-        user.Role = Roles.Member;
-        user.AllowedTabs = new List<string> { AllowedTabs.Recipes, AllowedTabs.Shopping, AllowedTabs.Pantry, AllowedTabs.Diet, AllowedTabs.Dashboard };
-
-        await _mediator.SendAsync(new UpdateUserCommand(userId, user));
-        _memoryCache.Remove(CacheKeys.GetUserPermissionsKey(userId));
+        var user = await _mediator.SendAsync(new LeaveFamilyCommand(userId));
 
         return OkMap<UserDto>(user);
     }

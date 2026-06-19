@@ -37,13 +37,13 @@ public class PermissionMiddleware
             var cacheKey = CacheKeys.GetUserPermissionsKey(userId);
 
             // Tenta obter do cache em memória
-            if (!memoryCache.TryGetValue(cacheKey, out (string Role, List<string> AllowedTabs) cachedPerms))
+            if (!memoryCache.TryGetValue(cacheKey, out CachedUserPermissions? cachedPerms) || cachedPerms == null)
             {
                 // Se não estiver no cache, busca no banco e salva no cache por 30 minutos
                 var user = await mediator.QueryAsync(new HomeSync.Api.Features.Auth.GetUserByIdQuery(userId));
                 if (user != null)
                 {
-                    cachedPerms = (user.Role, user.AllowedTabs);
+                    cachedPerms = new CachedUserPermissions(user.Role, user.AllowedTabs, user.FamilyId);
                     var cacheEntryOptions = new MemoryCacheEntryOptions()
                         .SetAbsoluteExpiration(TimeSpan.FromMinutes(30));
                     memoryCache.Set(cacheKey, cachedPerms, cacheEntryOptions);
@@ -87,6 +87,9 @@ public class PermissionMiddleware
             context.Response.Headers.Append("Access-Control-Expose-Headers", "X-User-Allowed-Tabs, X-User-Role");
             context.Response.Headers.Append("X-User-Allowed-Tabs", string.Join(",", cachedPerms.AllowedTabs));
             context.Response.Headers.Append("X-User-Role", cachedPerms.Role);
+
+            // Armazenar no HttpContext.Items para evitar novas buscas no cache na mesma request
+            context.Items["UserPermissions"] = cachedPerms;
 
             // Verificação de permissão de aba delegada a políticas ASP.NET por controller ([Authorize(Policy = "RequiresX")])
         }

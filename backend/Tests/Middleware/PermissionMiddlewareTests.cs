@@ -142,7 +142,7 @@ public class PermissionMiddlewareTests
         _userContextMock.Setup(u => u.UserId).Returns("user-1");
 
         var cache = NovaCache();
-        cache.Set(CacheKeys.GetUserPermissionsKey("user-1"), (Roles.Member, new List<string> { "pantry" }));
+        cache.Set(CacheKeys.GetUserPermissionsKey("user-1"), new CachedUserPermissions(Roles.Member, new List<string> { "pantry" }, "fam-1"));
 
         await sut.InvokeAsync(ctx, _mediatorMock.Object, cache, _userContextMock.Object);
 

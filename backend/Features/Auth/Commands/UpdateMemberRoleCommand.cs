@@ -101,6 +101,6 @@ public class UpdateMemberRoleCommandHandler : ICommandHandler<UpdateMemberRoleCo
 
         var cacheEntryOptions = new MemoryCacheEntryOptions()
             .SetAbsoluteExpiration(TimeSpan.FromMinutes(30));
-        _memoryCache.Set(CacheKeys.GetUserPermissionsKey(command.TargetUserId), (user.Role, user.AllowedTabs), cacheEntryOptions);
+        _memoryCache.Set(CacheKeys.GetUserPermissionsKey(command.TargetUserId), new CachedUserPermissions(user.Role, user.AllowedTabs, user.FamilyId), cacheEntryOptions);
     }
 }

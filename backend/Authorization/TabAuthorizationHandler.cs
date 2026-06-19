@@ -33,13 +33,13 @@ public class TabAuthorizationHandler : AuthorizationHandler<TabRequirement>
         }
 
         var cacheKey = CacheKeys.GetUserPermissionsKey(userId);
-        if (!_memoryCache.TryGetValue(cacheKey, out (string Role, List<string> AllowedTabs) cached))
+        if (!_memoryCache.TryGetValue(cacheKey, out CachedUserPermissions? cached) || cached == null)
         {
             var user = await _mediator.QueryAsync(new GetUserByIdQuery(userId));
             if (user == null)
                 return;
 
-            cached = (user.Role, user.AllowedTabs);
+            cached = new CachedUserPermissions(user.Role, user.AllowedTabs, user.FamilyId);
             _memoryCache.Set(cacheKey, cached,
                 new MemoryCacheEntryOptions().SetAbsoluteExpiration(TimeSpan.FromMinutes(30)));
         }

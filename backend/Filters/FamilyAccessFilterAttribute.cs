@@ -19,20 +19,39 @@ public class FamilyAccessFilterAttribute : ActionFilterAttribute
 
     public override async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
-        var mediator = context.HttpContext.RequestServices.GetRequiredService<IMediatorBus>();
         var userContext = context.HttpContext.RequestServices.GetRequiredService<IUserContext>();
-
         var requestingUserId = userContext.UserId;
-        var requester = requestingUserId != null ? await mediator.QueryAsync(new GetUserByIdQuery(requestingUserId)) : null;
 
-        if (context.ActionArguments.TryGetValue("familyId", out var familyIdObj) && familyIdObj is string familyId)
+        // Tentar obter do HttpContext gerado pelo PermissionMiddleware
+        if (context.HttpContext.Items.TryGetValue("UserPermissions", out var cachedPermsObj) && 
+            cachedPermsObj is CachedUserPermissions permissions)
         {
-            bool isOwnFamily = userContext.FamilyId == familyId || requester?.FamilyId == familyId;
-            bool isSystemAdmin = requester?.Role == Roles.SystemAdmin;
-
-            if (!isOwnFamily && !isSystemAdmin)
+            if (context.ActionArguments.TryGetValue("familyId", out var familyIdObj) && familyIdObj is string familyId)
             {
-                throw new Exceptions.ForbiddenException(_errorMessage);
+                bool isOwnFamily = permissions.FamilyId == familyId;
+                bool isSystemAdmin = permissions.Role == Roles.SystemAdmin;
+
+                if (!isOwnFamily && !isSystemAdmin)
+                {
+                    throw new Exceptions.ForbiddenException(_errorMessage);
+                }
+            }
+        }
+        else
+        {
+            // Fallback (não deveria acontecer se o middleware rodar antes)
+            var mediator = context.HttpContext.RequestServices.GetRequiredService<IMediatorBus>();
+            var requester = requestingUserId != null ? await mediator.QueryAsync(new GetUserByIdQuery(requestingUserId)) : null;
+
+            if (context.ActionArguments.TryGetValue("familyId", out var familyIdObj) && familyIdObj is string familyId)
+            {
+                bool isOwnFamily = userContext.FamilyId == familyId || requester?.FamilyId == familyId;
+                bool isSystemAdmin = requester?.Role == Roles.SystemAdmin;
+
+                if (!isOwnFamily && !isSystemAdmin)
+                {
+                    throw new Exceptions.ForbiddenException(_errorMessage);
+                }
             }
         }
 
@@ -44,14 +63,25 @@ public class RequireSystemAdminAttribute : ActionFilterAttribute
 {
     public override async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
-        var mediator = context.HttpContext.RequestServices.GetRequiredService<IMediatorBus>();
-        var userContext = context.HttpContext.RequestServices.GetRequiredService<IUserContext>();
-
-        var requestingUserId = userContext.UserId;
-        var requester = requestingUserId != null ? await mediator.QueryAsync(new GetUserByIdQuery(requestingUserId)) : null;
-        if (requester == null || requester.Role != Roles.SystemAdmin)
+        if (context.HttpContext.Items.TryGetValue("UserPermissions", out var cachedPermsObj) && 
+            cachedPermsObj is CachedUserPermissions permissions)
         {
-            throw new Exceptions.ForbiddenException("error.systemAdminGlobalAccessOnly");
+            if (permissions.Role != Roles.SystemAdmin)
+            {
+                throw new Exceptions.ForbiddenException("error.systemAdminGlobalAccessOnly");
+            }
+        }
+        else
+        {
+            var mediator = context.HttpContext.RequestServices.GetRequiredService<IMediatorBus>();
+            var userContext = context.HttpContext.RequestServices.GetRequiredService<IUserContext>();
+
+            var requestingUserId = userContext.UserId;
+            var requester = requestingUserId != null ? await mediator.QueryAsync(new GetUserByIdQuery(requestingUserId)) : null;
+            if (requester == null || requester.Role != Roles.SystemAdmin)
+            {
+                throw new Exceptions.ForbiddenException("error.systemAdminGlobalAccessOnly");
+            }
         }
 
         await next();

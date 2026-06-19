@@ -48,9 +48,9 @@ public class UsersController : BaseApiController
         bool isSystemAdmin = requester?.Role == Roles.SystemAdmin;
         bool isFamilyAdminOfTarget = false;
 
+        var target = await _mediator.QueryAsync(new GetUserByIdQuery(id));
         if (!isSelf && !isSystemAdmin && requester?.Role == Roles.FamilyAdmin)
         {
-            var target = await _mediator.QueryAsync(new GetUserByIdQuery(id));
             isFamilyAdminOfTarget = target?.FamilyId == requester.FamilyId && !string.IsNullOrEmpty(requester.FamilyId);
         }
 
@@ -59,8 +59,7 @@ public class UsersController : BaseApiController
             throw new Exceptions.ForbiddenException("error.onlyQueryOwnOrFamilyMembers");
         }
 
-        var user = await _mediator.QueryAsync(new GetUserByIdQuery(id));
-        return OkMapOrNotFound<UserDto>(user, "error.userNotFound");
+        return OkMapOrNotFound<UserDto>(target, "error.userNotFound");
     }
 
     /// <summary>
@@ -70,16 +69,11 @@ public class UsersController : BaseApiController
     /// <response code="200">Lista de usuários retornada com sucesso.</response>
     /// <response code="403">Permissão insuficiente (não é SystemAdmin).</response>
     [HttpGet("users")]
+    [Filters.RequireSystemAdmin]
     [ProducesResponseType(typeof(List<UserDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<List<UserDto>>> GetAllUsers()
     {
-        var requestingUserId = _userContext.UserId;
-        var requester = requestingUserId != null ? await _mediator.QueryAsync(new GetUserByIdQuery(requestingUserId)) : null;
-        if (requester == null || requester.Role != Roles.SystemAdmin)
-        {
-            throw new Exceptions.ForbiddenException("error.systemAdminGlobalAccessOnly");
-        }
 
         var users = await _mediator.QueryAsync(new GetAllUsersQuery());
         return OkMap<List<UserDto>>(users);
@@ -94,17 +88,12 @@ public class UsersController : BaseApiController
     /// <response code="403">Permissão insuficiente.</response>
     /// <response code="404">Usuário alvo não encontrado.</response>
     [HttpDelete("users/{id}")]
+    [Filters.RequireSystemAdmin]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> DeleteUser(string id)
     {
-        var requestingUserId = _userContext.UserId;
-        var requester = requestingUserId != null ? await _mediator.QueryAsync(new GetUserByIdQuery(requestingUserId)) : null;
-        if (requester == null || requester.Role != Roles.SystemAdmin)
-        {
-            throw new Exceptions.ForbiddenException("error.systemAdminOnlyDeleteUsers");
-        }
 
         var user = await _mediator.QueryAsync(new GetUserByIdQuery(id));
         if (user == null)

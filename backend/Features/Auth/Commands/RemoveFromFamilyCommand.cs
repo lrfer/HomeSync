@@ -70,6 +70,6 @@ public class RemoveFromFamilyCommandHandler : ICommandHandler<RemoveFromFamilyCo
 
         var cacheEntryOptions = new MemoryCacheEntryOptions()
             .SetAbsoluteExpiration(TimeSpan.FromMinutes(30));
-        _memoryCache.Set(CacheKeys.GetUserPermissionsKey(user.Id!), (user.Role, user.AllowedTabs), cacheEntryOptions);
+        _memoryCache.Set(CacheKeys.GetUserPermissionsKey(user.Id!), new CachedUserPermissions(user.Role, user.AllowedTabs, user.FamilyId), cacheEntryOptions);
     }
 }
