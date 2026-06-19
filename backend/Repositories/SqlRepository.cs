@@ -61,7 +61,6 @@ public class SqlRepository<T> : IRepository<T> where T : class, IEntity
             }
         }
         await _dbSet.AddAsync(document);
-        await _context.SaveChangesAsync();
         return document;
     }
 
@@ -87,21 +86,18 @@ public class SqlRepository<T> : IRepository<T> where T : class, IEntity
         if (toAdd.Any())
         {
             await _dbSet.AddRangeAsync(toAdd);
-            await _context.SaveChangesAsync();
         }
     }
 
-    public async Task UpdateAsync(string id, T document)
+    public Task UpdateAsync(string id, T document)
     {
         var entry = _context.Entry(document);
         if (entry.State == EntityState.Detached)
         {
-            var trackedEntry = _context.ChangeTracker.Entries<T>()
-                .FirstOrDefault(e => e.Entity.Id == id);
-
-            if (trackedEntry != null)
+            var local = _dbSet.Local.FirstOrDefault(e => e.Id == id);
+            if (local != null)
             {
-                trackedEntry.CurrentValues.SetValues(document);
+                _context.Entry(local).CurrentValues.SetValues(document);
             }
             else
             {
@@ -109,15 +105,7 @@ public class SqlRepository<T> : IRepository<T> where T : class, IEntity
                 entry.State = EntityState.Modified;
             }
         }
-
-        try
-        {
-            await _context.SaveChangesAsync();
-        }
-        catch (DbUpdateConcurrencyException ex)
-        {
-            throw new InvalidOperationException("Erro de concorrência: O registro foi modificado ou excluído por outro usuário.", ex);
-        }
+        return Task.CompletedTask;
     }
 
     public async Task DeleteAsync(string id)
@@ -126,7 +114,6 @@ public class SqlRepository<T> : IRepository<T> where T : class, IEntity
         if (entity != null)
         {
             _dbSet.Remove(entity);
-            await _context.SaveChangesAsync();
         }
     }
 
@@ -136,7 +123,6 @@ public class SqlRepository<T> : IRepository<T> where T : class, IEntity
         if (entities.Any())
         {
             _dbSet.RemoveRange(entities);
-            await _context.SaveChangesAsync();
         }
     }
 }

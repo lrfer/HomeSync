@@ -160,9 +160,7 @@ public class UpdateShoppingItemCommandHandler : ICommandHandler<UpdateShoppingIt
                                 syn.IngredienteBase.FrequenciaUso++;
                             }
                         }
-                        await _dbContext.SaveChangesAsync(cancellationToken);
-
-                        var historyEntry = await _purchaseHistoryRepository.FindOneAsync(h => 
+                        var historyEntry = await _purchaseHistoryRepository.FindOneAsync(h =>
                             h.Name.ToLower() == cleanName.ToLower() && 
                             h.ProfileId == activeProfileId);
                             

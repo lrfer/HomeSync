@@ -4,6 +4,7 @@ using HomeSync.Api.DTOs.Requests;
 using HomeSync.Api.DTOs.Responses;
 using HomeSync.Api.Features.Auth;
 using HomeSync.Api.Models;
+using HomeSync.Api.Architecture.CQRS;
 using HomeSync.Api.Repositories;
 using HomeSync.Api.Services;
 using Microsoft.AspNetCore.Hosting;
@@ -20,6 +21,7 @@ public class AuthControllerTests : ControllerTestBase
     private readonly Mock<IUserContext> _userContextMock = new();
     private readonly Mock<IWebHostEnvironment> _envMock = new();
     private readonly Mock<IRepository<Models.RefreshToken>> _refreshTokenRepoMock = new();
+    private readonly Mock<IUnitOfWork> _unitOfWorkMock = new();
     private readonly IMemoryCache _memoryCache = new MemoryCache(new MemoryCacheOptions());
     private readonly IConfiguration _configuration;
     private readonly AuthController _sut;
@@ -32,6 +34,7 @@ public class AuthControllerTests : ControllerTestBase
         _tokenServiceMock.Setup(t => t.GenerateRefreshToken()).Returns("refresh-token");
         _refreshTokenRepoMock.Setup(r => r.CreateAsync(It.IsAny<Models.RefreshToken>()))
                              .ReturnsAsync((Models.RefreshToken rt) => rt);
+        _unitOfWorkMock.Setup(u => u.CommitAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
 
         _sut = new AuthController(
             MediatorMock.Object,
@@ -40,7 +43,8 @@ public class AuthControllerTests : ControllerTestBase
             _envMock.Object,
             _userContextMock.Object,
             _configuration,
-            _refreshTokenRepoMock.Object);
+            _refreshTokenRepoMock.Object,
+            _unitOfWorkMock.Object);
 
         SetupControllerContext(_sut);
     }

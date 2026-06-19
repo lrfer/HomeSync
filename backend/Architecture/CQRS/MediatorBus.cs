@@ -26,6 +26,8 @@ public class MediatorBus : IMediatorBus
         using var scope = _serviceProvider.CreateScope();
         var handler = scope.ServiceProvider.GetRequiredService<ICommandHandler<TCommand>>();
         await handler.HandleAsync(command, cancellationToken);
+        var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+        await unitOfWork.CommitAsync(cancellationToken);
     }
 
     public async Task<TResult> SendAsync<TResult>(ICommand<TResult> command, CancellationToken cancellationToken = default)
@@ -34,11 +36,14 @@ public class MediatorBus : IMediatorBus
         var commandType = command.GetType();
         var handlerType = typeof(ICommandHandler<,>).MakeGenericType(commandType, typeof(TResult));
         var handler = scope.ServiceProvider.GetRequiredService(handlerType);
-        
+
         var method = handlerType.GetMethod("HandleAsync");
         if (method == null) throw new InvalidOperationException($"Método HandleAsync não encontrado para {handlerType.Name}");
-        
-        return await (Task<TResult>)method.Invoke(handler, new object[] { command, cancellationToken })!;
+
+        var result = await (Task<TResult>)method.Invoke(handler, new object[] { command, cancellationToken })!;
+        var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+        await unitOfWork.CommitAsync(cancellationToken);
+        return result;
     }
 
     public async Task<TResult> QueryAsync<TResult>(IQuery<TResult> query, CancellationToken cancellationToken = default)

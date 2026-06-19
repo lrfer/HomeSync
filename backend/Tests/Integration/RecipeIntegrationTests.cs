@@ -36,6 +36,7 @@ public class RecipeIntegrationTests
         };
 
         var result = await repo.CreateAsync(recipe);
+        await ctx.SaveChangesAsync();
 
         var saved = await repo.GetByIdAsync(result.Id!);
         saved.Should().NotBeNull();
@@ -68,8 +69,11 @@ public class RecipeIntegrationTests
             Macros = new Macros { Calories = 250, Carbs = 40, Proteins = 5, Fats = 8 }
         };
         await repo.CreateAsync(recipe);
+        await ctx.SaveChangesAsync();
+
         recipe.RecalculateMacrosFromIngredients();
         await repo.UpdateAsync(recipe.Id!, recipe);
+        await ctx.SaveChangesAsync();
 
         var saved = await repo.GetByIdAsync(recipe.Id!);
         saved!.Macros.Should().NotBeNull();
@@ -88,6 +92,7 @@ public class RecipeIntegrationTests
         await repo.CreateAsync(new Recipe { Title = "Receita A", ProfileId = profileId, Servings = 1, PrepTime = 10, Ingredients = [], Tags = [], Steps = [] });
         await repo.CreateAsync(new Recipe { Title = "Receita B", ProfileId = profileId, Servings = 2, PrepTime = 15, Ingredients = [], Tags = [], Steps = [] });
         await repo.CreateAsync(new Recipe { Title = "Receita Outra", ProfileId = otherProfile, Servings = 1, PrepTime = 5, Ingredients = [], Tags = [], Steps = [] });
+        await ctx.SaveChangesAsync();
 
         var results = await repo.FindAsync(r => r.ProfileId == profileId);
 
@@ -112,10 +117,12 @@ public class RecipeIntegrationTests
             Steps = []
         };
         await repo.CreateAsync(recipe);
+        await ctx.SaveChangesAsync();
 
         recipe.Title = "Título Novo";
         recipe.UpdatedAt = DateTime.UtcNow;
         await repo.UpdateAsync(recipe.Id!, recipe);
+        await ctx.SaveChangesAsync();
 
         var updated = await repo.GetByIdAsync(recipe.Id!);
         updated!.Title.Should().Be("Título Novo");
@@ -139,8 +146,10 @@ public class RecipeIntegrationTests
         };
         await repo.CreateAsync(recipe);
         var id = recipe.Id!;
+        await ctx.SaveChangesAsync();
 
         await repo.DeleteAsync(id);
+        await ctx.SaveChangesAsync();
 
         (await repo.GetByIdAsync(id)).Should().BeNull();
     }

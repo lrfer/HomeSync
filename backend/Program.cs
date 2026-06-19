@@ -32,6 +32,7 @@ builder.Services.AddSingleton<HomeSync.Api.Architecture.Events.DomainEventDispat
 builder.Services.AddSingleton<HomeSync.Api.Architecture.Events.IDomainEventDispatcher>(sp => sp.GetRequiredService<HomeSync.Api.Architecture.Events.DomainEventDispatcher>());
 builder.Services.AddHostedService(sp => sp.GetRequiredService<HomeSync.Api.Architecture.Events.DomainEventDispatcher>());
 builder.Services.AddSingleton<HomeSync.Api.Architecture.CQRS.IMediatorBus, HomeSync.Api.Architecture.CQRS.MediatorBus>();
+builder.Services.AddScoped<HomeSync.Api.Architecture.CQRS.IUnitOfWork, HomeSync.Api.Architecture.CQRS.EfUnitOfWork>();
 
 // Handlers
 builder.Services.AddScoped<HomeSync.Api.DomainEvents.ShoppingEventsHandler>();

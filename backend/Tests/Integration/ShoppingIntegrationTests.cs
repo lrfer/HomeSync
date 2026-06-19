@@ -33,6 +33,7 @@ public class ShoppingIntegrationTests
             ProfileId = "profile-shopping-conflict",
             IsChecked = false,
         });
+        await ctx.SaveChangesAsync();
 
         // Simula o handler: carrega o existente no tracker
         var existing = await repo.GetByIdAsync(original.Id!);
@@ -54,6 +55,7 @@ public class ShoppingIntegrationTests
         //  another instance with the same key value for {'Id'} is already being tracked."
         var act = async () => await repo.UpdateAsync(dtoMapped.Id!, dtoMapped);
         await act.Should().NotThrowAsync();
+        await ctx.SaveChangesAsync();
 
         var saved = await repo.GetByIdAsync(original.Id!);
         saved!.IsChecked.Should().BeTrue();
@@ -80,6 +82,7 @@ public class ShoppingIntegrationTests
         };
 
         var result = await repo.CreateAsync(item);
+        await ctx.SaveChangesAsync();
 
         result.Id.Should().NotBeNullOrEmpty();
         var saved = await repo.GetByIdAsync(result.Id!);
@@ -105,10 +108,12 @@ public class ShoppingIntegrationTests
             Unit = "un",
             ProfileId = "profile-shopping-upd-same",
         });
+        await ctx.SaveChangesAsync();
 
         item.Quantity = 3;
         item.IsChecked = true;
         await repo.UpdateAsync(item.Id!, item);
+        await ctx.SaveChangesAsync();
 
         var updated = await repo.GetByIdAsync(item.Id!);
         updated!.Quantity.Should().Be(3);
@@ -127,6 +132,7 @@ public class ShoppingIntegrationTests
         await repo.CreateAsync(new ShoppingItem { Name = "arroz", Quantity = 1, Unit = "kg", ProfileId = profileA });
         await repo.CreateAsync(new ShoppingItem { Name = "feijão", Quantity = 1, Unit = "kg", ProfileId = profileA });
         await repo.CreateAsync(new ShoppingItem { Name = "sal", Quantity = 1, Unit = "g", ProfileId = profileB });
+        await ctx.SaveChangesAsync();
 
         var results = await repo.FindAsync(s => s.ProfileId == profileA);
 
@@ -147,8 +153,10 @@ public class ShoppingIntegrationTests
             Unit = "un",
             ProfileId = "profile-shopping-del",
         });
+        await ctx.SaveChangesAsync();
 
         await repo.DeleteAsync(item.Id!);
+        await ctx.SaveChangesAsync();
 
         var deleted = await repo.GetByIdAsync(item.Id!);
         deleted.Should().BeNull();
@@ -165,8 +173,10 @@ public class ShoppingIntegrationTests
         var checked1 = await repo.CreateAsync(new ShoppingItem { Name = "iogurte", Quantity = 1, Unit = "un", ProfileId = profile, IsChecked = true });
         var checked2 = await repo.CreateAsync(new ShoppingItem { Name = "queijo", Quantity = 1, Unit = "un", ProfileId = profile, IsChecked = true });
         var pending = await repo.CreateAsync(new ShoppingItem { Name = "ovo", Quantity = 12, Unit = "un", ProfileId = profile, IsChecked = false });
+        await ctx.SaveChangesAsync();
 
         await repo.DeleteManyAsync(s => s.ProfileId == profile && s.IsChecked);
+        await ctx.SaveChangesAsync();
 
         (await repo.GetByIdAsync(checked1.Id!)).Should().BeNull();
         (await repo.GetByIdAsync(checked2.Id!)).Should().BeNull();

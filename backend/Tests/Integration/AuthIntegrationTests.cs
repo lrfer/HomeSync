@@ -32,6 +32,7 @@ public class AuthIntegrationTests
             Name = "Teste"
         };
         var result = await sut.HandleAsync(new CreateUserCommand(user));
+        await ctx.SaveChangesAsync();
 
         result.Email.Should().Be("test@example.com");
         result.Id.Should().NotBeNullOrEmpty();
@@ -50,12 +51,14 @@ public class AuthIntegrationTests
 
         var hash = PasswordHasher.HashPassword("minhasenha");
         await repo.CreateAsync(new User { Email = "auth@int.test", PasswordHash = hash, Name = "Auth User" });
+        await ctx.SaveChangesAsync();
 
         var cache = new MemoryCache(new MemoryCacheOptions());
         var config = new ConfigurationBuilder().Build();
         var sut = new AuthenticateUserCommandHandler(repo, cache, config);
 
         var result = await sut.HandleAsync(new AuthenticateUserCommand("auth@int.test", "minhasenha"));
+        await ctx.SaveChangesAsync();
 
         result.Should().NotBeNull();
         result!.Email.Should().Be("auth@int.test");
@@ -69,6 +72,7 @@ public class AuthIntegrationTests
 
         var hash = PasswordHasher.HashPassword("correta");
         await repo.CreateAsync(new User { Email = "wrong@int.test", PasswordHash = hash, Name = "Wrong User" });
+        await ctx.SaveChangesAsync();
 
         var cache = new MemoryCache(new MemoryCacheOptions());
         var config = new ConfigurationBuilder().Build();
@@ -88,9 +92,11 @@ public class AuthIntegrationTests
 
         var creator = new User { Email = "creator@int.test", PasswordHash = "hash", Name = "Creator" };
         await userRepo.CreateAsync(creator);
+        await ctx.SaveChangesAsync();
 
         var sut = new CreateFamilyCommandHandler(familyRepo, userRepo);
         var family = await sut.HandleAsync(new CreateFamilyCommand("Família Integração", creator.Id!));
+        await ctx.SaveChangesAsync();
 
         family.Name.Should().Be("Família Integração");
         family.FamilyCode.Should().HaveLength(6);
@@ -114,6 +120,8 @@ public class AuthIntegrationTests
         var user = new User { Email = "e2e@int.test", PasswordHash = hash, Name = "E2E User" };
         var createdUser = await new CreateUserCommandHandler(userRepo)
             .HandleAsync(new CreateUserCommand(user));
+        await ctx.SaveChangesAsync();
+
         createdUser.Id.Should().NotBeNullOrEmpty();
         createdUser.Email.Should().Be("e2e@int.test");
 
@@ -122,11 +130,13 @@ public class AuthIntegrationTests
         var config = new ConfigurationBuilder().Build();
         var authenticated = await new AuthenticateUserCommandHandler(userRepo, cache, config)
             .HandleAsync(new AuthenticateUserCommand("e2e@int.test", "senha_e2e"));
+        await ctx.SaveChangesAsync();
         authenticated.Should().NotBeNull();
 
         // 3. Create Family
         var family = await new CreateFamilyCommandHandler(familyRepo, userRepo)
             .HandleAsync(new CreateFamilyCommand("Família E2E", createdUser.Id!));
+        await ctx.SaveChangesAsync();
         family.Name.Should().Be("Família E2E");
         family.FamilyCode.Should().HaveLength(6);
 

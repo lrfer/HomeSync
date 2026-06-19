@@ -22,6 +22,7 @@ public class PantryIntegrationTests
 
         var item = new PantryItem { Name = "Arroz", Quantity = 1000, Unit = "g", ProfileId = "profile-pantry-create" };
         var result = await repo.CreateAsync(item);
+        await ctx.SaveChangesAsync();
 
         result.Id.Should().NotBeNullOrEmpty();
         var saved = await repo.GetByIdAsync(result.Id!);
@@ -42,6 +43,7 @@ public class PantryIntegrationTests
         await repo.CreateAsync(new PantryItem { Name = "Item A1", Quantity = 1, Unit = "un", ProfileId = profileA });
         await repo.CreateAsync(new PantryItem { Name = "Item A2", Quantity = 2, Unit = "kg", ProfileId = profileA });
         await repo.CreateAsync(new PantryItem { Name = "Item B1", Quantity = 3, Unit = "L", ProfileId = profileB });
+        await ctx.SaveChangesAsync();
 
         var results = await repo.FindAsync(p => p.ProfileId == profileA);
 
@@ -57,11 +59,13 @@ public class PantryIntegrationTests
 
         var item = new PantryItem { Name = "Feijão", Quantity = 500, Unit = "g", ProfileId = "profile-pantry-upd" };
         await repo.CreateAsync(item);
+        await ctx.SaveChangesAsync();
 
         item.Quantity = 300;
         item.Unit = "kg";
         item.UpdatedAt = DateTime.UtcNow;
         await repo.UpdateAsync(item.Id!, item);
+        await ctx.SaveChangesAsync();
 
         var updated = await repo.GetByIdAsync(item.Id!);
         updated!.Quantity.Should().Be(300);
@@ -84,6 +88,7 @@ public class PantryIntegrationTests
             Unit = "ml",
             ProfileId = "profile-pantry-conflict",
         });
+        await ctx.SaveChangesAsync();
 
         var existing = await repo.GetByIdAsync(original.Id!);
         existing.Should().NotBeNull();
@@ -99,6 +104,7 @@ public class PantryIntegrationTests
 
         var act = async () => await repo.UpdateAsync(dtoMapped.Id!, dtoMapped);
         await act.Should().NotThrowAsync();
+        await ctx.SaveChangesAsync();
 
         var saved = await repo.GetByIdAsync(original.Id!);
         saved!.Quantity.Should().Be(250);
@@ -113,8 +119,10 @@ public class PantryIntegrationTests
         var item = new PantryItem { Name = "Leite", Quantity = 1, Unit = "L", ProfileId = "profile-pantry-del" };
         await repo.CreateAsync(item);
         var id = item.Id!;
+        await ctx.SaveChangesAsync();
 
         await repo.DeleteAsync(id);
+        await ctx.SaveChangesAsync();
 
         var deleted = await repo.GetByIdAsync(id);
         deleted.Should().BeNull();
@@ -132,8 +140,10 @@ public class PantryIntegrationTests
         var item1 = await repo.CreateAsync(new PantryItem { Name = "Ovo", Quantity = 12, Unit = "un", ProfileId = targetProfile });
         var item2 = await repo.CreateAsync(new PantryItem { Name = "Pão", Quantity = 1, Unit = "un", ProfileId = targetProfile });
         var keep = await repo.CreateAsync(new PantryItem { Name = "Sal", Quantity = 500, Unit = "g", ProfileId = otherProfile });
+        await ctx.SaveChangesAsync();
 
         await repo.DeleteManyAsync(p => p.ProfileId == targetProfile);
+        await ctx.SaveChangesAsync();
 
         (await repo.GetByIdAsync(item1.Id!)).Should().BeNull();
         (await repo.GetByIdAsync(item2.Id!)).Should().BeNull();
@@ -156,6 +166,7 @@ public class PantryIntegrationTests
             IsGenericMacros = false
         };
         await repo.CreateAsync(item);
+        await ctx.SaveChangesAsync();
 
         var saved = await repo.GetByIdAsync(item.Id!);
         saved!.MacrosPer100.Should().NotBeNull();
