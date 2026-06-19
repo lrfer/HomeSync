@@ -7,6 +7,7 @@ import { Modal } from '../Modal';
 import { DietMacroRings } from './DietMacroRings';
 import { DietAddEntryForm } from './DietAddEntryForm';
 import { calcRecipeMacros } from '../../utils/macroCalculator';
+import { mealTypeLabel } from '../../utils/mealTypes';
 import { Button } from '../ui';
 import { useTranslation } from 'react-i18next';
 
@@ -181,7 +182,7 @@ export function DietDiary({
               return (
                 <div key={idx} className="flex justify-between items-center" style={{ padding: '6px 0', borderBottom: idx < todaysPlannedMeals.length - 1 ? '1px solid rgba(255,255,255,0.03)' : 'none' }}>
                   <div>
-                    <strong style={{ color: 'var(--accent-secondary)', marginRight: 6 }}>{entryTypeDisplay(meal.mealType)}:</strong>
+                    <strong style={{ color: 'var(--accent-secondary)', marginRight: 6 }}>{mealTypeLabel(meal.mealType, t)}:</strong>
                     <span>{meal.recipeTitle}</span>
                     <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginLeft: 6 }}>{t('diary.servings', { servings: meal.servings })}</span>
                   </div>

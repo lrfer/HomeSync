@@ -4,6 +4,7 @@ import { MealPlan, MealPlanEntry, Recipe } from '../../types';
 import { useSnackbar } from '../../context/SnackbarContext';
 import { showMessage } from '../../utils/showMessage';
 import { calcRecipeMacros } from '../../utils/macroCalculator';
+import { mealTypeOptions, mealTypeLabel } from '../../utils/mealTypes';
 import { Button } from '../ui';
 import { useTranslation } from 'react-i18next';
 import { formatCurrency } from '../../i18n/format';
@@ -70,16 +71,7 @@ export function WeeklyMealPlan({
     t('common:days.saturday')
   ];
 
-  // O `value` é o valor de domínio persistido (mantido em pt-BR para não quebrar
-  // dados existentes); apenas o rótulo exibido é traduzido.
-  const MEAL_TYPES = [
-    { value: 'Café da Manhã', label: t('planner.mealTypes.breakfast') },
-    { value: 'Almoço', label: t('planner.mealTypes.lunch') },
-    { value: 'Lanche', label: t('planner.mealTypes.snack') },
-    { value: 'Jantar', label: t('planner.mealTypes.dinner') },
-  ];
-  const mealTypeLabel = (value: string) =>
-    MEAL_TYPES.find(mt => mt.value === value)?.label ?? value;
+  const MEAL_TYPES = mealTypeOptions(t);
 
   async function handleAddMeal(e: React.FormEvent) {
     e.preventDefault();
@@ -230,7 +222,7 @@ export function WeeklyMealPlan({
                           dayEntries.map((entry, eIdx: number) => (
                             <div key={eIdx} className="flex justify-between items-center" style={{ background: 'var(--bg-secondary)', padding: '6px 8px', borderRadius: 'var(--border-radius-sm)', fontSize: '0.82rem' }}>
                               <div style={{ flex: 1 }}>
-                                <strong style={{ color: 'var(--accent-secondary)' }}>{mealTypeLabel(entry.mealType)}:</strong> {entry.recipeTitle}
+                                <strong style={{ color: 'var(--accent-secondary)' }}>{mealTypeLabel(entry.mealType, t)}:</strong> {entry.recipeTitle}
                                 <span style={{ color: 'var(--text-secondary)', marginLeft: 4 }}>{`(${entry.servings}p)`}</span>
                               </div>
                               <Button variant="danger" size="sm" style={{ minWidth: 0, marginLeft: 6 }} onClick={() => onDeleteMeal(idx, entry.mealType)}>✕</Button>

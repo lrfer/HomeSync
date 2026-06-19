@@ -100,12 +100,18 @@ public class UserContext : IUserContext
             var httpContext = _httpContextAccessor.HttpContext;
             if (httpContext != null)
             {
-                var overrideProfileId = httpContext.Request.Headers["X-Active-Profile-Id"].ToString()
-                    ?? httpContext.Request.Query["profileId"].ToString();
-
-                if (!string.IsNullOrEmpty(overrideProfileId))
+                // StringValues.ToString() retorna "" (nunca null) quando ausente,
+                // então o fallback precisa ser uma cascata explícita de IsNullOrEmpty.
+                var headerProfileId = httpContext.Request.Headers["X-Active-Profile-Id"].ToString();
+                if (!string.IsNullOrEmpty(headerProfileId))
                 {
-                    return overrideProfileId;
+                    return headerProfileId;
+                }
+
+                var queryProfileId = httpContext.Request.Query["profileId"].ToString();
+                if (!string.IsNullOrEmpty(queryProfileId))
+                {
+                    return queryProfileId;
                 }
             }
 

@@ -9,22 +9,24 @@
 
 ## Visão geral das fases
 
-| Fase | Tema | Severidade | Esforço | Risco |
-|---|---|---|---|---|
-| **R1** | Bugs reais + gate de type-check | 🔴 | Baixo | Baixo |
-| **R2** | Padronização backend (roles, fallback morto) | 🟠 | Baixo | Baixo |
-| **R3** | Quebra de god classes (AuthController) | 🟠 | Médio | Médio |
-| **R4** | Performance backend (N+1) | 🟡 | Baixo | Baixo |
-| **R5** | Type safety frontend (`any`, tsconfig) | 🟡 | Médio | Baixo |
-| **R6** | Primitivos de UI / inline styles | 🟡 | Alto | Médio |
-| **R7** | Cobertura de testes de UI | 🟡 | Alto | Baixo |
-| **R8** | Organização do repositório | ⚪ | Baixo | Baixo |
+| Fase | Tema | Severidade | Esforço | Risco | Status |
+|---|---|---|---|---|---|
+| **R1** | Bugs reais + gate de type-check | 🔴 | Baixo | Baixo | ✅ 2026-06-19 |
+| **R2** | Padronização backend (roles, fallback morto) | 🟠 | Baixo | Baixo | ⏳ R1.3 já feito |
+| **R3** | Quebra de god classes (AuthController) | 🟠 | Médio | Médio | — |
+| **R4** | Performance backend (N+1) | 🟡 | Baixo | Baixo | — |
+| **R5** | Type safety frontend (`any`, tsconfig) | 🟡 | Médio | Baixo | ⏳ R5.1 feito |
+| **R6** | Primitivos de UI / inline styles | 🟡 | Alto | Médio | — |
+| **R7** | Cobertura de testes de UI | 🟡 | Alto | Baixo | — |
+| **R8** | Organização do repositório | ⚪ | Baixo | Baixo | — |
 
 Ordem recomendada: **R1 → R2 → R4 → R8** (quick wins) e depois **R3 → R5 → R6 → R7** (estruturais).
 
 ---
 
-## 🔴 Fase R1 — Bugs reais e gate de type-check
+## 🔴 Fase R1 — Bugs reais e gate de type-check  ✅ CONCLUÍDA (2026-06-19)
+
+> R1.1 resolvido com helper compartilhado `frontend/src/utils/mealTypes.ts` (usado por `DietDiary` e `WeeklyMealPlan`, removendo duplicação). R5.1 (tsconfig→ES2022) foi antecipado como pré-requisito do gate. Gate implementado via `tsconfig.build.json` (exclui testes) + `tsc -p tsconfig.build.json && vite build`. system-admin já tinha o gate (`tsc -b`). R1.3 também concluído.
 
 ### R1.1 · `entryTypeDisplay` indefinido (crash de runtime)
 - **Arquivo:** `frontend/src/components/diet/DietDiary.tsx:184`
