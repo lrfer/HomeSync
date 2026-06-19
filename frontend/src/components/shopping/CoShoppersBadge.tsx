@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { Stack } from '../ui';
+import styles from './CoShoppersBadge.module.css';
 
 interface CoShopper {
   userName: string;
@@ -15,8 +16,8 @@ export function CoShoppersBadge({ activeCoShoppers }: CoShoppersBadgeProps) {
   if (Object.keys(activeCoShoppers).length === 0) return null;
 
   return (
-    <Stack direction="row" align="center" gap="8px" style={{ background: 'var(--bg-secondary)', padding: '6px 12px', borderRadius: '20px', border: 'var(--glass-border)' }}>
-      <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{t('list.coShoppers')}</span>
+    <Stack direction="row" align="center" gap="8px" className={styles.badgeContainer}>
+      <span className={styles.coShoppersLabel}>{t('list.coShoppers')}</span>
       <Stack direction="row">
         {Object.entries(activeCoShoppers).map(([uid, shopper]) => (
           <Stack
@@ -25,18 +26,7 @@ export function CoShoppersBadge({ activeCoShoppers }: CoShoppersBadgeProps) {
             align="center"
             justify="center"
             title={shopper.userName}
-            style={{
-              width: '26px',
-              height: '26px',
-              borderRadius: '50%',
-              background: 'linear-gradient(135deg, #a78bfa, #7c3aed)',
-              color: '#ffffff',
-              fontSize: '0.75rem',
-              fontWeight: 'bold',
-              border: '2px solid var(--bg-primary)',
-              boxShadow: 'var(--shadow-sm)',
-              marginLeft: '-6px'
-            }}
+            className={styles.avatar}
           >
             {shopper.userName.substring(0, 2).toUpperCase()}
           </Stack>
@@ -45,3 +35,4 @@ export function CoShoppersBadge({ activeCoShoppers }: CoShoppersBadgeProps) {
     </Stack>
   );
 }
+

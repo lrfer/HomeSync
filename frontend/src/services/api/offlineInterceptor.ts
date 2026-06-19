@@ -139,7 +139,37 @@ export async function getOfflineFallback<T>(endpoint: string): Promise<T> {
     const found = cache.find((r: any) => r.id === id) || null;
     return found as T;
   }
-  if (cleanPath === '/recipes' || cleanPath.startsWith('/recipes/')) {
+  if (cleanPath === '/recipes') {
+    const all = await getLocalRecipes();
+    const queryStr = endpoint.includes('?') ? endpoint.split('?')[1] : '';
+    const params = new URLSearchParams(queryStr);
+    const pageStr = params.get('page');
+    const pageSizeStr = params.get('pageSize');
+    
+    if (!pageStr && !pageSizeStr) {
+      return {
+        items: all,
+        currentPage: 1,
+        pageSize: all.length,
+        totalItems: all.length,
+        totalPages: 1
+      } as any;
+    }
+    
+    const page = parseInt(pageStr || '1', 10);
+    const pageSize = parseInt(pageSizeStr || '12', 10);
+    const start = (page - 1) * pageSize;
+    const end = start + pageSize;
+    const items = all.slice(start, end);
+    return {
+      items,
+      currentPage: page,
+      pageSize: pageSize,
+      totalItems: all.length,
+      totalPages: Math.ceil(all.length / pageSize)
+    } as any;
+  }
+  if (cleanPath.startsWith('/recipes/')) {
     return await getLocalRecipes() as any;
   }
   if (cleanPath.match(/^\/pantry\/.+/)) {

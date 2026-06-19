@@ -208,6 +208,10 @@ body {
   cursor: pointer;
   background: none;
   border: none;
+  outline: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .nav-item:hover, .nav-item.active {
@@ -1355,6 +1359,10 @@ input[type="number"] {
   transition: all var(--transition-fast);
   background: transparent;
   color: var(--text-secondary);
+  outline: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .tab-bar-btn.active {
@@ -1502,6 +1510,10 @@ input[type="number"] {
   padding: 4px 12px;
   transition: color var(--transition-fast);
   font-family: var(--font-sans);
+  outline: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .login-forgot-btn {

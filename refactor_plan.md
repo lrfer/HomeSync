@@ -30,9 +30,9 @@ Tabela de acompanhamento das melhorias e correções no ecossistema do HomeSync.
 - [x] Inserir resolvedor em lote (*Bulk Resolver*) para dados aninhados no Database Manager em `SystemLogsQueries.cs`
 
 ### Passo 5: Paginação e Cache no Frontend
-- [ ] Criar hooks customizados `useOfflineSync.ts`, `useHeartbeat.ts` e `usePermissionWatcher.ts`
-- [ ] Limpar o `App.tsx` global consumindo os novos hooks customizados
-- [ ] Implementar paginação local em memória no `offlineInterceptor.ts` para modo offline
+- [x] Criar hooks customizados `useOfflineSync.ts`, `useHeartbeat.ts` e `usePermissionWatcher.ts`
+- [x] Limpar o `App.tsx` global consumindo os novos hooks customizados
+- [x] Implementar paginação local em memória no `offlineInterceptor.ts` para modo offline
 
 ### Passo 6: Modais, Performance e Estilização no Frontend
 - [ ] Criar o CSS Module `UsersPage.module.css` e remover estilos inline em `UsersPage.tsx`

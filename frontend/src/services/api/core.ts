@@ -6,6 +6,16 @@ import { handleOfflineMutation, getOfflineFallback } from './offlineInterceptor'
 
 export function getApiBase(): string {
   const envApiBase = import.meta.env.VITE_API_BASE_URL as string | undefined;
+  
+  if (typeof window !== 'undefined' && !isCapacitor()) {
+    if (envApiBase && envApiBase.includes('ngrok-free.app')) {
+      const currentHost = window.location.hostname;
+      if (!envApiBase.includes(currentHost)) {
+        return '/api/v1';
+      }
+    }
+  }
+
   return envApiBase || '/api/v1';
 }
 

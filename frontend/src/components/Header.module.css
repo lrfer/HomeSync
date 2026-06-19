@@ -1,0 +1,145 @@
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.userNameLabel {
+  font-size: 0.8rem;
+  margin-right: 8px;
+  color: var(--text-secondary);
+}
+
+.btnCommon {
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border-radius: var(--border-radius-sm);
+  transition: all var(--transition-fast);
+  white-space: nowrap;
+}
+
+.btnLogout {
+  composes: btnCommon;
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.2);
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.btnLogoutCommonNative {
+  width: 32px;
+  min-width: 32px;
+  font-size: 1rem;
+  padding: 0;
+}
+
+.btnLogoutCommonWeb {
+  width: auto;
+  min-width: auto;
+  font-size: 0.75rem;
+  padding: 0 10px;
+}
+
+.btnPendingSync {
+  composes: btnCommon;
+  color: #fff;
+  background: rgba(239, 68, 68, 0.85);
+  border: 1px solid rgba(239, 68, 68, 0.95);
+  animation: syncPulse 2s infinite;
+  font-weight: 700;
+  flex-direction: column;
+  line-height: 1;
+}
+
+.btnPendingSyncNative {
+  width: 32px;
+  min-width: 32px;
+  font-size: 0.7rem;
+  padding: 0;
+  gap: 0;
+}
+
+.btnPendingSyncWeb {
+  width: auto;
+  min-width: auto;
+  font-size: 0.75rem;
+  padding: 0 10px;
+  gap: 4px;
+}
+
+.btnStatus {
+  composes: btnCommon;
+  gap: 6px;
+  font-size: 0.75rem;
+}
+
+.btnStatusOnline {
+  color: var(--success);
+  background: rgba(52, 211, 153, 0.1);
+  border: 1px solid rgba(52, 211, 153, 0.2);
+  cursor: pointer;
+}
+
+.btnStatusOffline {
+  color: var(--warning);
+  background: rgba(251, 191, 36, 0.1);
+  border: 1px solid rgba(251, 191, 36, 0.2);
+  cursor: default;
+}
+
+.btnStatusNative {
+  width: 32px;
+  min-width: 32px;
+  border-radius: var(--border-radius-sm);
+  padding: 0;
+}
+
+.btnStatusWeb {
+  width: auto;
+  min-width: auto;
+  border-radius: var(--border-radius-full);
+  padding: 0 10px;
+}
+
+.onlineDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.onlineDotOnline {
+  background: var(--success);
+}
+
+.onlineDotOffline {
+  background: var(--warning);
+}
+
+.btnTheme {
+  composes: btnCommon;
+  width: 32px;
+  font-size: 1rem;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--text-primary);
+  padding: 0;
+}
+
+@keyframes syncPulse {
+  0%   { transform: scale(1);    box-shadow: 0 0 0 0   rgba(239, 68, 68, 0.4); }
+  70%  { transform: scale(1.03); box-shadow: 0 0 0 8px rgba(239, 68, 68, 0);   }
+  100% { transform: scale(1);    box-shadow: 0 0 0 0   rgba(239, 68, 68, 0);   }
+}
+
+.pendingSyncSpan {
+  font-size: 0.6rem;
+}
+
+.statusSpan {
+  font-size: 0.75rem;
+}
+

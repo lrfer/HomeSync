@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { getSyncQueue } from '../services/offlineSync';
 import { useAuth } from '../context/AuthContext';
 import { isNative } from '../utils/platform';
+import styles from './Header.module.css';
 
 interface LayoutProps {
   isOnline: boolean;
@@ -114,35 +115,20 @@ export default function Layout({ isOnline }: LayoutProps) {
           <HomeSyncIcon size={32} />
           {!isNativeApp && (
             <span>
-              Home<span style={{ background: 'linear-gradient(135deg, #8b5cf6, #06b6d4)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text' }}>Sync</span>
+              Home<span className="text-gradient">Sync</span>
             </span>
           )}
         </a>
-        <div className="header-actions" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+        <div className={`${styles.headerActions} header-actions`}>
           {currentUser && (
             <>
-              <span className="hide-mobile" style={{ fontSize: '0.8rem', marginRight: 8, color: 'var(--text-secondary)' }}>
+              <span className={`hide-mobile ${styles.userNameLabel}`}>
                 👤 {currentUser.name} ({t(`roles.${currentUser.role}`)})
               </span>
               <button
                 onClick={handleLogout}
                 data-tooltip={t('action.logout')}
-                className="header-tooltip"
-                style={{
-                  width: 32, height: 32,
-                  display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                  fontSize: isNativeApp ? '1rem' : '0.75rem',
-                  background: 'rgba(239, 68, 68, 0.1)',
-                  border: '1px solid rgba(239, 68, 68, 0.2)',
-                  color: 'var(--danger)',
-                  cursor: 'pointer',
-                  borderRadius: 'var(--border-radius-sm)',
-                  fontWeight: '600',
-                  transition: 'all var(--transition-fast)',
-                  whiteSpace: 'nowrap',
-                  padding: isNativeApp ? 0 : '0 10px',
-                  minWidth: isNativeApp ? 32 : 'auto',
-                }}
+                className={`header-tooltip ${styles.btnLogout} ${isNativeApp ? styles.btnLogoutCommonNative : styles.btnLogoutCommonWeb}`}
               >
                 {isNativeApp ? '🚪' : `🚪 ${t('action.logout')}`}
               </button>
@@ -151,30 +137,13 @@ export default function Layout({ isOnline }: LayoutProps) {
           {pendingSyncCount > 0 && (
             <button
               data-tooltip={t('sync.pending', { count: pendingSyncCount })}
-              className="header-tooltip"
+              className={`header-tooltip ${styles.btnPendingSync} ${isNativeApp ? styles.btnPendingSyncNative : styles.btnPendingSyncWeb}`}
               onClick={() => window.dispatchEvent(new Event('trigger-manual-sync'))}
-              style={{
-                width: 32, height: 32,
-                display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                fontSize: isNativeApp ? '0.7rem' : '0.75rem',
-                color: '#fff',
-                borderRadius: isNativeApp ? 'var(--border-radius-sm)' : 'var(--border-radius-full)',
-                background: 'rgba(239, 68, 68, 0.85)',
-                border: '1px solid rgba(239, 68, 68, 0.95)',
-                animation: 'sync-pulse 2s infinite',
-                fontWeight: '700',
-                cursor: 'pointer',
-                padding: isNativeApp ? 0 : '0 10px',
-                minWidth: isNativeApp ? 32 : 'auto',
-                gap: isNativeApp ? 0 : '4px',
-                flexDirection: 'column',
-                lineHeight: 1,
-              }}
             >
               {isNativeApp ? (
                 <>
-                  <span style={{ fontSize: '0.6rem' }}>⏳</span>
-                  <span style={{ fontSize: '0.6rem' }}>{pendingSyncCount}</span>
+                  <span className={styles.pendingSyncSpan}>⏳</span>
+                  <span className={styles.pendingSyncSpan}>{pendingSyncCount}</span>
                 </>
               ) : (
                 <>{t('sync.saved', { count: pendingSyncCount })}</>
@@ -183,44 +152,16 @@ export default function Layout({ isOnline }: LayoutProps) {
           )}
           <button
             data-tooltip={isOnline ? t('status.onlineSync') : t('status.offline')}
-            className="header-tooltip"
+            className={`header-tooltip ${styles.btnStatus} ${isOnline ? styles.btnStatusOnline : styles.btnStatusOffline} ${isNativeApp ? styles.btnStatusNative : styles.btnStatusWeb}`}
             onClick={() => isOnline && window.dispatchEvent(new Event('trigger-manual-sync'))}
-            style={{
-              width: 32, height: 32,
-              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-              gap: '6px',
-              color: isOnline ? 'var(--success)' : 'var(--warning)',
-              borderRadius: isNativeApp ? 'var(--border-radius-sm)' : 'var(--border-radius-full)',
-              background: isOnline ? 'rgba(52,211,153,0.1)' : 'rgba(251,191,36,0.1)',
-              border: `1px solid ${isOnline ? 'rgba(52,211,153,0.2)' : 'rgba(251,191,36,0.2)'}`,
-              padding: isNativeApp ? 0 : '0 10px',
-              minWidth: isNativeApp ? 32 : 'auto',
-              cursor: isOnline ? 'pointer' : 'default',
-              fontSize: '0.75rem',
-            }}
           >
-            <span
-              className="online-dot"
-              style={{ background: isOnline ? 'var(--success)' : 'var(--warning)' }}
-            />
-            {!isNativeApp && <span style={{ fontSize: '0.75rem' }}>{isOnline ? t('status.online') : t('status.offline')}</span>}
+            <span className={`online-dot ${styles.onlineDot} ${isOnline ? styles.onlineDotOnline : styles.onlineDotOffline}`} />
+            {!isNativeApp && <span className={styles.statusSpan}>{isOnline ? t('status.online') : t('status.offline')}</span>}
           </button>
           <button
             onClick={handleToggleTheme}
             data-tooltip={isLight ? t('theme.dark') : t('theme.light')}
-            className="header-tooltip"
-            style={{
-              width: 32, height: 32,
-              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-              fontSize: '1rem',
-              background: 'rgba(255, 255, 255, 0.04)',
-              border: '1px solid rgba(255, 255, 255, 0.08)',
-              cursor: 'pointer',
-              borderRadius: 'var(--border-radius-sm)',
-              transition: 'all var(--transition-fast)',
-              color: 'var(--text-primary)',
-              padding: 0,
-            }}
+            className={`header-tooltip ${styles.btnTheme}`}
           >
             {isLight ? '🌙' : '☀️'}
           </button>

@@ -1,0 +1,24 @@
+.badgeContainer {
+  background: var(--bg-secondary);
+  padding: 6px 12px;
+  border-radius: 20px;
+  border: var(--glass-border);
+}
+
+.coShoppersLabel {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.avatar {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #a78bfa, #7c3aed);
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: bold;
+  border: 2px solid var(--bg-primary);
+  box-shadow: var(--shadow-sm);
+  margin-left: -6px;
+}

@@ -12,6 +12,7 @@ import { Modal } from '../components/Modal';
 import { Button } from '../components/ui';
 import { useTranslation } from 'react-i18next';
 import { useShoppingList } from '../hooks/useShoppingList';
+import styles from './ShoppingListPage.module.css';
 
 interface ShoppingListPageProps {
   profileId: string | null;
@@ -151,8 +152,8 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
         />
       )}
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-md)', flexWrap: 'wrap', gap: 'var(--space-sm)' }}>
-        <h1 className="section-title" style={{ margin: 0 }}>
+      <div className={styles.headerRow}>
+        <h1 className={`section-title ${styles.title}`}>
           <span className="text-gradient">{t('list.title')}</span>
         </h1>
       </div>
@@ -173,22 +174,22 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
       </div>
 
       {activeTab !== 'expenses' && (
-        <div className="glass-card flex justify-between items-center" style={{ padding: 'var(--space-sm) var(--space-md)', marginBottom: 'var(--space-md)', gap: 'var(--space-md)', flexWrap: 'wrap' }}>
+        <div className={`glass-card flex justify-between items-center ${styles.cardHeader}`}>
           <button
-              onClick={() => setIsListSelectorOpen(true)}
-              className="flex items-center gap-2 bg-[var(--bg-secondary)] p-2 rounded-lg border border-[var(--border-color)] hover:bg-[var(--bg-hover)] transition-colors"
-            >
-              <div className="flex flex-col">
-                <span className="text-xs text-[var(--text-secondary)]">{t('list.currentList', 'Lista Atual')}</span>
-                <span className="font-bold text-sm leading-tight truncate max-w-[120px]">
-                  {selectedListName}
-                </span>
-              </div>
-              <svg className="w-4 h-4 ml-1 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-              </svg>
-            </button>
-            <CoShoppersBadge activeCoShoppers={activeCoShoppers} />
+            onClick={() => setIsListSelectorOpen(true)}
+            className={`flex items-center ${styles.listSelectorBtn}`}
+          >
+            <div className={`flex flex-col ${styles.listSelectorTextContainer}`}>
+              <span className={styles.listSelectorSub}>{t('list.currentList', 'Lista Atual')}</span>
+              <span className={styles.listSelectorName}>
+                {selectedListName}
+              </span>
+            </div>
+            <svg className={styles.chevronIcon} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+            </svg>
+          </button>
+          <CoShoppersBadge activeCoShoppers={activeCoShoppers} />
         </div>
       )}
 
@@ -227,73 +228,56 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
         onClose={() => setIsListSelectorOpen(false)}
         title="Selecionar Lista"
       >
-          <div className="flex flex-col gap-2 p-2">
-            <Button
-              variant={selectedListName === 'Geral' ? 'primary' : 'ghost'}
-              onClick={() => { setSelectedListName('Geral'); setIsListSelectorOpen(false); }}
-              className="justify-start w-full"
-            >
-              {t('list.general', 'Geral')}
-            </Button>
-            {customListNames.map(name => (
-              <div key={name} className="flex gap-2">
-                <Button
-                  variant={selectedListName === name ? 'primary' : 'ghost'}
-                  onClick={() => { setSelectedListName(name); setIsListSelectorOpen(false); }}
-                  className="justify-start flex-1"
-                >
-                  {name}
-                </Button>
-                <Button
-                  variant="danger"
-                  onClick={() => removeCustomListName(name)}
-                  className="flex-none px-3"
-                >
-                  ✕
-                </Button>
-              </div>
-            ))}
-            <div className="h-px bg-[var(--border-color)] my-2" />
-            <Button
-              variant="ghost"
-              onClick={() => { setIsListSelectorOpen(false); setIsNewListModalOpen(true); }}
-              className="justify-center text-[var(--accent-primary)]"
-            >
-              + {t('list.newList', 'Nova Lista')}
-            </Button>
-          </div>
-        </Modal>
-
-        <Modal isOpen={isNewListModalOpen} onClose={() => setIsNewListModalOpen(false)} title={t('list.createList')} maxWidth={400}>
-          <div className="flex flex-col gap-sm">
-            <div>
-              <label className="form-label">{t('list.listName')}</label>
-              <input
-                type="text"
-                placeholder={t('list.listNamePlaceholder')}
-                value={newListName}
-                onChange={(e) => setNewListName(e.target.value)}
-                style={{ width: '100%', padding: '10px', background: 'var(--bg-primary)', border: '1px solid var(--border-color)', borderRadius: 'var(--border-radius-md)', color: 'var(--text-primary)', outline: 'none' }}
-                required
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    if (newListName.trim()) {
-                      const nameVal = newListName.trim();
-                      addCustomListName(nameVal);
-                      setSelectedListName(nameVal);
-                      setNewListName('');
-                      setIsNewListModalOpen(false);
-                    }
-                  }
-                }}
-              />
-            </div>
-            <div className="flex gap-md" style={{ marginTop: 'var(--space-sm)' }}>
-              <Button variant="secondary" style={{ flex: 1 }} onClick={() => setIsNewListModalOpen(false)}>{t('common:action.cancel')}</Button>
+        <div className={`flex flex-col ${styles.modalBody}`}>
+          <Button
+            variant={selectedListName === 'Geral' ? 'primary' : 'ghost'}
+            onClick={() => { setSelectedListName('Geral'); setIsListSelectorOpen(false); }}
+            className={styles.fullWidthLeftBtn}
+          >
+            {t('list.general', 'Geral')}
+          </Button>
+          {customListNames.map(name => (
+            <div key={name} className={`flex ${styles.flexRowGap}`}>
               <Button
-                variant="primary"
-                style={{ flex: 1 }}
-                onClick={() => {
+                variant={selectedListName === name ? 'primary' : 'ghost'}
+                onClick={() => { setSelectedListName(name); setIsListSelectorOpen(false); }}
+                className={styles.flex1LeftBtn}
+              >
+                {name}
+              </Button>
+              <Button
+                variant="danger"
+                onClick={() => removeCustomListName(name)}
+                className={styles.noFlexPaddingBtn}
+              >
+                ✕
+              </Button>
+            </div>
+          ))}
+          <div className={styles.divider} />
+          <Button
+            variant="ghost"
+            onClick={() => { setIsListSelectorOpen(false); setIsNewListModalOpen(true); }}
+            className={styles.centerAccentBtn}
+          >
+            + {t('list.newList', 'Nova Lista')}
+          </Button>
+        </div>
+      </Modal>
+
+      <Modal isOpen={isNewListModalOpen} onClose={() => setIsNewListModalOpen(false)} title={t('list.createList')} maxWidth={400}>
+        <div className="flex flex-col gap-sm">
+          <div>
+            <label className="form-label">{t('list.listName')}</label>
+            <input
+              type="text"
+              placeholder={t('list.listNamePlaceholder')}
+              value={newListName}
+              onChange={(e) => setNewListName(e.target.value)}
+              className={styles.modalInput}
+              required
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
                   if (newListName.trim()) {
                     const nameVal = newListName.trim();
                     addCustomListName(nameVal);
@@ -301,26 +285,37 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
                     setNewListName('');
                     setIsNewListModalOpen(false);
                   }
-                }}
-              >
-                {t('list.createAndActivate')}
-              </Button>
-            </div>
+                }
+              }}
+            />
           </div>
-        </Modal>
+          <div className={`flex gap-md ${styles.modalActions}`}>
+            <Button variant="secondary" className={styles.flex1} onClick={() => setIsNewListModalOpen(false)}>{t('common:action.cancel')}</Button>
+            <Button
+              variant="primary"
+              className={styles.flex1}
+              onClick={() => {
+                if (newListName.trim()) {
+                  const nameVal = newListName.trim();
+                  addCustomListName(nameVal);
+                  setSelectedListName(nameVal);
+                  setNewListName('');
+                  setIsNewListModalOpen(false);
+                }
+              }}
+            >
+              {t('list.createAndActivate')}
+            </Button>
+          </div>
+        </div>
+      </Modal>
 
       {activeTab === 'list' && activeListItems.length > 0 && (
         <div
+          className={styles.finishBtnWrapper}
           style={{
-            position: 'fixed',
-            bottom: '80px',
-            left: '50%',
-            zIndex: 90,
-            width: 'calc(100% - 32px)',
-            maxWidth: '480px',
             opacity: showFinishButton ? 1 : 0,
             transform: showFinishButton ? 'translate(-50%, 0)' : 'translate(-50%, 20px)',
-            transition: 'opacity 0.3s ease, transform 0.3s ease',
             pointerEvents: showFinishButton ? 'auto' : 'none',
           }}
         >
@@ -328,7 +323,7 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
             variant="primary"
             size="lg"
             onClick={() => handleFinishShopping()}
-            style={{ width: '100%', borderRadius: 'var(--border-radius-lg)', boxShadow: 'var(--shadow-glow)' }}
+            className={styles.finishBtn}
           >
             {t('list.finishList')}
           </Button>

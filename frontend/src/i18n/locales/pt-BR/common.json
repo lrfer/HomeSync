@@ -55,6 +55,18 @@
     "invalidServings": "A quantidade de porções deve ser maior que zero.",
     "negativePantryDeduction": "A quantidade a ser deduzida não pode ser negativa.",
     "invalidDietAmount": "A quantidade consumida deve ser maior que zero.",
-    "invalidRole": "Cargo/Role inválido."
+    "invalidRole": "Cargo/Role inválido.",
+    "currentPasswordIncorrect": "Senha atual incorreta.",
+    "pantryItemConcurrencyConflict": "Não foi possível atualizar o item da despensa devido a conflitos de concorrência.",
+    "onlyAdminsCanRemoveMembers": "Apenas Administradores do Sistema ou Administradores da Família com a permissão específica podem remover membros.",
+    "requesterIdRequired": "Identificação do solicitante é necessária.",
+    "onlyManageOwnFamily": "Você só pode gerenciar membros da sua própria família.",
+    "systemAdminOnlyManageSystemAdmin": "Apenas Administradores do Sistema podem gerenciar cargos de SystemAdmin.",
+    "systemAdminOnlyManageRemoveMemberPermission": "Apenas Administradores do Sistema podem conceder ou revogar a permissão de remover membros.",
+    "noPermissionToModifyRoles": "Você não tem permissão para alterar cargos ou permissões.",
+    "invalidFamilyCodeOrUserNotFound": "Código de família inválido ou usuário não encontrado.",
+    "onlyQueryOwnFamily": "Acesso negado: você só pode consultar membros da sua própria família.",
+    "onlyQueryOwnFamilyData": "Acesso negado: você só pode consultar os dados da sua própria família.",
+    "systemAdminGlobalAccessOnly": "Apenas Administradores do Sistema têm acesso global."
   }
 }
