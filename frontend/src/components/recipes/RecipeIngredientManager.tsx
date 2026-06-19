@@ -3,6 +3,7 @@ import { AutocompleteInput } from '../AutocompleteInput';
 import { conversions } from '../../services/conversions';
 import { PantryItem } from '../../types';
 import { matchPantryItem } from '../../utils/pantryMatcher';
+import { Button } from '../ui';
 
 interface RecipeIngredient {
   name: string;
@@ -112,7 +113,7 @@ export function RecipeIngredientManager({
                   {ing.estimatedCost! > 0 && <span style={{ color: 'var(--accent-success)', marginLeft: 8 }}>(R$ {ing.estimatedCost!.toFixed(2).replace('.', ',')})</span>}
                   {ing.substitutes && ing.substitutes.length > 0 && <span style={{ color: 'var(--text-secondary)', fontSize: '0.8rem', marginLeft: 8 }}>(Sub: {ing.substitutes.join(', ')})</span>}
                 </div>
-                <button type="button" className="btn btn-danger" style={{ padding: '4px 8px' }} onClick={() => handleRemoveIngredient(idx)}>✕</button>
+                <Button type="button" variant="danger" size="sm" onClick={() => handleRemoveIngredient(idx)}>✕</Button>
               </li>
             ))}
           </ul>
@@ -185,14 +186,9 @@ export function RecipeIngredientManager({
 
         {/* Macros Form */}
         <div>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            style={{ fontSize: '0.8rem', padding: '4px 8px' }}
-            onClick={() => setShowMacroForm(!showMacroForm)}
-          >
+          <Button type="button" variant="secondary" size="sm" onClick={() => setShowMacroForm(!showMacroForm)}>
             {showMacroForm ? 'Ocultar Macros' : 'Editar Macros (por 100g / 100ml / unid)'}
-          </button>
+          </Button>
 
           {(showMacroForm || ingMacros.calories > 0) && (
             <div className="grid grid-4" style={{ gap: 'var(--space-xs)', marginTop: 'var(--space-sm)' }}>
@@ -232,14 +228,9 @@ export function RecipeIngredientManager({
           )}
         </div>
 
-        <button
-          type="button"
-          className="btn btn-primary"
-          style={{ marginTop: 'var(--space-xs)' }}
-          onClick={handleAddIngredient}
-        >
+        <Button type="button" variant="primary" style={{ marginTop: 'var(--space-xs)' }} onClick={handleAddIngredient}>
           ＋ Adicionar Ingrediente
-        </button>
+        </Button>
       </div>
     </div>
   );

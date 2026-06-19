@@ -4,6 +4,7 @@ import { MealPlan, MealPlanEntry, Recipe } from '../../types';
 import { useSnackbar } from '../../context/SnackbarContext';
 import { showMessage } from '../../utils/showMessage';
 import { calcRecipeMacros } from '../../utils/macroCalculator';
+import { Button } from '../ui';
 
 const DAYS_OF_WEEK = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
 
@@ -118,23 +119,23 @@ export function WeeklyMealPlan({
           <input type="date" value={weekStart} onChange={(e) => setWeekStart(e.target.value)} style={{ width: 'auto', flex: 1, padding: 'var(--space-sm) var(--space-md)' }} />
         </div>
         <div className="flex gap-sm" style={{ flex: '1 1 auto', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-          <button
-            className="btn"
+          <Button
+            variant="primary"
             onClick={onGenerateAiPlan}
             disabled={aiGenerating}
-            style={{ flex: '1 1 auto', background: 'linear-gradient(135deg, #a78bfa, #7c3aed)', color: '#ffffff', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontWeight: '600' }}
+            style={{ flex: '1 1 auto', background: 'linear-gradient(135deg, #a78bfa, #7c3aed)', border: 'none' }}
           >
             {aiGenerating ? '🪄 Gerando...' : '🪄 Planejar com IA'}
-          </button>
-          <button className="btn btn-secondary" onClick={() => setShowAddPlanForm(!showAddPlanForm)} style={{ flex: '1 1 auto' }}>
+          </Button>
+          <Button variant="secondary" onClick={() => setShowAddPlanForm(!showAddPlanForm)} style={{ flex: '1 1 auto' }}>
             {showAddPlanForm ? '✕ Fechar' : '＋ Agendar Refeição'}
-          </button>
+          </Button>
           {weeklyPlan?.id && (
-            <button className="btn btn-danger" onClick={onClearPlan} style={{ flex: '1 1 auto' }}>🗑️ Limpar Semana</button>
+            <Button variant="danger" onClick={onClearPlan} style={{ flex: '1 1 auto' }}>🗑️ Limpar Semana</Button>
           )}
-          <button className="btn btn-primary" onClick={handleGenerateShoppingList} disabled={loadingList} style={{ flex: '1 1 auto' }}>
+          <Button variant="primary" onClick={handleGenerateShoppingList} disabled={loadingList} style={{ flex: '1 1 auto' }}>
             🛒 Gerar Lista<span className="hide-mobile"> de Compras</span>
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -174,7 +175,7 @@ export function WeeklyMealPlan({
                 <label className="form-label">Porções / Pessoas</label>
                 <input type="number" value={plannerPortions} onChange={(e) => setPlannerPortions(parseInt(e.target.value) || 2)} required />
               </div>
-              <button type="submit" className="btn btn-primary" style={{ marginTop: 'var(--space-xs)' }}>Agendar Refeição</button>
+              <Button type="submit" variant="primary" style={{ marginTop: 'var(--space-xs)' }}>Agendar Refeição</Button>
             </form>
           </div>
         )}
@@ -213,7 +214,7 @@ export function WeeklyMealPlan({
                                 <strong style={{ color: 'var(--accent-secondary)' }}>{entry.mealType.split(' ')[0]}:</strong> {entry.recipeTitle}
                                 <span style={{ color: 'var(--text-secondary)', marginLeft: 4 }}>({entry.servings}p)</span>
                               </div>
-                              <button className="btn btn-danger" style={{ padding: '2px 6px', minWidth: 0, marginLeft: 6, fontSize: '0.75rem' }} onClick={() => onDeleteMeal(idx, entry.mealType)}>✕</button>
+                              <Button variant="danger" size="sm" style={{ minWidth: 0, marginLeft: 6 }} onClick={() => onDeleteMeal(idx, entry.mealType)}>✕</Button>
                             </div>
                           ))
                         ) : (

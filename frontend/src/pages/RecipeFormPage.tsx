@@ -8,6 +8,7 @@ import { RecipeIngredientManager } from '../components/recipes/RecipeIngredientM
 import { RecipeStepManager } from '../components/recipes/RecipeStepManager';
 import { useVoiceDictation } from '../hooks/useVoiceDictation';
 import { calcRecipeMacros } from '../utils/macroCalculator';
+import { Button, Chip } from '../components/ui';
 
 interface RecipeFormPageProps {
   profileId: string | null;
@@ -170,14 +171,14 @@ export default function RecipeFormPage({ profileId }: RecipeFormPageProps) {
             <div>
               <div className="flex justify-between items-center">
                 <label className="form-label">Descrição</label>
-                <button
+                <Button
                   type="button"
-                  className={`btn ${isRecording ? 'btn-danger' : 'btn-secondary'}`}
-                  style={{ padding: '4px 8px', fontSize: '0.8rem' }}
+                  variant={isRecording ? 'danger' : 'secondary'}
+                  size="sm"
                   onClick={startVoiceRecognition}
                 >
                   {isRecording ? '🎙️ Ouvindo...' : '🎙️ Ditado por Voz'}
-                </button>
+                </Button>
               </div>
               <textarea
                 rows={3}
@@ -242,32 +243,23 @@ export default function RecipeFormPage({ profileId }: RecipeFormPageProps) {
                     const currentTags = tagsInput.split(',').map(t => t.trim().toLowerCase()).filter(Boolean);
                     const isSelected = currentTags.includes(tag.toLowerCase());
                     return (
-                      <span
+                      <Chip
                         key={tag}
+                        variant="option"
+                        selected={isSelected}
+                        type="button"
                         onClick={() => {
                           const list = tagsInput.split(',').map(t => t.trim()).filter(Boolean);
                           if (isSelected) {
-                            const updated = list.filter(t => t.toLowerCase() !== tag.toLowerCase());
-                            setTagsInput(updated.join(', '));
+                            setTagsInput(list.filter(t => t.toLowerCase() !== tag.toLowerCase()).join(', '));
                           } else {
                             list.push(tag);
                             setTagsInput(list.join(', '));
                           }
                         }}
-                        style={{
-                          fontSize: '0.72rem',
-                          padding: '3px 8px',
-                          borderRadius: 12,
-                          background: isSelected ? 'var(--accent-primary)' : 'var(--bg-secondary)',
-                          color: isSelected ? '#fff' : 'var(--text-secondary)',
-                          cursor: 'pointer',
-                          border: isSelected ? '1px solid var(--accent-primary)' : '1px solid var(--border-color)',
-                          transition: 'all 0.2s',
-                          userSelect: 'none'
-                        }}
                       >
                         {tag} {isSelected ? '✓' : '＋'}
-                      </span>
+                      </Chip>
                     );
                   })}
                 </div>
@@ -316,14 +308,9 @@ export default function RecipeFormPage({ profileId }: RecipeFormPageProps) {
           </div>
 
           <div style={{ marginTop: 'var(--space-sm)', display: 'flex', gap: 'var(--space-sm)' }}>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              style={{ fontSize: '0.85rem', flex: 1 }}
-              onClick={updateRecipeMacros}
-            >
+            <Button type="button" variant="secondary" style={{ flex: 1 }} onClick={updateRecipeMacros}>
               🔄 Calcular dos Ingredientes
-            </button>
+            </Button>
           </div>
 
           {(() => {
@@ -368,12 +355,8 @@ export default function RecipeFormPage({ profileId }: RecipeFormPageProps) {
         />
 
         <div className="flex justify-end gap-md">
-          <button type="button" className="btn btn-secondary" onClick={() => navigate('/')}>
-            Cancelar
-          </button>
-          <button type="submit" className="btn btn-primary">
-            Salvar Receita
-          </button>
+          <Button type="button" variant="secondary" onClick={() => navigate('/')}>Cancelar</Button>
+          <Button type="submit" variant="primary">Salvar Receita</Button>
         </div>
       </form>
     </div>

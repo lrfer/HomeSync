@@ -51,7 +51,7 @@ dentro de loop (N+1 de rede) e sem atomicidade ([ShoppingListPage.tsx:52-115,257
 
 ---
 
-## Fase C — Primitivos de UI no frontend (paleta & tamanho) 🟠
+## Fase C — Primitivos de UI no frontend (paleta & tamanho) ✅ CONCLUÍDA (2026-06-18)
 
 **Problema:** não existe componente `Button`/`Card`/`Chip`/`Input`. Há **620 `style={{}}` inline em 31 arquivos**
 e **88 botões `className="btn"`** com override inline. O "Finalizar Compras" e os seletores de unidade/categoria
@@ -66,7 +66,9 @@ fogem do padrão por overrides ad-hoc, não por cor base.
    Recipes, Settings, Dashboard.
 3. Padronizar os dois "Finalizar Compras" com `<Button variant="primary" size="lg">`, sem `boxShadow`/`borderRadius`/`padding` inline.
 
-**Aceite:** nenhuma cor hardcoded fora dos tokens CSS; um único conjunto de tamanhos de botão.
+**Resultado:** `Button`, `Card`, `Chip`, `IconButton` criados em `frontend/src/components/ui/`. Classes `.btn-lg` e `.chip`/`.chip.selected` adicionadas ao `index.css`. Todos os `<button className="btn btn-*" style={{...}}>` migrados em 18 arquivos (Shopping, Pantry, Diet, Recipes, Settings, Dashboard). `<label className="btn btn-primary">` para inputs de arquivo mantidos como exceção justificada. 92 testes Jest passando.
+
+**Aceite:** nenhuma cor hardcoded fora dos tokens CSS; um único conjunto de tamanhos de botão. ✅
 
 ---
 

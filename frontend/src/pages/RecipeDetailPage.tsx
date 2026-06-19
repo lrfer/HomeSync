@@ -5,6 +5,7 @@ import { Recipe } from '../types';
 import { useSnackbar } from '../context/SnackbarContext';
 import { showMessage } from '../utils/showMessage';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { Button } from '../components/ui';
 
 interface RecipeDetailPageProps {
   profileId: string | null;
@@ -85,7 +86,7 @@ export default function RecipeDetailPage({ profileId }: RecipeDetailPageProps) {
       <div className="empty-state">
         <div className="empty-state-icon">❌</div>
         <p>Receita não encontrada.</p>
-        <button className="btn btn-primary" onClick={() => navigate('/')}>Voltar ao Início</button>
+        <Button variant="primary" onClick={() => navigate('/')}>Voltar ao Início</Button>
       </div>
     );
   }
@@ -116,46 +117,24 @@ export default function RecipeDetailPage({ profileId }: RecipeDetailPageProps) {
     <div>
       <div style={{ marginBottom: 'var(--space-md)' }}>
         <div className="flex gap-sm" style={{ marginBottom: 'var(--space-sm)', flexWrap: 'wrap' }}>
-          <button
-            className="btn btn-secondary"
-            style={{ padding: '10px 16px', fontSize: '0.9rem', flex: 1, minWidth: '100px' }}
-            onClick={() => navigate('/')}
-          >
+          <Button variant="secondary" style={{ flex: 1, minWidth: '100px' }} onClick={() => navigate('/')}>
             ⬅ Voltar
-          </button>
-          <button
-            className="btn btn-primary"
-            style={{ padding: '10px 16px', fontSize: '0.9rem', flex: 1, minWidth: '150px' }}
-            onClick={() => navigate(`/cooking/${recipe.id}`)}
-          >
+          </Button>
+          <Button variant="primary" style={{ flex: 1, minWidth: '150px' }} onClick={() => navigate(`/cooking/${recipe.id}`)}>
             🍳 Modo Culinária
-          </button>
-          <button
-            className="btn btn-success"
-            style={{ padding: '10px 16px', fontSize: '0.9rem', flex: 2, minWidth: '200px' }}
-            disabled={cookingLoading}
-            onClick={handleDirectCook}
-          >
+          </Button>
+          <Button variant="success" style={{ flex: 2, minWidth: '200px' }} disabled={cookingLoading} onClick={handleDirectCook}>
             {cookingLoading ? 'Processando...' : '✔️ Marcar como Cozinhado'}
-          </button>
+          </Button>
         </div>
         {/* Secondary actions row */}
         <div className="flex gap-sm">
-
-          <button
-            className="btn btn-secondary"
-            style={{ padding: '10px 16px', fontSize: '0.85rem', flex: 1 }}
-            onClick={() => navigate(`/recipe/edit/${recipe.id}`)}
-          >
+          <Button variant="secondary" style={{ flex: 1 }} onClick={() => navigate(`/recipe/edit/${recipe.id}`)}>
             ✏️ Editar
-          </button>
-          <button
-            className="btn btn-danger"
-            style={{ padding: '10px 16px', fontSize: '0.85rem', flex: 1 }}
-            onClick={() => setShowDeleteDialog(true)}
-          >
+          </Button>
+          <Button variant="danger" style={{ flex: 1 }} onClick={() => setShowDeleteDialog(true)}>
             🗑️ Excluir
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -186,17 +165,9 @@ export default function RecipeDetailPage({ profileId }: RecipeDetailPageProps) {
             <div className="flex justify-between items-center" style={{ marginBottom: 'var(--space-sm)' }}>
               <label style={{ fontWeight: '600' }}>Ajustar Porções:</label>
               <div className="flex items-center gap-sm">
-                <button 
-                  className="btn" 
-                  style={{ padding: '4px 10px', minWidth: 0 }} 
-                  onClick={() => setServingsInput(Math.max(1, servingsInput - 1))}
-                >-</button>
+                <Button variant="secondary" size="sm" style={{ minWidth: 0 }} onClick={() => setServingsInput(Math.max(1, servingsInput - 1))}>-</Button>
                 <span style={{ fontWeight: 'bold', minWidth: 20, textAlign: 'center' }}>{servingsInput}</span>
-                <button 
-                  className="btn" 
-                  style={{ padding: '4px 10px', minWidth: 0 }} 
-                  onClick={() => setServingsInput(servingsInput + 1)}
-                >+</button>
+                <Button variant="secondary" size="sm" style={{ minWidth: 0 }} onClick={() => setServingsInput(servingsInput + 1)}>+</Button>
               </div>
             </div>
             {totalCost > 0 && (

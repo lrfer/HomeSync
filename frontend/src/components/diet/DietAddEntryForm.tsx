@@ -3,6 +3,7 @@ import { dietApi, pantryApi } from '../../services/api';
 import { Recipe, PantryItem, DietEntry } from '../../types';
 import { useSnackbar } from '../../context/SnackbarContext';
 import { calcRecipeMacros } from '../../utils/macroCalculator';
+import { Button } from '../ui';
 
 interface DietAddEntryFormProps {
   recipes: Recipe[];
@@ -147,10 +148,10 @@ export function DietAddEntryForm({
     <div className="glass-card" style={{ padding: 'var(--space-md)' }}>
       <h3>＋ Registrar Alimento</h3>
       <div className="flex gap-sm" style={{ margin: 'var(--space-md) 0' }}>
-        {['manual', 'receita', 'dispensa'].map(t => (
-          <button key={t} type="button" className={`btn ${inputType === t ? 'btn-primary' : 'btn-secondary'}`} style={{ flex: 1, padding: 6 }} onClick={() => setInputType(t)}>
+        {(['manual', 'receita', 'dispensa'] as const).map(t => (
+          <Button key={t} type="button" variant={inputType === t ? 'primary' : 'secondary'} style={{ flex: 1 }} onClick={() => setInputType(t)}>
             {t === 'manual' ? 'Manual' : t === 'receita' ? 'Receita' : 'Dispensa'}
-          </button>
+          </Button>
         ))}
       </div>
       <form onSubmit={handleAddEntry} className="flex flex-col gap-sm">
@@ -202,7 +203,7 @@ export function DietAddEntryForm({
             <input type="file" accept="image/*" onChange={handleOcrUpload} disabled={ocrLoading} />
           </div>
         )}
-        <button type="submit" className="btn btn-primary" style={{ marginTop: 'var(--space-xs)' }}>Registrar na Dieta</button>
+        <Button type="submit" variant="primary" style={{ marginTop: 'var(--space-xs)' }}>Registrar na Dieta</Button>
       </form>
     </div>
   );

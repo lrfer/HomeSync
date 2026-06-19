@@ -3,6 +3,7 @@ import { AutocompleteInput } from '../AutocompleteInput';
 import { pantryApi } from '../../services/api';
 import { PantryItem } from '../../types';
 import { useSnackbar } from '../../context/SnackbarContext';
+import { Button } from '../ui';
 
 interface PantryItemFormProps {
   onSubmit: (item: PantryItem) => Promise<void>;
@@ -177,9 +178,9 @@ export function PantryItemForm({ onSubmit, initialValues }: PantryItemFormProps)
       </div>
 
       <div>
-        <button type="button" className="btn btn-secondary" style={{ fontSize: '0.8rem', padding: '4px 8px' }} onClick={() => setShowMacros(!showMacros)}>
+        <Button type="button" variant="secondary" size="sm" onClick={() => setShowMacros(!showMacros)}>
           {showMacros ? 'Ocultar Macros' : 'Informar Macros (Opcional)'}
-        </button>
+        </Button>
 
         {showMacros && (
           <div style={{ marginTop: 'var(--space-sm)' }}>
@@ -226,9 +227,9 @@ export function PantryItemForm({ onSubmit, initialValues }: PantryItemFormProps)
         )}
       </div>
 
-      <button type="submit" className="btn btn-primary" style={{ marginTop: 'var(--space-xs)' }}>
+      <Button type="submit" variant="primary" style={{ marginTop: 'var(--space-xs)' }}>
         Adicionar à Dispensa
-      </button>
+      </Button>
     </form>
   );
 }

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { shoppingApi } from '../../services/api';
 import { ShoppingItem } from '../../types';
+import { Button } from '../ui';
 
 interface ExpensesReportProps {
   profileId: string | null;
@@ -41,13 +42,13 @@ export function ExpensesReport({ profileId }: ExpensesReportProps) {
 
   return (
     <div className="flex flex-col gap-lg">
-      <button
-        className="btn btn-secondary"
+      <Button
+        variant="secondary"
         onClick={() => setShowReport(!showReport)}
         style={{ width: '100%' }}
       >
         {showReport ? '📊 Ocultar Controle de Gastos' : '📊 Exibir Controle de Gastos'}
-      </button>
+      </Button>
 
       {showReport && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-lg)', animation: 'fadeIn 0.4s ease' }}>

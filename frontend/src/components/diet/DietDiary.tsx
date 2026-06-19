@@ -7,6 +7,7 @@ import { Modal } from '../Modal';
 import { DietMacroRings } from './DietMacroRings';
 import { DietAddEntryForm } from './DietAddEntryForm';
 import { calcRecipeMacros } from '../../utils/macroCalculator';
+import { Button } from '../ui';
 
 interface Totals {
   calories: number;
@@ -145,18 +146,18 @@ export function DietDiary({
       <div className="flex justify-between items-center gap-sm" style={{ marginBottom: 'var(--space-lg)', flexWrap: 'wrap' }}>
         <input type="date" value={date} onChange={(e) => setDate(e.target.value)} style={{ width: 'auto', flex: '1 1 120px', padding: 'var(--space-sm) var(--space-md)' }} />
         <div className="flex gap-sm" style={{ flex: '1 1 auto', flexWrap: 'wrap' }}>
-          <button className="btn btn-secondary" onClick={() => setShowMacros(!showMacros)} style={{ flex: 1, whiteSpace: 'nowrap' }}>
+          <Button variant="secondary" onClick={() => setShowMacros(!showMacros)} style={{ flex: 1, whiteSpace: 'nowrap' }}>
             {showMacros ? '📊 Ocultar Resumo' : '📊 Exibir Resumo'}
-          </button>
-          <button className="btn btn-secondary" onClick={() => setShowTimeline(!showTimeline)} style={{ flex: 1, whiteSpace: 'nowrap' }}>
+          </Button>
+          <Button variant="secondary" onClick={() => setShowTimeline(!showTimeline)} style={{ flex: 1, whiteSpace: 'nowrap' }}>
             {showTimeline ? '🕒 Ocultar Linha do Tempo' : '🕒 Exibir Linha do Tempo'}
-          </button>
-          <button className="btn btn-secondary" onClick={() => setIsGoalModalOpen(true)} style={{ flex: 1, whiteSpace: 'nowrap' }}>
+          </Button>
+          <Button variant="secondary" onClick={() => setIsGoalModalOpen(true)} style={{ flex: 1, whiteSpace: 'nowrap' }}>
             🎯 Meta: {calorieGoal} kcal
-          </button>
-          <button className="btn btn-primary" onClick={() => setShowAddForm(!showAddForm)} style={{ flex: 1, whiteSpace: 'nowrap' }}>
+          </Button>
+          <Button variant="primary" onClick={() => setShowAddForm(!showAddForm)} style={{ flex: 1, whiteSpace: 'nowrap' }}>
             {showAddForm ? '✕ Fechar' : '＋ Registrar Alimento'}
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -182,9 +183,9 @@ export function DietDiary({
                     <span>{meal.recipeTitle}</span>
                     <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginLeft: 6 }}>({meal.servings} porções)</span>
                   </div>
-                  <button className="btn btn-secondary" onClick={() => handleConsumePlanned(meal)} disabled={wasLogged} style={{ padding: '4px 10px', fontSize: '0.8rem', opacity: wasLogged ? 0.4 : 1 }}>
+                  <Button variant="secondary" size="sm" onClick={() => handleConsumePlanned(meal)} disabled={wasLogged} style={{ opacity: wasLogged ? 0.4 : 1 }}>
                     {wasLogged ? '✓ Consumido' : '🍳 Consumir'}
-                  </button>
+                  </Button>
                 </div>
               );
             })}
@@ -247,8 +248,8 @@ export function DietDiary({
           <div><label className="form-label">Proteínas (g)</label><input type="number" placeholder="Ex: 150" value={protInput} onChange={(e) => setProtInput(e.target.value)} /></div>
           <div><label className="form-label">Gorduras (g)</label><input type="number" placeholder="Ex: 70" value={fatInput} onChange={(e) => setFatInput(e.target.value)} /></div>
           <div className="flex gap-md" style={{ marginTop: 'var(--space-md)' }}>
-            <button type="button" className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setIsGoalModalOpen(false)}>Cancelar</button>
-            <button type="submit" className="btn btn-primary" style={{ flex: 1 }}>Salvar Metas</button>
+            <Button type="button" variant="secondary" style={{ flex: 1 }} onClick={() => setIsGoalModalOpen(false)}>Cancelar</Button>
+            <Button type="submit" variant="primary" style={{ flex: 1 }}>Salvar Metas</Button>
           </div>
         </form>
       </Modal>

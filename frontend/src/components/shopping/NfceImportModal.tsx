@@ -5,6 +5,7 @@ import { useSnackbar } from '../../context/SnackbarContext';
 import { showMessage } from '../../utils/showMessage';
 import { Modal } from '../Modal';
 import { matchPantryItem } from '../../utils/pantryMatcher';
+import { Button } from '../ui';
 
 interface NfceImportModalProps {
   isOpen: boolean;
@@ -276,10 +277,10 @@ export function NfceImportModal({
             </div>
 
             <div className="flex gap-md">
-              <button type="button" className="btn btn-secondary" style={{ flex: 1 }} onClick={handleClose}>Cancelar</button>
-              <button type="button" className="btn btn-primary" style={{ flex: 1 }} onClick={handleConfirmNfceImport} disabled={isNfceLoading}>
+              <Button type="button" variant="secondary" style={{ flex: 1 }} onClick={handleClose}>Cancelar</Button>
+              <Button type="button" variant="primary" style={{ flex: 1 }} onClick={handleConfirmNfceImport} disabled={isNfceLoading}>
                 {isNfceLoading ? 'Importando...' : 'Confirmar Importação'}
-              </button>
+              </Button>
             </div>
           </div>
         </div>
@@ -295,7 +296,7 @@ export function NfceImportModal({
           </label>
 
           <div className="flex gap-md" style={{ marginTop: 'var(--space-sm)' }}>
-            <button type="button" className="btn btn-secondary" style={{ flex: 1 }} onClick={handleClose}>Cancelar</button>
+            <Button type="button" variant="secondary" style={{ flex: 1 }} onClick={handleClose}>Cancelar</Button>
           </div>
         </div>
       )}

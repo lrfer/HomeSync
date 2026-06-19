@@ -4,6 +4,7 @@ import { ShoppingItem } from '../../types';
 import { useSnackbar } from '../../context/SnackbarContext';
 import { showMessage } from '../../utils/showMessage';
 import { NfceImportModal } from './NfceImportModal';
+import { Button } from '../ui';
 
 interface GroupedPurchases {
   [dateStr: string]: ShoppingItem[];
@@ -58,12 +59,12 @@ export function PurchaseHistory({ groupedPurchases, profileId, selectedListName,
   return (
     <div>
       <div className="flex gap-sm" style={{ marginBottom: 'var(--space-md)', flexWrap: 'wrap' }}>
-        <button className="btn btn-primary" style={{ flex: 1, whiteSpace: 'nowrap' }} onClick={() => setIsNfceModalOpen(true)}>
+        <Button variant="primary" style={{ flex: 1, whiteSpace: 'nowrap' }} onClick={() => setIsNfceModalOpen(true)}>
           📸 Registrar Compra
-        </button>
-        <button className="btn btn-secondary" style={{ flex: 1, whiteSpace: 'nowrap' }} onClick={() => setShowHistory(!showHistory)}>
+        </Button>
+        <Button variant="secondary" style={{ flex: 1, whiteSpace: 'nowrap' }} onClick={() => setShowHistory(!showHistory)}>
           {showHistory ? '🧾 Ocultar Histórico' : '🧾 Exibir Histórico'}
-        </button>
+        </Button>
       </div>
 
       {showHistory && (
@@ -93,8 +94,8 @@ export function PurchaseHistory({ groupedPurchases, profileId, selectedListName,
                                 <input type="text" value={editHistoryUnit} onChange={e => setEditHistoryUnit(e.target.value)} placeholder="Unidade" style={{ padding: '6px', fontSize: '0.85rem' }} />
                               </div>
                               <div className="flex gap-xs" style={{ marginTop: 6 }}>
-                                <button className="btn btn-primary" style={{ padding: '4px 8px', fontSize: '0.8rem' }} onClick={() => handleSaveHistoryEdit(item)}>Salvar</button>
-                                <button className="btn btn-secondary" style={{ padding: '4px 8px', fontSize: '0.8rem' }} onClick={() => setEditingHistoryItemId(null)}>Cancelar</button>
+                                <Button variant="primary" size="sm" onClick={() => handleSaveHistoryEdit(item)}>Salvar</Button>
+                                <Button variant="secondary" size="sm" onClick={() => setEditingHistoryItemId(null)}>Cancelar</Button>
                               </div>
                             </div>
                           ) : (
@@ -110,9 +111,9 @@ export function PurchaseHistory({ groupedPurchases, profileId, selectedListName,
                                     (R$ {(item.price || 0).toFixed(2).replace('.', ',')}/un)
                                   </span>
                                 </span>
-                                <button
-                                  className="btn btn-secondary"
-                                  style={{ padding: '4px 8px', fontSize: '0.75rem' }}
+                                <Button
+                                  variant="secondary"
+                                  size="sm"
                                   onClick={() => {
                                     setEditingHistoryItemId(item.id!);
                                     setEditHistoryName(item.name);
@@ -122,8 +123,8 @@ export function PurchaseHistory({ groupedPurchases, profileId, selectedListName,
                                   }}
                                 >
                                   ✏️
-                                </button>
-                                <button className="btn btn-danger" style={{ padding: '4px 8px', fontSize: '0.75rem', minWidth: 0 }} onClick={() => onDeleteItem(item.id!)}>✕</button>
+                                </Button>
+                                <Button variant="danger" size="sm" style={{ minWidth: 0 }} onClick={() => onDeleteItem(item.id!)}>✕</Button>
                               </div>
                             </>
                           )}

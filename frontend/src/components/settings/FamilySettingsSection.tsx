@@ -6,6 +6,7 @@ import { useSnackbar } from '../../context/SnackbarContext';
 import { ConfirmDialog } from '../ConfirmDialog';
 import { Modal } from '../Modal';
 import { User, Family } from '../../types';
+import { Button } from '../ui';
 
 interface FamilySettingsSectionProps {
   activeFamilyDrawer: boolean;
@@ -128,9 +129,9 @@ export function FamilySettingsSection({
                     {familyDisplayCode}
                   </code>
                 </div>
-                <button className="btn btn-secondary" style={{ width: '100%', padding: '10px' }} onClick={() => { navigator.clipboard.writeText(familyDisplayCode); showSnackbar('Código copiado!', 'success'); }}>
+                <Button variant="secondary" style={{ width: '100%' }} onClick={() => { navigator.clipboard.writeText(familyDisplayCode); showSnackbar('Código copiado!', 'success'); }}>
                   📋 Copiar Código
-                </button>
+                </Button>
 
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: 'var(--space-md)', padding: 'var(--space-md)', background: 'rgba(255, 255, 255, 0.02)', borderRadius: 'var(--border-radius-md)', border: '1px solid rgba(255, 255, 255, 0.05)' }}>
                   <span style={{ fontSize: '0.85rem', marginBottom: 'var(--space-sm)', color: 'var(--text-secondary)' }}>Escanear QR Code:</span>
@@ -143,9 +144,9 @@ export function FamilySettingsSection({
                   Compartilhe este código ou o QR Code com membros da sua família!
                 </p>
 
-                <button className="btn btn-secondary" style={{ marginTop: 'var(--space-md)', width: '100%', border: '1px solid rgba(239,68,68,0.2)', color: 'var(--danger)', background: 'rgba(239,68,68,0.05)' }} onClick={() => setShowLeaveFamilyModal(true)}>
+                <Button variant="danger" style={{ marginTop: 'var(--space-md)', width: '100%' }} onClick={() => setShowLeaveFamilyModal(true)}>
                   🚪 Sair da Família
-                </button>
+                </Button>
               </div>
             ) : (
               <div className="flex flex-col gap-md" style={{ marginTop: 'var(--space-sm)' }}>
@@ -155,7 +156,7 @@ export function FamilySettingsSection({
                   <label className="form-label">Nome da Família</label>
                   <div style={{ display: 'flex', gap: '8px' }}>
                     <input type="text" placeholder="Ex: Família Silva" value={familyName} onChange={(e) => setFamilyName(e.target.value)} style={{ flex: 1, padding: '8px' }} disabled={createFamilyLoading || joinFamilyLoading} required />
-                    <button type="submit" className="btn btn-primary" disabled={createFamilyLoading || joinFamilyLoading}>{createFamilyLoading ? 'Criando...' : 'Criar'}</button>
+                    <Button type="submit" variant="primary" disabled={createFamilyLoading || joinFamilyLoading}>{createFamilyLoading ? 'Criando...' : 'Criar'}</Button>
                   </div>
                 </form>
 
@@ -163,7 +164,7 @@ export function FamilySettingsSection({
                   <label className="form-label">Código da Família</label>
                   <div style={{ display: 'flex', gap: '8px' }}>
                     <input type="text" placeholder="Ex: AB12CD" value={familyCode} onChange={(e) => setFamilyCode(e.target.value)} style={{ flex: 1, padding: '8px' }} disabled={createFamilyLoading || joinFamilyLoading} required />
-                    <button type="submit" className="btn btn-primary" disabled={createFamilyLoading || joinFamilyLoading}>{joinFamilyLoading ? 'Entrando...' : 'Entrar'}</button>
+                    <Button type="submit" variant="primary" disabled={createFamilyLoading || joinFamilyLoading}>{joinFamilyLoading ? 'Entrando...' : 'Entrar'}</Button>
                   </div>
                 </form>
               </div>
@@ -239,9 +240,9 @@ export function FamilySettingsSection({
                               </div>
                             </div>
                             {(currentUser.role === 'SystemAdmin' || (currentUser.role === 'FamilyAdmin' && currentUser.allowedTabs?.includes('remove_member'))) && (
-                              <button className="btn btn-danger" style={{ padding: '4px 8px', fontSize: '0.72rem', marginTop: '10px', width: '100%' }} onClick={() => onRemoveFromFamily(member.id!)}>
+                              <Button variant="danger" size="sm" style={{ marginTop: '10px', width: '100%' }} onClick={() => onRemoveFromFamily(member.id!)}>
                                 ❌ Remover da Família
-                              </button>
+                              </Button>
                             )}
                           </div>
                         )}
@@ -295,10 +296,10 @@ export function FamilySettingsSection({
             Você perderá acesso à dispensa, receitas e listas compartilhadas. Seus dados pessoais serão mantidos.
           </p>
           <div className="flex gap-md">
-            <button className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setShowLeaveFamilyModal(false)} disabled={leavingLoading}>Cancelar</button>
-            <button className="btn btn-primary" style={{ flex: 1, background: 'var(--danger)', borderColor: 'var(--danger)', color: '#fff' }} onClick={handleLeaveFamily} disabled={leavingLoading}>
+            <Button variant="secondary" style={{ flex: 1 }} onClick={() => setShowLeaveFamilyModal(false)} disabled={leavingLoading}>Cancelar</Button>
+            <Button variant="danger" style={{ flex: 1 }} onClick={handleLeaveFamily} disabled={leavingLoading}>
               {leavingLoading ? 'Saindo...' : 'Confirmar Sair'}
-            </button>
+            </Button>
           </div>
         </div>
       </Modal>

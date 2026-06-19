@@ -1,3 +1,5 @@
+import { Button } from './ui';
+
 interface ConfirmDialogProps {
   title: string;
   message: string;
@@ -26,12 +28,12 @@ export function ConfirmDialog({
           {message}
         </p>
         <div className="flex gap-md">
-          <button className="btn btn-secondary" style={{ flex: 1 }} onClick={onCancel}>
+          <Button variant="secondary" style={{ flex: 1 }} onClick={onCancel}>
             {cancelLabel}
-          </button>
-          <button className={`btn ${danger ? 'btn-danger' : 'btn-primary'}`} style={{ flex: 1 }} onClick={onConfirm}>
+          </Button>
+          <Button variant={danger ? 'danger' : 'primary'} style={{ flex: 1 }} onClick={onConfirm}>
             {confirmLabel}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useSnackbar } from '../../context/SnackbarContext';
 import { Modal } from '../Modal';
 import { User } from '../../types';
+import { Button } from '../ui';
 
 interface PrivacySectionProps {
   isOpen: boolean;
@@ -67,12 +68,12 @@ export function PrivacySection({ isOpen, onClose }: PrivacySectionProps) {
                 Gerencie seus direitos de privacidade, portabilidade e exclusão de dados sob a lei LGPD brasileira.
               </p>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: 'var(--space-sm)' }}>
-                <button className="btn btn-secondary" style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', padding: '12px' }} onClick={handleExportData}>
+                <Button variant="secondary" style={{ width: '100%' }} onClick={handleExportData}>
                   📋 Exportar Meus Dados (Portabilidade)
-                </button>
-                <button className="btn btn-danger" style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', background: 'rgba(239,68,68,0.15)', border: '1px solid var(--danger)', color: '#fff', padding: '12px' }} onClick={() => setShowDeleteAccountModal(true)}>
+                </Button>
+                <Button variant="danger" style={{ width: '100%' }} onClick={() => setShowDeleteAccountModal(true)}>
                   ⚠️ Excluir Minha Conta & Dados
-                </button>
+                </Button>
               </div>
             </div>
           </div>
@@ -112,10 +113,10 @@ export function PrivacySection({ isOpen, onClose }: PrivacySectionProps) {
         </div>
 
         <div className="flex gap-md">
-          <button className="btn btn-secondary" style={{ flex: 1 }} onClick={() => { setShowDeleteAccountModal(false); setDeletePasswordConfirm(''); }} disabled={deletingLoading}>Cancelar</button>
-          <button className="btn btn-primary" style={{ flex: 1, background: 'var(--danger)', borderColor: 'var(--danger)', color: '#fff' }} onClick={handleDeleteAccount} disabled={deletingLoading || !deletePasswordConfirm.trim()}>
+          <Button variant="secondary" style={{ flex: 1 }} onClick={() => { setShowDeleteAccountModal(false); setDeletePasswordConfirm(''); }} disabled={deletingLoading}>Cancelar</Button>
+          <Button variant="danger" style={{ flex: 1 }} onClick={handleDeleteAccount} disabled={deletingLoading || !deletePasswordConfirm.trim()}>
             {deletingLoading ? 'Excluindo...' : 'Excluir Definitivamente'}
-          </button>
+          </Button>
         </div>
       </Modal>
     </>

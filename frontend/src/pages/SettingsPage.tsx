@@ -8,6 +8,7 @@ import { isCapacitor } from '../utils/platform';
 import { FamilySettingsSection } from '../components/settings/FamilySettingsSection';
 import { AccountSettingsSection } from '../components/settings/AccountSettingsSection';
 import { PrivacySection } from '../components/settings/PrivacySection';
+import { Button } from '../components/ui';
 
 export default function SettingsPage() {
   const { showSnackbar } = useSnackbar();
@@ -138,9 +139,9 @@ export default function SettingsPage() {
                 </div>
               </div>
             </div>
-            <button className="btn btn-danger" style={{ marginTop: 'var(--space-md)', width: '100%' }} onClick={handleLogout}>
+            <Button variant="danger" style={{ marginTop: 'var(--space-md)', width: '100%' }} onClick={handleLogout}>
               🚪 Sair da Conta
-            </button>
+            </Button>
           </div>
 
           <div className="settings-list">

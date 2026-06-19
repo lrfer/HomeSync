@@ -12,6 +12,7 @@ import { ShoppingChecklist } from '../components/shopping/ShoppingChecklist';
 import { PurchaseHistory } from '../components/shopping/PurchaseHistory';
 import { ExpensesReport } from '../components/shopping/ExpensesReport';
 import { Modal } from '../components/Modal';
+import { Button } from '../components/ui';
 
 interface ShoppingListPageProps {
   profileId: string | null;
@@ -325,9 +326,9 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
               <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', flexShrink: 0 }}>▼</span>
             </button>
           </div>
-          <button className="btn btn-secondary" style={{ padding: '6px 12px', fontSize: '0.8rem' }} onClick={() => setIsNewListModalOpen(true)}>
+          <Button variant="secondary" size="sm" onClick={() => setIsNewListModalOpen(true)}>
             🆕 Nova Lista
-          </button>
+          </Button>
         </div>
       )}
 
@@ -385,13 +386,13 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
               {selectedListName === name && <span style={{ fontSize: '1rem' }}>✓</span>}
             </button>
           ))}
-          <button
-            className="btn btn-secondary"
+          <Button
+            variant="secondary"
             style={{ marginTop: 'var(--space-sm)' }}
             onClick={() => { setIsListSelectorOpen(false); setIsNewListModalOpen(true); }}
           >
             🆕 Nova Lista
-          </button>
+          </Button>
         </div>
       </Modal>
 
@@ -410,9 +411,9 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
             />
           </div>
           <div className="flex gap-md" style={{ marginTop: 'var(--space-sm)' }}>
-            <button className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setIsNewListModalOpen(false)}>Cancelar</button>
-            <button
-              className="btn btn-primary"
+            <Button variant="secondary" style={{ flex: 1 }} onClick={() => setIsNewListModalOpen(false)}>Cancelar</Button>
+            <Button
+              variant="primary"
               style={{ flex: 1 }}
               onClick={() => {
                 if (newListName.trim()) {
@@ -427,7 +428,7 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
               }}
             >
               Criar e Ativar
-            </button>
+            </Button>
           </div>
         </div>
       </Modal>
@@ -447,19 +448,14 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
             pointerEvents: showFinishButton ? 'auto' : 'none',
           }}
         >
-          <button
-            className="btn btn-primary"
+          <Button
+            variant="primary"
+            size="lg"
             onClick={handleFinishShopping}
-            style={{
-              width: '100%',
-              padding: '14px',
-              fontSize: '1rem',
-              borderRadius: 'var(--border-radius-lg)',
-              boxShadow: 'var(--shadow-glow)',
-            }}
+            style={{ width: '100%', borderRadius: 'var(--border-radius-lg)', boxShadow: 'var(--shadow-glow)' }}
           >
             🏁 Finalizar Compras da Lista
-          </button>
+          </Button>
         </div>
       )}
     </div>

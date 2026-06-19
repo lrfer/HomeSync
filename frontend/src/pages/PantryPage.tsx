@@ -8,6 +8,7 @@ import { Modal } from '../components/Modal';
 import { PantryItemForm } from '../components/pantry/PantryItemForm';
 import { PantryStockList } from '../components/pantry/PantryStockList';
 import { useOfflineList } from '../hooks/useOfflineList';
+import { Button } from '../components/ui';
 
 interface PantryPageProps {
   profileId: string | null;
@@ -186,34 +187,30 @@ export default function PantryPage({ profileId }: PantryPageProps) {
           <span className="text-gradient">Dispensa & Desperdício</span>
         </h1>
         <div className="flex gap-sm" style={{ flexWrap: 'wrap' }}>
-          <button 
-            className="btn btn-secondary"
-            onClick={() => {
-              setIsOcrModalOpen(true);
-            }}
+          <Button
+            variant="secondary"
+            onClick={() => setIsOcrModalOpen(true)}
             style={{ flex: 1, whiteSpace: 'nowrap' }}
           >
             📸 Cadastrar por Foto
-          </button>
-          <button 
-            className="btn btn-primary"
+          </Button>
+          <Button
+            variant="primary"
             onClick={() => {
-              if (showAddForm) {
-                setInitialFormValues(null);
-              }
+              if (showAddForm) setInitialFormValues(null);
               setShowAddForm(!showAddForm);
             }}
             style={{ flex: 1, whiteSpace: 'nowrap' }}
           >
             {showAddForm ? '✕ Fechar' : '＋ Novo Item'}
-          </button>
-          <button 
-            className="btn btn-secondary"
+          </Button>
+          <Button
+            variant="secondary"
             onClick={() => setShowStock(!showStock)}
             style={{ flex: 1, whiteSpace: 'nowrap' }}
           >
             {showStock ? '📦 Ocultar Estoque' : '📦 Exibir Estoque'}
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -284,9 +281,9 @@ export default function PantryPage({ profileId }: PantryPageProps) {
             </label>
 
             <div className="flex gap-md" style={{ marginTop: 'var(--space-sm)' }}>
-              <button type="button" className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setIsOcrModalOpen(false)}>
+              <Button type="button" variant="secondary" style={{ flex: 1 }} onClick={() => setIsOcrModalOpen(false)}>
                 Cancelar
-              </button>
+              </Button>
             </div>
           </div>
         )}

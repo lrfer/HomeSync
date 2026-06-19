@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { shoppingApi, pantryApi } from '../services/api';
 import { PantryItem, ShoppingItem } from '../types';
+import { Button } from '../components/ui';
 
 interface DashboardPageProps {
   profileId: string | null;
@@ -293,9 +294,9 @@ export default function DashboardPage({ profileId }: DashboardPageProps) {
                   </span>
                 </div>
               ))}
-              <button className="btn btn-secondary btn-sm" style={{ width: '100%', marginTop: 'var(--space-md)' }} onClick={() => navigate('/pantry')}>
+              <Button variant="secondary" size="sm" style={{ width: '100%', marginTop: 'var(--space-md)' }} onClick={() => navigate('/pantry')}>
                 Ir para a Dispensa
-              </button>
+              </Button>
             </div>
           ) : (
             <div className="empty-state" style={{ padding: 'var(--space-lg) 0' }}>
@@ -323,9 +324,9 @@ export default function DashboardPage({ profileId }: DashboardPageProps) {
                   </strong>
                 </div>
               ))}
-              <button className="btn btn-secondary btn-sm" style={{ width: '100%', marginTop: 'var(--space-md)' }} onClick={() => navigate('/shoppinglist')}>
+              <Button variant="secondary" size="sm" style={{ width: '100%', marginTop: 'var(--space-md)' }} onClick={() => navigate('/shoppinglist')}>
                 Ir para a Lista de Compras
-              </button>
+              </Button>
             </div>
           ) : (
             <div className="empty-state" style={{ padding: 'var(--space-lg) 0' }}>

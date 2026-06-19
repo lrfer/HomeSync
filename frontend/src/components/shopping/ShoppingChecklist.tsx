@@ -6,6 +6,7 @@ import { showMessage } from '../../utils/showMessage';
 import { AutocompleteInput } from '../AutocompleteInput';
 import { Modal } from '../Modal';
 import { ConfirmDialog } from '../ConfirmDialog';
+import { Button, Chip } from '../ui';
 
 interface ShoppingChecklistProps {
   filteredItems: ShoppingItem[];
@@ -76,7 +77,7 @@ export function ShoppingChecklist({
   const [showExitModal, setShowExitModal] = useState(false);
   const [markingBought, setMarkingBought] = useState(false);
   const lastTapRef = useRef<{ id: string; time: number } | null>(null);
-  
+
   const [confirmState, setConfirmState] = useState<{ title: string; message: string; onConfirm: () => void } | null>(null);
 
   function handleFinishShoppingFromMode() {
@@ -260,14 +261,15 @@ export function ShoppingChecklist({
               )}
             </div>
           </div>
-          <button
-            className="btn btn-secondary"
-            style={{ padding: '4px 8px', fontSize: '0.7rem', whiteSpace: 'nowrap', flexShrink: 0, height: '28px' }}
+          <Button
+            variant="secondary"
+            size="sm"
+            style={{ whiteSpace: 'nowrap', flexShrink: 0, height: '28px' }}
             onClick={handleExitPress}
             disabled={markingBought}
           >
             {markingBought ? '...' : '✕ Sair'}
-          </button>
+          </Button>
         </div>
 
         {/* Progress bar */}
@@ -348,30 +350,25 @@ export function ShoppingChecklist({
             Deseja registrar as compras e abastecer a dispensa?
           </p>
           <div className="flex gap-md">
-            <button className="btn btn-secondary" style={{ flex: 1 }} onClick={() => handleConfirmExit(false)}>
+            <Button variant="secondary" style={{ flex: 1 }} onClick={() => handleConfirmExit(false)}>
               Não registrar
-            </button>
-            <button className="btn btn-primary" style={{ flex: 1 }} onClick={() => handleConfirmExit(true)}>
+            </Button>
+            <Button variant="primary" style={{ flex: 1 }} onClick={() => handleConfirmExit(true)}>
               ✓ Registrar
-            </button>
+            </Button>
           </div>
         </Modal>
 
         <div style={{ padding: 'var(--space-md)', background: 'var(--bg-secondary)', borderTop: '1px solid var(--border-color)', display: 'flex', gap: '8px', flexShrink: 0 }}>
-          <button
-            className="btn btn-primary"
+          <Button
+            variant="primary"
+            size="lg"
             onClick={handleFinishShoppingFromMode}
             disabled={markingBought}
-            style={{
-              flex: 1,
-              padding: '12px',
-              fontSize: '0.95rem',
-              borderRadius: 'var(--border-radius-md)',
-              boxShadow: 'var(--shadow-glow)',
-            }}
+            style={{ flex: 1 }}
           >
             🏁 Finalizar Compras da Lista
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -383,26 +380,26 @@ export function ShoppingChecklist({
       {/* Tag filter + action buttons */}
       <div className="flex justify-between items-center" style={{ marginBottom: 'var(--space-md)', flexWrap: 'wrap', gap: 'var(--space-sm)' }}>
         <div className="flex gap-xs" style={{ overflowX: 'auto', paddingBottom: 4, maxWidth: '100%', scrollbarWidth: 'none' }}>
-          <button className={`tag ${!selectedTag ? 'tag-category' : ''}`} style={{ padding: '4px 10px', fontSize: '0.75rem', cursor: 'pointer' }} onClick={() => onTagChange('')}>
+          <Chip variant="filter" selected={!selectedTag} onClick={() => onTagChange('')}>
             Todas
-          </button>
+          </Chip>
           {allTags.map(tag => (
-            <button key={tag} className={`tag ${selectedTag === tag ? 'tag-category' : ''}`} style={{ padding: '4px 10px', fontSize: '0.75rem', cursor: 'pointer' }} onClick={() => onTagChange(tag)}>
+            <Chip key={tag} variant="filter" selected={selectedTag === tag} onClick={() => onTagChange(tag)}>
               {tag}
-            </button>
+            </Chip>
           ))}
         </div>
 
         <div className="flex gap-xs" style={{ width: '100%', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-          <button className="btn btn-secondary" style={{ flex: 1, padding: '10px 12px', fontSize: '0.85rem', whiteSpace: 'nowrap' }} onClick={() => setIsImportModalOpen(true)}>
+          <Button variant="secondary" style={{ flex: 1, whiteSpace: 'nowrap' }} onClick={() => setIsImportModalOpen(true)}>
             📅 Importar da Semana
-          </button>
-          <button className="btn btn-primary" style={{ flex: 1, padding: '10px 12px', fontSize: '0.85rem', whiteSpace: 'nowrap' }} onClick={() => setIsModalOpen(true)}>
+          </Button>
+          <Button variant="primary" style={{ flex: 1, whiteSpace: 'nowrap' }} onClick={() => setIsModalOpen(true)}>
             ＋ Novo Item
-          </button>
-          <button className="btn btn-secondary" style={{ flex: 1, padding: '10px 12px', fontSize: '0.85rem', whiteSpace: 'nowrap' }} onClick={enterShoppingMode}>
+          </Button>
+          <Button variant="secondary" style={{ flex: 1, whiteSpace: 'nowrap' }} onClick={enterShoppingMode}>
             🛒 Modo Compra
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -420,7 +417,7 @@ export function ShoppingChecklist({
                   {item.tags?.length > 0 && (
                     <div style={{ display: 'flex', gap: 4, marginTop: 4 }}>
                       {item.tags.map(t => (
-                        <span key={t} style={{ fontSize: '0.7rem', background: 'var(--bg-secondary)', padding: '2px 6px', borderRadius: 4, color: 'var(--text-secondary)' }}>#{t}</span>
+                        <span key={t} className="tag"># {t}</span>
                       ))}
                     </div>
                   )}
@@ -428,11 +425,11 @@ export function ShoppingChecklist({
               </div>
               <div className="flex items-center gap-md">
                 {item.price != null ? (
-                  <span style={{ fontWeight: 'bold', color: 'var(--accent-success)' }}>R$ {item.price.toFixed(2).replace('.', ',')}</span>
+                  <span style={{ fontWeight: 'bold', color: 'var(--success)' }}>R$ {item.price.toFixed(2).replace('.', ',')}</span>
                 ) : (
                   <span style={{ fontStyle: 'italic', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Pagar depois</span>
                 )}
-                <button className="btn btn-danger" style={{ padding: '6px 10px', minWidth: 0 }} onClick={() => onDeleteItem(item.id!)}>✕</button>
+                <Button variant="danger" size="sm" style={{ minWidth: 0 }} onClick={() => onDeleteItem(item.id!)}>✕</Button>
               </div>
             </div>
           ))}
@@ -453,7 +450,7 @@ export function ShoppingChecklist({
             placeholder="Ex: banana" context="shopping" required
           />
           {lastPriceHint !== null && (
-            <span style={{ fontSize: '0.75rem', color: 'var(--accent-success)', marginTop: -4, display: 'block' }}>
+            <span style={{ fontSize: '0.75rem', color: 'var(--success)', marginTop: -4, display: 'block' }}>
               💡 Último preço: R$ {lastPriceHint.toFixed(2).replace('.', ',')}
             </span>
           )}
@@ -469,32 +466,49 @@ export function ShoppingChecklist({
               <option value="xícara">xícara</option>
             </select>
             {['un', 'g', 'ml'].map(u => (
-              <button key={u} type="button" onClick={() => setUnit(u)} style={{ padding: '6px 10px', fontSize: '0.75rem', borderRadius: 12, background: unit === u ? 'var(--accent-primary)' : 'var(--bg-secondary)', color: unit === u ? '#fff' : 'var(--text-secondary)', border: '1px solid var(--border-color)', cursor: 'pointer', whiteSpace: 'nowrap' }}>{u}</button>
+              <Chip key={u} variant="option" selected={unit === u} type="button" onClick={() => setUnit(u)}>
+                {u}
+              </Chip>
             ))}
           </div>
-          <button type="button" onClick={() => setShowCategory(v => !v)} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--bg-secondary)', border: '1px solid var(--border-color)', borderRadius: 8, padding: '8px 12px', cursor: 'pointer', color: 'var(--text-primary)', fontSize: '0.85rem' }}>
+          <button
+            type="button"
+            onClick={() => setShowCategory(v => !v)}
+            className="btn btn-secondary"
+            style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
+          >
             <span>Tags: <strong style={{ textTransform: 'capitalize' }}>{tagsInput}</strong></span>
             <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>{showCategory ? '▲' : '▼'}</span>
           </button>
           {showCategory && (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, padding: '4px 0' }}>
-              {['Hortifruti', 'Açougue', 'Laticínios', 'Limpeza', 'Mercearia', 'Padaria', 'Outros'].map(c => {
-                const sel = tagsInput.toLowerCase() === c.toLowerCase();
-                return (
-                  <span key={c} onClick={() => { setTagsInput(c.toLowerCase()); setShowCategory(false); }} style={{ fontSize: '0.8rem', padding: '5px 12px', borderRadius: 12, background: sel ? 'var(--accent-primary)' : 'var(--bg-secondary)', color: sel ? '#fff' : 'var(--text-secondary)', cursor: 'pointer', border: sel ? '1px solid var(--accent-primary)' : '1px solid var(--border-color)' }}>{c}</span>
-                );
-              })}
+              {['Hortifruti', 'Açougue', 'Laticínios', 'Limpeza', 'Mercearia', 'Padaria', 'Outros'].map(c => (
+                <Chip
+                  key={c}
+                  variant="option"
+                  selected={tagsInput.toLowerCase() === c.toLowerCase()}
+                  type="button"
+                  onClick={() => { setTagsInput(c.toLowerCase()); setShowCategory(false); }}
+                >
+                  {c}
+                </Chip>
+              ))}
             </div>
           )}
-          <button type="button" onClick={() => setShowFinancialDetails(v => !v)} style={{ background: 'none', border: 'none', color: 'var(--accent-primary)', fontSize: '0.82rem', cursor: 'pointer', padding: '2px 0', fontWeight: '600', textAlign: 'left' }}>
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => setShowFinancialDetails(v => !v)}
+            style={{ padding: '2px 0', fontWeight: '600', textAlign: 'left', justifyContent: 'flex-start' }}
+          >
             {showFinancialDetails ? '− Ocultar preço' : '＋ Informar preço (opcional)'}
-          </button>
+          </Button>
           {showFinancialDetails && (
             <input type="text" inputMode="decimal" placeholder="Ex: 5,50" value={price} onChange={e => setPrice(e.target.value)} />
           )}
           <div className="flex gap-md" style={{ marginTop: 4 }}>
-            <button type="button" className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setIsModalOpen(false)}>Fechar</button>
-            <button type="submit" className="btn btn-primary" style={{ flex: 1 }}>Adicionar</button>
+            <Button type="button" variant="secondary" style={{ flex: 1 }} onClick={() => setIsModalOpen(false)}>Fechar</Button>
+            <Button type="submit" variant="primary" style={{ flex: 1 }}>Adicionar</Button>
           </div>
         </form>
       </Modal>
@@ -510,10 +524,10 @@ export function ShoppingChecklist({
             <input type="date" value={importDate} onChange={e => setImportDate(e.target.value)} />
           </div>
           <div className="flex gap-md">
-            <button type="button" className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setIsImportModalOpen(false)}>Cancelar</button>
-            <button type="button" className="btn btn-primary" style={{ flex: 1 }} onClick={handleImportFromMealPlan} disabled={importing}>
+            <Button type="button" variant="secondary" style={{ flex: 1 }} onClick={() => setIsImportModalOpen(false)}>Cancelar</Button>
+            <Button type="button" variant="primary" style={{ flex: 1 }} onClick={handleImportFromMealPlan} disabled={importing}>
               {importing ? 'Importando...' : 'Importar Lista'}
-            </button>
+            </Button>
           </div>
         </div>
       </Modal>

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { authApi } from '../../services/api';
 import { useSnackbar } from '../../context/SnackbarContext';
+import { Button } from '../ui';
 
 interface AccountSettingsSectionProps {
   isOpen: boolean;
@@ -65,9 +66,9 @@ export function AccountSettingsSection({ isOpen, onClose }: AccountSettingsSecti
             <label className="form-label" style={{ fontSize: '0.85rem' }}>Confirmar Nova Senha</label>
             <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required style={{ width: '100%', padding: '10px', background: 'var(--bg-secondary)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 'var(--border-radius-sm)', color: 'var(--text-primary)', outline: 'none' }} />
           </div>
-          <button type="submit" className="btn btn-primary" style={{ width: '100%', padding: '12px', fontWeight: 'bold', marginTop: 'var(--space-sm)' }} disabled={passwordLoading}>
+          <Button type="submit" variant="primary" size="lg" style={{ width: '100%', marginTop: 'var(--space-sm)' }} disabled={passwordLoading}>
             {passwordLoading ? 'Alterando...' : 'Atualizar Senha'}
-          </button>
+          </Button>
         </form>
       </div>
     </div>
