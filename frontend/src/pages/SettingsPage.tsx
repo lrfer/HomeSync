@@ -28,11 +28,6 @@ export default function SettingsPage() {
   const isOnlyFamilyAdmin = currentUser.role === 'FamilyAdmin' &&
     members.filter(m => m.role === 'FamilyAdmin').length <= 1;
 
-  useEffect(() => {
-    loadSettingsData();
-   
-  }, [currentUser?.familyId, currentUser?.role]);
-
   async function loadSettingsData(silent = false) {
     if (!silent) setLoading(true);
     try {
@@ -81,9 +76,14 @@ export default function SettingsPage() {
       }
     } catch (err) {
       console.error('Erro ao carregar dados de configurações:', err);
+    } finally {
+      if (!silent) setLoading(false);
     }
-    if (!silent) setLoading(false);
   }
+
+  useEffect(() => {
+    loadSettingsData();
+  }, [currentUser?.familyId, currentUser?.role]);
 
   async function handleUpdateMemberRole(memberId: string, role: string, allowedTabs: string[]) {
     try {

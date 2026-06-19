@@ -48,15 +48,6 @@ export default function DietPage({ profileId }: DietPageProps) {
     setWeekStart(sunday.toISOString().split('T')[0]);
   }, [date]);
 
-  useEffect(() => {
-    loadDietLog();
-    loadSearchData();
-  }, [date, profileId]);
-
-  useEffect(() => {
-    loadWeeklyPlan();
-  }, [weekStart, profileId]);
-
   async function loadDietLog() {
     setLoading(true);
     try {
@@ -89,6 +80,17 @@ export default function DietPage({ profileId }: DietPageProps) {
       // Lists are optional — silent failure
     }
   }
+
+  useEffect(() => {
+    loadDietLog();
+    loadSearchData();
+  }, [date, profileId]);
+
+  useEffect(() => {
+    loadWeeklyPlan();
+  }, [weekStart, profileId]);
+
+
 
   async function handleGenerateAiPlan() {
     if (!isOnline()) {

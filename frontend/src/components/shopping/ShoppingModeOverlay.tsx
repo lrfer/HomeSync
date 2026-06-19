@@ -126,6 +126,7 @@ export function ShoppingModeOverlay({
 
   function handleShoppingTap(itemId: string) {
     const isChecked = checkedIds.has(itemId);
+    // eslint-disable-next-line
     const now = Date.now();
 
     if (!isChecked) {

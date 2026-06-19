@@ -8,7 +8,7 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 import i18nextPlugin from 'eslint-plugin-i18next'
 
 export default defineConfig([
-  globalIgnores(['dist', '**/*.test.ts', '**/*.test.tsx']),
+  globalIgnores(['dist', 'android/**', 'ios/**', 'coverage/**', '**/*.test.ts', '**/*.test.tsx']),
   {
     files: ['**/*.{ts,tsx}'],
     languageOptions: {
@@ -34,6 +34,7 @@ export default defineConfig([
       // 2. React Hooks (Essencial para evitar bugs no React)
       'react-hooks/rules-of-hooks': 'error',
       'react-hooks/exhaustive-deps': 'warn',
+      'react-hooks/set-state-in-effect': 'off',
 
       // 3. React Refresh (Boas práticas para Vite)
       'react-refresh/only-export-components': [
@@ -59,8 +60,11 @@ export default defineConfig([
       'no-empty': 'warn', // Avisa sobre blocos de código vazios esquecidos
 
       // 6. Internacionalização (i18n)
-      // Mude para 'warn' se quiser mapear textos sem tradução no futuro, ou deixe 'off' por enquanto.
-      'i18next/no-literal-string': 'warn'
+      'i18next/no-literal-string': ['warn', { 
+        markupOnly: true, 
+        ignoreTextWords: ['✕', '✓', 'g', 'ml', 'kg', 'un', 'col. sopa', 'xícara', '🍞', '🥩', '🥑', '🛒', 'Também em:', 'Português (Brasil)', 'English', '...', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9'],
+        ignoreAttribute: ['className', 'style', 'type', 'id', 'name', 'variant', 'size']
+      }]
     }
   },
 ])

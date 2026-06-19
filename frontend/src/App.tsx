@@ -97,16 +97,6 @@ function HomeRouter({ profileId }: { profileId: string | null }) {
   );
 }
 
-export default function App() {
-  return (
-    <AuthProvider>
-      <SnackbarProvider>
-        <AppContent />
-      </SnackbarProvider>
-    </AuthProvider>
-  );
-}
-
 function AppContent() {
   const { showSnackbar } = useSnackbar();
   const { currentUser, activeProfile, setCurrentUser, setActiveProfile, logout } = useAuth();
@@ -389,5 +379,15 @@ function AppContent() {
         </Routes>
       </Suspense>
     </BrowserRouter>
+  );
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <SnackbarProvider>
+        <AppContent />
+      </SnackbarProvider>
+    </AuthProvider>
   );
 }
