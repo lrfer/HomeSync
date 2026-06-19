@@ -6,3 +6,5 @@ export { Chip } from './Chip';
 export type { ChipProps } from './Chip';
 export { IconButton } from './IconButton';
 export type { IconButtonProps } from './IconButton';
+export { Stack } from './Stack';
+export type { StackProps } from './Stack';

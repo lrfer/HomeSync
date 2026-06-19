@@ -16,7 +16,7 @@
 | **R3** | Quebra de god classes (AuthController) | 🟠 | Médio | Médio | ✅ 2026-06-19 |
 | **R4** | Performance backend (N+1) | 🟡 | Baixo | Baixo | ✅ 2026-06-19 |
 | **R5** | Type safety frontend (`any`, tsconfig) | 🟡 | Médio | Baixo | ✅ 2026-06-19 |
-| **R6** | Primitivos de UI / inline styles | 🟡 | Alto | Médio | — |
+| **R6** | Primitivos de UI / inline styles | 🟡 | Alto | Médio | ⏳ fundamento 2026-06-19 |
 | **R7** | Cobertura de testes de UI | 🟡 | Alto | Baixo | ✅ semeada 2026-06-19 |
 | **R8** | Organização do repositório | ⚪ | Baixo | Baixo | ✅ 2026-06-19 |
 
@@ -99,11 +99,12 @@ Ordem recomendada: **R1 → R2 → R4 → R8** (quick wins) e depois **R3 → R5
 
 ---
 
-## 🟡 Fase R6 — Primitivos de UI / fim dos inline styles
+## 🟡 Fase R6 — Primitivos de UI / fim dos inline styles  ⏳ FUNDAMENTO (2026-06-19)
 
-- **Escopo:** **609** `style={{}}` em 31 arquivos (top: `DashboardPage` 61, `RecipeDetailPage` 48, `WeeklyMealPlan` 42).
-- **Mudança:** extrair design tokens e componentes estilizados (`Card`, `Stack`, `Badge`, `StatTile`…) reutilizando as variáveis CSS já existentes (`var(--space-*)`, `var(--accent-*)`).
-- **Impacto:** consistência visual, menos duplicação, telas mais curtas. Alto esforço e risco visual → migrar por módulo, com revisão manual.
+- **Feito:** criado o primitivo `Stack` (`components/ui/Stack.tsx`, exportado em `ui/index.ts`) que encapsula o padrão `style={{ display:'flex', flexDirection, gap, alignItems, justifyContent }}` repassando estilos extras via `style` (saída byte-idêntica). Migrado `CoShoppersBadge` como referência. typecheck/lint/99 testes verdes.
+- **⚠️ Cuidado crítico na migração:** `display:flex` puro é `flex-direction: row` por padrão no CSS, mas `Stack` tem default `direction='column'`. **Sempre** passar `direction="row"` ao converter um flex sem `flexDirection` explícito, senão o layout vira coluna.
+- **Pendente (incremental, exige QA visual):** os ~600 inline styles restantes em ~30 arquivos (`DashboardPage` 61, `RecipeDetailPage` 48, `WeeklyMealPlan` 42…). Migrar por módulo usando `Card`/`Stack` + as classes utilitárias já existentes (`flex`, `gap-sm`…), com revisão visual no app — **não** automatizável às cegas.
+- **Por que parou aqui:** sem rodar o app não há como validar regressão visual; converter em massa às cegas é arriscado. Fundamento + referência entregues; o resto segue por módulo com olho humano.
 
 ---
 
