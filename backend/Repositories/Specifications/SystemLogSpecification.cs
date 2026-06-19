@@ -11,7 +11,9 @@ public class SystemLogSpecification : BaseSpecification<SystemLog>
         string? source,
         string? search,
         DateTime? from,
-        DateTime? to)
+        DateTime? to,
+        int skip = 0,
+        int take = 1000)
         : base(log =>
             (string.IsNullOrEmpty(level) || level == "all" || log.Level == level) &&
             (string.IsNullOrEmpty(source) || source == "all" || log.Source == source) &&
@@ -22,5 +24,10 @@ public class SystemLogSpecification : BaseSpecification<SystemLog>
             (!from.HasValue || log.CreatedAt >= from.Value) &&
             (!to.HasValue || log.CreatedAt <= to.Value))
     {
+        ApplyOrderByDescending(log => log.CreatedAt);
+        if (take > 0)
+        {
+            ApplyPaging(skip, take);
+        }
     }
 }

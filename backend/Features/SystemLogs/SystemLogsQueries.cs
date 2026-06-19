@@ -55,18 +55,18 @@ public class GetSystemLogsQueryHandler : IQueryHandler<GetSystemLogsQuery, (List
 
     public async Task<(List<SystemLog> Logs, int TotalItems, int TotalPages)> HandleAsync(GetSystemLogsQuery query, CancellationToken cancellationToken = default)
     {
+        int safePageSize = Math.Clamp(query.PageSize, 1, 1000);
+        int safePage = Math.Max(query.Page, 1);
+
         DateTime? adjustedTo = query.To.HasValue ? query.To.Value.Date.AddDays(1).AddTicks(-1) : null;
-        var spec = new HomeSync.Api.Repositories.Specifications.SystemLogSpecification(query.Level, query.Source, query.Search, query.From, adjustedTo);
+        var spec = new HomeSync.Api.Repositories.Specifications.SystemLogSpecification(
+            query.Level, query.Source, query.Search, query.From, adjustedTo,
+            (safePage - 1) * safePageSize, safePageSize);
 
-        var allLogs = await _logsRepository.FindAsync(spec);
-        var totalItems = allLogs.Count;
-        var totalPages = (int)Math.Ceiling((double)totalItems / query.PageSize);
+        var totalItems = await _logsRepository.CountAsync(spec);
+        var totalPages = (int)Math.Ceiling((double)totalItems / safePageSize);
 
-        var paginatedLogs = allLogs
-            .OrderByDescending(l => l.CreatedAt)
-            .Skip((query.Page - 1) * query.PageSize)
-            .Take(query.PageSize)
-            .ToList();
+        var paginatedLogs = await _logsRepository.FindAsync(spec);
 
         return (paginatedLogs, totalItems, totalPages);
     }
@@ -267,6 +267,9 @@ public class GetTableDataQueryHandler : IQueryHandler<GetTableDataQuery, (List<J
 
     public async Task<(List<JsonElement> Items, long TotalItems, int TotalPages)> HandleAsync(GetTableDataQuery query, CancellationToken cancellationToken = default)
     {
+        int safePageSize = Math.Clamp(query.PageSize, 1, 1000);
+        int safePage = Math.Max(query.Page, 1);
+
         var validTables = _context.Model.GetEntityTypes()
             .Select(t => t.GetTableName())
             .Where(t => t != null)
@@ -295,7 +298,7 @@ public class GetTableDataQueryHandler : IQueryHandler<GetTableDataQuery, (List<J
                 totalItems = Convert.ToInt64(countResult);
             }
 
-            var totalPages = (int)Math.Ceiling((double)totalItems / query.PageSize);
+            var totalPages = (int)Math.Ceiling((double)totalItems / safePageSize);
             var itemsList = new List<JsonElement>();
             var rawRows = new List<Dictionary<string, object?>>();
 
@@ -305,12 +308,12 @@ public class GetTableDataQueryHandler : IQueryHandler<GetTableDataQuery, (List<J
                 
                 var limitParam = dataCmd.CreateParameter();
                 limitParam.ParameterName = "@limit";
-                limitParam.Value = query.PageSize;
+                limitParam.Value = safePageSize;
                 dataCmd.Parameters.Add(limitParam);
 
                 var offsetParam = dataCmd.CreateParameter();
                 offsetParam.ParameterName = "@offset";
-                offsetParam.Value = (query.Page - 1) * query.PageSize;
+                offsetParam.Value = (safePage - 1) * safePageSize;
                 dataCmd.Parameters.Add(offsetParam);
 
                 using (var reader = await dataCmd.ExecuteReaderAsync(cancellationToken))
@@ -430,6 +433,16 @@ public class GetTableDataQueryHandler : IQueryHandler<GetTableDataQuery, (List<J
                 {
                     baseIngredientMap.TryGetValue(biId, out var biName);
                     row["BaseIngredient"] = new { Id = biId, Name = biName ?? "Desconhecido" };
+                }
+
+                // Mascarar campos sensíveis
+                var keysToMask = new[] { "PasswordHash", "TwoFactorSecret", "password_hash", "two_factor_secret" };
+                foreach (var key in keysToMask)
+                {
+                    if (row.ContainsKey(key) && row[key] != null)
+                    {
+                        row[key] = "[PROTEGIDO]";
+                    }
                 }
 
                 var json = JsonSerializer.Serialize(row);

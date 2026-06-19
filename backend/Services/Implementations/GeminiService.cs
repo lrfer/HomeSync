@@ -99,17 +99,13 @@ public class GeminiService : IAiAssistantService
                             {
                                 new
                                 {
-                                    text = "Você é um assistente especialista em compras. Analise a imagem deste cupom fiscal/recibo de compras e extraia todos os itens listados nela em um formato JSON estruturado.\n\n" +
-                                           "Cada item deve conter exatamente estes campos:\n" +
-                                           "- 'name': o nome do produto limpo, removendo sufixos promocionais ou genéricos inúteis (ex: 'ABACATE EXTRA' -> 'Abacate', 'CEBOLA MIUDA PCT' -> 'Cebola', 'TOMATE PROMOCAO' -> 'Tomate'). IMPORTANTE: Preserve especificidades comerciais de marcas, tipos de embalagem e peso se fizerem parte da identidade comercial do produto (ex: 'AÇAÍ TROPICAL MIX BALDE 2kg' ou 'AÇAI TROPICAL MIX BALDE 2k' deve permanecer como 'Açai Tropical Mix Balde 2kg' para manter a marca e volume no nome, em vez de simplificar para apenas 'açaí').\n" +
-                                           "- 'quantity': a quantidade comprada como número decimal (ex: 1.5).\n" +
-                                           "- 'unit': a unidade de medida (ex: 'kg', 'un', 'l', 'g').\n" +
-                                           "- 'price': o preço unitário do item (preço total do item dividido pela quantidade).\n" +
-                                           "- 'tags': uma lista de categorias curtas aplicáveis (ex: ['hortifruti', 'frutas']).\n\n" +
-                                           "Retorne APENAS o array JSON puro, sem formatação markdown ou textos extras. Exemplo:\n" +
-                                           "[\n" +
-                                           "  { \"name\": \"Banana Prata\", \"quantity\": 1.2, \"unit\": \"kg\", \"price\": 5.90, \"tags\": [\"hortifruti\"] }\n" +
-                                           "]"
+                                    text = "Você é um assistente especialista em compras. Analise a imagem deste cupom fiscal/recibo de compras e extraia todos os itens listados nela.\n\n" +
+                                           "Cada item extraído deve obedecer estritamente aos seguintes critérios:\n" +
+                                           "- Nome do produto limpo, removendo sufixos promocionais inúteis (ex: 'ABACATE EXTRA' -> 'Abacate', mas preserve 'AÇAÍ TROPICAL MIX BALDE 2kg').\n" +
+                                           "- Quantidade comprada como decimal.\n" +
+                                           "- Unidade de medida.\n" +
+                                           "- Preço unitário.\n" +
+                                           "- Uma lista de categorias/tags relevantes (ex: ['hortifruti', 'frutas'])."
                                 },
                                 new
                                 {
@@ -124,7 +120,28 @@ public class GeminiService : IAiAssistantService
                     },
                     generationConfig = new
                     {
-                        responseMimeType = "application/json"
+                        responseMimeType = "application/json",
+                        responseSchema = new
+                        {
+                            type = "ARRAY",
+                            items = new
+                            {
+                                type = "OBJECT",
+                                properties = new
+                                {
+                                    name = new { type = "STRING" },
+                                    quantity = new { type = "NUMBER" },
+                                    unit = new { type = "STRING" },
+                                    price = new { type = "NUMBER" },
+                                    tags = new
+                                    {
+                                        type = "ARRAY",
+                                        items = new { type = "STRING" }
+                                    }
+                                },
+                                required = new[] { "name", "quantity", "unit", "price", "tags" }
+                            }
+                        }
                     }
                 };
 
@@ -224,7 +241,36 @@ public class GeminiService : IAiAssistantService
                     },
                     generationConfig = new
                     {
-                        responseMimeType = "application/json"
+                        responseMimeType = "application/json",
+                        responseSchema = new
+                        {
+                            type = "OBJECT",
+                            properties = new
+                            {
+                                name = new { type = "STRING" },
+                                barcode = new { type = "STRING" },
+                                unit = new { type = "STRING" },
+                                matchPatterns = new
+                                {
+                                    type = "ARRAY",
+                                    items = new { type = "STRING" }
+                                },
+                                portionSize = new { type = "NUMBER" },
+                                macros = new
+                                {
+                                    type = "OBJECT",
+                                    properties = new
+                                    {
+                                        calories = new { type = "NUMBER" },
+                                        carbs = new { type = "NUMBER" },
+                                        protein = new { type = "NUMBER" },
+                                        fat = new { type = "NUMBER" }
+                                    },
+                                    required = new[] { "calories", "carbs", "protein", "fat" }
+                                }
+                            },
+                            required = new[] { "name", "unit", "matchPatterns", "portionSize", "macros" }
+                        }
                     }
                 };
 
@@ -329,7 +375,33 @@ public class GeminiService : IAiAssistantService
                             }
                         }
                     },
-                    generationConfig = new { responseMimeType = "application/json" }
+                    generationConfig = new
+                    {
+                        responseMimeType = "application/json",
+                        responseSchema = new
+                        {
+                            type = "OBJECT",
+                            properties = new
+                            {
+                                name = new { type = "STRING" },
+                                unit = new { type = "STRING" },
+                                portionSize = new { type = "NUMBER" },
+                                macros = new
+                                {
+                                    type = "OBJECT",
+                                    properties = new
+                                    {
+                                        calories = new { type = "NUMBER" },
+                                        carbs = new { type = "NUMBER" },
+                                        proteins = new { type = "NUMBER" },
+                                        fats = new { type = "NUMBER" }
+                                    },
+                                    required = new[] { "calories", "carbs", "proteins", "fats" }
+                                }
+                            },
+                            required = new[] { "name", "unit", "portionSize", "macros" }
+                        }
+                    }
                 };
 
                 string jsonBody = JsonSerializer.Serialize(geminiRequest);
@@ -424,14 +496,7 @@ public class GeminiService : IAiAssistantService
                              "Tente priorizar e casar as receitas cujos ingredientes principais estão disponíveis na despensa.\n\n" +
                              "Receitas Disponíveis:\n" + JsonSerializer.Serialize(recipeListForPrompt) + "\n\n" +
                              "Itens na Despensa:\n" + JsonSerializer.Serialize(pantryListForPrompt) + "\n\n" +
-                             "Retorne o planejamento semanal em um formato JSON puro que contenha uma lista chamada 'entries'. Cada objeto na lista deve possuir os campos:\n" +
-                             "- 'dayOfWeek': número de 0 (Domingo) a 6 (Sábado).\n" +
-                             "- 'mealType': tipo de refeição, sendo obrigatoriamente 'Café da Manhã', 'Almoço', 'Lanche' ou 'Jantar'.\n" +
-                             "- 'recipeId': o ID da receita correspondente (string).\n" +
-                             "- 'recipeTitle': o título exato da receita correspondente (string).\n" +
-                             "- 'servings': número de porções planejadas (ex: 2).\n\n" +
-                             "Gere pelo menos 1 a 3 refeições por dia de forma lógica (ex: almoço e jantar todos os dias). " +
-                             "Retorne APENAS o JSON estruturado puro, sem blocos de código markdown.";
+                             "Gere pelo menos 1 a 3 refeições por dia de forma lógica (ex: almoço e jantar todos os dias).";
 
                 var geminiRequest = new
                 {
@@ -447,7 +512,32 @@ public class GeminiService : IAiAssistantService
                     },
                     generationConfig = new
                     {
-                        responseMimeType = "application/json"
+                        responseMimeType = "application/json",
+                        responseSchema = new
+                        {
+                            type = "OBJECT",
+                            properties = new
+                            {
+                                entries = new
+                                {
+                                    type = "ARRAY",
+                                    items = new
+                                    {
+                                        type = "OBJECT",
+                                        properties = new
+                                        {
+                                            dayOfWeek = new { type = "INTEGER" },
+                                            mealType = new { type = "STRING" },
+                                            recipeId = new { type = "STRING" },
+                                            recipeTitle = new { type = "STRING" },
+                                            servings = new { type = "INTEGER" }
+                                        },
+                                        required = new[] { "dayOfWeek", "mealType", "recipeId", "recipeTitle", "servings" }
+                                    }
+                                }
+                            },
+                            required = new[] { "entries" }
+                        }
                     }
                 };
 
