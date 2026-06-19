@@ -17,7 +17,7 @@
 | **R4** | Performance backend (N+1) | 🟡 | Baixo | Baixo | ✅ 2026-06-19 |
 | **R5** | Type safety frontend (`any`, tsconfig) | 🟡 | Médio | Baixo | ✅ 2026-06-19 |
 | **R6** | Primitivos de UI / inline styles | 🟡 | Alto | Médio | — |
-| **R7** | Cobertura de testes de UI | 🟡 | Alto | Baixo | — |
+| **R7** | Cobertura de testes de UI | 🟡 | Alto | Baixo | ✅ semeada 2026-06-19 |
 | **R8** | Organização do repositório | ⚪ | Baixo | Baixo | ✅ 2026-06-19 |
 
 Ordem recomendada: **R1 → R2 → R4 → R8** (quick wins) e depois **R3 → R5 → R6 → R7** (estruturais).
@@ -107,11 +107,13 @@ Ordem recomendada: **R1 → R2 → R4 → R8** (quick wins) e depois **R3 → R5
 
 ---
 
-## 🟡 Fase R7 — Cobertura de testes de UI
+## 🟡 Fase R7 — Cobertura de testes de UI  ✅ SEMEADA (2026-06-19)
 
-- **Estado:** **0** testes de componente/página (42 arquivos); só services/utils/context cobertos (7 suites, 92 testes). Backend tem 365 testes.
-- **Mudança:** Testing Library para os fluxos críticos: `ShoppingChecklist`, `DietDiary` (cobriria R1.1!), `RecipeForm`, `WeeklyMealPlan`, `Layout` (controle de acesso).
-- **Impacto:** rede de segurança para as fases estruturais. Alinha com a Iteração 11 já planejada.
+- **Feito:** primeiro componente/render testado, estabelecendo o padrão de mocks (i18n via `t`=chave, `services/api`, `SnackbarContext`, filhos pesados como `DietMacroRings`/recharts):
+  - `utils/__tests__/mealTypes.test.ts` — funções puras `mealTypeLabel`/`mealTypeOptions`.
+  - `components/diet/__tests__/DietDiary.test.tsx` — **regressão direta do R1.1**: renderiza refeições planejadas sem o `ReferenceError` de `entryTypeDisplay`.
+  - Suíte frontend: 7 → **9 suites, 99 testes**.
+- **Continuação (Iteração 11):** ampliar para `ShoppingChecklist`, `RecipeForm`, `WeeklyMealPlan`, `Layout` (controle de acesso) usando o mesmo padrão.
 
 ---
 
