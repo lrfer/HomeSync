@@ -54,14 +54,14 @@ export default function HomePage({ profileId }: HomePageProps) {
     if (activeTab === 'sugestoes' && suggestions.length === 0) loadSuggestions();
   }, [activeTab, suggestions.length, loadSuggestions]);
 
-  const categories = [...new Set(recipes.map(r => (r as any).category).filter(Boolean))];
+  const categories = [...new Set(recipes.map(r => r.category).filter(Boolean))];
 
   const filteredRecipes = recipes.filter(r => {
     const matchSearch = !search ||
       r.title.toLowerCase().includes(search.toLowerCase()) ||
       r.tags?.some(t => t.toLowerCase().includes(search.toLowerCase())) ||
       r.ingredients?.some(i => i.name.toLowerCase().includes(search.toLowerCase()));
-    const matchCategory = !filterCategory || (r as any).category === filterCategory;
+    const matchCategory = !filterCategory || r.category === filterCategory;
     return matchSearch && matchCategory;
   });
 
@@ -96,9 +96,9 @@ export default function HomePage({ profileId }: HomePageProps) {
         <div className="recipe-card-body">
           <h3 className="recipe-card-title">{recipe.title}</h3>
           <div className="recipe-card-meta">
-            {(recipe as any).prepTime > 0 && <span>{t('home.prepTime', { time: (recipe as any).prepTime })}</span>}
+            {recipe.prepTime > 0 && <span>{t('home.prepTime', { time: recipe.prepTime })}</span>}
             {recipe.servings > 0 && <span>{t('home.servings', { count: recipe.servings })}</span>}
-            {(recipe as any).category && <span className="tag tag-category">{(recipe as any).category}</span>}
+            {recipe.category && <span className="tag tag-category">{recipe.category}</span>}
           </div>
           {showScores && (
             <div style={{ marginTop: 6 }}>

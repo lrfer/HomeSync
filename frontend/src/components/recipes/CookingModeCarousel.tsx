@@ -29,17 +29,17 @@ export function CookingModeCarousel({
 
   return (
     <div
-      style={styles.mainContent as any}
+      style={styles.mainContent}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
-      <span style={styles.stepLabel as any}>
+      <span style={styles.stepLabel}>
         {t('cooking.stepOf', { current: currentStepIndex + 1, total: totalSteps })}
       </span>
-      <p style={styles.stepText as any}>{currentStepText}</p>
+      <p style={styles.stepText}>{currentStepText}</p>
 
       {/* Swipe hint */}
-      <div style={styles.swipeHint as any}>
+      <div style={styles.swipeHint}>
         {t('cooking.swipeHint')}
       </div>
 

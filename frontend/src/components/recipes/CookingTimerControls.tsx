@@ -20,20 +20,20 @@ export function CookingTimerControls({
   styles
 }: CookingTimerControlsProps) {
   return (
-    <div style={styles.timerRow as any}>
+    <div style={styles.timerRow}>
       {timerSeconds > 0 ? (
         <>
-          <button style={{ ...(styles.timerBtn as any), background: timerActive ? '#f59e0b' : '#22c55e' }} onClick={toggleTimer}>
+          <button style={{ ...(styles.timerBtn), background: timerActive ? '#f59e0b' : '#22c55e' }} onClick={toggleTimer}>
             {timerActive ? '⏸' : '▶'}
           </button>
-          <span style={styles.timerText as any}>{formatTime(timerSeconds)}</span>
-          <button style={{ ...(styles.timerBtn as any), background: '#ef4444' }} onClick={resetTimer}>✕</button>
+          <span style={styles.timerText}>{formatTime(timerSeconds)}</span>
+          <button style={{ ...(styles.timerBtn), background: '#ef4444' }} onClick={resetTimer}>✕</button>
         </>
       ) : (
         <>
           <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginRight: 6 }}>⏰</span>
           {[1, 5, 10, 15].map(m => (
-            <button key={m} style={styles.presetBtn as any} onClick={() => addTime(m * 60)}>{`${m}m`}</button>
+            <button key={m} style={styles.presetBtn} onClick={() => addTime(m * 60)}>{`${m}m`}</button>
           ))}
         </>
       )}

@@ -58,10 +58,10 @@ export function DietDiary({
   // Sync goal modal inputs when log changes
   useEffect(() => {
     if (log) {
-      setCalInput(String((log as any).calorieGoal || 2000));
-      setCarbInput((log as any).carbGoal ? String((log as any).carbGoal) : '');
-      setProtInput((log as any).proteinGoal ? String((log as any).proteinGoal) : '');
-      setFatInput((log as any).fatGoal ? String((log as any).fatGoal) : '');
+      setCalInput(String(log.calorieGoal || 2000));
+      setCarbInput(log.carbGoal ? String(log.carbGoal) : '');
+      setProtInput(log.proteinGoal ? String(log.proteinGoal) : '');
+      setFatInput(log.fatGoal ? String(log.fatGoal) : '');
     } else {
       setCalInput('2000');
       setCarbInput('');

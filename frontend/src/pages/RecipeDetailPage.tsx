@@ -155,7 +155,7 @@ export default function RecipeDetailPage() {
 
           <div className="flex gap-sm" style={{ marginBottom: 'var(--space-lg)', flexWrap: 'wrap' }}>
             {recipe.prepTime > 0 && <span className="tag">{t('detail.prepTime', { time: recipe.prepTime })}</span>}
-            {(recipe as any).category && <span className="tag tag-category">{(recipe as any).category}</span>}
+            {recipe.category && <span className="tag tag-category">{recipe.category}</span>}
             {recipe.tags?.map(t => <span key={t} className="tag">{t}</span>)}
           </div>
 

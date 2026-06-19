@@ -22,9 +22,9 @@ export function DietMacroRings({ showMacros, totals, calorieGoal, log }: DietMac
 
   const macroConfigs = [
     { label: t('rings.calories'), value: totals.calories, max: calorieGoal || 2000, color: 'var(--accent-primary)', unit: ' kcal', subtext: t('rings.dailyEnergy') },
-    { label: t('rings.carbs'), value: totals.carbs, max: (log as any)?.carbGoal || 250, color: 'var(--accent-secondary)', unit: 'g', subtext: t('rings.kcal', { kcal: totals.carbs * 4 }) },
-    { label: t('rings.proteins'), value: totals.proteins, max: (log as any)?.proteinGoal || 120, color: 'var(--accent-tertiary)', unit: 'g', subtext: t('rings.kcal', { kcal: totals.proteins * 4 }) },
-    { label: t('rings.fats'), value: totals.fats, max: (log as any)?.fatGoal || 65, color: 'var(--success)', unit: 'g', subtext: t('rings.kcal', { kcal: totals.fats * 9 }) }
+    { label: t('rings.carbs'), value: totals.carbs, max: log?.carbGoal || 250, color: 'var(--accent-secondary)', unit: 'g', subtext: t('rings.kcal', { kcal: totals.carbs * 4 }) },
+    { label: t('rings.proteins'), value: totals.proteins, max: log?.proteinGoal || 120, color: 'var(--accent-tertiary)', unit: 'g', subtext: t('rings.kcal', { kcal: totals.proteins * 4 }) },
+    { label: t('rings.fats'), value: totals.fats, max: log?.fatGoal || 65, color: 'var(--success)', unit: 'g', subtext: t('rings.kcal', { kcal: totals.fats * 9 }) }
   ];
 
   return (

@@ -15,7 +15,7 @@
 | **R2** | Padronização backend (roles, fallback morto) | 🟠 | Baixo | Baixo | ✅ 2026-06-19 |
 | **R3** | Quebra de god classes (AuthController) | 🟠 | Médio | Médio | ✅ 2026-06-19 |
 | **R4** | Performance backend (N+1) | 🟡 | Baixo | Baixo | ✅ 2026-06-19 |
-| **R5** | Type safety frontend (`any`, tsconfig) | 🟡 | Médio | Baixo | ⏳ R5.1 feito |
+| **R5** | Type safety frontend (`any`, tsconfig) | 🟡 | Médio | Baixo | ✅ 2026-06-19 |
 | **R6** | Primitivos de UI / inline styles | 🟡 | Alto | Médio | — |
 | **R7** | Cobertura de testes de UI | 🟡 | Alto | Baixo | — |
 | **R8** | Organização do repositório | ⚪ | Baixo | Baixo | ✅ 2026-06-19 |
@@ -93,10 +93,9 @@ Ordem recomendada: **R1 → R2 → R4 → R8** (quick wins) e depois **R3 → R5
 - **Mudança:** subir para `ES2022` (Capacitor/WebView modernos suportam). Resolve o erro de `Error cause` e habilita R1.2.
 - **Impacto:** nenhuma regressão esperada em Android/Chrome atuais; revalidar build do APK.
 
-### R5.2 · Excesso de `any`/`as any`
-- **Escopo:** ~152 ocorrências em `frontend/src` (foco em `styles as any` de timers/cooking).
-- **Mudança:** tipar `styles` como `Record<string, React.CSSProperties>`; remover `as any` onde houver tipo correto.
-- **Impacto:** mais erros pegos em tempo de compilação (sinérgico com R1.2). Incremental, arquivo a arquivo.
+### R5.2 · Excesso de `any`/`as any`  ✅
+- **Feito:** removidos os `styles.X as any` (já redundantes — `styles` é `Record<string, React.CSSProperties>`) em `CookingMode`, `CookingTimerControls`, `CookingModeCarousel` (30 casts); e os casts de dados redundantes onde o tipo já tinha o campo (`recipe.category/prepTime`, `log.*Goal`) em `RecipeDetailPage`, `DietMacroRings`, `DietDiary`, `HomePage` (~14). `as any` caiu de ~77 → 33.
+- **Deixado de propósito:** `(ing as any).estimatedCost/substitutes` e `(info as any).macrosPer100g` — campos não declarados nos DTOs cujo contrato com o backend não pude verificar; e `prefillValues: any` (precisa de um tipo de formulário). Tratar quando o contrato for confirmado.
 
 ---
 
