@@ -14,7 +14,7 @@
 | **R1** | Bugs reais + gate de type-check | 🔴 | Baixo | Baixo | ✅ 2026-06-19 |
 | **R2** | Padronização backend (roles, fallback morto) | 🟠 | Baixo | Baixo | ✅ 2026-06-19 |
 | **R3** | Quebra de god classes (AuthController) | 🟠 | Médio | Médio | — |
-| **R4** | Performance backend (N+1) | 🟡 | Baixo | Baixo | — |
+| **R4** | Performance backend (N+1) | 🟡 | Baixo | Baixo | ✅ 2026-06-19 |
 | **R5** | Type safety frontend (`any`, tsconfig) | 🟡 | Médio | Baixo | ⏳ R5.1 feito |
 | **R6** | Primitivos de UI / inline styles | 🟡 | Alto | Médio | — |
 | **R7** | Cobertura de testes de UI | 🟡 | Alto | Baixo | — |
@@ -73,7 +73,9 @@ Ordem recomendada: **R1 → R2 → R4 → R8** (quick wins) e depois **R3 → R5
 
 ---
 
-## 🟡 Fase R4 — Performance no backend (N+1)
+## 🟡 Fase R4 — Performance no backend (N+1)  ✅ CONCLUÍDA (2026-06-19)
+
+> Adicionada `GetRecipesByIdsQuery` (filtra por perfil ativo, 1 consulta `IN`) e o loop em `MealPlanQueries` passou a montar um dicionário antes de iterar. Eliminado o `await` por entry.
 
 - **Arquivo:** `backend/Features/MealPlan/MealPlanQueries.cs:80-95`
 - **Problema:** para cada `entry` do plano, uma query individual `GetRecipeByIdQuery` (N+1).

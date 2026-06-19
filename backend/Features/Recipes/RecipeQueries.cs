@@ -16,6 +16,9 @@ public record GetAllRecipesQuery : IQuery<List<Recipe>>;
 
 public record GetRecipeByIdQuery(string Id) : IQuery<Recipe?>;
 
+/// <summary>Busca várias receitas do perfil ativo em uma única consulta (evita N+1).</summary>
+public record GetRecipesByIdsQuery(IReadOnlyCollection<string> Ids) : IQuery<List<Recipe>>;
+
 public record SearchRecipesQuery(string Query) : IQuery<List<Recipe>>;
 
 public record GetRecipesByCategoryQuery(string Category) : IQuery<List<Recipe>>;
@@ -69,6 +72,29 @@ public class GetRecipeByIdQueryHandler : IQueryHandler<GetRecipeByIdQuery, Recip
         }
 
         return recipe;
+    }
+}
+
+public class GetRecipesByIdsQueryHandler : IQueryHandler<GetRecipesByIdsQuery, List<Recipe>>
+{
+    private readonly IRecipeRepository _recipeRepository;
+    private readonly IUserContext _userContext;
+
+    public GetRecipesByIdsQueryHandler(IRecipeRepository recipeRepository, IUserContext userContext)
+    {
+        _recipeRepository = recipeRepository;
+        _userContext = userContext;
+    }
+
+    public async Task<List<Recipe>> HandleAsync(GetRecipesByIdsQuery query, CancellationToken cancellationToken = default)
+    {
+        var ids = query.Ids.Where(id => !string.IsNullOrEmpty(id)).Distinct().ToList();
+        if (ids.Count == 0) return new List<Recipe>();
+
+        var profileId = _userContext.ActiveProfileId;
+        return await _recipeRepository.FindAsync(r =>
+            ids.Contains(r.Id!) &&
+            (string.IsNullOrEmpty(profileId) || r.ProfileId == profileId));
     }
 }
 

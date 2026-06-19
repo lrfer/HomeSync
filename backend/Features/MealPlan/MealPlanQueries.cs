@@ -76,11 +76,17 @@ public class GenerateMealPlanShoppingListQueryHandler : IQueryHandler<GenerateMe
         var pantryItems = await _mediator.QueryAsync(new Pantry.GetPantryItemsQuery(), cancellationToken);
         var pantryDict = pantryItems.ToDictionary(p => p.Name.ToLowerInvariant(), p => p);
 
+        // Busca todas as receitas do plano em uma única consulta (evita N+1).
+        var recipeIds = plan.Entries.Select(e => e.RecipeId).ToList();
+        var recipes = await _mediator.QueryAsync(new Recipes.GetRecipesByIdsQuery(recipeIds), cancellationToken);
+        var recipeById = recipes
+            .Where(r => !string.IsNullOrEmpty(r.Id))
+            .ToDictionary(r => r.Id!, r => r);
+
         var needed = new Dictionary<string, (double Quantity, string Unit)>();
         foreach (var entry in plan.Entries)
         {
-            var recipe = await _mediator.QueryAsync(new Recipes.GetRecipeByIdQuery(entry.RecipeId), cancellationToken);
-            if (recipe is null) continue;
+            if (!recipeById.TryGetValue(entry.RecipeId, out var recipe)) continue;
 
             var multiplier = (double)entry.Servings / Math.Max(recipe.Servings, 1);
             foreach (var ing in recipe.Ingredients)
