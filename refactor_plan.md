@@ -41,7 +41,7 @@ Tabela de acompanhamento das melhorias e correções no ecossistema do HomeSync.
 - [x] Sincronizar o estado do tema de forma puramente declarativa em `Layout.tsx`
 
 ### Passo 7: Testes e QA
-- [ ] Adicionar testes de unidade fornecendo tokens cancelados para os handlers em `backend/Tests`
-- [ ] Dividir fisicamente os testes em `HomeSync.Api.UnitTests.csproj` e `HomeSync.Api.IntegrationTests.csproj`
-- [ ] Validar a execução completa da suíte de testes (`dotnet test`)
-- [ ] Executar `git add`, `git commit` e `git push`
+- [x] Adicionar testes de unidade fornecendo tokens cancelados para os handlers em `backend/Tests`
+- [x] Dividir fisicamente os testes em `HomeSync.Api.UnitTests.csproj` e `HomeSync.Api.IntegrationTests.csproj`
+- [x] Validar a execução completa da suíte de testes (`dotnet test`)
+- [x] Executar `git add`, `git commit` e `git push`

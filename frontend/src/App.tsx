@@ -16,6 +16,7 @@ import { checkPantryExpiryNotifications } from './services/pantryNotifications';
 import { useOfflineSync } from './hooks/useOfflineSync';
 import { useHeartbeat } from './hooks/useHeartbeat';
 import { usePermissionWatcher } from './hooks/usePermissionWatcher';
+import { ThemeProvider } from './context/ThemeContext';
 
 const HomePage = lazy(() => import('./pages/HomePage'));
 const RecipeDetailPage = lazy(() => import('./pages/RecipeDetailPage'));
@@ -49,13 +50,6 @@ function AppContent() {
   const effectiveOnline = isOnline && backendAvailable;
 
   useEffect(() => {
-    const savedTheme = localStorage.getItem('theme');
-    if (savedTheme === 'light') {
-      document.documentElement.classList.add('light-theme');
-    } else {
-      document.documentElement.classList.remove('light-theme');
-    }
-
     const isNativeApp = isNative();
     if (isNativeApp) {
       document.body.classList.add('is-native-app');
@@ -160,9 +154,11 @@ function AppContent() {
 export default function App() {
   return (
     <AuthProvider>
-      <SnackbarProvider>
-        <AppContent />
-      </SnackbarProvider>
+      <ThemeProvider>
+        <SnackbarProvider>
+          <AppContent />
+        </SnackbarProvider>
+      </ThemeProvider>
     </AuthProvider>
   );
 }

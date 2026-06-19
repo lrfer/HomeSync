@@ -87,4 +87,15 @@ public class GetAllRecipesQueryHandlerTests
         result.TotalItems.Should().Be(15);
         result.TotalPages.Should().Be(2);
     }
+
+    [Fact]
+    public async Task Handle_ComTokenCancelado_LancaOperationCanceledException()
+    {
+        var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
+
+        var act = async () => await _sut.HandleAsync(new GetAllRecipesQuery(), cts.Token);
+
+        await act.Should().ThrowAsync<OperationCanceledException>();
+    }
 }

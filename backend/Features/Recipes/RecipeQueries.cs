@@ -42,6 +42,7 @@ public class GetAllRecipesQueryHandler : IQueryHandler<GetAllRecipesQuery, HomeS
 
     public async Task<HomeSync.Api.DTOs.Responses.PagedResult<Recipe>> HandleAsync(GetAllRecipesQuery query, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var profileId = _userContext.ActiveProfileId;
 
         if (query.Page == null && query.PageSize == null)
