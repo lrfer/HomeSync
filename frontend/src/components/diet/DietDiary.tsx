@@ -176,7 +176,7 @@ export function DietDiary({
         <div className="glass-card" style={{ padding: 'var(--space-md)', marginBottom: 'var(--space-lg)', borderLeft: '4px solid var(--accent-primary)' }}>
           <h3 style={{ fontSize: '1.05rem', marginBottom: 'var(--space-sm)' }}>{t('diary.plannedTodayTitle')}</h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            {todaysPlannedMeals.map((meal: any, idx: number) => {
+            {todaysPlannedMeals.map((meal, idx: number) => {
               const wasLogged = (log?.entries || []).some(entry => entry.title.toLowerCase().trim() === meal.recipeTitle.toLowerCase().trim());
               return (
                 <div key={idx} className="flex justify-between items-center" style={{ padding: '6px 0', borderBottom: idx < todaysPlannedMeals.length - 1 ? '1px solid rgba(255,255,255,0.03)' : 'none' }}>

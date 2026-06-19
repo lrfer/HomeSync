@@ -27,6 +27,7 @@ public class DeleteUserAccountCommandHandler : ICommandHandler<DeleteUserAccount
     private readonly IRepository<Models.MealPlan> _mealPlanRepository;
     private readonly IRepository<UserProfile> _userProfileRepository;
     private readonly IRepository<FamilyAuditLog> _auditLogRepository;
+    private readonly IRepository<RefreshToken> _refreshTokenRepository;
     private readonly IMemoryCache _memoryCache;
     private readonly IMediatorBus _mediator;
 
@@ -39,6 +40,7 @@ public class DeleteUserAccountCommandHandler : ICommandHandler<DeleteUserAccount
         IRepository<Models.MealPlan> mealPlanRepository,
         IRepository<UserProfile> userProfileRepository,
         IRepository<FamilyAuditLog> auditLogRepository,
+        IRepository<RefreshToken> refreshTokenRepository,
         IMemoryCache memoryCache,
         IMediatorBus mediator)
     {
@@ -50,6 +52,7 @@ public class DeleteUserAccountCommandHandler : ICommandHandler<DeleteUserAccount
         _mealPlanRepository = mealPlanRepository;
         _userProfileRepository = userProfileRepository;
         _auditLogRepository = auditLogRepository;
+        _refreshTokenRepository = refreshTokenRepository;
         _memoryCache = memoryCache;
         _mediator = mediator;
     }
@@ -76,6 +79,9 @@ public class DeleteUserAccountCommandHandler : ICommandHandler<DeleteUserAccount
 
         // Remover logs de auditoria que referenciam este usuário
         await _auditLogRepository.DeleteManyAsync(l => l.UserId == command.UserId);
+
+        // Revogar todos os refresh tokens do usuário
+        await _refreshTokenRepository.DeleteManyAsync(rt => rt.UserId == command.UserId);
 
         // Deletar o usuário e limpar cache de permissões
         await _userRepository.DeleteAsync(command.UserId);

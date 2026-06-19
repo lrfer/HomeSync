@@ -1,3 +1,4 @@
+import React from 'react';
 import { useTranslation } from 'react-i18next';
 
 interface CookingTimerControlsProps {
@@ -6,7 +7,7 @@ interface CookingTimerControlsProps {
   toggleTimer: () => void;
   resetTimer: () => void;
   addTime: (seconds: number) => void;
-  styles: any;
+  styles: Record<string, React.CSSProperties>;
 }
 
 const formatTime = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, '0')}`;

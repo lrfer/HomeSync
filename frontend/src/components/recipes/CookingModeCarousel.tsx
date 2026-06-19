@@ -1,3 +1,4 @@
+import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { CookingTimerCircle } from './CookingTimerCircle';
 
@@ -8,7 +9,7 @@ interface CookingModeCarouselProps {
   timerActive: boolean;
   timerSeconds: number;
   initialTimerSeconds: number;
-  styles: any;
+  styles: Record<string, React.CSSProperties>;
   handleTouchStart: (e: React.TouchEvent) => void;
   handleTouchEnd: (e: React.TouchEvent) => void;
 }

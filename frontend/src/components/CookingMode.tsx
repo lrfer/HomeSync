@@ -1,116 +1,56 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { recipesApi } from '../services/api';
-import { registerPlugin } from '@capacitor/core';
 import { Recipe } from '../types';
 import { useSnackbar } from '../context/SnackbarContext';
-import { isCapacitor } from '../utils/platform';
 import { useWakeLock } from '../hooks/useWakeLock';
+import { useRecipeTimer } from '../hooks/useRecipeTimer';
+import { useSwipeGesture } from '../hooks/useSwipeGesture';
+import { useSpeechCommands } from '../hooks/useSpeechCommands';
 import { CookingModeCarousel } from './recipes/CookingModeCarousel';
 import { CookingTimerControls } from './recipes/CookingTimerControls';
 import { styles } from './recipes/CookingMode.styles';
 import { useTranslation } from 'react-i18next';
-import { useRecipeTimer } from '../hooks/useRecipeTimer';
 
 export default function CookingMode() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { showSnackbar } = useSnackbar();
+  const { t } = useTranslation(['recipes']);
+
   const [recipe, setRecipe] = useState<Recipe | null>(null);
   const [loading, setLoading] = useState(true);
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
-  const { t } = useTranslation(['recipes']);
-
-  const {
-    timerSeconds,
-    timerActive,
-    initialTimerSeconds,
-    toggleTimer,
-    resetTimer,
-    addTime,
-    setTimerSeconds,
-    setInitialTimerSeconds
-  } = useRecipeTimer(recipe, currentStepIndex);
-
-  // Wake Lock Hook
-  const { isScreenActive, toggleWakeLock, requestWakeLock } = useWakeLock();
-
-  // KeepAwake on mount
-  useEffect(() => {
-    requestWakeLock();
-  }, [id, requestWakeLock]);
-
-  // Speech Synth
+  const [showExitDialog, setShowExitDialog] = useState(false);
   const [speechSynth, setSpeechSynth] = useState<SpeechSynthesis | null>(null);
 
-  // Voice commands hands-free
-  const [voiceCommandsActive, setVoiceCommandsActive] = useState(false);
-  const recognitionRef = useRef<any>(null);
+  const {
+    timerSeconds, timerActive, initialTimerSeconds,
+    toggleTimer, resetTimer, addTime, setTimerSeconds, setInitialTimerSeconds
+  } = useRecipeTimer(recipe, currentStepIndex);
 
-  // Custom exit dialog
-  const [showExitDialog, setShowExitDialog] = useState(false);
+  const { isScreenActive, toggleWakeLock, requestWakeLock } = useWakeLock();
 
-  // Swipe gesture refs
-  const touchStartX = useRef(0);
-  const touchStartY = useRef(0);
-  const swiping = useRef(false);
-
-  async function loadRecipe() {
-    if (!id) return;
-    try { const data = await recipesApi.getById(id); setRecipe(data); }
-    catch (err) { console.error(err); }
-    setLoading(false);
-  }
+  useEffect(() => { requestWakeLock(); }, [id, requestWakeLock]);
 
   useEffect(() => {
-    loadRecipe();
+    if (!id) return;
+    recipesApi.getById(id)
+      .then(data => setRecipe(data))
+      .catch(err => console.error(err))
+      .finally(() => setLoading(false));
     if ('speechSynthesis' in window) setSpeechSynth(window.speechSynthesis);
-   
   }, [id]);
 
-  function speakText(text: string) {
+  const speakText = useCallback((text: string) => {
     if (!speechSynth) return;
     speechSynth.cancel();
-    const u = new SpeechSynthesisUtterance(text); u.lang = 'pt-BR'; speechSynth.speak(u);
-  }
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'pt-BR';
+    speechSynth.speak(u);
+  }, [speechSynth]);
 
-  useEffect(() => {
-    if (recipe?.steps?.[currentStepIndex]) {
-      speakText(`Passo ${currentStepIndex + 1}: ${recipe.steps[currentStepIndex]}`);
-    }
-  }, [currentStepIndex, recipe]);
-
-  function handleStartTimer(minutes: number) {
-    const secs = minutes * 60;
-    setTimerSeconds(secs);
-    setInitialTimerSeconds(secs);
-    addTime(secs); // this handles startNativeTimer
-  }
-
-  async function handleFinishCooking() {
-    resetTimer();
-    if (speechSynth) speechSynth.cancel();
-    
-    const activeProfile = localStorage.getItem('activeProfileId');
-    if (recipe && recipe.id) {
-      try {
-        await recipesApi.cook(recipe.id, recipe.servings || 1);
-      } catch (err) {
-        console.error(t('cooking.finishError'), err);
-      }
-    }
-    
-    navigate(`/recipe/${recipe.id}`);
-  }
-
-  function handleExit() {
-    resetTimer();
-    if (speechSynth) speechSynth.cancel();
-    navigate(-1);
-  }
-
-  // ===== SWIPE GESTURE HANDLERS =====
-  const totalSteps = recipe?.steps?.length || 0;
+  const totalSteps = recipe?.steps?.length ?? 0;
 
   const goNext = useCallback(() => {
     if (currentStepIndex < totalSteps - 1) setCurrentStepIndex(i => i + 1);
@@ -120,86 +60,53 @@ export default function CookingMode() {
     if (currentStepIndex > 0) setCurrentStepIndex(i => i - 1);
   }, [currentStepIndex]);
 
-  // Speech Recognition hands-free voice control
   useEffect(() => {
-    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (SpeechRecognition && voiceCommandsActive) {
-      const rec = new SpeechRecognition();
-      rec.continuous = true;
-      rec.interimResults = false;
-      rec.lang = 'pt-BR';
-
-      rec.onresult = (e: any) => {
-        const lastResultIndex = e.results.length - 1;
-        const text = e.results[lastResultIndex][0].transcript.trim().toLowerCase();
-        if (text.includes('próximo') || text.includes('próxima') || text.includes('next') || text.includes('avançar') || text.includes('seguinte')) {
-          goNext();
-        } else if (text.includes('voltar') || text.includes('anterior') || text.includes('back') || text.includes('retornar')) {
-          goPrev();
-        } else if (text.includes('repetir') || text.includes('repeat') || text.includes('falar novamente') || text.includes('ler') || text.includes('fale')) {
-          if (recipe?.steps?.[currentStepIndex]) {
-            speakText(recipe.steps[currentStepIndex]);
-          }
-        }
-      };
-
-      rec.onerror = (e: any) => {
-        console.warn(t('cooking.voiceWarning'), e.error);
-      };
-
-      rec.onend = () => {
-        if (voiceCommandsActive) {
-          try { rec.start(); } catch (err) {}
-        }
-      };
-
-      recognitionRef.current = rec;
-      try { rec.start(); } catch (err) {}
+    if (recipe?.steps?.[currentStepIndex]) {
+      speakText(`Passo ${currentStepIndex + 1}: ${recipe.steps[currentStepIndex]}`);
     }
+  }, [currentStepIndex, recipe, speakText]);
 
-    return () => {
-      if (recognitionRef.current) {
-        recognitionRef.current.stop();
-      }
-    };
-  }, [voiceCommandsActive, currentStepIndex, recipe, goNext, goPrev]);
+  const { handleTouchStart, handleTouchEnd } = useSwipeGesture({
+    onSwipeLeft: goNext,
+    onSwipeRight: goPrev,
+  });
 
-  const toggleVoiceCommands = () => {
-    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      showSnackbar(t('cooking.voiceNotSupported'), 'warning');
-      return;
+  const getCurrentStepText = useCallback(
+    () => recipe?.steps?.[currentStepIndex],
+    [recipe, currentStepIndex]
+  );
+
+  const { voiceCommandsActive, toggleVoiceCommands } = useSpeechCommands({
+    onNext: goNext,
+    onPrev: goPrev,
+    speakText,
+    getCurrentStepText,
+    showSnackbar,
+    t,
+  });
+
+  function handleStartTimer(minutes: number) {
+    const secs = minutes * 60;
+    setTimerSeconds(secs);
+    setInitialTimerSeconds(secs);
+    addTime(secs);
+  }
+
+  async function handleFinishCooking() {
+    resetTimer();
+    if (speechSynth) speechSynth.cancel();
+    if (recipe?.id) {
+      try { await recipesApi.cook(recipe.id, recipe.servings || 1); }
+      catch (err) { console.error(t('cooking.finishError'), err); }
     }
+    navigate(`/recipe/${recipe!.id}`);
+  }
 
-    if (voiceCommandsActive) {
-      setVoiceCommandsActive(false);
-      if (recognitionRef.current) {
-        recognitionRef.current.stop();
-      }
-      speakText(t('cooking.voiceOff'));
-    } else {
-      setVoiceCommandsActive(true);
-      speakText(t('cooking.voiceOn'));
-    }
-  };
-
-  const handleTouchStart = (e: React.TouchEvent) => {
-    touchStartX.current = e.touches[0].clientX;
-    touchStartY.current = e.touches[0].clientY;
-    swiping.current = true;
-  };
-
-  const handleTouchEnd = (e: React.TouchEvent) => {
-    if (!swiping.current) return;
-    swiping.current = false;
-    const dx = e.changedTouches[0].clientX - touchStartX.current;
-    const dy = e.changedTouches[0].clientY - touchStartY.current;
-    // Only handle horizontal swipes (must be more horizontal than vertical, and > 60px)
-    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
-      if (dx < 0) goNext();   // Swipe left = next
-      else goPrev();          // Swipe right = previous
-    }
-  };
+  function handleExit() {
+    resetTimer();
+    if (speechSynth) speechSynth.cancel();
+    navigate(-1);
+  }
 
   const isLastStep = currentStepIndex >= totalSteps - 1;
   const hasSteps = totalSteps > 0;
@@ -212,7 +119,6 @@ export default function CookingMode() {
   return (
     <div style={styles.container as any}>
 
-      {/* Custom Exit Dialog */}
       {showExitDialog && (
         <div style={styles.overlay as any} onClick={() => setShowExitDialog(false)}>
           <div style={styles.dialog as any} onClick={e => e.stopPropagation()}>
@@ -223,19 +129,19 @@ export default function CookingMode() {
               <button style={styles.dialogBtnCancel as any} onClick={() => setShowExitDialog(false)}>
                 {t('cooking.exitCancelBtn')}
               </button>
-              <button style={styles.dialogBtnConfirm as any} onClick={handleExit}>{t('cooking.exitConfirmBtn')}</button>
+              <button style={styles.dialogBtnConfirm as any} onClick={handleExit}>
+                {t('cooking.exitConfirmBtn')}
+              </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Header */}
       <header style={styles.header as any}>
         <h2 style={styles.headerTitle as any}>🍳 {recipe.title}</h2>
         <button style={styles.exitBtn as any} onClick={() => setShowExitDialog(true)}>✕</button>
       </header>
 
-      {/* Step dots indicator */}
       {hasSteps && (
         <div style={styles.stepIndicator as any}>
           {recipe.steps.map((_, i) => (
@@ -265,7 +171,6 @@ export default function CookingMode() {
         handleTouchEnd={handleTouchEnd}
       />
 
-      {/* Bottom controls */}
       <div style={styles.bottomBar as any}>
         <CookingTimerControls
           timerSeconds={timerSeconds}
@@ -276,7 +181,6 @@ export default function CookingMode() {
           styles={styles}
         />
 
-        {/* Navigation */}
         <div style={styles.navRow as any}>
           <button
             style={{ ...(styles.navBtn as any), opacity: currentStepIndex === 0 ? 0.35 : 1 }}
@@ -305,7 +209,9 @@ export default function CookingMode() {
               style={{ ...(styles.navIconBtn as any), background: isScreenActive ? '#FF6B35' : 'var(--bg-primary)' }}
               onClick={toggleWakeLock}
               title={t('cooking.wakeTitle')}
-            >{isScreenActive ? '💡' : '💤'}</button>
+            >
+              {isScreenActive ? '💡' : '💤'}
+            </button>
           </div>
 
           {isLastStep ? (
@@ -329,5 +235,3 @@ export default function CookingMode() {
     </div>
   );
 }
-
-

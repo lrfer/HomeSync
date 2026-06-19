@@ -1,9 +1,9 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { ShoppingItem } from '../../types';
 import { Modal } from '../Modal';
-import { ConfirmDialog } from '../ConfirmDialog';
 import { Button } from '../ui';
 import { useTranslation } from 'react-i18next';
+import { useShoppingOverlay } from '../../hooks/useShoppingOverlay';
 
 interface ShoppingModeOverlayProps {
   filteredItems: ShoppingItem[];
@@ -86,6 +86,62 @@ function ShoppingModeItem({
   );
 }
 
+function ShoppingDrawer({
+  tag,
+  items,
+  checkedIds,
+  isOpen,
+  onToggle,
+  onTap,
+}: {
+  tag: string;
+  items: ShoppingItem[];
+  checkedIds: Set<string>;
+  isOpen: boolean;
+  onToggle: () => void;
+  onTap: (id: string) => void;
+}) {
+  const rows = getDrawerItems(items, tag, checkedIds);
+  if (rows.length === 0) return null;
+  const doneInGroup = rows.filter(r => r.isLocallyChecked).length;
+
+  return (
+    <div className="shopping-drawer">
+      <div className="shopping-drawer-header" onClick={onToggle}>
+        <span>{tag}</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          {doneInGroup > 0 ? (
+            <span style={{ fontSize: '0.72rem', color: 'var(--success)', fontWeight: '600' }}>
+              {doneInGroup}/{rows.length} ✓
+            </span>
+          ) : (
+            <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>{rows.length}</span>
+          )}
+          <span style={{
+            fontSize: '0.72rem', color: 'var(--text-secondary)',
+            display: 'inline-block', transition: 'transform 0.2s',
+            transform: isOpen ? 'rotate(180deg)' : undefined,
+          }}>▼</span>
+        </div>
+      </div>
+
+      {isOpen && (
+        <div className="shopping-drawer-body">
+          {rows.map(({ item, isPrimary, isLocallyChecked }) => (
+            <ShoppingModeItem
+              key={`${item.id}-${tag}`}
+              item={item}
+              isLocallyChecked={isLocallyChecked}
+              isPrimary={isPrimary}
+              onTap={() => onTap(item.id!)}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function ShoppingModeOverlay({
   filteredItems,
   selectedListName,
@@ -95,18 +151,16 @@ export function ShoppingModeOverlay({
   onExitMode
 }: ShoppingModeOverlayProps) {
   const { t } = useTranslation(['shopping', 'common']);
-  
-  const [checkedIds, setCheckedIds] = useState<Set<string>>(new Set());
-  const [showExitModal, setShowExitModal] = useState(false);
-  const [markingBought, setMarkingBought] = useState(false);
-  const lastTapRef = useRef<{ id: string; time: number } | null>(null);
-  
+
   const [openDrawers, setOpenDrawers] = useState<Record<string, boolean>>({});
   const isDrawerOpen = (tag: string) => openDrawers[tag] !== false;
   const toggleDrawer = (tag: string) =>
     setOpenDrawers(prev => ({ ...prev, [tag]: !isDrawerOpen(tag) }));
 
-  const [confirmState, setConfirmState] = useState<{ title: string; message: string; onConfirm: () => void } | null>(null);
+  const {
+    checkedIds, showExitModal, setShowExitModal, markingBought,
+    handleShoppingTap, handleExitPress, handleConfirmExit, finish,
+  } = useShoppingOverlay({ filteredItems, onToggleCheck, onFinishShoppingFromMode, onReload, onExitMode });
 
   useEffect(() => {
     const scrollY = window.scrollY;
@@ -124,76 +178,11 @@ export function ShoppingModeOverlay({
     };
   }, []);
 
-  function handleShoppingTap(itemId: string) {
-    const isChecked = checkedIds.has(itemId);
-    // eslint-disable-next-line
-    const now = Date.now();
-
-    if (!isChecked) {
-      setCheckedIds(prev => new Set([...prev, itemId]));
-      lastTapRef.current = { id: itemId, time: now };
-      if ('vibrate' in navigator) navigator.vibrate(30);
-    } else {
-      const last = lastTapRef.current;
-      if (last && last.id === itemId && now - last.time < 400) {
-        setCheckedIds(prev => { const next = new Set(prev); next.delete(itemId); return next; });
-        lastTapRef.current = null;
-        if ('vibrate' in navigator) navigator.vibrate([20, 20]);
-      } else {
-        lastTapRef.current = { id: itemId, time: now };
-      }
-    }
-  }
-
-  function handleExitPress() {
-    if (checkedIds.size === 0) {
-      onExitMode();
-      return;
-    }
-    setShowExitModal(true);
-  }
-
-  async function handleConfirmExit(markAsBought: boolean) {
-    setShowExitModal(false);
-    if (markAsBought && checkedIds.size > 0) {
-      setMarkingBought(true);
-      const itemsToMark = filteredItems.filter(i => i.id && checkedIds.has(i.id));
-      for (const item of itemsToMark) {
-        try {
-          await onToggleCheck(item);
-        } catch (e) {
-          console.error('Erro ao marcar item como comprado:', item.name, e);
-        }
-      }
-      setMarkingBought(false);
-      onReload();
-    }
-    setCheckedIds(new Set());
-    lastTapRef.current = null;
-    onExitMode();
-  }
-
-  function finish() {
-    onFinishShoppingFromMode(checkedIds, () => {
-      setCheckedIds(new Set());
-      onExitMode();
-    });
-  }
-
   const checkedCount = checkedIds.size;
   const tags = getUniqueTags(filteredItems);
 
   return (
     <div className="shopping-mode">
-      {confirmState && (
-        <ConfirmDialog
-          title={confirmState.title}
-          message={confirmState.message}
-          danger
-          onConfirm={confirmState.onConfirm}
-          onCancel={() => setConfirmState(null)}
-        />
-      )}
       <div className="shopping-mode-header">
         <div style={{ minWidth: 0, flex: 1, paddingRight: '8px' }}>
           <div style={{ fontWeight: '700', fontSize: '1.05rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -232,51 +221,17 @@ export function ShoppingModeOverlay({
         {filteredItems.length === 0 ? (
           <div className="empty-state"><div className="empty-state-icon">🛒</div><p>{t('list.empty')}</p></div>
         ) : (
-          tags.map(tag => {
-            const rows = getDrawerItems(filteredItems, tag, checkedIds);
-            if (rows.length === 0) return null;
-            const open = isDrawerOpen(tag);
-            const doneInGroup = rows.filter(r => r.isLocallyChecked).length;
-
-            return (
-              <div key={tag} className="shopping-drawer">
-                <div className="shopping-drawer-header" onClick={() => toggleDrawer(tag)}>
-                  <span>{tag}</span>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    {doneInGroup > 0 && (
-                      <span style={{ fontSize: '0.72rem', color: 'var(--success)', fontWeight: '600' }}>
-                        {doneInGroup}/{rows.length} ✓
-                      </span>
-                    )}
-                    {doneInGroup === 0 && (
-                      <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
-                        {rows.length}
-                      </span>
-                    )}
-                    <span style={{
-                      fontSize: '0.72rem', color: 'var(--text-secondary)',
-                      display: 'inline-block', transition: 'transform 0.2s',
-                      transform: open ? 'rotate(180deg)' : undefined,
-                    }}>▼</span>
-                  </div>
-                </div>
-
-                {open && (
-                  <div className="shopping-drawer-body">
-                    {rows.map(({ item, isPrimary, isLocallyChecked }) => (
-                      <ShoppingModeItem
-                        key={`${item.id}-${tag}`}
-                        item={item}
-                        isLocallyChecked={isLocallyChecked}
-                        isPrimary={isPrimary}
-                        onTap={() => handleShoppingTap(item.id!)}
-                      />
-                    ))}
-                  </div>
-                )}
-              </div>
-            );
-          })
+          tags.map(tag => (
+            <ShoppingDrawer
+              key={tag}
+              tag={tag}
+              items={filteredItems}
+              checkedIds={checkedIds}
+              isOpen={isDrawerOpen(tag)}
+              onToggle={() => toggleDrawer(tag)}
+              onTap={handleShoppingTap}
+            />
+          ))
         )}
       </div>
 
@@ -301,13 +256,7 @@ export function ShoppingModeOverlay({
       </Modal>
 
       <div style={{ padding: 'var(--space-md)', background: 'var(--bg-secondary)', borderTop: '1px solid var(--border-color)', display: 'flex', gap: '8px', flexShrink: 0 }}>
-        <Button
-          variant="primary"
-          size="lg"
-          onClick={finish}
-          disabled={markingBought}
-          style={{ flex: 1 }}
-        >
+        <Button variant="primary" size="lg" onClick={finish} disabled={markingBought} style={{ flex: 1 }}>
           {t('list.finishList')}
         </Button>
       </div>

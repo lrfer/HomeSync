@@ -1,0 +1,45 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using HomeSync.Api.Architecture.CQRS;
+using HomeSync.Api.Models;
+using HomeSync.Api.Repositories;
+using HomeSync.Api.DomainEvents;
+using HomeSync.Api.Architecture.Events;
+using HomeSync.Api.Services;
+
+namespace HomeSync.Api.Features.Shopping;
+
+public record CreateShoppingItemCommand(ShoppingItem Item) : ICommand<ShoppingItem>;
+
+public class CreateShoppingItemCommandHandler : ICommandHandler<CreateShoppingItemCommand, ShoppingItem>
+{
+    private readonly IRepository<ShoppingItem> _shoppingItemRepository;
+    private readonly IDomainEventDispatcher _domainEventDispatcher;
+    private readonly IUserContext _userContext;
+
+    public CreateShoppingItemCommandHandler(
+        IRepository<ShoppingItem> shoppingItemRepository,
+        IDomainEventDispatcher domainEventDispatcher,
+        IUserContext userContext)
+    {
+        _shoppingItemRepository = shoppingItemRepository;
+        _domainEventDispatcher = domainEventDispatcher;
+        _userContext = userContext;
+    }
+
+    public async Task<ShoppingItem> HandleAsync(CreateShoppingItemCommand command, CancellationToken cancellationToken = default)
+    {
+        var item = command.Item;
+        item.ProfileId = _userContext.ActiveProfileId;
+        item.CreatedAt = DateTime.UtcNow;
+        await _shoppingItemRepository.CreateAsync(item);
+
+        var profileId = _userContext.FamilyId ?? _userContext.UserId;
+        var userId = _userContext.UserId;
+        var userName = _userContext.UserName ?? _userContext.UserEmail ?? "Usuário";
+        _domainEventDispatcher.Publish(new ShoppingItemCreatedEvent(item.Name, item.Quantity, item.Unit, profileId, userId, userName));
+
+        return item;
+    }
+}

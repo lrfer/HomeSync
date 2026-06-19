@@ -128,7 +128,7 @@ export type DietLog = DietLogDto;
 export interface MealPlanEntryDto {
   dayOfWeek: number;
   mealType: string;
-  recipeId: string;
+  recipeId?: string;
   recipeTitle: string;
   servings: number;
 }
@@ -149,6 +149,15 @@ export interface MealPlanDto {
   [key: string]: any;
 }
 export type MealPlan = MealPlanDto;
+
+export interface FamilyAuditLogDto {
+  id: string;
+  userId: string;
+  userName: string;
+  action: string;
+  createdAt: string;
+}
+export type FamilyAuditLog = FamilyAuditLogDto;
 
 export interface AuthResponse {
   user: UserDto;

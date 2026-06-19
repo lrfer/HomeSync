@@ -27,8 +27,6 @@ public class AuthController : BaseApiController
     private readonly IWebHostEnvironment _env;
     private readonly IUserContext _userContext;
     private readonly IConfiguration _configuration;
-    private readonly IRepository<Models.RefreshToken> _refreshTokenRepo;
-    private readonly IUnitOfWork _unitOfWork;
 
     public AuthController(
         IMediatorBus mediator,
@@ -36,9 +34,7 @@ public class AuthController : BaseApiController
         ITokenService tokenService,
         IWebHostEnvironment env,
         IUserContext userContext,
-        IConfiguration configuration,
-        IRepository<Models.RefreshToken> refreshTokenRepo,
-        IUnitOfWork unitOfWork)
+        IConfiguration configuration)
     {
         _mediator = mediator;
         _memoryCache = memoryCache;
@@ -46,8 +42,6 @@ public class AuthController : BaseApiController
         _env = env;
         _userContext = userContext;
         _configuration = configuration;
-        _refreshTokenRepo = refreshTokenRepo;
-        _unitOfWork = unitOfWork;
     }
 
     private string GetRequiredUserId(string errorMessage = "Identificação do usuário é necessária.")
@@ -95,7 +89,6 @@ public class AuthController : BaseApiController
 
         var token = _tokenService.GenerateToken(user);
         var refreshToken = await _mediator.SendAsync(new IssueRefreshTokenCommand(user.Id!));
-        await _unitOfWork.CommitAsync();
         var userDto = Mapper.Map<UserDto>(user);
         return Ok(new AuthResponseDto { User = userDto, Token = token, RefreshToken = refreshToken });
     }
@@ -119,7 +112,6 @@ public class AuthController : BaseApiController
 
         var token = _tokenService.GenerateToken(user);
         var refreshToken = await _mediator.SendAsync(new IssueRefreshTokenCommand(user.Id!));
-        await _unitOfWork.CommitAsync();
         var userDto = Mapper.Map<UserDto>(user);
         return Ok(new AuthResponseDto { User = userDto, Token = token, RefreshToken = refreshToken });
     }
@@ -244,7 +236,6 @@ public class AuthController : BaseApiController
 
         var token = _tokenService.GenerateToken(user);
         var refreshToken = await _mediator.SendAsync(new IssueRefreshTokenCommand(user.Id!));
-        await _unitOfWork.CommitAsync();
         var userDto = Mapper.Map<UserDto>(user);
         return Ok(new AuthResponseDto { User = userDto, Token = token, RefreshToken = refreshToken });
     }
@@ -354,31 +345,13 @@ public class AuthController : BaseApiController
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<AuthResponseDto>> RefreshToken([FromBody] DTOs.Requests.RefreshTokenRequest request)
     {
-        var stored = await _refreshTokenRepo.FindOneAsync(
-            rt => rt.Token == request.RefreshToken && !rt.IsRevoked);
-
-        if (stored == null || stored.ExpiresAt <= DateTime.UtcNow)
-        {
-            return Unauthorized(new { message = "Refresh token inválido ou expirado." });
-        }
-
-        var user = await _mediator.QueryAsync(new GetUserByIdQuery(stored.UserId));
-        if (user == null)
-        {
-            return Unauthorized(new { message = "Usuário não encontrado." });
-        }
-
-        stored.IsRevoked = true;
-        await _refreshTokenRepo.UpdateAsync(stored.Id!, stored);
-
-        var newAccessToken = _tokenService.GenerateToken(user);
-        var newRefreshToken = await _mediator.SendAsync(new IssueRefreshTokenCommand(user.Id!));
-        await _unitOfWork.CommitAsync();
+        var result = await _mediator.SendAsync(new RotateRefreshTokenCommand(request.RefreshToken));
+        var newAccessToken = _tokenService.GenerateToken(result.User);
         return Ok(new AuthResponseDto
         {
-            User = Mapper.Map<UserDto>(user),
+            User = Mapper.Map<UserDto>(result.User),
             Token = newAccessToken,
-            RefreshToken = newRefreshToken
+            RefreshToken = result.NewRefreshToken
         });
     }
 
@@ -390,16 +363,7 @@ public class AuthController : BaseApiController
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> Logout([FromBody] DTOs.Requests.RefreshTokenRequest request)
     {
-        var stored = await _refreshTokenRepo.FindOneAsync(
-            rt => rt.Token == request.RefreshToken && !rt.IsRevoked);
-
-        if (stored != null)
-        {
-            stored.IsRevoked = true;
-            await _refreshTokenRepo.UpdateAsync(stored.Id!, stored);
-            await _unitOfWork.CommitAsync();
-        }
-
+        await _mediator.SendAsync(new RevokeRefreshTokenCommand(request.RefreshToken));
         return Ok(new { message = "Sessão encerrada com sucesso." });
     }
 
@@ -723,8 +687,6 @@ public class AuthController : BaseApiController
         }
 
         await _mediator.SendAsync(new DeleteUserAccountCommand(userId));
-        await _refreshTokenRepo.DeleteManyAsync(rt => rt.UserId == userId);
-        await _unitOfWork.CommitAsync();
 
         return NoContent();
     }

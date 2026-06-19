@@ -56,3 +56,13 @@ public class ConflictException : HttpResponseException
     {
     }
 }
+
+/// <summary>
+/// Exceção que resulta em um erro HTTP 401 (Unauthorized).
+/// </summary>
+public class UnauthorizedException : HttpResponseException
+{
+    public UnauthorizedException(string message) : base(401, "Unauthorized", message)
+    {
+    }
+}

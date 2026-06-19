@@ -42,7 +42,7 @@ export function WeeklyMealPlan({
   const [loadingList, setLoadingList] = useState(false);
   const [shoppingListInfo, setShoppingListInfo] = useState<string | null>(null);
 
-  const getDayMacros = (dayEntries: any[]) => {
+  const getDayMacros = (dayEntries: MealPlanEntry[]) => {
     return dayEntries.reduce((acc, entry) => {
       const r = recipes.find(rec => rec.title.toLowerCase().trim() === entry.recipeTitle.toLowerCase().trim());
       if (r) {
@@ -219,7 +219,7 @@ export function WeeklyMealPlan({
                       )}
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '12px' }}>
                         {dayEntries.length > 0 ? (
-                          dayEntries.map((entry: any, eIdx: number) => (
+                          dayEntries.map((entry, eIdx: number) => (
                             <div key={eIdx} className="flex justify-between items-center" style={{ background: 'var(--bg-secondary)', padding: '6px 8px', borderRadius: 'var(--border-radius-sm)', fontSize: '0.82rem' }}>
                               <div style={{ flex: 1 }}>
                                 <strong style={{ color: 'var(--accent-secondary)' }}>{entry.mealType.split(' ')[0]}:</strong> {entry.recipeTitle}
