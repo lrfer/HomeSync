@@ -158,3 +158,39 @@ Diretrizes de processo extraídas desta auditoria, para acelerar e dar consistê
 | F3 (reload redundante no toggle) | **R2-F1** | 🟡 Perf |
 | D1 (índice case-sensitive) | **R2-D1** ✅ (citext) | 🗄️ Hardening |
 | D2 (`MigrateAsync` em réplicas) | **R2-D2** (condição de escala) | 🗄️ Operacional |
+
+---
+
+# 🔁 Rodada 3 — Auditoria da camada de Auth/Permissão (Comitê 2026-06-19)
+
+> Foco: material novo não rastreado (`backend/Filters/FamilyAccessFilterAttribute.cs`) + camada de auth/permissão (`FamilyController`, `UsersController`, `PermissionMiddleware`, `TabAuthorizationHandler`). Cluster único e coeso: **"Auth/Permissão — DRY & consistência de cache"**. Cada passo é independente e commitável.
+
+## ⚙️🛠️ Achados (Backend)
+
+### R3-B1 🟡 — Filtros novos re-consultam o banco ignorando o cache de permissões
+- [ ] `FamilyAccessFilterAttribute` ([`FamilyAccessFilterAttribute.cs:26`](backend/Filters/FamilyAccessFilterAttribute.cs#L26)) e `RequireSystemAdminAttribute` ([`:51`](backend/Filters/FamilyAccessFilterAttribute.cs#L51)) disparam `GetUserByIdQuery` no banco **a cada request**, ignorando o cache `CacheKeys.GetUserPermissionsKey` que o [`PermissionMiddleware.cs:43`](backend/Middleware/PermissionMiddleware.cs#L43) (que roda **antes** do filtro) e o [`TabAuthorizationHandler.cs:38`](backend/Authorization/TabAuthorizationHandler.cs#L38) já mantêm.
+- [ ] **Fix:** o filtro lê `(Role, AllowedTabs)` do `IMemoryCache` (`TryGetValue`) → zero viagem ao banco. Opcional: `PermissionMiddleware` guarda o dado em `HttpContext.Items` para reuso por todos os downstream em uma única resolução por request.
+- **🛡️ Guard-rail (VERIFICADO):** ler do **cache**, NUNCA do claim cru do JWT. O cache é a fonte da verdade e é invalidado/reescrito em **todo** caminho que muda permissão (`UpdateMemberRoleCommand:104`, `RemoveFromFamilyCommand:73`, `HandleFamilyAdminTransferCommand:78`, `AuthenticateUserCommand:65`, `FamilyController.CreateFamily:53`/`JoinFamily:82`/`LeaveFamily:211`, `UsersController.DeleteUser:122`, `DeleteUserAccountCommand:88`). O claim do JWT não é reescrito até relogar/refresh → ficaria obsoleto.
+
+### R3-B2 🟡 — `[RequireSystemAdmin]` aplicado de forma inconsistente (DRY)
+- [ ] O filtro foi criado mas só está em [`FamilyController.cs:149`](backend/Controllers/FamilyController.cs#L149) (`GetAllFamilies`). As checagens equivalentes de SystemAdmin em [`UsersController.cs:78-82`](backend/Controllers/UsersController.cs#L78-L82) (`GetAllUsers`) e [`:103-107`](backend/Controllers/UsersController.cs#L103-L107) (`DeleteUser`) seguem inline e duplicadas — substituir pelo filtro.
+
+### R3-B3 🟡 — `UsersController.GetUser` consulta o mesmo `id` 2x
+- [ ] [`UsersController.cs:53`](backend/Controllers/UsersController.cs#L53) carrega `target` e [`:62`](backend/Controllers/UsersController.cs#L62) re-consulta o mesmo `id`. Reusar o objeto já carregado.
+
+### R3-B4 🟡 — Lógica de negócio no controller (`LeaveFamily`)
+- [ ] [`FamilyController.cs:200-208`](backend/Controllers/FamilyController.cs#L200-L208) reseta `Role`/`AllowedTabs`/`FamilyId` no controller — viola "controllers só orquestram". Extrair um `LeaveFamilyCommand` handler (espelha o `HandleFamilyAdminTransferCommand` existente).
+
+### R3-QA 🧪 — Filtros novos sem cobertura
+- [ ] Criar testes unitários para `FamilyAccessFilterAttribute` e `RequireSystemAdminAttribute` (caminhos own-family / system-admin / `ForbiddenException`) em `Tests/Filters/`.
+
+## ✅ Áreas auditadas SEM anomalia nova (não re-levantar)
+- **N+1 backend:** `ShoppingQueries`/`MealPlanQueries`/`RecipeQueries` usam batch + agregação em memória (dicionários) — sem N+1.
+- **Frontend `core.ts`:** já bem decomposto (Fase F1). Nit opcional: extrair o bloco de refresh de permissões pós-403 ([`core.ts:190-222`](frontend/src/services/api/core.ts#L190-L222)) para um helper, por simetria.
+- **Banco:** migração consolidada `20260619213518_InitialCreate` + `citext` consistentes (R2-D1).
+
+## 📌 Ordem de execução recomendada (Rodada 3)
+
+`R3-B1 (cache/HttpContext.Items) → R3-B2 (aplicar filtro) → R3-B3 → R3-B4 → R3-QA` — eliminar as viagens redundantes ao banco e unificar a checagem primeiro; depois nits e cobertura.
+
+> **Frentes ainda não auditadas** (próxima fatia): `ShoppingController`/`PantryController`/`DietController` (regras vs. orquestração), `GeminiService` (519 linhas), `SystemLogsQueries` (614 linhas) e inline-styles do frontend (dívida já conhecida — Fase C).
