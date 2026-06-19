@@ -13,7 +13,7 @@
 |---|---|---|---|---|---|
 | **R1** | Bugs reais + gate de type-check | 🔴 | Baixo | Baixo | ✅ 2026-06-19 |
 | **R2** | Padronização backend (roles, fallback morto) | 🟠 | Baixo | Baixo | ✅ 2026-06-19 |
-| **R3** | Quebra de god classes (AuthController) | 🟠 | Médio | Médio | — |
+| **R3** | Quebra de god classes (AuthController) | 🟠 | Médio | Médio | ✅ 2026-06-19 |
 | **R4** | Performance backend (N+1) | 🟡 | Baixo | Baixo | ✅ 2026-06-19 |
 | **R5** | Type safety frontend (`any`, tsconfig) | 🟡 | Médio | Baixo | ⏳ R5.1 feito |
 | **R6** | Primitivos de UI / inline styles | 🟡 | Alto | Médio | — |
@@ -60,7 +60,9 @@ Ordem recomendada: **R1 → R2 → R4 → R8** (quick wins) e depois **R3 → R5
 
 ---
 
-## 🟠 Fase R3 — Quebra do god controller `AuthController`
+## 🟠 Fase R3 — Quebra do god controller `AuthController`  ✅ CONCLUÍDA (2026-06-19)
+
+> `AuthController` (748→~240 linhas) reduzido ao núcleo (login, verify-totp, register, login-basic, google-login, refresh, logout). Criados `TwoFactorController`, `PasswordController`, `FamilyController`, `UsersController` — **todos com `[Route("api/v1/auth")]` explícito**, preservando as 26 rotas originais (verificado: nenhum template duplicado). Helper `GetRequiredUserId` extraído para `UserContextExtensions`. Testes atualizados (família agora via `FamilyController`). Build 0 warn, suite verde.
 
 - **Arquivo:** `backend/Controllers/AuthController.cs` (**748 linhas**)
 - **Problema:** responsabilidades demais — login, 2FA/TOTP, refresh token, grupos de família, reset de senha.

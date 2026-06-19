@@ -2,7 +2,6 @@ using HomeSync.Api.Models;
 using HomeSync.Api.Services;
 using HomeSync.Api.DTOs.Requests;
 using HomeSync.Api.DTOs.Responses;
-using HomeSync.Api.Repositories;
 using HomeSync.Api.Architecture.CQRS;
 using HomeSync.Api.Features.Auth;
 using HomeSync.Api.Features.Auth.Commands;
@@ -19,13 +18,17 @@ using System.Threading.Tasks;
 
 namespace HomeSync.Api.Controllers;
 
+/// <summary>
+/// Núcleo de autenticação: login (incl. 2ª etapa TOTP), cadastro, SSO simulado,
+/// rotação de refresh token e logout. 2FA, senha, família e usuários estão em
+/// controllers dedicados (todos sob o mesmo prefixo <c>api/v1/auth</c>).
+/// </summary>
 public class AuthController : BaseApiController
 {
     private readonly IMediatorBus _mediator;
     private readonly IMemoryCache _memoryCache;
     private readonly ITokenService _tokenService;
     private readonly IWebHostEnvironment _env;
-    private readonly IUserContext _userContext;
     private readonly IConfiguration _configuration;
 
     public AuthController(
@@ -33,26 +36,14 @@ public class AuthController : BaseApiController
         IMemoryCache memoryCache,
         ITokenService tokenService,
         IWebHostEnvironment env,
-        IUserContext userContext,
         IConfiguration configuration)
     {
         _mediator = mediator;
         _memoryCache = memoryCache;
         _tokenService = tokenService;
         _env = env;
-        _userContext = userContext;
         _configuration = configuration;
     }
-
-    private string GetRequiredUserId(string errorMessage = "Identificação do usuário é necessária.")
-    {
-        var userId = _userContext.UserId;
-        if (string.IsNullOrEmpty(userId))
-            throw new Exceptions.BadRequestException(errorMessage);
-        return userId;
-    }
-
-
 
     /// <summary>
     /// Realiza a autenticação do usuário com base no e-mail e senha.
@@ -117,74 +108,6 @@ public class AuthController : BaseApiController
     }
 
     /// <summary>
-    /// Inicia a configuração de 2FA para o SystemAdmin autenticado.
-    /// Retorna o segredo Base32 e a URI otpauth:// para gerar o QR code.
-    /// Chamar <c>POST /auth/confirm-2fa</c> com um código válido para ativar.
-    /// </summary>
-    /// <response code="200">Segredo gerado, aguardando confirmação.</response>
-    /// <response code="403">Apenas SystemAdmin pode configurar 2FA.</response>
-    [HttpPost("setup-2fa")]
-    [ProducesResponseType(typeof(DTOs.Responses.TwoFactorSetupDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<ActionResult<DTOs.Responses.TwoFactorSetupDto>> SetupTwoFactor()
-    {
-        var userId = GetRequiredUserId();
-
-        var requester = await _mediator.QueryAsync(new Features.Auth.GetUserByIdQuery(userId));
-        if (requester?.Role != Models.Roles.SystemAdmin)
-            throw new Exceptions.ForbiddenException("Apenas SystemAdmin pode configurar 2FA.");
-
-        var setup = await _mediator.SendAsync(new Features.Auth.SetupTwoFactorCommand(userId));
-        return Ok(setup);
-    }
-
-    /// <summary>
-    /// Confirma o código TOTP e ativa o 2FA para o SystemAdmin autenticado.
-    /// </summary>
-    /// <param name="request">Código TOTP gerado pelo authenticator para o segredo recém-criado.</param>
-    /// <response code="200">2FA ativado com sucesso.</response>
-    /// <response code="400">Código TOTP inválido ou sessão de setup expirada (chamar setup-2fa novamente).</response>
-    /// <response code="403">Apenas SystemAdmin pode ativar 2FA.</response>
-    [HttpPost("confirm-2fa")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> ConfirmTwoFactor([FromBody] DTOs.Requests.ConfirmTwoFactorRequest request)
-    {
-        var userId = GetRequiredUserId();
-
-        var requester = await _mediator.QueryAsync(new Features.Auth.GetUserByIdQuery(userId));
-        if (requester?.Role != Models.Roles.SystemAdmin)
-            throw new Exceptions.ForbiddenException("Apenas SystemAdmin pode ativar 2FA.");
-
-        var success = await _mediator.SendAsync(new Features.Auth.ConfirmTwoFactorCommand(userId, request.TotpCode));
-        if (!success)
-            return BadRequest(new { message = "Código TOTP inválido ou sessão de configuração expirada. Inicie o processo novamente em /auth/setup-2fa." });
-
-        return Ok(new { message = "2FA ativado com sucesso. Guarde o segredo em local seguro." });
-    }
-
-    /// <summary>
-    /// Desativa o 2FA do SystemAdmin autenticado.
-    /// </summary>
-    /// <response code="200">2FA desativado com sucesso.</response>
-    /// <response code="403">Apenas SystemAdmin pode desativar 2FA.</response>
-    [HttpDelete("disable-2fa")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> DisableTwoFactor()
-    {
-        var userId = GetRequiredUserId();
-
-        var requester = await _mediator.QueryAsync(new Features.Auth.GetUserByIdQuery(userId));
-        if (requester?.Role != Models.Roles.SystemAdmin)
-            throw new Exceptions.ForbiddenException("Apenas SystemAdmin pode desativar 2FA.");
-
-        await _mediator.SendAsync(new Features.Auth.DisableTwoFactorCommand(userId));
-        return Ok(new { message = "2FA desativado. Recomendamos ativar novamente assim que possível." });
-    }
-
-    /// <summary>
     /// Cria uma nova conta de usuário no sistema.
     /// </summary>
     /// <param name="request">Dados para cadastro do novo usuário.</param>
@@ -238,52 +161,6 @@ public class AuthController : BaseApiController
         var refreshToken = await _mediator.SendAsync(new IssueRefreshTokenCommand(user.Id!));
         var userDto = Mapper.Map<UserDto>(user);
         return Ok(new AuthResponseDto { User = userDto, Token = token, RefreshToken = refreshToken });
-    }
-
-    /// <summary>
-    /// Envia um link ou instruções de redefinição de senha para o e-mail informado.
-    /// </summary>
-    /// <param name="request">Dados de recuperação contendo o e-mail.</param>
-    /// <response code="200">Instruções enviadas com sucesso.</response>
-    /// <response code="400">E-mail inválido ou não informado.</response>
-    [HttpPost("forgot-password")]
-    [AllowAnonymous]
-    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("LoginPolicy")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequest request)
-    {
-        if (string.IsNullOrWhiteSpace(request.Email))
-            return BadRequest(new { message = "E-mail é obrigatório." });
-
-        await _mediator.SendAsync(new ForgotPasswordCommand(request.Email));
-
-        // Sempre retorna 200 para não revelar se o e-mail existe
-        return Ok(new { message = "Se o e-mail estiver cadastrado, as instruções de redefinição foram enviadas." });
-    }
-
-    /// <summary>
-    /// Redefine a senha usando o token recebido por e-mail.
-    /// </summary>
-    /// <param name="request">Token de redefinição e nova senha.</param>
-    /// <response code="200">Senha redefinida com sucesso.</response>
-    /// <response code="400">Token inválido, expirado ou senha ausente.</response>
-    [HttpPost("reset-password")]
-    [AllowAnonymous]
-    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("LoginPolicy")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordRequest request)
-    {
-        if (string.IsNullOrWhiteSpace(request.Token) || string.IsNullOrWhiteSpace(request.NewPassword))
-            return BadRequest(new { message = "Token e nova senha são obrigatórios." });
-
-        var success = await _mediator.SendAsync(new ResetPasswordCommand(request.Token, request.NewPassword));
-
-        if (!success)
-            return BadRequest(new { message = "Token inválido ou expirado." });
-
-        return Ok(new { message = "Senha redefinida com sucesso. Faça login com a nova senha." });
     }
 
     /// <summary>
@@ -365,384 +242,5 @@ public class AuthController : BaseApiController
     {
         await _mediator.SendAsync(new RevokeRefreshTokenCommand(request.RefreshToken));
         return Ok(new { message = "Sessão encerrada com sucesso." });
-    }
-
-    /// <summary>
-    /// Cria um novo grupo familiar associando o criador como administrador inicial.
-    /// </summary>
-    /// <param name="request">Nome da família e ID do criador.</param>
-    /// <response code="200">Família criada com sucesso.</response>
-    /// <response code="400">Parâmetros inválidos.</response>
-    [HttpPost("create-family")]
-    [ProducesResponseType(typeof(FamilyDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<ActionResult<FamilyDto>> CreateFamily([FromBody] CreateFamilyRequest request)
-    {
-        var creatorUserId = GetRequiredUserId();
-
-        var family = await _mediator.SendAsync(new CreateFamilyCommand(request.Name, creatorUserId));
-        var creator = await _mediator.QueryAsync(new GetUserByIdQuery(creatorUserId));
-        if (creator != null)
-        {
-            var cacheEntryOptions = new MemoryCacheEntryOptions()
-                .SetAbsoluteExpiration(TimeSpan.FromMinutes(30));
-            _memoryCache.Set(CacheKeys.GetUserPermissionsKey(creatorUserId), (creator.Role, creator.AllowedTabs), cacheEntryOptions);
-        }
-        return OkMap<FamilyDto>(family);
-    }
-
-    /// <summary>
-    /// Associa um usuário a uma família existente através de um código exclusivo de convite.
-    /// </summary>
-    /// <param name="request">Código da família e ID do usuário.</param>
-    /// <response code="200">Usuário associado à família com sucesso.</response>
-    /// <response code="400">Código inválido ou erro de associação.</response>
-    [HttpPost("join-family")]
-    [ProducesResponseType(typeof(UserDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<ActionResult<UserDto>> JoinFamily([FromBody] JoinFamilyRequest request)
-    {
-        var userId = GetRequiredUserId();
-
-        var success = await _mediator.SendAsync(new JoinFamilyCommand(userId, request.FamilyCode));
-        if (!success)
-        {
-            throw new Exceptions.BadRequestException("Código de família inválido ou usuário não encontrado.");
-        }
-
-        var user = await _mediator.QueryAsync(new GetUserByIdQuery(userId));
-        if (user != null)
-        {
-            var cacheEntryOptions = new MemoryCacheEntryOptions()
-                .SetAbsoluteExpiration(TimeSpan.FromMinutes(30));
-            _memoryCache.Set(CacheKeys.GetUserPermissionsKey(userId), (user.Role, user.AllowedTabs), cacheEntryOptions);
-        }
-
-        return OkMapOrNotFound<UserDto>(user, "Usuário não encontrado.");
-    }
-
-    /// <summary>
-    /// Retorna todos os membros pertencentes a uma família específica.
-    /// </summary>
-    /// <param name="familyId">ID do grupo familiar.</param>
-    /// <response code="200">Lista de membros retornada com sucesso.</response>
-    [HttpGet("family-members/{familyId}")]
-    [ProducesResponseType(typeof(List<UserDto>), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<ActionResult<List<UserDto>>> GetFamilyMembers(string familyId)
-    {
-        var requestingUserId = _userContext.UserId;
-        var requester = requestingUserId != null ? await _mediator.QueryAsync(new GetUserByIdQuery(requestingUserId)) : null;
-
-        // Verifica tanto o claim do JWT quanto o FamilyId atual do banco (JWT pode estar defasado após create/join)
-        bool isOwnFamily = _userContext.FamilyId == familyId || requester?.FamilyId == familyId;
-        bool isSystemAdmin = requester?.Role == Roles.SystemAdmin;
-
-        if (!isOwnFamily && !isSystemAdmin)
-        {
-            throw new Exceptions.ForbiddenException("Acesso negado: você só pode consultar membros da sua própria família.");
-        }
-
-        var members = await _mediator.QueryAsync(new GetFamilyMembersQuery(familyId));
-        return OkMap<List<UserDto>>(members);
-    }
-
-    /// <summary>
-    /// Atualiza as funções e permissões de acesso de um membro do grupo familiar.
-    /// </summary>
-    /// <param name="id">ID do usuário membro a ser editado.</param>
-    /// <param name="request">Novas permissões e cargo do membro.</param>
-    /// <response code="204">Permissões atualizadas com sucesso.</response>
-    /// <response code="400">Identificação do solicitante ausente ou inválida.</response>
-    /// <response code="403">Permissão insuficiente para alterar cargos.</response>
-    /// <response code="404">Usuário solicitante ou membro alvo não encontrado.</response>
-    [HttpPut("update-member-role/{id}")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> UpdateMemberRole(string id, [FromBody] UpdateMemberRequest request)
-    {
-        await _mediator.SendAsync(new UpdateMemberRoleCommand(_userContext.UserId!, id, request));
-        return NoContent();
-    }
-
-    /// <summary>
-    /// Retorna os dados resumidos de um usuário específico pelo ID.
-    /// </summary>
-    /// <param name="id">ID do usuário.</param>
-    /// <response code="200">Usuário retornado com sucesso.</response>
-    /// <response code="404">Usuário não encontrado.</response>
-    [HttpGet("user/{id}")]
-    [ProducesResponseType(typeof(UserDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<UserDto>> GetUser(string id)
-    {
-        var requestingUserId = _userContext.UserId;
-        var requester = requestingUserId != null ? await _mediator.QueryAsync(new GetUserByIdQuery(requestingUserId)) : null;
-
-        bool isSelf = id == requestingUserId;
-        bool isSystemAdmin = requester?.Role == Roles.SystemAdmin;
-        bool isFamilyAdminOfTarget = false;
-
-        if (!isSelf && !isSystemAdmin && requester?.Role == Roles.FamilyAdmin)
-        {
-            var target = await _mediator.QueryAsync(new GetUserByIdQuery(id));
-            isFamilyAdminOfTarget = target?.FamilyId == requester.FamilyId && !string.IsNullOrEmpty(requester.FamilyId);
-        }
-
-        if (!isSelf && !isSystemAdmin && !isFamilyAdminOfTarget)
-        {
-            throw new Exceptions.ForbiddenException("Acesso negado: você só pode consultar o seu próprio perfil ou de membros da sua família (admin).");
-        }
-
-        var user = await _mediator.QueryAsync(new GetUserByIdQuery(id));
-        return OkMapOrNotFound<UserDto>(user, "Usuário não encontrado.");
-    }
-
-    /// <summary>
-    /// Retorna os detalhes de um grupo familiar específico pelo ID.
-    /// </summary>
-    /// <param name="familyId">ID da família.</param>
-    /// <response code="200">Família retornada com sucesso.</response>
-    /// <response code="404">Família não encontrada.</response>
-    [HttpGet("family/{familyId}")]
-    [ProducesResponseType(typeof(FamilyDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<FamilyDto>> GetFamily(string familyId)
-    {
-        var requestingUserId = _userContext.UserId;
-        var requester = requestingUserId != null ? await _mediator.QueryAsync(new GetUserByIdQuery(requestingUserId)) : null;
-
-        // Verifica tanto o claim do JWT quanto o FamilyId atual do banco (JWT pode estar defasado após create/join)
-        bool isOwnFamily = _userContext.FamilyId == familyId || requester?.FamilyId == familyId;
-        bool isSystemAdmin = requester?.Role == Roles.SystemAdmin;
-
-        if (!isOwnFamily && !isSystemAdmin)
-        {
-            throw new Exceptions.ForbiddenException("Acesso negado: você só pode consultar os dados da sua própria família.");
-        }
-
-        var family = await _mediator.QueryAsync(new GetFamilyByIdQuery(familyId));
-        return OkMapOrNotFound<FamilyDto>(family, "Família não encontrada.");
-    }
-
-    /// <summary>
-    /// Retorna uma lista global de todos os usuários cadastrados (Apenas SystemAdmin).
-    /// Autorização via JWT (apenas SystemAdmin).
-    /// </summary>
-    /// <response code="200">Lista de usuários retornada com sucesso.</response>
-    /// <response code="403">Permissão insuficiente (não é SystemAdmin).</response>
-    [HttpGet("users")]
-    [ProducesResponseType(typeof(List<UserDto>), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<ActionResult<List<UserDto>>> GetAllUsers()
-    {
-        var requestingUserId = _userContext.UserId;
-        var requester = requestingUserId != null ? await _mediator.QueryAsync(new GetUserByIdQuery(requestingUserId)) : null;
-        if (requester == null || requester.Role != Roles.SystemAdmin)
-        {
-            throw new Exceptions.ForbiddenException("Apenas Administradores do Sistema têm acesso global.");
-        }
-
-        var users = await _mediator.QueryAsync(new GetAllUsersQuery());
-        return OkMap<List<UserDto>>(users);
-    }
-
-    /// <summary>
-    /// Retorna uma lista global de todas as famílias cadastradas (Apenas SystemAdmin).
-    /// Autorização via JWT (apenas SystemAdmin).
-    /// </summary>
-    /// <response code="200">Lista de famílias retornada com sucesso.</response>
-    /// <response code="403">Permissão insuficiente (não é SystemAdmin).</response>
-    [HttpGet("families")]
-    [ProducesResponseType(typeof(List<FamilyDto>), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<ActionResult<List<FamilyDto>>> GetAllFamilies()
-    {
-        var requestingUserId = _userContext.UserId;
-        var requester = requestingUserId != null ? await _mediator.QueryAsync(new GetUserByIdQuery(requestingUserId)) : null;
-        if (requester == null || requester.Role != Roles.SystemAdmin)
-        {
-            throw new Exceptions.ForbiddenException("Apenas Administradores do Sistema têm acesso global.");
-        }
-
-        var families = await _mediator.QueryAsync(new GetAllFamiliesQuery());
-        return OkMap<List<FamilyDto>>(families);
-    }
-
-    /// <summary>
-    /// Exclui um usuário do sistema (Apenas SystemAdmin).
-    /// Autorização via JWT (apenas SystemAdmin).
-    /// </summary>
-    /// <param name="id">ID do usuário a ser excluído.</param>
-    /// <response code="204">Usuário excluído com sucesso.</response>
-    /// <response code="403">Permissão insuficiente.</response>
-    /// <response code="404">Usuário alvo não encontrado.</response>
-    [HttpDelete("users/{id}")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> DeleteUser(string id)
-    {
-        var requestingUserId = _userContext.UserId;
-        var requester = requestingUserId != null ? await _mediator.QueryAsync(new GetUserByIdQuery(requestingUserId)) : null;
-        if (requester == null || requester.Role != Roles.SystemAdmin)
-        {
-            throw new Exceptions.ForbiddenException("Apenas Administradores do Sistema podem excluir usuários.");
-        }
-
-        var user = await _mediator.QueryAsync(new GetUserByIdQuery(id));
-        if (user == null)
-        {
-            throw new Exceptions.NotFoundException("error.userNotFound");
-        }
-
-        // Tratar transferência de admin caso o usuário a ser deletado seja FamilyAdmin
-        if (!string.IsNullOrEmpty(user.FamilyId) && user.Role == Roles.FamilyAdmin)
-        {
-            await _mediator.SendAsync(new HandleFamilyAdminTransferCommand(id, user.FamilyId));
-        }
-
-        await _mediator.SendAsync(new DeleteUserCommand(id));
-        _memoryCache.Remove(CacheKeys.GetUserPermissionsKey(id));
-
-        return NoContent();
-    }
-
-    /// <summary>
-    /// Remove um usuário da sua família atual.
-    /// Autorização via JWT (SystemAdmin ou FamilyAdmin com permissão de remoção).
-    /// </summary>
-    /// <param name="id">ID do usuário a ser removido.</param>
-    /// <response code="204">Usuário removido da família com sucesso.</response>
-    /// <response code="403">Permissão insuficiente.</response>
-    /// <response code="404">Usuário solicitante ou alvo não encontrado.</response>
-    [HttpPut("remove-from-family/{id}")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> RemoveFromFamily(string id)
-    {
-        var requestingUserId = GetRequiredUserId("Identificação do solicitante é necessária.");
-
-        await _mediator.SendAsync(new RemoveFromFamilyCommand(requestingUserId, id));
-
-        return NoContent();
-    }
-
-    /// <summary>
-    /// Altera a senha do usuário autenticado.
-    /// </summary>
-    /// <param name="request">Senhas atual e nova.</param>
-    /// <response code="200">Senha alterada com sucesso.</response>
-    /// <response code="400">Identificação ausente ou senha atual incorreta.</response>
-    /// <response code="404">Usuário não encontrado.</response>
-    [HttpPut("change-password")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest request)
-    {
-        var requestingUserId = GetRequiredUserId("Identificação do solicitante é necessária.");
-
-        await _mediator.SendAsync(new ChangePasswordCommand(requestingUserId, request));
-
-        return Ok(new { success = true, message = "Senha alterada com sucesso." });
-    }
-
-    /// <summary>
-    /// Exclui permanentemente a conta do usuário logado e todos os seus dados associados.
-    /// Requer confirmação via senha atual para evitar exclusões causadas por sessões comprometidas.
-    /// </summary>
-    /// <param name="request">Senha atual do usuário como confirmação de identidade.</param>
-    /// <response code="204">Conta e dados excluídos com sucesso.</response>
-    /// <response code="400">Identificação ausente ou senha de confirmação incorreta.</response>
-    /// <response code="401">Usuário não autenticado.</response>
-    /// <response code="404">Usuário não encontrado no banco de dados.</response>
-    [HttpDelete("delete-account")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> DeleteAccount([FromBody] DeleteAccountRequest request)
-    {
-        var userId = GetRequiredUserId();
-
-        var user = await _mediator.QueryAsync(new GetUserByIdQuery(userId));
-        if (user == null)
-        {
-            throw new Exceptions.NotFoundException("Usuário não encontrado.");
-        }
-
-        // Confirmar identidade via senha antes de executar operação destrutiva irreversível.
-        // Isso protege contra exclusões causadas por tokens JWT roubados ou sessões comprometidas.
-        if (string.IsNullOrWhiteSpace(request.Password) ||
-            string.IsNullOrEmpty(user.PasswordHash) ||
-            !Helpers.PasswordHasher.VerifyPassword(request.Password, user.PasswordHash))
-        {
-            throw new Exceptions.BadRequestException("Senha de confirmação incorreta. Informe sua senha atual para prosseguir com a exclusão.");
-        }
-
-        await _mediator.SendAsync(new DeleteUserAccountCommand(userId));
-
-        return NoContent();
-    }
-
-    /// <summary>
-    /// Exporta todos os dados do usuário (receitas, despensa, diário e compras) em formato JSON.
-    /// </summary>
-    /// <response code="200">Exportação concluída. Retorna o pacote de dados do usuário.</response>
-    /// <response code="401">Usuário não autenticado.</response>
-    /// <response code="404">Usuário não encontrado.</response>
-    [HttpGet("export-data")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> ExportData()
-    {
-        var userId = GetRequiredUserId();
-
-        var exportPackage = await _mediator.QueryAsync(new ExportUserDataQuery(userId));
-        return Ok(exportPackage);
-    }
-
-    /// <summary>
-    /// Desassocia o usuário logado da sua família atual, redefinindo-o para membro independente.
-    /// </summary>
-    /// <response code="200">Saída da família concluída com sucesso. Retorna os dados do usuário atualizados.</response>
-    /// <response code="401">Usuário não autenticado.</response>
-    /// <response code="404">Usuário não encontrado.</response>
-    [HttpPut("leave-family")]
-    [ProducesResponseType(typeof(UserDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<UserDto>> LeaveFamily()
-    {
-        var userId = GetRequiredUserId();
-
-        var user = await _mediator.QueryAsync(new GetUserByIdQuery(userId));
-        if (user == null)
-        {
-            throw new Exceptions.NotFoundException("Usuário não encontrado.");
-        }
-
-        // Se o usuário é FamilyAdmin, transferir o cargo antes de sair
-        if (!string.IsNullOrEmpty(user.FamilyId) && user.Role == Roles.FamilyAdmin)
-        {
-            await _mediator.SendAsync(new HandleFamilyAdminTransferCommand(userId, user.FamilyId));
-        }
-
-        var familyId = user.FamilyId;
-        user.FamilyId = null;
-        user.Role = Roles.Member;
-        user.AllowedTabs = new List<string> { AllowedTabs.Recipes, AllowedTabs.Shopping, AllowedTabs.Pantry, AllowedTabs.Diet, AllowedTabs.Dashboard };
-
-        await _mediator.SendAsync(new UpdateUserCommand(userId, user));
-        _memoryCache.Remove(CacheKeys.GetUserPermissionsKey(userId));
-
-        return OkMap<UserDto>(user);
     }
 }

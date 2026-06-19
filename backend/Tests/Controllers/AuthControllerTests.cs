@@ -23,6 +23,8 @@ public class AuthControllerTests : ControllerTestBase
     private readonly IMemoryCache _memoryCache = new MemoryCache(new MemoryCacheOptions());
     private readonly IConfiguration _configuration;
     private readonly AuthController _sut;
+    // Endpoints de família foram movidos para FamilyController (mesmo prefixo api/v1/auth).
+    private readonly FamilyController _familyController;
 
     public AuthControllerTests()
     {
@@ -36,10 +38,16 @@ public class AuthControllerTests : ControllerTestBase
             _memoryCache,
             _tokenServiceMock.Object,
             _envMock.Object,
-            _userContextMock.Object,
             _configuration);
 
         SetupControllerContext(_sut);
+
+        _familyController = new FamilyController(
+            MediatorMock.Object,
+            _memoryCache,
+            _userContextMock.Object);
+
+        SetupControllerContext(_familyController);
     }
 
     // ──── Login ────
@@ -171,7 +179,7 @@ public class AuthControllerTests : ControllerTestBase
         MediatorMock.Setup(m => m.QueryAsync(It.IsAny<GetUserByIdQuery>(), It.IsAny<CancellationToken>()))
                     .ReturnsAsync(creator);
 
-        var result = await _sut.CreateFamily(new CreateFamilyRequest { Name = "Família Rosa" });
+        var result = await _familyController.CreateFamily(new CreateFamilyRequest { Name = "Família Rosa" });
 
         var ok = result.Result.Should().BeOfType<OkObjectResult>().Subject;
         ok.Value.Should().BeOfType<FamilyDto>().Which.Name.Should().Be("Família Rosa");
@@ -182,7 +190,7 @@ public class AuthControllerTests : ControllerTestBase
     {
         _userContextMock.Setup(u => u.UserId).Returns((string?)null);
 
-        var act = async () => await _sut.CreateFamily(new CreateFamilyRequest { Name = "Test" });
+        var act = async () => await _familyController.CreateFamily(new CreateFamilyRequest { Name = "Test" });
 
         await act.Should().ThrowAsync<Exceptions.BadRequestException>();
     }
@@ -199,7 +207,7 @@ public class AuthControllerTests : ControllerTestBase
         MediatorMock.Setup(m => m.QueryAsync(It.IsAny<GetUserByIdQuery>(), It.IsAny<CancellationToken>()))
                     .ReturnsAsync(user);
 
-        var result = await _sut.JoinFamily(new JoinFamilyRequest { FamilyCode = "FAMILIA-XYZ" });
+        var result = await _familyController.JoinFamily(new JoinFamilyRequest { FamilyCode = "FAMILIA-XYZ" });
 
         var ok = result.Result.Should().BeOfType<OkObjectResult>().Subject;
         ok.Value.Should().BeOfType<UserDto>().Which.Email.Should().Be("user@test.com");
@@ -212,7 +220,7 @@ public class AuthControllerTests : ControllerTestBase
         MediatorMock.Setup(m => m.SendAsync(It.IsAny<JoinFamilyCommand>(), It.IsAny<CancellationToken>()))
                     .ReturnsAsync(false);
 
-        var act = async () => await _sut.JoinFamily(new JoinFamilyRequest { FamilyCode = "INVALIDO" });
+        var act = async () => await _familyController.JoinFamily(new JoinFamilyRequest { FamilyCode = "INVALIDO" });
 
         await act.Should().ThrowAsync<Exceptions.BadRequestException>();
     }
