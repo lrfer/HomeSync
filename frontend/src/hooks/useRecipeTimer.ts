@@ -31,7 +31,7 @@ export function useRecipeTimer(recipe: Recipe | null, currentStepIndex: number) 
 
   const stopNativeTimer = useCallback(async () => {
     if (!isCapacitor()) return;
-    try { await NativeTimerService.stopTimer(); } catch (e) {}
+    try { await NativeTimerService.stopTimer(); } catch { /* timer já parado ou indisponível */ }
   }, []);
 
   useEffect(() => {
@@ -50,7 +50,7 @@ export function useRecipeTimer(recipe: Recipe | null, currentStepIndex: number) 
       const audio = new Audio('/alarm.mp3');
       audio.play().catch(() => {});
       if ('vibrate' in navigator) navigator.vibrate([300, 100, 300, 100, 300]);
-    } catch (e) {}
+    } catch { /* áudio/vibração indisponível neste dispositivo */ }
   }, []);
 
   useEffect(() => {
@@ -72,6 +72,9 @@ export function useRecipeTimer(recipe: Recipe | null, currentStepIndex: number) 
       if (timerIntervalRef.current) { clearInterval(timerIntervalRef.current); timerIntervalRef.current = null; }
     }
     return () => { if (timerIntervalRef.current) clearInterval(timerIntervalRef.current); };
+    // timerSeconds é lido apenas como guarda inicial; a contagem usa updater
+    // funcional, então o efeito deve reagir somente à (des)ativação do timer.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [timerActive, playAlarm]);
 
   const toggleTimer = useCallback(() => {

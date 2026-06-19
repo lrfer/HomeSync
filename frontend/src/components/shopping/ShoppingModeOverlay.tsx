@@ -53,6 +53,7 @@ function ShoppingModeItem({
   isPrimary: boolean;
   onTap: () => void;
 }) {
+  const { t } = useTranslation('shopping');
   return (
     <div
       onClick={onTap}
@@ -76,7 +77,7 @@ function ShoppingModeItem({
           <span style={{ fontWeight: '500', fontSize: '1rem', textDecoration: isLocallyChecked ? 'line-through' : 'none' }}>
             {item.name}
           </span>
-          {!isPrimary && <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>Também em: {getItemTags(item).join(', ')}</span>}
+          {!isPrimary && <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>{t('mode.alsoIn')} {getItemTags(item).join(', ')}</span>}
         </div>
       </div>
       <div style={{ fontWeight: '600', color: 'var(--text-secondary)' }}>

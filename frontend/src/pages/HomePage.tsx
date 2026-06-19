@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { recipesApi } from '../services/api';
 import { getLocalRecipes, setLocalRecipes, isOnline } from '../services/offlineSync';
@@ -22,7 +22,7 @@ export default function HomePage({ profileId }: HomePageProps) {
   const navigate = useNavigate();
   const { t } = useTranslation('recipes');
 
-  async function loadRecipes() {
+  const loadRecipes = useCallback(async () => {
     setLoading(true);
     try {
       if (isOnline()) {
@@ -36,9 +36,9 @@ export default function HomePage({ profileId }: HomePageProps) {
       setRecipes(await getLocalRecipes());
     }
     setLoading(false);
-  }
+  }, []);
 
-  async function loadSuggestions() {
+  const loadSuggestions = useCallback(async () => {
     setSuggestionsLoading(true);
     try {
       const data = await recipesApi.getAvailable(false);
@@ -47,14 +47,12 @@ export default function HomePage({ profileId }: HomePageProps) {
       setSuggestions([]);
     }
     setSuggestionsLoading(false);
-  }
+  }, []);
 
-   
-  useEffect(() => { loadRecipes(); }, [profileId]);
+  useEffect(() => { loadRecipes(); }, [loadRecipes, profileId]);
   useEffect(() => {
     if (activeTab === 'sugestoes' && suggestions.length === 0) loadSuggestions();
-   
-  }, [activeTab]);
+  }, [activeTab, suggestions.length, loadSuggestions]);
 
   const categories = [...new Set(recipes.map(r => (r as any).category).filter(Boolean))];
 

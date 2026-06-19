@@ -116,7 +116,7 @@ export function useShoppingList(profileId: string | null) {
       try {
         const cached = await getLocalShopping();
         setItems(cached || []);
-      } catch {}
+      } catch { /* sem cache local disponível */ }
     }
     setLoading(false);
   }, []);

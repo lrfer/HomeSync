@@ -37,6 +37,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
  * Retorna o contexto de autenticação.
  * Lança erro se usado fora de `AuthProvider`.
  */
+// eslint-disable-next-line react-refresh/only-export-components -- hook coabita com o Provider neste módulo de contexto
 export function useAuth(): AuthContextValue {
   const ctx = useContext(AuthContext);
   if (!ctx) {

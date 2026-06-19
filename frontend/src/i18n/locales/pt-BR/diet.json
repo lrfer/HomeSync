@@ -40,6 +40,12 @@
     "saveGoalBtn": "Salvar Metas"
   },
   "planner": {
+    "mealTypes": {
+      "breakfast": "Café da Manhã",
+      "lunch": "Almoço",
+      "snack": "Lanche",
+      "dinner": "Jantar"
+    },
     "updateError": "Erro ao atualizar planejamento: ",
     "shoppingListEmpty": "Todos os ingredientes necessários já estão na dispensa! Nada para comprar.",
     "shoppingListError": "Erro ao carregar lista de compras: ",

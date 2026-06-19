@@ -1,7 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { dietApi, pantryApi, recipesApi, mealPlanApi } from '../services/api';
 import { isOnline } from '../services/offlineSync';
-import { DietLog, PantryItem, Recipe, MealPlan, MealPlanEntry } from '../types';
+import { DietLog, PantryItem, Recipe, MealPlan } from '../types';
 import { useSnackbar } from '../context/SnackbarContext';
 import { showMessage } from '../utils/showMessage';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -48,7 +48,7 @@ export default function DietPage({ profileId }: DietPageProps) {
     setWeekStart(sunday.toISOString().split('T')[0]);
   }, [date]);
 
-  async function loadDietLog() {
+  const loadDietLog = useCallback(async () => {
     setLoading(true);
     try {
       const data = await dietApi.getByDate(date);
@@ -57,9 +57,9 @@ export default function DietPage({ profileId }: DietPageProps) {
       setLog(null);
     }
     setLoading(false);
-  }
+  }, [date]);
 
-  async function loadWeeklyPlan() {
+  const loadWeeklyPlan = useCallback(async () => {
     setPlannerLoading(true);
     try {
       const data = await mealPlanApi.getByWeek(weekStart);
@@ -68,9 +68,9 @@ export default function DietPage({ profileId }: DietPageProps) {
       setWeeklyPlan(null);
     }
     setPlannerLoading(false);
-  }
+  }, [weekStart]);
 
-  async function loadSearchData() {
+  const loadSearchData = useCallback(async () => {
     try {
       const p = await pantryApi.getAll();
       setPantryItems(p || []);
@@ -79,16 +79,16 @@ export default function DietPage({ profileId }: DietPageProps) {
     } catch {
       // Lists are optional — silent failure
     }
-  }
+  }, []);
 
   useEffect(() => {
     loadDietLog();
     loadSearchData();
-  }, [date, profileId]);
+  }, [loadDietLog, loadSearchData, profileId]);
 
   useEffect(() => {
     loadWeeklyPlan();
-  }, [weekStart, profileId]);
+  }, [loadWeeklyPlan, profileId]);
 
 
 

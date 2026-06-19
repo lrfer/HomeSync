@@ -54,6 +54,7 @@ export function SnackbarProvider({ children }: { children: React.ReactNode }) {
   );
 }
 
+// eslint-disable-next-line react-refresh/only-export-components -- hook coabita com o Provider neste módulo de contexto
 export function useSnackbar() {
   const context = useContext(SnackbarContext);
   if (!context) {

@@ -40,6 +40,12 @@
     "saveGoalBtn": "Save Goals"
   },
   "planner": {
+    "mealTypes": {
+      "breakfast": "Breakfast",
+      "lunch": "Lunch",
+      "snack": "Snack",
+      "dinner": "Dinner"
+    },
     "updateError": "Error updating planner: ",
     "shoppingListEmpty": "All required ingredients are already in the pantry! Nothing to buy.",
     "shoppingListError": "Error loading shopping list: ",

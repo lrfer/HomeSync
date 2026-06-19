@@ -4,18 +4,6 @@ import { matchPantryItem } from './pantryMatcher';
 // Tipos
 // =====================================================================
 
-interface IngredientWithMacros {
-  quantity?: number;
-  macrosPer100?: RawMacros;
-}
-
-interface RawMacros {
-  calories?: number;
-  carbs?: number;
-  proteins?: number;
-  fats?: number;
-}
-
 export interface MacroTotals {
   calories: number;
   carbs: number;

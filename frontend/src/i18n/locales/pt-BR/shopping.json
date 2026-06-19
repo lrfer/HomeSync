@@ -1,4 +1,8 @@
 {
+  "units": {
+    "spoon": "col. sopa",
+    "cup": "xícara"
+  },
   "list": {
     "title": "Lista & Gastos",
     "tabList": "🛒 Lista de Compras",
@@ -45,6 +49,7 @@
     "message": "Deseja realmente terminar as compras? Todos os itens marcados vão sair da lista e entrar na dispensa. Os itens que sobraram serão excluídos."
   },
   "mode": {
+    "alsoIn": "Também em:",
     "boughtCount": "{{checked}} de {{total}} comprados",
     "doubleTapHint": "(toque duplo rápido para desriscar)",
     "exit": "✕ Sair",

@@ -99,7 +99,7 @@ function HomeRouter({ profileId }: { profileId: string | null }) {
 
 function AppContent() {
   const { showSnackbar } = useSnackbar();
-  const { currentUser, activeProfile, setCurrentUser, setActiveProfile, logout } = useAuth();
+  const { currentUser, activeProfile, setCurrentUser, setActiveProfile } = useAuth();
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [backendAvailable, setBackendAvailable] = useState(true);
   const [showReconnected, setShowReconnected] = useState(false);
@@ -283,7 +283,7 @@ function AppContent() {
       window.removeEventListener('trigger-manual-sync', handleManualSync);
       clearInterval(heartbeatInterval);
     };
-  }, [showSnackbar]);
+  }, [showSnackbar, setCurrentUser, setActiveProfile]);
 
   useEffect(() => {
     if (currentUser && activeProfile) {
@@ -315,11 +315,6 @@ function AppContent() {
     return () => { appStateHandler?.remove(); };
   }, [currentUser]);
 
-  const handleLogout = () => {
-    logout();
-    showSnackbar('Você saiu da sua conta.', 'info');
-  };
-
   if (!currentUser) {
     return <AuthCard />;
   }
@@ -338,7 +333,7 @@ function AppContent() {
       )}
       {effectiveOnline && showReconnected && (
         <div className="status-pill status-pill-online" style={{ position: 'fixed', bottom: '80px', right: '16px', zIndex: 9999, pointerEvents: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.3)', transition: 'all 0.5s ease' }}>
-          ✓ Sincronizado & Online
+          {'✓ Sincronizado & Online'}
         </div>
       )}
       <Suspense fallback={<PageLoader />}>
@@ -349,7 +344,7 @@ function AppContent() {
             {hasAccess("recipes") && (
               <>
                 <Route path="recipes" element={<HomePage profileId={activeProfile} />} />
-                <Route path="recipe/:id" element={<RecipeDetailPage profileId={activeProfile} />} />
+                <Route path="recipe/:id" element={<RecipeDetailPage />} />
                 <Route path="recipe/new" element={<RecipeFormPage profileId={activeProfile} />} />
                 <Route path="recipe/edit/:id" element={<RecipeFormPage profileId={activeProfile} />} />
               </>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import HomeSyncIcon from './HomeSyncIcon';
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -60,11 +60,13 @@ export default function Layout({ isOnline }: LayoutProps) {
     };
   }, [isLight]);
 
-  const allowedTabs = currentUser?.allowedTabs || ["recipes", "shopping", "pantry", "diet", "dashboard"];
-  const hasAccess = (tab: string) => allowedTabs.includes(tab);
+  const hasAccess = useCallback((tab: string) => {
+    const allowedTabs = currentUser?.allowedTabs || ["recipes", "shopping", "pantry", "diet", "dashboard"];
+    return allowedTabs.includes(tab);
+  }, [currentUser?.allowedTabs]);
 
   // Determinar a página com a maior prioridade de acesso permitida
-  const getFallbackRoute = (): string => {
+  const getFallbackRoute = useCallback((): string => {
     const priority = ["dashboard", "recipes", "pantry", "diet", "shopping"];
     for (const tab of priority) {
       if (hasAccess(tab)) {
@@ -76,7 +78,7 @@ export default function Layout({ isOnline }: LayoutProps) {
       }
     }
     return "/settings";
-  };
+  }, [hasAccess]);
 
   useEffect(() => {
     const path = location.pathname;
@@ -100,7 +102,7 @@ export default function Layout({ isOnline }: LayoutProps) {
       const fallback = getFallbackRoute();
       navigate(fallback);
     }
-  }, [location.pathname, currentUser?.allowedTabs, navigate]);
+  }, [location.pathname, hasAccess, getFallbackRoute, navigate]);
 
   const showRecipeFab = hasAccess("recipes") && (isNative ? location.pathname === '/' : location.pathname === '/recipes');
 

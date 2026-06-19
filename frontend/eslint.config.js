@@ -60,10 +60,27 @@ export default defineConfig([
       'no-empty': 'warn', // Avisa sobre blocos de código vazios esquecidos
 
       // 6. Internacionalização (i18n)
-      'i18next/no-literal-string': ['warn', { 
-        markupOnly: true, 
-        ignoreTextWords: ['✕', '✓', 'g', 'ml', 'kg', 'un', 'col. sopa', 'xícara', '🍞', '🥩', '🥑', '🛒', 'Também em:', 'Português (Brasil)', 'English', '...', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9'],
-        ignoreAttribute: ['className', 'style', 'type', 'id', 'name', 'variant', 'size']
+      // Opções conforme o schema do eslint-plugin-i18next v6 (mode + words.exclude).
+      // Cada padrão de `words.exclude` é casado como regex (full-match). Usamos
+      // RegExp com flag `u` e classes Unicode (\p{...}) para ignorar conteúdo
+      // puramente decorativo (símbolos/emojis) sem precisar listar cada caractere.
+      'i18next/no-literal-string': ['warn', {
+        mode: 'jsx-text-only',
+        words: {
+          exclude: [
+            // Dígitos e pontuação ASCII (padrões originais do plugin)
+            '[0-9!-/:-@[-`{-~]+',
+            '[A-Z_-]+',
+            // Texto composto apenas de símbolos, emojis, marcas e espaços
+            // (✕ ✓ ✏️ ⚙️ ⚠️ ▼ ＋ ⇥ 🍞 🥩 🥑 🍽️ 🛒 etc.)
+            /^[\s\p{P}\p{S}\p{M}\p{Cf}]+$/u,
+            // Símbolos de unidade métrica/contagem — idênticos entre idiomas e
+            // usados como sufixo de números (ex.: {valor}g, {valor} kcal)
+            /^(?:g|kg|mg|ml|l|un|kcal|cal)$/,
+            // Nomes próprios não traduzíveis (idiomas no próprio idioma, marca, atalho)
+            /^(?:Português \(Brasil\)|English|Home|Sync|HomeSync|Tab ⇥)$/,
+          ],
+        },
       }]
     }
   },

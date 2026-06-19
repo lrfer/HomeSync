@@ -45,12 +45,12 @@ export function useSpeechCommands({
 
     rec.onend = () => {
       if (voiceCommandsActive) {
-        try { rec.start(); } catch (_) {}
+        try { rec.start(); } catch { /* reconhecimento já em execução */ }
       }
     };
 
     recognitionRef.current = rec;
-    try { rec.start(); } catch (_) {}
+    try { rec.start(); } catch { /* reconhecimento já em execução */ }
 
     return () => { recognitionRef.current?.stop(); };
   }, [voiceCommandsActive, onNext, onPrev, speakText, getCurrentStepText, t]);

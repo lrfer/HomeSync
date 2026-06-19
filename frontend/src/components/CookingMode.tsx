@@ -26,7 +26,7 @@ export default function CookingMode() {
 
   const {
     timerSeconds, timerActive, initialTimerSeconds,
-    toggleTimer, resetTimer, addTime, setTimerSeconds, setInitialTimerSeconds
+    toggleTimer, resetTimer, addTime
   } = useRecipeTimer(recipe, currentStepIndex);
 
   const { isScreenActive, toggleWakeLock, requestWakeLock } = useWakeLock();
@@ -84,13 +84,6 @@ export default function CookingMode() {
     showSnackbar,
     t,
   });
-
-  function handleStartTimer(minutes: number) {
-    const secs = minutes * 60;
-    setTimerSeconds(secs);
-    setInitialTimerSeconds(secs);
-    addTime(secs);
-  }
 
   async function handleFinishCooking() {
     resetTimer();

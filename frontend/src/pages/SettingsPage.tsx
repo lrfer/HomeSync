@@ -83,6 +83,9 @@ export default function SettingsPage() {
 
   useEffect(() => {
     loadSettingsData();
+    // Recarrega intencionalmente apenas quando a família/cargo muda; incluir
+    // loadSettingsData (que pode chamar setCurrentUser) provocaria refetch em loop.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentUser?.familyId, currentUser?.role]);
 
   async function handleUpdateMemberRole(memberId: string, role: string, allowedTabs: string[]) {

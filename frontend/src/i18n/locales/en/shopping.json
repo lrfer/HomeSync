@@ -1,4 +1,8 @@
 {
+  "units": {
+    "spoon": "tbsp",
+    "cup": "cup"
+  },
   "list": {
     "title": "Shopping & Expenses",
     "tabList": "🛒 Shopping List",
@@ -45,6 +49,7 @@
     "message": "Do you really want to finish shopping? All checked items will leave the list and enter the pantry. The remaining items will be deleted."
   },
   "mode": {
+    "alsoIn": "Also in:",
     "boughtCount": "{{checked}} of {{total}} bought",
     "doubleTapHint": "(double tap quickly to uncheck)",
     "exit": "✕ Exit",

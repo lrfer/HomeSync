@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { shoppingApi } from '../../services/api';
 import { ShoppingItem } from '../../types';
 import { Button } from '../ui';
@@ -20,7 +20,7 @@ export function ExpensesReport({ profileId }: ExpensesReportProps) {
   const [expensesData, setExpensesData] = useState<{ totalSpent: number; items: ShoppingItem[] }>({ totalSpent: 0, items: [] });
   const [loadingExpenses, setLoadingExpenses] = useState(false);
 
-  async function loadExpensesReport() {
+  const loadExpensesReport = useCallback(async () => {
     setLoadingExpenses(true);
     try {
       const data = await shoppingApi.getExpenses(fromDate, toDate);
@@ -29,12 +29,11 @@ export function ExpensesReport({ profileId }: ExpensesReportProps) {
       console.error(t('expenses.loadError'), err);
     }
     setLoadingExpenses(false);
-  }
+  }, [fromDate, toDate, t]);
 
   useEffect(() => {
     loadExpensesReport();
-   
-  }, [fromDate, toDate, profileId]);
+  }, [loadExpensesReport, profileId]);
 
   const expensesByTag: Record<string, number> = {};
   expensesData.items?.forEach(item => {

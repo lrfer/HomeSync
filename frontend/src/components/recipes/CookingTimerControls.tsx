@@ -1,5 +1,4 @@
 import React from 'react';
-import { useTranslation } from 'react-i18next';
 
 interface CookingTimerControlsProps {
   timerSeconds: number;
@@ -20,8 +19,6 @@ export function CookingTimerControls({
   addTime,
   styles
 }: CookingTimerControlsProps) {
-  const { t } = useTranslation(['recipes']);
-
   return (
     <div style={styles.timerRow as any}>
       {timerSeconds > 0 ? (
@@ -36,7 +33,7 @@ export function CookingTimerControls({
         <>
           <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginRight: 6 }}>⏰</span>
           {[1, 5, 10, 15].map(m => (
-            <button key={m} style={styles.presetBtn as any} onClick={() => addTime(m * 60)}>{m}m</button>
+            <button key={m} style={styles.presetBtn as any} onClick={() => addTime(m * 60)}>{`${m}m`}</button>
           ))}
         </>
       )}

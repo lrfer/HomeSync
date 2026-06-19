@@ -1,11 +1,10 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState } from 'react';
 import { shoppingApi, mealPlanApi } from '../../services/api';
 import { ShoppingItem } from '../../types';
 import { useSnackbar } from '../../context/SnackbarContext';
 import { showMessage } from '../../utils/showMessage';
 import { AutocompleteInput } from '../AutocompleteInput';
 import { Modal } from '../Modal';
-import { ConfirmDialog } from '../ConfirmDialog';
 import { Button, Chip } from '../ui';
 import { useTranslation } from 'react-i18next';
 import { formatCurrency } from '../../i18n/format';
@@ -23,34 +22,6 @@ interface ShoppingChecklistProps {
   selectedListName: string;
   onReload: () => void;
   onFinishShoppingFromMode: (checkedIds: Set<string>, onSuccess: () => void) => void;
-}
-
-function getItemTags(item: ShoppingItem): string[] {
-  return item.tags?.length ? item.tags : ['geral'];
-}
-
-function getUniqueTags(items: ShoppingItem[]): string[] {
-  const set = new Set<string>();
-  items.forEach(i => getItemTags(i).forEach(t => set.add(t)));
-  return Array.from(set);
-}
-
-function getDrawerItems(
-  items: ShoppingItem[],
-  tag: string,
-  checkedIds: Set<string>,
-): { item: ShoppingItem; isPrimary: boolean; isLocallyChecked: boolean }[] {
-  const forTag = items.filter(i => getItemTags(i).includes(tag));
-  const uncheckedPrimary = forTag
-    .filter(i => !checkedIds.has(i.id ?? '') && getItemTags(i)[0] === tag)
-    .map(i => ({ item: i, isPrimary: true, isLocallyChecked: false }));
-  const uncheckedSecondary = forTag
-    .filter(i => !checkedIds.has(i.id ?? '') && getItemTags(i)[0] !== tag)
-    .map(i => ({ item: i, isPrimary: false, isLocallyChecked: false }));
-  const checked = forTag
-    .filter(i => checkedIds.has(i.id ?? ''))
-    .map(i => ({ item: i, isPrimary: getItemTags(i)[0] === tag, isLocallyChecked: true }));
-  return [...uncheckedPrimary, ...uncheckedSecondary, ...checked];
 }
 
 export function ShoppingChecklist({
@@ -71,7 +42,6 @@ export function ShoppingChecklist({
   const alert = (msg: string) => showMessage(showSnackbar, msg);
 
   const [isShoppingMode, setIsShoppingMode] = useState(false);
-  const [confirmState, setConfirmState] = useState<{ title: string; message: string; onConfirm: () => void } | null>(null);
 
   // Add item form state
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -139,9 +109,6 @@ export function ShoppingChecklist({
     }
     setImporting(false);
   }
-
-  const checkedCount = filteredItems.filter(i => i.isChecked).length;
-  const tags = getUniqueTags(filteredItems);
 
   // ── SHOPPING MODE ─────────────────────────────────────────────────────────
   if (isShoppingMode) {
@@ -248,8 +215,8 @@ export function ShoppingChecklist({
               <option value="ml">ml</option>
               <option value="kg">kg</option>
               <option value="L">L</option>
-              <option value="colher de sopa">col. sopa</option>
-              <option value="xícara">xícara</option>
+              <option value="colher de sopa">{t('units.spoon')}</option>
+              <option value="xícara">{t('units.cup')}</option>
             </select>
             {['un', 'g', 'ml'].map(u => (
               <Chip key={u} variant="option" selected={unit === u} type="button" onClick={() => setUnit(u)}>
@@ -317,31 +284,6 @@ export function ShoppingChecklist({
           </div>
         </div>
       </Modal>
-    </div>
-  );
-}
-
-function ShoppingModeItem({
-  item,
-  isLocallyChecked,
-  isPrimary,
-  onTap,
-}: {
-  item: ShoppingItem;
-  isLocallyChecked: boolean;
-  isPrimary: boolean;
-  onTap: () => void;
-}) {
-  return (
-    <div
-      className={`shopping-mode-item${isLocallyChecked ? ' checked' : ''}${!isPrimary ? ' secondary-tag' : ''}`}
-      onClick={onTap}
-    >
-      <div className="shopping-mode-item-check">
-        {isLocallyChecked && '✓'}
-      </div>
-      <span className="shopping-mode-item-name">{item.name}</span>
-      <span className="shopping-mode-item-qty">{item.quantity} {item.unit}</span>
     </div>
   );
 }

@@ -3,7 +3,6 @@ import { authApi } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useSnackbar } from '../../context/SnackbarContext';
 import { Modal } from '../Modal';
-import { User } from '../../types';
 import { Button } from '../ui';
 import { useTranslation } from 'react-i18next';
 

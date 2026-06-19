@@ -111,7 +111,7 @@ export function PurchaseHistory({ groupedPurchases, profileId, selectedListName,
                                 <span style={{ color: 'var(--accent-success)', fontWeight: 'bold' }}>
                                   {formatCurrency((item.price || 0) * (item.quantity || 1))}
                                   <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 'normal', marginLeft: 4 }}>
-                                    ({formatCurrency(item.price || 0)}/un)
+                                    {`(${formatCurrency(item.price || 0)}/un)`}
                                   </span>
                                 </span>
                                 <Button

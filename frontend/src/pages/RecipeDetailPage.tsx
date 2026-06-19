@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { recipesApi } from '../services/api';
 import { Recipe } from '../types';
@@ -9,11 +9,7 @@ import { Button } from '../components/ui';
 import { useTranslation } from 'react-i18next';
 import { formatCurrency } from '../i18n/format';
 
-interface RecipeDetailPageProps {
-  profileId: string | null;
-}
-
-export default function RecipeDetailPage({ profileId }: RecipeDetailPageProps) {
+export default function RecipeDetailPage() {
   const { showSnackbar } = useSnackbar();
   const { t } = useTranslation(['recipes', 'common']);
   const alert = (msg: string) => showMessage(showSnackbar, msg);
@@ -26,7 +22,7 @@ export default function RecipeDetailPage({ profileId }: RecipeDetailPageProps) {
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [cookingLoading, setCookingLoading] = useState(false);
 
-  async function loadRecipe() {
+  const loadRecipe = useCallback(async () => {
     if (!id) return;
     setLoading(true);
     try {
@@ -37,12 +33,11 @@ export default function RecipeDetailPage({ profileId }: RecipeDetailPageProps) {
       console.error(err);
     }
     setLoading(false);
-  }
+  }, [id]);
 
   useEffect(() => {
     loadRecipe();
-   
-  }, [id]);
+  }, [loadRecipe]);
 
   async function handleDirectCook() {
     if (!id || !recipe) return;
