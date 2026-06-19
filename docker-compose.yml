@@ -41,6 +41,8 @@ services:
       - GitHub__Owner=${GITHUB_OWNER:-lrfer}
       - GitHub__Repo=${GITHUB_REPO:-HomeSync}
       - DOTNET_gcServer=0
+    volumes:
+      - dp-keys:/app/dp-keys
     depends_on:
       db:
         condition: service_healthy
@@ -78,3 +80,4 @@ services:
 
 volumes:
   postgres-data:
+  dp-keys:

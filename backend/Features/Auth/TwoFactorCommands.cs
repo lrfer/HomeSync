@@ -4,6 +4,7 @@ using HomeSync.Api.Architecture.CQRS;
 using HomeSync.Api.DTOs.Responses;
 using HomeSync.Api.Models;
 using HomeSync.Api.Repositories;
+using HomeSync.Api.Services;
 using Microsoft.Extensions.Caching.Memory;
 using OtpNet;
 
@@ -32,11 +33,13 @@ public class VerifyTotpCommandHandler : ICommandHandler<VerifyTotpCommand, User?
 {
     private readonly IRepository<User> _userRepository;
     private readonly IMemoryCache _cache;
+    private readonly ITotpSecretProtector _secretProtector;
 
-    public VerifyTotpCommandHandler(IRepository<User> userRepository, IMemoryCache cache)
+    public VerifyTotpCommandHandler(IRepository<User> userRepository, IMemoryCache cache, ITotpSecretProtector secretProtector)
     {
         _userRepository = userRepository;
         _cache = cache;
+        _secretProtector = secretProtector;
     }
 
     public async Task<User?> HandleAsync(VerifyTotpCommand command, CancellationToken cancellationToken = default)
@@ -49,7 +52,11 @@ public class VerifyTotpCommandHandler : ICommandHandler<VerifyTotpCommand, User?
         if (user == null || string.IsNullOrEmpty(user.TwoFactorSecret))
             return null;
 
-        var totp = new Totp(Base32Encoding.ToBytes(user.TwoFactorSecret));
+        string plainSecret;
+        try { plainSecret = _secretProtector.Unprotect(user.TwoFactorSecret); }
+        catch { return null; } // segredo corrompido ou não migrado
+
+        var totp = new Totp(Base32Encoding.ToBytes(plainSecret));
         bool valid = totp.VerifyTotp(DateTime.UtcNow, command.TotpCode, out _,
             new VerificationWindow(previous: 1, future: 1));
 
@@ -94,11 +101,13 @@ public class ConfirmTwoFactorCommandHandler : ICommandHandler<ConfirmTwoFactorCo
 {
     private readonly IRepository<User> _userRepository;
     private readonly IMemoryCache _cache;
+    private readonly ITotpSecretProtector _secretProtector;
 
-    public ConfirmTwoFactorCommandHandler(IRepository<User> userRepository, IMemoryCache cache)
+    public ConfirmTwoFactorCommandHandler(IRepository<User> userRepository, IMemoryCache cache, ITotpSecretProtector secretProtector)
     {
         _userRepository = userRepository;
         _cache = cache;
+        _secretProtector = secretProtector;
     }
 
     public async Task<bool> HandleAsync(ConfirmTwoFactorCommand command, CancellationToken cancellationToken = default)
@@ -116,7 +125,7 @@ public class ConfirmTwoFactorCommandHandler : ICommandHandler<ConfirmTwoFactorCo
         var user = await _userRepository.GetByIdAsync(command.UserId);
         if (user == null) return false;
 
-        user.TwoFactorSecret = pendingSecret;
+        user.TwoFactorSecret = _secretProtector.Protect(pendingSecret);
         await _userRepository.UpdateAsync(user.Id!, user);
         _cache.Remove(cacheKey);
 

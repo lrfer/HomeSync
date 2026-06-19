@@ -1,9 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using HomeSync.Api.Middleware;
 using HomeSync.Api.Services;
+using HomeSync.Api.Services.Implementations;
 using HomeSync.Api.Repositories;
 using HomeSync.Api.Models;
 using FluentValidation;
@@ -73,12 +75,19 @@ namespace Microsoft.Extensions.DependencyInjection
         {
             services.AddMemoryCache();
             services.AddHttpClient();
+
+            // Data Protection para cifrar TwoFactorSecret em repouso
+            services.AddDataProtection()
+                .SetApplicationName("HomeSync")
+                .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(AppContext.BaseDirectory, "dp-keys")));
+            services.AddScoped<ITotpSecretProtector, TotpSecretProtector>();
+
             services.AddSingleton<ITokenService, TokenService>();
             services.AddSingleton<UnitConverterService>();
             services.AddScoped<IOcrSanitizerService, OcrSanitizerService>();
             services.AddScoped<IMacronutrientEngine, MacronutrientEngine>();
             services.AddTransient<IAiAssistantService, GeminiService>();
-            services.AddTransient<IEmailService, HomeSync.Api.Services.Implementations.SmtpEmailService>();
+            services.AddTransient<IEmailService, SmtpEmailService>();
             services.AddHttpContextAccessor();
             services.AddTransient<IUserContext, UserContext>();
             return services;
@@ -100,7 +109,7 @@ namespace Microsoft.Extensions.DependencyInjection
             })
             .AddJwtBearer(options =>
             {
-                options.RequireHttpsMetadata = false;
+                options.RequireHttpsMetadata = !isDevelopment;
                 options.SaveToken = true;
                 options.TokenValidationParameters = new TokenValidationParameters
                 {

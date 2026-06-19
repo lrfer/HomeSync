@@ -1,5 +1,6 @@
 using HomeSync.Api.Middleware;
 using HomeSync.Api.Services;
+using HomeSync.Api.Services.Implementations;
 using HomeSync.Api.Repositories;
 using HomeSync.Api.Hubs;
 using HomeSync.Api.Filters;
@@ -129,6 +130,25 @@ while (retries > 0)
             {
                 await dbContext.Database.MigrateAsync();
             }
+
+            // Migrar TwoFactorSecret de texto claro para cifrado (one-time, idempotente)
+            var totpProtector = scope.ServiceProvider.GetRequiredService<ITotpSecretProtector>();
+            var usersWithTotp = await dbContext.Users
+                .Where(u => u.TwoFactorSecret != null)
+                .ToListAsync();
+            bool anyMigrated = false;
+            foreach (var u in usersWithTotp)
+            {
+                try { totpProtector.Unprotect(u.TwoFactorSecret!); }
+                catch
+                {
+                    // segredo em texto claro → cifrar agora
+                    u.TwoFactorSecret = totpProtector.Protect(u.TwoFactorSecret!);
+                    anyMigrated = true;
+                }
+            }
+            if (anyMigrated)
+                await dbContext.SaveChangesAsync();
 
             // Auto-seed do superadmin se ele não existir no PostgreSQL
             var adminSeedEmail = builder.Configuration["AdminSeed:Email"];

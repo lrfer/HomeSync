@@ -4,9 +4,10 @@
 
 1. [Pré-requisitos](#1-pré-requisitos)
 2. [Rodar os testes](#2-rodar-os-testes)
-3. [Subir via Docker (modo produção)](#3-subir-via-docker-modo-produção)
-4. [Subir em modo dev (hot-reload)](#4-subir-em-modo-dev-hot-reload)
-5. [Subir no mobile (Android + ngrok)](#5-subir-no-mobile-android--ngrok)
+3. [Notas de segurança](#3-️-notas-de-segurança)
+4. [Subir via Docker (modo produção)](#4-subir-via-docker-modo-produção)
+5. [Subir em modo dev (hot-reload)](#5-subir-em-modo-dev-hot-reload)
+6. [Subir no mobile (Android + ngrok)](#6-subir-no-mobile-android--ngrok)
 
 ---
 
@@ -75,7 +76,17 @@ npm run typecheck   # tsc -p tsconfig.build.json (exclui os arquivos de teste)
 
 ---
 
-## 3. Subir via Docker (modo produção)
+## 3. ⚠️ Notas de segurança
+
+| Item | Detalhe |
+|---|---|
+| `ASPNETCORE_ENVIRONMENT=Development` | Habilitado no `docker-compose.yml` para auto-migração. **Nunca exponha esse container publicamente** — o endpoint `POST /auth/google-login` aceita qualquer e-mail sem senha em modo Development. |
+| Chaves de Data Protection | Armazenadas no volume Docker `dp-keys` (`/app/dp-keys`). Se o volume for apagado (`docker volume rm homesync_dp-keys`), os `TwoFactorSecret` no banco ficam ilegíveis e os SystemAdmins precisam reconfigurar o 2FA. |
+| `Jwt:Secret` | Nunca commitar o valor real. Use sempre a variável `JWT_SECRET` no arquivo `.env`. |
+
+---
+
+## 4. Subir via Docker (modo produção)
 
 Sobe todos os 4 serviços de uma vez: PostgreSQL, Backend, Frontend e Admin.
 
@@ -104,7 +115,7 @@ docker compose down
 
 ---
 
-## 4. Subir em modo dev (hot-reload)
+## 5. Subir em modo dev (hot-reload)
 
 Abrir **terminais separados** para cada serviço.
 
@@ -141,7 +152,7 @@ npm run dev
 
 ---
 
-## 5. Subir no mobile (Android + ngrok)
+## 6. Subir no mobile (Android + ngrok)
 
 O celular não está na mesma rede Wi-Fi que o PC, então o ngrok cria um túnel HTTPS público para o backend local.
 
