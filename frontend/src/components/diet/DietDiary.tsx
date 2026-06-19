@@ -39,7 +39,8 @@ export function DietDiary({
   const alert = (msg: string) => showMessage(showSnackbar, msg);
 
   // UI toggles
-  const [showMacros, setShowMacros] = useState(true);
+  const [showMacros, setShowMacros] = useState(false);
+  const [showTimeline, setShowTimeline] = useState(false);
   const [showAddForm, setShowAddForm] = useState(false);
   const [prefillValues, setPrefillValues] = useState<any>(null);
 
@@ -147,6 +148,9 @@ export function DietDiary({
           <button className="btn btn-secondary" onClick={() => setShowMacros(!showMacros)} style={{ flex: 1, whiteSpace: 'nowrap' }}>
             {showMacros ? '📊 Ocultar Resumo' : '📊 Exibir Resumo'}
           </button>
+          <button className="btn btn-secondary" onClick={() => setShowTimeline(!showTimeline)} style={{ flex: 1, whiteSpace: 'nowrap' }}>
+            {showTimeline ? '🕒 Ocultar Linha do Tempo' : '🕒 Exibir Linha do Tempo'}
+          </button>
           <button className="btn btn-secondary" onClick={() => setIsGoalModalOpen(true)} style={{ flex: 1, whiteSpace: 'nowrap' }}>
             🎯 Meta: {calorieGoal} kcal
           </button>
@@ -206,31 +210,33 @@ export function DietDiary({
         )}
 
         {/* Timeline */}
-        <div className="glass-card" style={{ padding: 'var(--space-md)' }}>
-          <h3>Linha do Tempo</h3>
-          {loading ? (
-            <div className="skeleton" style={{ height: 200, width: '100%', marginTop: 'var(--space-md)' }} />
-          ) : (log?.entries?.length ?? 0) > 0 ? (
-            <div style={{ marginTop: 'var(--space-md)' }}>
-              {(log!.entries || []).slice().sort((a, b) => (a.time || '').localeCompare(b.time || '')).map((entry, idx) => (
-                <div key={idx} className="flex justify-between items-center" style={{ padding: '10px 0', borderBottom: '1px solid var(--border-color)' }}>
-                  <div>
-                    <span style={{ fontSize: '0.85rem', color: 'var(--accent-primary)', fontWeight: 'bold' }}>{entry.time}</span>
-                    <h4 style={{ margin: '2px 0 4px 0', textTransform: 'capitalize' }}>{entry.title}</h4>
-                    <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                      Qtd: {entry.quantity} {entry.unit} | {entry.macros?.calories || 0} kcal (C: {entry.macros?.carbs || 0}g P: {entry.macros?.proteins || 0}g G: {entry.macros?.fats || 0}g)
-                    </span>
+        {showTimeline && (
+          <div className="glass-card" style={{ padding: 'var(--space-md)' }}>
+            <h3>Linha do Tempo</h3>
+            {loading ? (
+              <div className="skeleton" style={{ height: 200, width: '100%', marginTop: 'var(--space-md)' }} />
+            ) : (log?.entries?.length ?? 0) > 0 ? (
+              <div style={{ marginTop: 'var(--space-md)' }}>
+                {(log!.entries || []).slice().sort((a, b) => (a.time || '').localeCompare(b.time || '')).map((entry, idx) => (
+                  <div key={idx} className="flex justify-between items-center" style={{ padding: '10px 0', borderBottom: '1px solid var(--border-color)' }}>
+                    <div>
+                      <span style={{ fontSize: '0.85rem', color: 'var(--accent-primary)', fontWeight: 'bold' }}>{entry.time}</span>
+                      <h4 style={{ margin: '2px 0 4px 0', textTransform: 'capitalize' }}>{entry.title}</h4>
+                      <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                        Qtd: {entry.quantity} {entry.unit} | {entry.macros?.calories || 0} kcal (C: {entry.macros?.carbs || 0}g P: {entry.macros?.proteins || 0}g G: {entry.macros?.fats || 0}g)
+                      </span>
+                    </div>
                   </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="empty-state" style={{ padding: 'var(--space-lg) 0' }}>
-              <div className="empty-state-icon">🍽️</div>
-              <p>Nenhum alimento registrado para esta data.</p>
-            </div>
-          )}
-        </div>
+                ))}
+              </div>
+            ) : (
+              <div className="empty-state" style={{ padding: 'var(--space-lg) 0' }}>
+                <div className="empty-state-icon">🍽️</div>
+                <p>Nenhum alimento registrado para esta data.</p>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Goal Config Modal */}

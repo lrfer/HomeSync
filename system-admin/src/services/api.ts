@@ -121,7 +121,7 @@ export async function fetchDbStats(requestingUserId: string) {
 // ── Database Manager ──────────────────────────────────────────────────────────
 
 export async function fetchTables(requestingUserId: string): Promise<string[]> {
-  const res = await authFetch(`${API_BASE}/logs/db-collections?requestingUserId=${requestingUserId}`);
+  const res = await authFetch(`${API_BASE}/logs/db-tables?requestingUserId=${requestingUserId}`);
   if (!res.ok) throw new Error('Não foi possível carregar as tabelas.');
   return res.json();
 }
@@ -133,7 +133,7 @@ export async function fetchTableRows(
   pageSize = 10
 ) {
   const res = await authFetch(
-    `${API_BASE}/logs/db-collections/${tableName}?requestingUserId=${requestingUserId}&page=${page}&pageSize=${pageSize}`
+    `${API_BASE}/logs/db-tables/${tableName}?requestingUserId=${requestingUserId}&page=${page}&pageSize=${pageSize}`
   );
   if (!res.ok) throw new Error('Não foi possível carregar os registros.');
   return res.json() as Promise<{ items: any[]; totalPages: number; totalItems: number }>;

@@ -26,7 +26,7 @@ const TAB_SUBTITLES: Record<Tab, string> = {
   users: 'Visualize permissões, modifique acessos, adicione ou remova permissões de exclusão.',
   families: 'Controle e gerencie os núcleos de famílias cadastrados e chaves de convite.',
   logs: 'Audite logs de ações, erros do sistema e logs de travamento/crash do app móvel.',
-  database: 'Gerencie e inspecione as coleções brutas do MongoDB.',
+  database: 'Gerencie e inspecione as tabelas brutas do PostgreSQL.',
   issues: 'Visualize, gerencie, acompanhe commits/branches e finalize tarefas do repositório.',
 };
 

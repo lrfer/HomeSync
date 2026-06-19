@@ -136,15 +136,15 @@ export default function HomePage({ profileId }: HomePageProps) {
       </h1>
 
       {/* Abas */}
-      <div className="flex gap-sm" style={{ marginBottom: 'var(--space-lg)', borderBottom: '1px solid var(--border-color)', paddingBottom: 'var(--space-sm)' }}>
+      <div className="tab-bar">
         <button
-          className={`btn btn-sm ${activeTab === 'todas' ? 'btn-primary' : 'btn-ghost'}`}
+          className={`tab-bar-btn ${activeTab === 'todas' ? 'active' : ''}`}
           onClick={() => setActiveTab('todas')}
         >
           📖 Todas
         </button>
         <button
-          className={`btn btn-sm ${activeTab === 'sugestoes' ? 'btn-primary' : 'btn-ghost'}`}
+          className={`tab-bar-btn ${activeTab === 'sugestoes' ? 'active' : ''}`}
           onClick={() => setActiveTab('sugestoes')}
         >
           🧊 Sugestões

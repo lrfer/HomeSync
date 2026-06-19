@@ -102,14 +102,14 @@ public class MacronutrientEngine : IMacronutrientEngine
                         Fats = globalProduct.MacrosPer100.Fats,
                         Fiber = globalProduct.MacrosPer100.Fiber,
                         Sodium = globalProduct.MacrosPer100.Sodium,
-                        Source = "GlobalMongo",
+                        Source = "GlobalPostgres",
                         IsGeneric = false
                     };
                 }
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Erro ao consultar produto global no MongoDB.");
+                _logger.LogError(ex, "Erro ao consultar produto global no PostgreSQL.");
             }
         }
 

@@ -8,63 +8,63 @@ interface Props {
 
 export default function DatabasePage({ onReportBug }: Props) {
   const { currentUser } = useAuth();
-  const [collections, setCollections] = useState<string[]>([]);
-  const [selectedCollection, setSelectedCollection] = useState('');
-  const [collectionData, setCollectionData] = useState<any[]>([]);
+  const [tables, setTables] = useState<string[]>([]);
+  const [selectedTable, setSelectedTable] = useState('');
+  const [tableData, setTableData] = useState<any[]>([]);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalItems, setTotalItems] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
-  const [selectedDoc, setSelectedDoc] = useState<any>(null);
+  const [selectedRecord, setSelectedRecord] = useState<any>(null);
 
   useEffect(() => {
     if (!currentUser) return;
     fetchTables(currentUser.id!)
       .then(data => {
-        setCollections(data);
-        if (data.length > 0) setSelectedCollection(data[0]);
+        setTables(data);
+        if (data.length > 0) setSelectedTable(data[0]);
       })
       .catch(err => setError(err.message));
   }, [currentUser]);
 
   useEffect(() => {
-    if (!currentUser || !selectedCollection) return;
+    if (!currentUser || !selectedTable) return;
     setIsLoading(true);
     setError('');
-    fetchTableRows(selectedCollection, currentUser.id!, page)
+    fetchTableRows(selectedTable, currentUser.id!, page)
       .then(data => {
-        setCollectionData(data.items || []);
+        setTableData(data.items || []);
         setTotalPages(data.totalPages || 1);
         setTotalItems(data.totalItems || 0);
       })
       .catch(err => setError(err.message))
       .finally(() => setIsLoading(false));
-  }, [currentUser, selectedCollection, page]);
+  }, [currentUser, selectedTable, page]);
 
-  const selectCollection = (name: string) => {
-    setSelectedCollection(name);
+  const selectTable = (name: string) => {
+    setSelectedTable(name);
     setPage(1);
   };
 
   return (
     <>
       <div className="animate-fade-in" style={{ display: 'flex', gap: '24px', minHeight: '60vh', flexWrap: 'wrap' }}>
-        {/* Collections sidebar */}
+        {/* Tables sidebar */}
         <div style={{ flex: '1 1 250px', backgroundColor: 'hsla(220, 20%, 98%, 0.02)', border: '1px solid hsl(var(--border-subtle))', borderRadius: '12px', padding: '16px' }}>
           <h3 style={{ fontSize: '15px', fontWeight: 600, marginBottom: '12px', color: 'hsl(var(--text-muted))', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
             🗄️ Tabelas PostgreSQL
           </h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-            {collections.map(name => (
+            {tables.map(name => (
               <button
                 key={name}
-                onClick={() => selectCollection(name)}
+                onClick={() => selectTable(name)}
                 style={{
                   textAlign: 'left', padding: '10px 14px', borderRadius: '8px', border: 'none',
-                  backgroundColor: selectedCollection === name ? 'hsla(24, 95%, 53%, 0.15)' : 'transparent',
-                  color: selectedCollection === name ? '#f97316' : 'inherit',
-                  fontWeight: selectedCollection === name ? 600 : 500,
+                  backgroundColor: selectedTable === name ? 'hsla(24, 95%, 53%, 0.15)' : 'transparent',
+                  color: selectedTable === name ? '#f97316' : 'inherit',
+                  fontWeight: selectedTable === name ? 600 : 500,
                   cursor: 'pointer', transition: 'all 0.2s',
                   display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                 }}
@@ -73,8 +73,8 @@ export default function DatabasePage({ onReportBug }: Props) {
                 <span style={{ fontSize: '11px', opacity: 0.6 }}>➔</span>
               </button>
             ))}
-            {collections.length === 0 && (
-              <p style={{ fontSize: '13px', color: 'hsl(var(--text-dim))', fontStyle: 'italic' }}>Carregando tabelas...</p>
+            {tables.length === 0 && (
+              <p style={{ fontStyle: 'italic', fontSize: '13px', color: 'hsl(var(--text-dim))' }}>Carregando tabelas...</p>
             )}
           </div>
         </div>
@@ -83,7 +83,7 @@ export default function DatabasePage({ onReportBug }: Props) {
         <div className="table-container" style={{ flex: '3 1 600px', display: 'flex', flexDirection: 'column' }}>
           <div className="table-header-toolbar" style={{ backgroundColor: 'hsla(224, 18%, 15%, 0.2)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div style={{ fontWeight: 600, fontSize: '15px' }}>
-              Tabela: <code style={{ color: '#22d3ee', fontSize: '16px' }}>{selectedCollection || 'Nenhuma'}</code>
+              Tabela: <code style={{ color: '#22d3ee', fontSize: '16px' }}>{selectedTable || 'Nenhuma'}</code>
             </div>
             <div style={{ fontSize: '13px', color: 'hsl(var(--text-muted))' }}>
               Total de registros: <strong>{totalItems}</strong>
@@ -110,9 +110,9 @@ export default function DatabasePage({ onReportBug }: Props) {
                     </tr>
                   </thead>
                   <tbody>
-                    {collectionData.map((doc, idx) => {
-                      const docId = doc._id?.$oid || doc._id || doc.Id || doc.id || 'N/A';
-                      const summaryFields = Object.entries(doc)
+                    {tableData.map((record, idx) => {
+                      const recordId = record.Id || record.id || record._id?.$oid || record._id || 'N/A';
+                      const summaryFields = Object.entries(record)
                         .filter(([k]) => k !== '_id' && k !== 'id' && k !== 'passwordHash' && k !== 'stackTrace')
                         .slice(0, 4)
                         .map(([k, v]) => {
@@ -121,23 +121,23 @@ export default function DatabasePage({ onReportBug }: Props) {
                         })
                         .join(' | ');
                       return (
-                        <tr key={docId}>
+                        <tr key={recordId}>
                           <td style={{ color: 'hsl(var(--text-muted))', fontWeight: 600 }}>{(page - 1) * 10 + idx + 1}</td>
-                          <td><code style={{ fontSize: '12px', color: '#a78bfa', fontFamily: 'monospace' }}>{docId}</code></td>
+                          <td><code style={{ fontSize: '12px', color: '#a78bfa', fontFamily: 'monospace' }}>{recordId}</code></td>
                           <td>
                             <div style={{ fontSize: '13px', color: 'hsl(var(--text-muted))', maxWidth: '450px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={summaryFields}>
                               {summaryFields || <span style={{ fontStyle: 'italic', opacity: 0.5 }}>Registro vazio</span>}
                             </div>
                           </td>
                           <td style={{ textAlign: 'center' }}>
-                            <button className="btn-action" title="Ver JSON Completo" onClick={() => setSelectedDoc(doc)} style={{ padding: '6px 12px', fontSize: '13px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                            <button className="btn-action" title="Ver JSON Completo" onClick={() => setSelectedRecord(record)} style={{ padding: '6px 12px', fontSize: '13px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                               <span>🔍</span> Exibir
                             </button>
                           </td>
                         </tr>
                       );
                     })}
-                    {collectionData.length === 0 && (
+                    {tableData.length === 0 && (
                       <tr><td colSpan={4} style={{ textAlign: 'center', color: 'hsl(var(--text-dim))', padding: '40px' }}>Nenhum registro encontrado nesta tabela.</td></tr>
                     )}
                   </tbody>
@@ -156,17 +156,17 @@ export default function DatabasePage({ onReportBug }: Props) {
         </div>
       </div>
 
-      {/* DB Document JSON Viewer Modal */}
-      {selectedDoc && (
+      {/* DB Record JSON Viewer Modal */}
+      {selectedRecord && (
         <div className="modal-overlay" style={{ display: 'flex' }}>
           <div className="modal-content" style={{ maxWidth: '750px', width: '90%' }}>
             <div className="modal-header">
               <h3 className="modal-title">📄 Registro SQL Bruto (JSON)</h3>
-              <button className="btn-close-modal" onClick={() => setSelectedDoc(null)}>✕</button>
+              <button className="btn-close-modal" onClick={() => setSelectedRecord(null)}>✕</button>
             </div>
             <div className="modal-body" style={{ maxHeight: '70vh', overflowY: 'auto' }}>
               <pre style={{ backgroundColor: 'rgba(0,0,0,0.4)', padding: '16px', borderRadius: '6px', fontFamily: 'Consolas, monospace', fontSize: '12px', overflowX: 'auto', whiteSpace: 'pre-wrap', border: '1px solid rgba(255,255,255,0.05)', color: '#e5e7eb', textAlign: 'left' }}>
-                {JSON.stringify(selectedDoc, null, 2)}
+                {JSON.stringify(selectedRecord, null, 2)}
               </pre>
             </div>
             <div className="modal-footer" style={{ display: 'flex', justifyContent: 'space-between', width: '100%' }}>
@@ -175,18 +175,18 @@ export default function DatabasePage({ onReportBug }: Props) {
                 className="btn btn-primary"
                 style={{ backgroundColor: '#ea580c', borderColor: '#ea580c', display: 'flex', alignItems: 'center', gap: '6px' }}
                 onClick={() => {
-                  const docId = selectedDoc._id?.$oid || selectedDoc._id || selectedDoc.id || 'N/A';
+                  const recordId = selectedRecord.Id || selectedRecord.id || selectedRecord._id?.$oid || selectedRecord._id || 'N/A';
                   onReportBug({
-                    title: `[BUG] Coleção: ${selectedCollection} - Doc ID: ${docId}`,
-                    description: `Inspecionei o registro na tabela \`${selectedCollection}\` e encontrei comportamento anômalo:\n\n\`\`\`json\n${JSON.stringify(selectedDoc, null, 2)}\n\`\`\``,
+                    title: `[BUG] Tabela: ${selectedTable} - Registro ID: ${recordId}`,
+                    description: `Inspecionei o registro na tabela \`${selectedTable}\` e encontrei comportamento anômalo:\n\n\`\`\`json\n${JSON.stringify(selectedRecord, null, 2)}\n\`\`\``,
                     logId: null,
                   });
-                  setSelectedDoc(null);
+                  setSelectedRecord(null);
                 }}
               >
-                <span>🐞</span> Reportar Bug Deste Documento
+                <span>🐞</span> Reportar Bug Deste Registro
               </button>
-              <button type="button" className="btn btn-secondary" onClick={() => setSelectedDoc(null)}>Fechar</button>
+              <button type="button" className="btn btn-secondary" onClick={() => setSelectedRecord(null)}>Fechar</button>
             </div>
           </div>
         </div>

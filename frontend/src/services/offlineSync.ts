@@ -68,8 +68,12 @@ export interface ApiCallbacks {
 let syncRetryCount = 0;
 let lastSyncAttempt = 0;
 
-export async function syncOfflineData(apiCallbacks: ApiCallbacks): Promise<boolean> {
+export async function syncOfflineData(apiCallbacks: ApiCallbacks, force: boolean = false): Promise<boolean> {
   if (!isOnline()) return false;
+
+  if (force) {
+    syncRetryCount = 0;
+  }
 
   const now = Date.now();
   if (syncRetryCount > 0) {

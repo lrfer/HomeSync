@@ -28,7 +28,7 @@ public record GetSystemLogsQuery(
 
 public record GetDbStatsQuery : IQuery<object>;
 
-public record GetDbCollectionsQuery : IQuery<List<string>>;
+public record GetDbTablesQuery : IQuery<List<string>>;
 
 public record GetGitHubIssuesQuery : IQuery<object>;
 
@@ -36,8 +36,8 @@ public record GetGitHubIssueTimelineQuery(int IssueNumber) : IQuery<object>;
 
 public record GetGitHubIssueCommentsQuery(int IssueNumber) : IQuery<object>;
 
-public record GetCollectionDataQuery(
-    string CollectionName,
+public record GetTableDataQuery(
+    string TableName,
     int Page,
     int PageSize
 ) : IQuery<(List<JsonElement> Items, long TotalItems, int TotalPages)>;
@@ -86,6 +86,10 @@ public class GetDbStatsQueryHandler : IQueryHandler<GetDbStatsQuery, object>
         try
         {
             long sizeBytes = 0;
+            long dataSizeBytes = 0;
+            long indexSizeBytes = 0;
+            int activeConnections = 1;
+
             var connection = _context.Database.GetDbConnection();
             var wasOpen = connection.State == System.Data.ConnectionState.Open;
             if (!wasOpen)
@@ -94,12 +98,57 @@ public class GetDbStatsQueryHandler : IQueryHandler<GetDbStatsQuery, object>
             }
             try
             {
-                using (var cmd = connection.CreateCommand())
+                try
                 {
-                    cmd.CommandText = "SELECT pg_database_size(current_database())";
-                    var result = await cmd.ExecuteScalarAsync(cancellationToken);
-                    sizeBytes = Convert.ToInt64(result);
+                    using (var cmd = connection.CreateCommand())
+                    {
+                        cmd.CommandText = "SELECT pg_database_size(current_database())";
+                        var result = await cmd.ExecuteScalarAsync(cancellationToken);
+                        sizeBytes = Convert.ToInt64(result);
+                    }
                 }
+                catch { /* Ignore */ }
+
+                try
+                {
+                    using (var cmd = connection.CreateCommand())
+                    {
+                        cmd.CommandText = @"
+                            SELECT COALESCE(sum(pg_relation_size(c.oid)), 0) 
+                            FROM pg_class c 
+                            JOIN pg_namespace n ON n.oid = c.relnamespace 
+                            WHERE c.relkind = 'r' AND n.nspname = 'public'";
+                        var result = await cmd.ExecuteScalarAsync(cancellationToken);
+                        dataSizeBytes = Convert.ToInt64(result);
+                    }
+                }
+                catch { /* Ignore */ }
+
+                try
+                {
+                    using (var cmd = connection.CreateCommand())
+                    {
+                        cmd.CommandText = @"
+                            SELECT COALESCE(sum(pg_relation_size(c.oid)), 0) 
+                            FROM pg_class c 
+                            JOIN pg_namespace n ON n.oid = c.relnamespace 
+                            WHERE c.relkind = 'i' AND n.nspname = 'public'";
+                        var result = await cmd.ExecuteScalarAsync(cancellationToken);
+                        indexSizeBytes = Convert.ToInt64(result);
+                    }
+                }
+                catch { /* Ignore */ }
+
+                try
+                {
+                    using (var cmd = connection.CreateCommand())
+                    {
+                        cmd.CommandText = "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database()";
+                        var result = await cmd.ExecuteScalarAsync(cancellationToken);
+                        activeConnections = Convert.ToInt32(result);
+                    }
+                }
+                catch { /* Ignore */ }
             }
             finally
             {
@@ -114,13 +163,37 @@ public class GetDbStatsQueryHandler : IQueryHandler<GetDbStatsQuery, object>
                 .Where(t => t != null)
                 .Count();
 
+            var usersCount = await _context.Users.CountAsync(cancellationToken);
+            var familiesCount = await _context.Families.CountAsync(cancellationToken);
+            var recipesCount = await _context.Recipes.CountAsync(cancellationToken);
+            var pantryCount = await _context.PantryItems.CountAsync(cancellationToken);
+            var shoppingCount = await _context.ShoppingItems.CountAsync(cancellationToken);
+            var logsCount = await _context.SystemLogs.CountAsync(cancellationToken);
+            var mealPlansCount = await _context.MealPlans.CountAsync(cancellationToken);
+            var dietLogsCount = await _context.DietLogs.CountAsync(cancellationToken);
+            var userProfilesCount = await _context.UserProfiles.CountAsync(cancellationToken);
+            var ingredientesBasesCount = await _context.IngredientesBases.CountAsync(cancellationToken);
+            var produtosComerciaisCount = await _context.ProdutosComerciais.CountAsync(cancellationToken);
+
             return new
             {
-                dataSizeMb = Math.Round(sizeBytes / (1024.0 * 1024.0), 2),
+                dataSizeMb = Math.Round(dataSizeBytes / (1024.0 * 1024.0), 2),
                 storageSizeMb = Math.Round(sizeBytes / (1024.0 * 1024.0), 2),
-                indexSizeMb = 0.0,
-                collectionsCount = tables,
-                storageLimitMb = 512.0
+                indexSizeMb = Math.Round(indexSizeBytes / (1024.0 * 1024.0), 2),
+                tablesCount = tables,
+                storageLimitMb = 512.0,
+                usersCount,
+                familiesCount,
+                recipesCount,
+                pantryCount,
+                shoppingCount,
+                logsCount,
+                mealPlansCount,
+                dietLogsCount,
+                userProfilesCount,
+                ingredientesBasesCount,
+                produtosComerciaisCount,
+                activeConnectionsCount = activeConnections
             };
         }
         catch
@@ -130,24 +203,36 @@ public class GetDbStatsQueryHandler : IQueryHandler<GetDbStatsQuery, object>
                 dataSizeMb = 0.1,
                 storageSizeMb = 0.1,
                 indexSizeMb = 0.0,
-                collectionsCount = 10,
+                tablesCount = 10,
                 storageLimitMb = 512.0,
+                usersCount = 0,
+                familiesCount = 0,
+                recipesCount = 0,
+                pantryCount = 0,
+                shoppingCount = 0,
+                logsCount = 0,
+                mealPlansCount = 0,
+                dietLogsCount = 0,
+                userProfilesCount = 0,
+                ingredientesBasesCount = 0,
+                produtosComerciaisCount = 0,
+                activeConnectionsCount = 1,
                 isFallback = true
             };
         }
     }
 }
 
-public class GetDbCollectionsQueryHandler : IQueryHandler<GetDbCollectionsQuery, List<string>>
+public class GetDbTablesQueryHandler : IQueryHandler<GetDbTablesQuery, List<string>>
 {
     private readonly AppDbContext _context;
 
-    public GetDbCollectionsQueryHandler(AppDbContext context)
+    public GetDbTablesQueryHandler(AppDbContext context)
     {
         _context = context;
     }
 
-    public async Task<List<string>> HandleAsync(GetDbCollectionsQuery query, CancellationToken cancellationToken = default)
+    public async Task<List<string>> HandleAsync(GetDbTablesQuery query, CancellationToken cancellationToken = default)
     {
         var tables = _context.Model.GetEntityTypes()
             .Select(t => t.GetTableName())
@@ -159,16 +244,16 @@ public class GetDbCollectionsQueryHandler : IQueryHandler<GetDbCollectionsQuery,
     }
 }
 
-public class GetCollectionDataQueryHandler : IQueryHandler<GetCollectionDataQuery, (List<JsonElement> Items, long TotalItems, int TotalPages)>
+public class GetTableDataQueryHandler : IQueryHandler<GetTableDataQuery, (List<JsonElement> Items, long TotalItems, int TotalPages)>
 {
     private readonly AppDbContext _context;
 
-    public GetCollectionDataQueryHandler(AppDbContext context)
+    public GetTableDataQueryHandler(AppDbContext context)
     {
         _context = context;
     }
 
-    public async Task<(List<JsonElement> Items, long TotalItems, int TotalPages)> HandleAsync(GetCollectionDataQuery query, CancellationToken cancellationToken = default)
+    public async Task<(List<JsonElement> Items, long TotalItems, int TotalPages)> HandleAsync(GetTableDataQuery query, CancellationToken cancellationToken = default)
     {
         var validTables = _context.Model.GetEntityTypes()
             .Select(t => t.GetTableName())
@@ -176,7 +261,7 @@ public class GetCollectionDataQueryHandler : IQueryHandler<GetCollectionDataQuer
             .Cast<string>()
             .ToList();
 
-        if (!validTables.Contains(query.CollectionName))
+        if (!validTables.Contains(query.TableName))
         {
             throw new ArgumentException("Coleção/tabela inválida.");
         }
@@ -193,7 +278,7 @@ public class GetCollectionDataQueryHandler : IQueryHandler<GetCollectionDataQuer
             long totalItems = 0;
             using (var countCmd = connection.CreateCommand())
             {
-                countCmd.CommandText = $"SELECT COUNT(*) FROM \"{query.CollectionName}\"";
+                countCmd.CommandText = $"SELECT COUNT(*) FROM \"{query.TableName}\"";
                 var countResult = await countCmd.ExecuteScalarAsync(cancellationToken);
                 totalItems = Convert.ToInt64(countResult);
             }
@@ -203,7 +288,7 @@ public class GetCollectionDataQueryHandler : IQueryHandler<GetCollectionDataQuer
 
             using (var dataCmd = connection.CreateCommand())
             {
-                dataCmd.CommandText = $"SELECT * FROM \"{query.CollectionName}\" LIMIT @limit OFFSET @offset";
+                dataCmd.CommandText = $"SELECT * FROM \"{query.TableName}\" LIMIT @limit OFFSET @offset";
                 
                 var limitParam = dataCmd.CreateParameter();
                 limitParam.ParameterName = "@limit";

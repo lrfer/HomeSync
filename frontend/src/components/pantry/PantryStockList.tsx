@@ -25,26 +25,16 @@ export function PantryStockList({
       <h3>Estoque Atual</h3>
 
       {/* Abas internas para agrupar por tipo */}
-      <div style={{ display: 'flex', background: 'var(--bg-secondary)', borderRadius: 'var(--border-radius-md)', padding: '4px', margin: '12px 0', gap: '4px' }}>
+      <div className="tab-bar" style={{ margin: '12px 0' }}>
         {(['Food', 'Hygiene', 'Cleaning', 'Others'] as const).map(tab => {
           const labels = { Food: '🍏 Alimentos', Hygiene: '🧴 Higiene', Cleaning: '🧼 Limpeza', Others: '📦 Outros' };
           const isSelected = selectedTypeTab === tab;
           return (
             <button
               key={tab}
-              className="btn"
+              className={`tab-bar-btn ${isSelected ? 'active' : ''}`}
               onClick={() => setSelectedTypeTab(tab)}
-              style={{
-                flex: 1,
-                fontSize: '0.82rem',
-                padding: '6px',
-                background: isSelected ? 'var(--bg-tertiary)' : 'transparent',
-                color: isSelected ? 'var(--accent-primary)' : 'var(--text-secondary)',
-                border: 'none',
-                borderRadius: 'var(--border-radius-sm)',
-                cursor: 'pointer',
-                fontWeight: '600'
-              }}
+              style={{ padding: '6px' }}
             >
               {labels[tab]}
             </button>
@@ -90,10 +80,35 @@ export function PantryStockList({
                     {item.barcode && ` | EAN: ${item.barcode}`}
                   </div>
                 </div>
-                <div className="flex gap-sm">
-                  <button className="btn btn-secondary" style={{ padding: '4px 8px' }} onClick={() => onUpdateQty(item, -100)}>-100</button>
-                  <button className="btn btn-secondary" style={{ padding: '4px 8px' }} onClick={() => onUpdateQty(item, 100)}>+100</button>
-                  <button className="btn btn-danger" style={{ padding: '4px 8px' }} onClick={() => onDelete(item.id!)}>✕</button>
+                <div className="flex gap-sm" style={{ alignItems: 'center' }}>
+                  {(() => {
+                    const step = (item.unit === 'g' || item.unit === 'ml') ? 100 : 1;
+                    return (
+                      <>
+                        <button
+                          className="btn btn-secondary btn-sm"
+                          style={{ padding: '2px 6px', minWidth: '36px', height: '26px', fontSize: '0.75rem', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+                          onClick={() => onUpdateQty(item, -step)}
+                        >
+                          -{step}
+                        </button>
+                        <button
+                          className="btn btn-secondary btn-sm"
+                          style={{ padding: '2px 6px', minWidth: '36px', height: '26px', fontSize: '0.75rem', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+                          onClick={() => onUpdateQty(item, step)}
+                        >
+                          +{step}
+                        </button>
+                      </>
+                    );
+                  })()}
+                  <button
+                    className="btn btn-danger btn-sm"
+                    style={{ padding: '2px 6px', minWidth: '26px', height: '26px', fontSize: '0.75rem', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+                    onClick={() => onDelete(item.id!)}
+                  >
+                    ✕
+                  </button>
                 </div>
               </div>
             );

@@ -83,6 +83,13 @@
   padding: 0;
 }
 
+html, body {
+  height: 100dvh;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
 html {
   font-size: 16px;
   scroll-behavior: smooth;
@@ -94,16 +101,15 @@ body {
   background-color: var(--bg-primary);
   color: var(--text-primary);
   line-height: 1.6;
-  min-height: 100vh;
-  overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
 #root {
-  min-height: 100vh;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
 /* === Scrollbar customizada === */
@@ -122,7 +128,8 @@ body {
 .app-layout {
   display: flex;
   flex-direction: column;
-  min-height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
 }
 
 /* === Header === */
@@ -180,7 +187,7 @@ body {
   background: var(--bg-nav);
   backdrop-filter: var(--glass-blur);
   border-top: var(--glass-border);
-  padding: var(--space-sm) 0 calc(var(--space-sm) + env(safe-area-inset-bottom, 0px));
+  padding: var(--space-sm) 0 calc(18px + env(safe-area-inset-bottom, 0px));
   display: flex;
   justify-content: space-around;
   align-items: center;
@@ -219,8 +226,10 @@ body {
 /* === Conteúdo Principal === */
 .main-content {
   flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   padding: var(--space-lg);
-  padding-bottom: calc(80px + var(--space-lg));
+  padding-bottom: calc(90px + var(--space-lg) + env(safe-area-inset-bottom, 0px));
   max-width: 1200px;
   margin: 0 auto;
   width: 100%;
@@ -1768,3 +1777,19 @@ body, .glass-card, input, select, textarea, button, a {
   from { transform: translateX(100%); }
   to   { transform: translateX(0);    }
 }
+
+.expenses-grid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+  animation: fadeIn 0.4s ease;
+}
+
+@media (min-width: 768px) {
+  .expenses-grid {
+    display: grid;
+    grid-template-columns: 1fr 2fr;
+    align-items: start;
+  }
+}
+

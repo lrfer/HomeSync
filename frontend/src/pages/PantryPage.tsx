@@ -18,6 +18,7 @@ export default function PantryPage({ profileId }: PantryPageProps) {
   const [confirmState, setConfirmState] = useState<{ title: string; message: string; onConfirm: () => void } | null>(null);
   const [expiringItems, setExpiringItems] = useState<PantryItem[]>([]);
   const [showAddForm, setShowAddForm] = useState(false);
+  const [showStock, setShowStock] = useState(false);
   const [isOcrModalOpen, setIsOcrModalOpen] = useState(false);
   const [ocrLoading, setOcrLoading] = useState(false);
   const [initialFormValues, setInitialFormValues] = useState<Partial<PantryItem> | null>(null);
@@ -180,16 +181,17 @@ export default function PantryPage({ profileId }: PantryPageProps) {
           onCancel={() => setConfirmState(null)}
         />
       )}
-      <div className="flex justify-between items-center" style={{ marginBottom: 'var(--space-lg)', flexWrap: 'wrap', gap: 'var(--space-sm)' }}>
-        <h1 className="section-title" style={{ margin: 0 }}>
+      <div style={{ marginBottom: 'var(--space-lg)' }}>
+        <h1 className="section-title" style={{ margin: '0 0 var(--space-md) 0' }}>
           <span className="text-gradient">Dispensa & Desperdício</span>
         </h1>
-        <div className="flex gap-xs">
+        <div className="flex gap-sm" style={{ flexWrap: 'wrap' }}>
           <button 
             className="btn btn-secondary"
             onClick={() => {
               setIsOcrModalOpen(true);
             }}
+            style={{ flex: 1, whiteSpace: 'nowrap' }}
           >
             📸 Cadastrar por Foto
           </button>
@@ -201,8 +203,16 @@ export default function PantryPage({ profileId }: PantryPageProps) {
               }
               setShowAddForm(!showAddForm);
             }}
+            style={{ flex: 1, whiteSpace: 'nowrap' }}
           >
             {showAddForm ? '✕ Fechar' : '＋ Novo Item'}
+          </button>
+          <button 
+            className="btn btn-secondary"
+            onClick={() => setShowStock(!showStock)}
+            style={{ flex: 1, whiteSpace: 'nowrap' }}
+          >
+            {showStock ? '📦 Ocultar Estoque' : '📦 Exibir Estoque'}
           </button>
         </div>
       </div>
@@ -235,13 +245,15 @@ export default function PantryPage({ profileId }: PantryPageProps) {
         )}
 
         {/* Lista de itens */}
-        <PantryStockList
-          items={items}
-          loading={loading}
-          onUpdateQty={handleUpdateQty}
-          onDelete={handleDelete}
-          onCorrectMacros={handleCorrectMacros}
-        />
+        {showStock && (
+          <PantryStockList
+            items={items}
+            loading={loading}
+            onUpdateQty={handleUpdateQty}
+            onDelete={handleDelete}
+            onCorrectMacros={handleCorrectMacros}
+          />
+        )}
       </div>
 
       {/* MODAL: ESCANEAR PRODUTO / TABELA NUTRICIONAL */}

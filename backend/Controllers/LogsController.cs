@@ -108,29 +108,29 @@ public class LogsController : BaseApiController
     /// <summary>
     /// Retorna a lista de tabelas do banco de dados.
     /// </summary>
-    [HttpGet("db-collections")]
+    [HttpGet("db-tables")]
     [ProducesResponseType(typeof(List<string>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> GetDbCollections()
+    public async Task<IActionResult> GetDbTables()
     {
         if (!User.IsInRole(Roles.SystemAdmin))
         {
             throw new Exceptions.ForbiddenException("Apenas administradores do sistema podem visualizar as tabelas do banco.");
         }
 
-        var collections = await _mediator.QueryAsync(new GetDbCollectionsQuery());
-        return Ok(collections);
+        var tables = await _mediator.QueryAsync(new GetDbTablesQuery());
+        return Ok(tables);
     }
 
     /// <summary>
     /// Retorna dados brutos formatados em JSON de uma tabela do banco de dados.
     /// </summary>
-    [HttpGet("db-collections/{collectionName}")]
+    [HttpGet("db-tables/{tableName}")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
-    public async Task<IActionResult> GetCollectionData(
-        string collectionName,
+    public async Task<IActionResult> GetTableData(
+        string tableName,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 10)
     {
@@ -139,11 +139,11 @@ public class LogsController : BaseApiController
             throw new Exceptions.ForbiddenException("Apenas administradores do sistema podem visualizar registros do banco.");
         }
 
-        var (items, totalItems, totalPages) = await _mediator.QueryAsync(new GetCollectionDataQuery(collectionName, page, pageSize));
+        var (items, totalItems, totalPages) = await _mediator.QueryAsync(new GetTableDataQuery(tableName, page, pageSize));
 
         return Ok(new
         {
-            collectionName,
+            tableName,
             totalItems,
             totalPages,
             currentPage = page,

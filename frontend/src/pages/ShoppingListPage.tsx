@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { shoppingApi, pantryApi, recipesApi } from '../services/api';
 import { ShoppingItem, PantryItem, User } from '../types';
 import { useSnackbar } from '../context/SnackbarContext';
@@ -25,6 +25,94 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
   const [activeTab, setActiveTab] = useState<'list' | 'purchases' | 'expenses'>('list');
   const [items, setItems] = useState<ShoppingItem[]>([]);
   const [loading, setLoading] = useState(true);
+
+  const [showFinishButton, setShowFinishButton] = useState(true);
+  const scrollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    const mainContent = document.querySelector('.main-content');
+    if (!mainContent) return;
+
+    const handleScroll = () => {
+      setShowFinishButton(false);
+
+      if (scrollTimeoutRef.current) clearTimeout(scrollTimeoutRef.current);
+      scrollTimeoutRef.current = setTimeout(() => {
+        setShowFinishButton(true);
+      }, 500);
+    };
+
+    mainContent.addEventListener('scroll', handleScroll);
+    return () => {
+      mainContent.removeEventListener('scroll', handleScroll);
+      if (scrollTimeoutRef.current) clearTimeout(scrollTimeoutRef.current);
+    };
+  }, []);
+
+  async function handleFinishShopping() {
+    setConfirmState({
+      title: 'Finalizar lista de compras?',
+      message: 'Deseja realmente terminar as compras? Todos os itens marcados vão sair da lista e entrar na dispensa. Os itens que sobraram serão excluídos.',
+      danger: true,
+      onConfirm: async () => {
+        setConfirmState(null);
+        setLoading(true);
+        try {
+          const activeListItems = items.filter(item => (item.listName || 'Geral') === selectedListName);
+          const checkedItems = activeListItems.filter(item => item.isChecked);
+
+          for (const item of checkedItems) {
+            await restockPantry(item);
+          }
+
+          for (const item of activeListItems) {
+            if (item.id) {
+              await shoppingApi.delete(item.id);
+            }
+          }
+
+          showSnackbar('Lista finalizada com sucesso! Dispensa abastecida.', 'success');
+          loadShoppingList();
+        } catch (err: any) {
+          alert('Erro ao finalizar lista: ' + err.message);
+        }
+        setLoading(false);
+      }
+    });
+  }
+
+  async function handleFinishShoppingFromMode(checkedIds: Set<string>, onSuccess: () => void) {
+    setConfirmState({
+      title: 'Finalizar lista de compras?',
+      message: 'Deseja realmente terminar as compras? Todos os itens marcados vão sair da lista e entrar na dispensa. Os itens que sobraram serão excluídos.',
+      danger: true,
+      onConfirm: async () => {
+        setConfirmState(null);
+        setLoading(true);
+        try {
+          const activeListItems = items.filter(item => (item.listName || 'Geral') === selectedListName);
+          const checkedItems = activeListItems.filter(item => item.id && checkedIds.has(item.id));
+
+          for (const item of checkedItems) {
+            await restockPantry(item);
+          }
+
+          for (const item of activeListItems) {
+            if (item.id) {
+              await shoppingApi.delete(item.id);
+            }
+          }
+
+          showSnackbar('Lista finalizada com sucesso! Dispensa abastecida.', 'success');
+          await loadShoppingList();
+          onSuccess();
+        } catch (err: any) {
+          alert('Erro ao finalizar lista: ' + err.message);
+        }
+        setLoading(false);
+      }
+    });
+  }
 
   // Co-shopping real-time presence
   const [currentUser, setCurrentUser] = useState<User | null>(null);
@@ -227,6 +315,7 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
     });
   }
 
+  const activeListItems = items.filter(item => (item.listName || 'Geral') === selectedListName);
   const listNames = Array.from(new Set(['Geral', ...customListNames, ...items.map(item => item.listName || 'Geral')]));
   const pendingItems = items.filter(item => !item.isChecked && (item.listName || 'Geral') === selectedListName);
   const filteredItems = pendingItems.filter(item => !selectedTag || item.tags?.includes(selectedTag));
@@ -262,15 +351,14 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
       </div>
 
       {/* Tabs */}
-      <div style={{ display: 'flex', background: 'var(--bg-secondary)', borderRadius: 'var(--border-radius-lg)', padding: '4px', marginBottom: 'var(--space-md)' }}>
+      <div className="tab-bar">
         {(['list', 'purchases', 'expenses'] as const).map((tab) => {
           const labels = { list: '🛒 Lista de Compras', purchases: '🧾 Compras Realizadas', expenses: '📈 Controle de Gastos' };
           return (
             <button
               key={tab}
-              className="btn"
+              className={`tab-bar-btn ${activeTab === tab ? 'active' : ''}`}
               onClick={() => setActiveTab(tab)}
-              style={{ flex: 1, background: activeTab === tab ? 'var(--bg-tertiary)' : 'transparent', color: activeTab === tab ? 'var(--accent-primary)' : 'var(--text-secondary)', border: 'none', padding: '8px 12px', fontSize: '0.9rem', borderRadius: 'var(--border-radius-md)', fontWeight: '600', cursor: 'pointer' }}
             >
               {labels[tab]}
             </button>
@@ -322,6 +410,7 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
           profileId={profileId}
           selectedListName={selectedListName}
           onReload={loadShoppingList}
+          onFinishShoppingFromMode={handleFinishShoppingFromMode}
         />
       )}
 
@@ -409,6 +498,37 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
           </div>
         </div>
       </Modal>
+
+      {activeTab === 'list' && activeListItems.length > 0 && (
+        <div
+          style={{
+            position: 'fixed',
+            bottom: '80px',
+            left: '50%',
+            zIndex: 90,
+            width: 'calc(100% - 32px)',
+            maxWidth: '480px',
+            opacity: showFinishButton ? 1 : 0,
+            transform: showFinishButton ? 'translate(-50%, 0)' : 'translate(-50%, 20px)',
+            transition: 'opacity 0.3s ease, transform 0.3s ease',
+            pointerEvents: showFinishButton ? 'auto' : 'none',
+          }}
+        >
+          <button
+            className="btn btn-primary"
+            onClick={handleFinishShopping}
+            style={{
+              width: '100%',
+              padding: '14px',
+              fontSize: '1rem',
+              borderRadius: 'var(--border-radius-lg)',
+              boxShadow: 'var(--shadow-glow)',
+            }}
+          >
+            🏁 Finalizar Compras da Lista
+          </button>
+        </div>
+      )}
     </div>
   );
 }

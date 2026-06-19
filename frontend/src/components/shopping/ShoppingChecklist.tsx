@@ -5,6 +5,7 @@ import { useSnackbar } from '../../context/SnackbarContext';
 import { showMessage } from '../../utils/showMessage';
 import { AutocompleteInput } from '../AutocompleteInput';
 import { Modal } from '../Modal';
+import { ConfirmDialog } from '../ConfirmDialog';
 
 interface ShoppingChecklistProps {
   filteredItems: ShoppingItem[];
@@ -17,6 +18,7 @@ interface ShoppingChecklistProps {
   profileId: string | null;
   selectedListName: string;
   onReload: () => void;
+  onFinishShoppingFromMode: (checkedIds: Set<string>, onSuccess: () => void) => void;
 }
 
 function getItemTags(item: ShoppingItem): string[] {
@@ -58,6 +60,7 @@ export function ShoppingChecklist({
   profileId,
   selectedListName,
   onReload,
+  onFinishShoppingFromMode,
 }: ShoppingChecklistProps) {
   const { showSnackbar } = useSnackbar();
   const alert = (msg: string) => showMessage(showSnackbar, msg);
@@ -73,6 +76,15 @@ export function ShoppingChecklist({
   const [showExitModal, setShowExitModal] = useState(false);
   const [markingBought, setMarkingBought] = useState(false);
   const lastTapRef = useRef<{ id: string; time: number } | null>(null);
+  
+  const [confirmState, setConfirmState] = useState<{ title: string; message: string; onConfirm: () => void } | null>(null);
+
+  function handleFinishShoppingFromMode() {
+    onFinishShoppingFromMode(checkedIds, () => {
+      setCheckedIds(new Set());
+      setIsShoppingMode(false);
+    });
+  }
 
   // Trava o scroll do body no Android WebView enquanto o modo compra está ativo,
   // evitando que o overlay fixo seja "rolado" pelo scroll da página por baixo.
@@ -225,22 +237,32 @@ export function ShoppingChecklist({
   if (isShoppingMode) {
     return (
       <div className="shopping-mode">
-        {/* Header */}
+        {confirmState && (
+          <ConfirmDialog
+            title={confirmState.title}
+            message={confirmState.message}
+            danger
+            onConfirm={confirmState.onConfirm}
+            onCancel={() => setConfirmState(null)}
+          />
+        )}
         <div className="shopping-mode-header">
-          <div>
-            <div style={{ fontWeight: '700', fontSize: '1.05rem' }}>🛒 {selectedListName}</div>
-            <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: 1 }}>
-              {checkedCount} de {filteredItems.length} comprados
+          <div style={{ minWidth: 0, flex: 1, paddingRight: '8px' }}>
+            <div style={{ fontWeight: '700', fontSize: '1.05rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              🛒 {selectedListName}
+            </div>
+            <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: 1, display: 'flex', flexDirection: 'column', gap: '2px' }}>
+              <span>{checkedCount} de {filteredItems.length} comprados</span>
               {checkedCount > 0 && (
-                <span style={{ marginLeft: 6, color: 'var(--text-secondary)', fontStyle: 'italic' }}>
-                  · toque duplo rápido para desriscar
+                <span style={{ color: 'var(--text-secondary)', fontStyle: 'italic', fontSize: '0.65rem' }}>
+                  (toque duplo rápido para desriscar)
                 </span>
               )}
             </div>
           </div>
           <button
             className="btn btn-secondary"
-            style={{ padding: '8px 16px', fontSize: '0.85rem' }}
+            style={{ padding: '4px 8px', fontSize: '0.7rem', whiteSpace: 'nowrap', flexShrink: 0, height: '28px' }}
             onClick={handleExitPress}
             disabled={markingBought}
           >
@@ -334,6 +356,23 @@ export function ShoppingChecklist({
             </button>
           </div>
         </Modal>
+
+        <div style={{ padding: 'var(--space-md)', background: 'var(--bg-secondary)', borderTop: '1px solid var(--border-color)', display: 'flex', gap: '8px', flexShrink: 0 }}>
+          <button
+            className="btn btn-primary"
+            onClick={handleFinishShoppingFromMode}
+            disabled={markingBought}
+            style={{
+              flex: 1,
+              padding: '12px',
+              fontSize: '0.95rem',
+              borderRadius: 'var(--border-radius-md)',
+              boxShadow: 'var(--shadow-glow)',
+            }}
+          >
+            🏁 Finalizar Compras da Lista
+          </button>
+        </div>
       </div>
     );
   }
@@ -354,14 +393,14 @@ export function ShoppingChecklist({
           ))}
         </div>
 
-        <div className="flex gap-xs">
-          <button className="btn btn-secondary" style={{ padding: '6px 12px', fontSize: '0.8rem' }} onClick={() => setIsImportModalOpen(true)}>
+        <div className="flex gap-xs" style={{ width: '100%', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          <button className="btn btn-secondary" style={{ flex: 1, padding: '10px 12px', fontSize: '0.85rem', whiteSpace: 'nowrap' }} onClick={() => setIsImportModalOpen(true)}>
             📅 Importar da Semana
           </button>
-          <button className="btn btn-primary" style={{ padding: '6px 12px', fontSize: '0.8rem' }} onClick={() => setIsModalOpen(true)}>
+          <button className="btn btn-primary" style={{ flex: 1, padding: '10px 12px', fontSize: '0.85rem', whiteSpace: 'nowrap' }} onClick={() => setIsModalOpen(true)}>
             ＋ Novo Item
           </button>
-          <button className="btn btn-secondary" style={{ padding: '6px 12px', fontSize: '0.8rem' }} onClick={enterShoppingMode}>
+          <button className="btn btn-secondary" style={{ flex: 1, padding: '10px 12px', fontSize: '0.85rem', whiteSpace: 'nowrap' }} onClick={enterShoppingMode}>
             🛒 Modo Compra
           </button>
         </div>

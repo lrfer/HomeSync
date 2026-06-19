@@ -101,7 +101,7 @@ export default function DashboardPage() {
               { label: 'Espaço em Disco Utilizado', value: `${dbStats.storageSizeMb} MB`, sub: `/ ${dbStats.storageLimitMb} MB`, color: '#f97316' },
               { label: 'Tamanho dos Dados (Bruto)', value: `${dbStats.dataSizeMb} MB` },
               { label: 'Tamanho dos Índices', value: `${dbStats.indexSizeMb} MB` },
-              { label: 'Total de Tabelas', value: `${dbStats.collectionsCount}`, color: '#22d3ee' },
+              { label: 'Total de Tabelas', value: `${dbStats.tablesCount}`, color: '#22d3ee' },
             ].map(item => (
               <div key={item.label} style={{ backgroundColor: 'hsla(220, 20%, 98%, 0.03)', padding: '16px', borderRadius: '10px', border: '1px solid hsl(var(--border-subtle))' }}>
                 <p style={{ color: 'hsl(var(--text-muted))', fontSize: '12px' }}>{item.label}</p>
@@ -112,9 +112,31 @@ export default function DashboardPage() {
               </div>
             ))}
           </div>
+
+          <h3 style={{ margin: '24px 0 16px 0', fontSize: '18px', fontWeight: 600 }}>📊 Métricas de Dados Operacionais</h3>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
+            {[
+              { label: 'Total de Receitas', value: `${dbStats.recipesCount ?? 0}`, color: '#a78bfa' },
+              { label: 'Itens na Dispensa', value: `${dbStats.pantryCount ?? 0}`, color: '#34d399' },
+              { label: 'Itens na Lista de Compras', value: `${dbStats.shoppingCount ?? 0}`, color: '#06b6d4' },
+              { label: 'Planos Alimentares', value: `${dbStats.mealPlansCount ?? 0}`, color: '#fbbf24' },
+              { label: 'Registros de Dieta', value: `${dbStats.dietLogsCount ?? 0}`, color: '#ec4899' },
+              { label: 'Perfis de Usuários', value: `${dbStats.userProfilesCount ?? 0}`, color: '#3b82f6' },
+              { label: 'Catálogo de Ingredientes', value: `${dbStats.ingredientesBasesCount ?? 0}`, color: '#10b981' },
+              { label: 'Produtos Cadastrados', value: `${dbStats.produtosComerciaisCount ?? 0}`, color: '#f59e0b' },
+              { label: 'Registros de Logs', value: `${dbStats.logsCount ?? 0}`, color: '#f87171' },
+              { label: 'Conexões Ativas ao Banco', value: `${dbStats.activeConnectionsCount ?? 0}`, color: '#6366f1' },
+            ].map(item => (
+              <div key={item.label} style={{ backgroundColor: 'hsla(220, 20%, 98%, 0.03)', padding: '16px', borderRadius: '10px', border: '1px solid hsl(var(--border-subtle))' }}>
+                <p style={{ color: 'hsl(var(--text-muted))', fontSize: '12px' }}>{item.label}</p>
+                <p style={{ fontWeight: 600, marginTop: '4px', fontSize: '20px', color: item.color }}>{item.value}</p>
+              </div>
+            ))}
+          </div>
+
           {dbStats.isFallback && (
             <p style={{ fontSize: '11px', color: 'hsl(var(--text-muted))', marginTop: '12px', fontStyle: 'italic' }}>
-              * Estatísticas aproximadas exibidas devido a restrições de sandbox do cluster.
+              * Estatísticas aproximadas exibidas devido a falha de conexão com o banco.
             </p>
           )}
         </div>

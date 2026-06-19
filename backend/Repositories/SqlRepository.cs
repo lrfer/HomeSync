@@ -52,6 +52,14 @@ public class SqlRepository<T> : IRepository<T> where T : class, IEntity
         {
             document.Id = Guid.NewGuid().ToString();
         }
+        else
+        {
+            var existing = await GetByIdAsync(document.Id);
+            if (existing != null)
+            {
+                return existing;
+            }
+        }
         await _dbSet.AddAsync(document);
         await _context.SaveChangesAsync();
         return document;
@@ -59,15 +67,28 @@ public class SqlRepository<T> : IRepository<T> where T : class, IEntity
 
     public async Task CreateBatchAsync(IEnumerable<T> documents)
     {
+        var toAdd = new List<T>();
         foreach (var doc in documents)
         {
             if (string.IsNullOrEmpty(doc.Id))
             {
                 doc.Id = Guid.NewGuid().ToString();
+                toAdd.Add(doc);
+            }
+            else
+            {
+                var existing = await GetByIdAsync(doc.Id);
+                if (existing == null)
+                {
+                    toAdd.Add(doc);
+                }
             }
         }
-        await _dbSet.AddRangeAsync(documents);
-        await _context.SaveChangesAsync();
+        if (toAdd.Any())
+        {
+            await _dbSet.AddRangeAsync(toAdd);
+            await _context.SaveChangesAsync();
+        }
     }
 
     public async Task UpdateAsync(string id, T document)

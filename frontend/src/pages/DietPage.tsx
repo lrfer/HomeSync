@@ -170,15 +170,14 @@ export default function DietPage({ profileId }: DietPageProps) {
       )}
 
       {/* Sub-tabs */}
-      <div style={{ display: 'flex', background: 'var(--bg-secondary)', borderRadius: 'var(--border-radius-lg)', padding: '4px', marginBottom: 'var(--space-md)' }}>
+      <div className="tab-bar">
         {(['daily', 'planner'] as const).map((tab) => {
           const labels = { daily: '🍎 Diário de Alimentação', planner: '📅 Planejamento Semanal' };
           return (
             <button
               key={tab}
-              className="btn"
+              className={`tab-bar-btn ${subTab === tab ? 'active' : ''}`}
               onClick={() => setSubTab(tab)}
-              style={{ flex: 1, background: subTab === tab ? 'var(--bg-tertiary)' : 'transparent', color: subTab === tab ? 'var(--accent-primary)' : 'var(--text-secondary)', border: 'none', padding: '8px 12px', fontSize: '0.9rem', borderRadius: 'var(--border-radius-md)', fontWeight: '600', cursor: 'pointer' }}
             >
               {labels[tab]}
             </button>

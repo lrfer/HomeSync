@@ -6,7 +6,7 @@ import Layout from './components/Layout';
 import { SnackbarProvider, useSnackbar } from './context/SnackbarContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { isNative } from './utils/platform';
-import { setupOnlineListener, syncOfflineData } from './services/offlineSync';
+import { setupOnlineListener, syncOfflineData, getSyncQueue } from './services/offlineSync';
 import { startSyncConnection } from './services/signalr';
 import { App as CapApp } from '@capacitor/app';
 import type { PluginListenerHandle } from '@capacitor/core';
@@ -162,6 +162,12 @@ function AppContent() {
       }
       showSnackbar('Sincronizando com o servidor...', 'info');
       try {
+        const queue = await getSyncQueue();
+        if (queue.length === 0) {
+          showSnackbar('Não há alterações pendentes para sincronizar.', 'info');
+          return;
+        }
+
         const success = await syncOfflineData({
           createRecipe: recipesApi.create,
           updateRecipe: recipesApi.update,
@@ -172,12 +178,14 @@ function AppContent() {
           createShoppingItem: shoppingApi.create,
           updateShoppingItem: shoppingApi.update,
           deleteShoppingItem: shoppingApi.delete
-        });
-        showSnackbar(success ? 'Dados sincronizados com sucesso!' : 'Nada novo para sincronizar.', success ? 'success' : 'info');
+        }, true);
         if (success) {
+          showSnackbar('Dados sincronizados com sucesso!', 'success');
           window.dispatchEvent(new Event('pantry-sync-updated'));
           window.dispatchEvent(new Event('recipes-sync-updated'));
           window.dispatchEvent(new Event('shopping-sync-updated'));
+        } else {
+          showSnackbar('Conexão instável ou falha ao sincronizar com o servidor.', 'warning');
         }
       } catch (err) {
         showSnackbar('Erro ao sincronizar dados.', 'error');
