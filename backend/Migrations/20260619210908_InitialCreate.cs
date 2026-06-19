@@ -1,4 +1,4 @@
-using System;
+ï»¿using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
@@ -14,6 +14,27 @@ namespace HomeSync.Api.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.CreateTable(
+                name: "BaseIngredients",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "integer", nullable: false)
+                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                    Name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                    Calories = table.Column<double>(type: "double precision", nullable: false),
+                    Carbs = table.Column<double>(type: "double precision", nullable: false),
+                    Proteins = table.Column<double>(type: "double precision", nullable: false),
+                    Fats = table.Column<double>(type: "double precision", nullable: false),
+                    Fiber = table.Column<double>(type: "double precision", nullable: false),
+                    Sodium = table.Column<double>(type: "double precision", nullable: false),
+                    UsageFrequency = table.Column<int>(type: "integer", nullable: false),
+                    DefaultUnit = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_BaseIngredients", x => x.Id);
+                });
+
             migrationBuilder.CreateTable(
                 name: "DietLogs",
                 columns: table => new
@@ -85,27 +106,6 @@ namespace HomeSync.Api.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "IngredientesBases",
-                columns: table => new
-                {
-                    Id = table.Column<int>(type: "integer", nullable: false)
-                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
-                    Name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                    Calories = table.Column<double>(type: "double precision", nullable: false),
-                    Carbs = table.Column<double>(type: "double precision", nullable: false),
-                    Proteins = table.Column<double>(type: "double precision", nullable: false),
-                    Fats = table.Column<double>(type: "double precision", nullable: false),
-                    Fiber = table.Column<double>(type: "double precision", nullable: false),
-                    Sodium = table.Column<double>(type: "double precision", nullable: false),
-                    FrequenciaUso = table.Column<int>(type: "integer", nullable: false),
-                    UnidadePadrao = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_IngredientesBases", x => x.Id);
-                });
-
-            migrationBuilder.CreateTable(
                 name: "MealPlans",
                 columns: table => new
                 {
@@ -144,6 +144,23 @@ namespace HomeSync.Api.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_PantryItems", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "PasswordResetTokens",
+                columns: table => new
+                {
+                    Id = table.Column<string>(type: "text", nullable: false),
+                    Version = table.Column<int>(type: "integer", nullable: false),
+                    UserId = table.Column<string>(type: "text", nullable: false),
+                    TokenHash = table.Column<string>(type: "text", nullable: false),
+                    ExpiresAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    Used = table.Column<bool>(type: "boolean", nullable: false),
+                    CreatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_PasswordResetTokens", x => x.Id);
                 });
 
             migrationBuilder.CreateTable(
@@ -280,7 +297,8 @@ namespace HomeSync.Api.Migrations
                     PasswordHash = table.Column<string>(type: "text", nullable: true),
                     Role = table.Column<string>(type: "text", nullable: false),
                     AllowedTabs = table.Column<string>(type: "text", nullable: false),
-                    CreatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
+                    CreatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    TwoFactorSecret = table.Column<string>(type: "text", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -288,7 +306,7 @@ namespace HomeSync.Api.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "ProdutosComerciais",
+                name: "CommercialProducts",
                 columns: table => new
                 {
                     Id = table.Column<int>(type: "integer", nullable: false)
@@ -302,65 +320,65 @@ namespace HomeSync.Api.Migrations
                     Fats = table.Column<double>(type: "double precision", nullable: false),
                     Fiber = table.Column<double>(type: "double precision", nullable: false),
                     Sodium = table.Column<double>(type: "double precision", nullable: false),
-                    IngredienteBaseId = table.Column<int>(type: "integer", nullable: true)
+                    BaseIngredientId = table.Column<int>(type: "integer", nullable: true)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_ProdutosComerciais", x => x.Id);
+                    table.PrimaryKey("PK_CommercialProducts", x => x.Id);
                     table.ForeignKey(
-                        name: "FK_ProdutosComerciais_IngredientesBases_IngredienteBaseId",
-                        column: x => x.IngredienteBaseId,
-                        principalTable: "IngredientesBases",
+                        name: "FK_CommercialProducts_BaseIngredients_BaseIngredientId",
+                        column: x => x.BaseIngredientId,
+                        principalTable: "BaseIngredients",
                         principalColumn: "Id");
                 });
 
             migrationBuilder.CreateTable(
-                name: "Sinonimos",
+                name: "Synonyms",
                 columns: table => new
                 {
                     Id = table.Column<int>(type: "integer", nullable: false)
                         .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
-                    Termo = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                    IngredienteBaseId = table.Column<int>(type: "integer", nullable: false)
+                    Term = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                    BaseIngredientId = table.Column<int>(type: "integer", nullable: false)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_Sinonimos", x => x.Id);
+                    table.PrimaryKey("PK_Synonyms", x => x.Id);
                     table.ForeignKey(
-                        name: "FK_Sinonimos_IngredientesBases_IngredienteBaseId",
-                        column: x => x.IngredienteBaseId,
-                        principalTable: "IngredientesBases",
+                        name: "FK_Synonyms_BaseIngredients_BaseIngredientId",
+                        column: x => x.BaseIngredientId,
+                        principalTable: "BaseIngredients",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.InsertData(
-                table: "IngredientesBases",
-                columns: new[] { "Id", "Calories", "Carbs", "Fats", "Fiber", "FrequenciaUso", "Name", "Proteins", "Sodium", "UnidadePadrao" },
+                table: "BaseIngredients",
+                columns: new[] { "Id", "Calories", "Carbs", "DefaultUnit", "Fats", "Fiber", "Name", "Proteins", "Sodium", "UsageFrequency" },
                 values: new object[,]
                 {
-                    { 1, 124.0, 25.800000000000001, 1.0, 1.8, 10, "arroz integral", 2.6000000000000001, 1.0, "kg" },
-                    { 2, 159.0, 0.0, 2.5, 0.0, 25, "peito de frango", 32.0, 50.0, "kg" },
-                    { 3, 76.0, 13.6, 0.5, 8.5, 8, "feijao carioca", 4.7999999999999998, 2.0, "kg" },
-                    { 4, 60.0, 4.7000000000000002, 3.2999999999999998, 0.0, 15, "leite integral", 3.0, 50.0, "L" },
-                    { 5, 98.0, 26.0, 0.29999999999999999, 2.0, 12, "banana prata", 1.3, 0.0, "un" },
-                    { 6, 155.0, 1.1000000000000001, 11.0, 0.0, 20, "ovo cozido", 13.0, 124.0, "un" },
-                    { 7, 160.0, 38.0, 0.29999999999999999, 1.8, 5, "mandioca", 1.3, 2.0, "kg" }
+                    { 1, 124.0, 25.800000000000001, "kg", 1.0, 1.8, "arroz integral", 2.6000000000000001, 1.0, 10 },
+                    { 2, 159.0, 0.0, "kg", 2.5, 0.0, "peito de frango", 32.0, 50.0, 25 },
+                    { 3, 76.0, 13.6, "kg", 0.5, 8.5, "feijao carioca", 4.7999999999999998, 2.0, 8 },
+                    { 4, 60.0, 4.7000000000000002, "L", 3.2999999999999998, 0.0, "leite integral", 3.0, 50.0, 15 },
+                    { 5, 98.0, 26.0, "un", 0.29999999999999999, 2.0, "banana prata", 1.3, 0.0, 12 },
+                    { 6, 155.0, 1.1000000000000001, "un", 11.0, 0.0, "ovo cozido", 13.0, 124.0, 20 },
+                    { 7, 160.0, 38.0, "kg", 0.29999999999999999, 1.8, "mandioca", 1.3, 2.0, 5 }
                 });
 
             migrationBuilder.InsertData(
-                table: "ProdutosComerciais",
-                columns: new[] { "Id", "Barcode", "Brand", "Calories", "Carbs", "Fats", "Fiber", "IngredienteBaseId", "Name", "Proteins", "Sodium" },
+                table: "CommercialProducts",
+                columns: new[] { "Id", "Barcode", "BaseIngredientId", "Brand", "Calories", "Carbs", "Fats", "Fiber", "Name", "Proteins", "Sodium" },
                 values: new object[,]
                 {
-                    { 2, "7891000100109", "Nestlé", 370.0, 85.0, 1.5, 5.0, null, "achocolatado em pó nescau", 3.5, 120.0 },
-                    { 3, "7896005800049", "Piraquê", 480.0, 60.0, 24.0, 2.0, null, "biscoito de queijo piraquê", 8.0, 800.0 },
-                    { 1, "7891000077067", "Nestlé", 325.0, 54.0, 8.0, 0.0, 4, "leite condensado moça", 7.2000000000000002, 85.0 }
+                    { 2, "7891000100109", null, "NestlÃ©", 370.0, 85.0, 1.5, 5.0, "achocolatado em pÃ³ nescau", 3.5, 120.0 },
+                    { 3, "7896005800049", null, "PiraquÃª", 480.0, 60.0, 24.0, 2.0, "biscoito de queijo piraquÃª", 8.0, 800.0 },
+                    { 1, "7891000077067", 4, "NestlÃ©", 325.0, 54.0, 8.0, 0.0, "leite condensado moÃ§a", 7.2000000000000002, 85.0 }
                 });
 
             migrationBuilder.InsertData(
-                table: "Sinonimos",
-                columns: new[] { "Id", "IngredienteBaseId", "Termo" },
+                table: "Synonyms",
+                columns: new[] { "Id", "BaseIngredientId", "Term" },
                 values: new object[,]
                 {
                     { 1, 7, "macaxeira" },
@@ -368,21 +386,32 @@ namespace HomeSync.Api.Migrations
                 });
 
             migrationBuilder.CreateIndex(
-                name: "IX_IngredientesBases_Name",
-                table: "IngredientesBases",
+                name: "IX_BaseIngredients_Name",
+                table: "BaseIngredients",
                 column: "Name",
                 unique: true);
 
             migrationBuilder.CreateIndex(
-                name: "IX_ProdutosComerciais_Barcode",
-                table: "ProdutosComerciais",
+                name: "IX_CommercialProducts_Barcode",
+                table: "CommercialProducts",
                 column: "Barcode",
                 unique: true);
 
             migrationBuilder.CreateIndex(
-                name: "IX_ProdutosComerciais_IngredienteBaseId",
-                table: "ProdutosComerciais",
-                column: "IngredienteBaseId");
+                name: "IX_CommercialProducts_BaseIngredientId",
+                table: "CommercialProducts",
+                column: "BaseIngredientId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_PasswordResetTokens_TokenHash",
+                table: "PasswordResetTokens",
+                column: "TokenHash",
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_PasswordResetTokens_UserId",
+                table: "PasswordResetTokens",
+                column: "UserId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_RefreshTokens_Token",
@@ -396,19 +425,28 @@ namespace HomeSync.Api.Migrations
                 column: "UserId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_Sinonimos_IngredienteBaseId",
-                table: "Sinonimos",
-                column: "IngredienteBaseId");
+                name: "IX_Synonyms_BaseIngredientId",
+                table: "Synonyms",
+                column: "BaseIngredientId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_Sinonimos_Termo",
-                table: "Sinonimos",
-                column: "Termo");
+                name: "IX_Synonyms_Term",
+                table: "Synonyms",
+                column: "Term");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Users_Email",
+                table: "Users",
+                column: "Email",
+                unique: true);
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.DropTable(
+                name: "CommercialProducts");
+
             migrationBuilder.DropTable(
                 name: "DietLogs");
 
@@ -428,7 +466,7 @@ namespace HomeSync.Api.Migrations
                 name: "PantryItems");
 
             migrationBuilder.DropTable(
-                name: "ProdutosComerciais");
+                name: "PasswordResetTokens");
 
             migrationBuilder.DropTable(
                 name: "PurchaseHistories");
@@ -443,7 +481,7 @@ namespace HomeSync.Api.Migrations
                 name: "ShoppingItems");
 
             migrationBuilder.DropTable(
-                name: "Sinonimos");
+                name: "Synonyms");
 
             migrationBuilder.DropTable(
                 name: "SystemLogs");
@@ -455,7 +493,7 @@ namespace HomeSync.Api.Migrations
                 name: "Users");
 
             migrationBuilder.DropTable(
-                name: "IngredientesBases");
+                name: "BaseIngredients");
         }
     }
 }

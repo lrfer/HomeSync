@@ -50,6 +50,7 @@ public class AppDbContext : DbContext
 
         // --- Concurrency Checks (OCC) for SQL ---
         modelBuilder.Entity<User>().Property(x => x.Version).IsConcurrencyToken();
+        modelBuilder.Entity<User>().HasIndex(u => u.Email).IsUnique();
         modelBuilder.Entity<Family>().Property(x => x.Version).IsConcurrencyToken();
         modelBuilder.Entity<FamilyAuditLog>().Property(x => x.Version).IsConcurrencyToken();
         modelBuilder.Entity<PantryItem>().Property(x => x.Version).IsConcurrencyToken();

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { shoppingApi } from '../services/api';
 import { ShoppingItem } from '../types';
 import { useSnackbar } from '../context/SnackbarContext';
@@ -37,31 +37,11 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
     addCustomListName,
     removeCustomListName,
     activeCoShoppers,
-    loadShoppingList
+    loadShoppingList,
+    setItems
   } = useShoppingList(profileId);
 
-  const [showFinishButton, setShowFinishButton] = useState(true);
-  const scrollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => {
-    const mainContent = document.querySelector('.main-content');
-    if (!mainContent) return;
-
-    const handleScroll = () => {
-      setShowFinishButton(false);
-
-      if (scrollTimeoutRef.current) clearTimeout(scrollTimeoutRef.current);
-      scrollTimeoutRef.current = setTimeout(() => {
-        setShowFinishButton(true);
-      }, 500);
-    };
-
-    mainContent.addEventListener('scroll', handleScroll);
-    return () => {
-      mainContent.removeEventListener('scroll', handleScroll);
-      if (scrollTimeoutRef.current) clearTimeout(scrollTimeoutRef.current);
-    };
-  }, []);
 
   async function handleFinishShopping(modeCheckedIds?: Set<string>, onSuccess?: () => void) {
     setConfirmState({
@@ -99,10 +79,14 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
     if (!item.id) return;
     const updated = { ...item, isChecked: !item.isChecked };
 
+    // Optimistic update
+    setItems(prev => prev.map(i => i.id === item.id ? updated : i));
+
     try {
       await shoppingApi.update(item.id, updated);
       loadShoppingList();
     } catch (err: any) {
+      setItems(prev => prev.map(i => i.id === item.id ? item : i)); // Rollback
       alert(t('list.updateError') + err.message);
     }
   }
@@ -125,20 +109,23 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
     });
   }
 
-  const activeListItems = items.filter(item => (item.listName || 'Geral') === selectedListName);
-  const pendingItems = items.filter(item => !item.isChecked && (item.listName || 'Geral') === selectedListName);
-  const filteredItems = pendingItems.filter(item => !selectedTag || item.tags?.includes(selectedTag));
+  const activeListItems = useMemo(() => items.filter(item => (item.listName || 'Geral') === selectedListName), [items, selectedListName]);
+  const pendingItems = useMemo(() => activeListItems.filter(item => !item.isChecked), [activeListItems]);
+  const filteredItems = useMemo(() => pendingItems.filter(item => !selectedTag || item.tags?.includes(selectedTag)), [pendingItems, selectedTag]);
 
-  const groupedPurchases: Record<string, ShoppingItem[]> = {};
-  items
-    .filter(item => item.isChecked && (item.listName || 'Geral') === selectedListName)
-    .forEach(item => {
-      const dateStr = item.checkedAt
-        ? new Date(item.checkedAt).toLocaleDateString('pt-BR')
-        : new Date(item.createdAt!).toLocaleDateString('pt-BR');
-      if (!groupedPurchases[dateStr]) groupedPurchases[dateStr] = [];
-      groupedPurchases[dateStr].push(item);
-    });
+  const groupedPurchases = useMemo(() => {
+    const result: Record<string, ShoppingItem[]> = {};
+    activeListItems
+      .filter(item => item.isChecked)
+      .forEach(item => {
+        const dateStr = item.checkedAt
+          ? new Date(item.checkedAt).toLocaleDateString('pt-BR')
+          : new Date(item.createdAt!).toLocaleDateString('pt-BR');
+        if (!result[dateStr]) result[dateStr] = [];
+        result[dateStr].push(item);
+      });
+    return result;
+  }, [activeListItems]);
 
   return (
     <div>
@@ -313,11 +300,7 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
       {activeTab === 'list' && activeListItems.length > 0 && (
         <div
           className={styles.finishBtnWrapper}
-          style={{
-            opacity: showFinishButton ? 1 : 0,
-            transform: showFinishButton ? 'translate(-50%, 0)' : 'translate(-50%, 20px)',
-            pointerEvents: showFinishButton ? 'auto' : 'none',
-          }}
+          style={{ position: 'sticky', bottom: '20px', zIndex: 10, display: 'flex', justifyContent: 'center' }}
         >
           <Button
             variant="primary"

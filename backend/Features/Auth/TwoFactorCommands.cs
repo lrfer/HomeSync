@@ -48,7 +48,7 @@ public class VerifyTotpCommandHandler : ICommandHandler<VerifyTotpCommand, User?
         if (!_cache.TryGetValue(cacheKey, out string? userId) || string.IsNullOrEmpty(userId))
             return null;
 
-        var user = await _userRepository.GetByIdAsync(userId);
+        var user = await _userRepository.GetByIdAsync(userId, cancellationToken);
         if (user == null || string.IsNullOrEmpty(user.TwoFactorSecret))
             return null;
 
@@ -80,7 +80,7 @@ public class SetupTwoFactorCommandHandler : ICommandHandler<SetupTwoFactorComman
 
     public async Task<TwoFactorSetupDto> HandleAsync(SetupTwoFactorCommand command, CancellationToken cancellationToken = default)
     {
-        var user = await _userRepository.GetByIdAsync(command.UserId)
+        var user = await _userRepository.GetByIdAsync(command.UserId, cancellationToken)
             ?? throw new Exceptions.NotFoundException("error.userNotFound");
 
         var secretBytes = KeyGeneration.GenerateRandomKey(20);
@@ -122,11 +122,11 @@ public class ConfirmTwoFactorCommandHandler : ICommandHandler<ConfirmTwoFactorCo
 
         if (!valid) return false;
 
-        var user = await _userRepository.GetByIdAsync(command.UserId);
+        var user = await _userRepository.GetByIdAsync(command.UserId, cancellationToken);
         if (user == null) return false;
 
         user.TwoFactorSecret = _secretProtector.Protect(pendingSecret);
-        await _userRepository.UpdateAsync(user.Id!, user);
+        await _userRepository.UpdateAsync(user.Id!, user, cancellationToken);
         _cache.Remove(cacheKey);
 
         return true;
@@ -144,10 +144,10 @@ public class DisableTwoFactorCommandHandler : ICommandHandler<DisableTwoFactorCo
 
     public async Task HandleAsync(DisableTwoFactorCommand command, CancellationToken cancellationToken = default)
     {
-        var user = await _userRepository.GetByIdAsync(command.UserId)
+        var user = await _userRepository.GetByIdAsync(command.UserId, cancellationToken)
             ?? throw new Exceptions.NotFoundException("error.userNotFound");
 
         user.TwoFactorSecret = null;
-        await _userRepository.UpdateAsync(user.Id!, user);
+        await _userRepository.UpdateAsync(user.Id!, user, cancellationToken);
     }
 }

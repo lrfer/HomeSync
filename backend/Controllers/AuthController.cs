@@ -140,22 +140,8 @@ public class AuthController : BaseApiController
             familyId = matchedFamily.Id;
         }
 
-        var superAdminEmails = _configuration.GetSection("SuperAdminEmails").Get<List<string>>()
-            ?? new List<string> { "admin@homesync.com" };
-        bool isSuperAdminEmail = superAdminEmails.Contains(cleanEmail, StringComparer.OrdinalIgnoreCase);
-        var user = new User
-        {
-            Email = cleanEmail,
-            Name = request.Name ?? cleanEmail.Split('@')[0],
-            PictureUrl = null,
-            Role = isSuperAdminEmail ? Roles.SystemAdmin : Roles.Member,
-            PasswordHash = Helpers.PasswordHasher.HashPassword(request.Password),
-            FamilyId = familyId,
-            AllowedTabs = isSuperAdminEmail
-                ? new List<string> { AllowedTabs.Recipes, AllowedTabs.Shopping, AllowedTabs.Pantry, AllowedTabs.Diet, AllowedTabs.Dashboard, AllowedTabs.RemoveMember }
-                : new List<string> { AllowedTabs.Recipes, AllowedTabs.Shopping, AllowedTabs.Pantry, AllowedTabs.Diet, AllowedTabs.Dashboard }
-        };
-        await _mediator.SendAsync(new CreateUserCommand(user));
+        var passwordHash = Helpers.PasswordHasher.HashPassword(request.Password);
+        var user = await _mediator.SendAsync(new CreateUserCommand(cleanEmail, request.Name ?? "", passwordHash, familyId));
 
         var token = _tokenService.GenerateToken(user);
         var refreshToken = await _mediator.SendAsync(new IssueRefreshTokenCommand(user.Id!));
@@ -176,19 +162,46 @@ public class AuthController : BaseApiController
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<AuthResponseDto>> LoginBasic([FromBody] LoginBasicRequest request)
     {
-        if (string.IsNullOrEmpty(request.Name))
+        var cleanEmail = request.Email.ToLowerInvariant().Trim();
+        var password = request.Password ?? "";
+
+        var existingUser = await _mediator.QueryAsync(new GetUserByEmailQuery(cleanEmail));
+        if (existingUser != null || string.IsNullOrEmpty(request.Name))
         {
-            return await Login(new LoginRequest { Email = request.Email, Password = request.Password ?? "" });
+            var user = await _mediator.SendAsync(new AuthenticateUserCommand(cleanEmail, password));
+            if (user == null)
+            {
+                return Unauthorized(new { message = "E-mail ou senha incorretos." });
+            }
+
+            if (user.Role == Models.Roles.SystemAdmin && !string.IsNullOrEmpty(user.TwoFactorSecret))
+            {
+                var pendingToken = Guid.NewGuid().ToString("N");
+                _memoryCache.Set($"totp_pending:{pendingToken}", user.Id!, TimeSpan.FromMinutes(5));
+                return Ok(new AuthResponseDto { RequiresTotp = true, PendingToken = pendingToken });
+            }
+
+            var token = _tokenService.GenerateToken(user);
+            var refreshToken = await _mediator.SendAsync(new IssueRefreshTokenCommand(user.Id!));
+            return Ok(new AuthResponseDto { User = Mapper.Map<UserDto>(user), Token = token, RefreshToken = refreshToken });
         }
         else
         {
-            var cleanEmail = request.Email.ToLowerInvariant().Trim();
-            var existingUser = await _mediator.QueryAsync(new GetUserByEmailQuery(cleanEmail));
-            if (existingUser != null)
+            string? familyId = null;
+            if (!string.IsNullOrEmpty(request.FamilyCode))
             {
-                return await Login(new LoginRequest { Email = request.Email, Password = request.Password ?? "" });
+                var matchedFamily = await _mediator.QueryAsync(new GetFamilyByCodeQuery(request.FamilyCode.Trim()));
+                if (matchedFamily == null)
+                    throw new Exceptions.BadRequestException("error.invalidFamilyCode");
+                familyId = matchedFamily.Id;
             }
-            return await Register(new RegisterRequest { Email = request.Email, Password = request.Password ?? "", Name = request.Name, FamilyCode = request.FamilyCode });
+
+            var passwordHash = Helpers.PasswordHasher.HashPassword(password);
+            var newUser = await _mediator.SendAsync(new CreateUserCommand(cleanEmail, request.Name ?? "", passwordHash, familyId));
+
+            var token = _tokenService.GenerateToken(newUser);
+            var refreshToken = await _mediator.SendAsync(new IssueRefreshTokenCommand(newUser.Id!));
+            return Ok(new AuthResponseDto { User = Mapper.Map<UserDto>(newUser), Token = token, RefreshToken = refreshToken });
         }
     }
 

@@ -187,35 +187,22 @@ public class GetRecipesByTagsQueryHandler : IQueryHandler<GetRecipesByTagsQuery,
 public class GetRecipesByAvailableIngredientsQueryHandler : IQueryHandler<GetRecipesByAvailableIngredientsQuery, List<Recipe>>
 {
     private readonly IMediatorBus _mediator;
+    private readonly HomeSync.Api.Features.Recipes.Services.IRecipeAvailabilityCalculator _calculator;
 
-    public GetRecipesByAvailableIngredientsQueryHandler(IMediatorBus mediator)
+    public GetRecipesByAvailableIngredientsQueryHandler(IMediatorBus mediator, HomeSync.Api.Features.Recipes.Services.IRecipeAvailabilityCalculator calculator)
     {
         _mediator = mediator;
+        _calculator = calculator;
     }
 
     public async Task<List<Recipe>> HandleAsync(GetRecipesByAvailableIngredientsQuery query, CancellationToken cancellationToken = default)
     {
         var allRecipesResult = await _mediator.QueryAsync(new GetAllRecipesQuery(), cancellationToken);
-        var pantryDict = query.PantryItems
-            .ToDictionary(p => p.Name.ToLowerInvariant(), p => p);
-
+        
         return allRecipesResult.Items.Where(recipe =>
         {
-            var matched = recipe.Ingredients.Count(ingredient =>
-            {
-                var name = ingredient.Name.ToLowerInvariant();
-                // Checar ingrediente principal
-                if (pantryDict.ContainsKey(name) && pantryDict[name].Quantity >= ingredient.Quantity)
-                    return true;
-                // Checar substitutos
-                return ingredient.Alternatives.Any(alt =>
-                    pantryDict.ContainsKey(alt.Name.ToLowerInvariant()) &&
-                    pantryDict[alt.Name.ToLowerInvariant()].Quantity >= alt.Quantity);
-            });
-
-            return query.ExactMatch
-                ? matched == recipe.Ingredients.Count
-                : matched > 0;
+            var result = _calculator.Calculate(recipe, query.PantryItems);
+            return query.ExactMatch ? result.IsExactMatch : result.IsPartialMatch;
         }).ToList();
     }
 }

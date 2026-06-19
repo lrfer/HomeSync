@@ -1,5 +1,6 @@
 import { User, Family } from '../../types';
-import { request, tryRefreshToken } from './core';
+import { request, getApiBase } from './core';
+import { tryRefreshToken } from './authRefresh';
 
 export const authApi = {
   login: async (email: string, password?: string | null): Promise<User> => {
@@ -47,12 +48,12 @@ export const authApi = {
   },
   createFamily: async (name: string): Promise<Family> => {
     const family = await request<Family>('/auth/create-family', { method: 'POST', body: { name } });
-    await tryRefreshToken();
+    await tryRefreshToken(getApiBase(), { jwtKey: 'jwtToken', refreshKey: 'refreshToken' });
     return family;
   },
   joinFamily: async (familyCode: string): Promise<User> => {
     const user = await request<User>('/auth/join-family', { method: 'POST', body: { familyCode } });
-    await tryRefreshToken();
+    await tryRefreshToken(getApiBase(), { jwtKey: 'jwtToken', refreshKey: 'refreshToken' });
     return user;
   },
   getFamilyMembers: (familyId: string): Promise<User[]> => request(`/auth/family-members/${familyId}`),

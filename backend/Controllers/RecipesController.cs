@@ -23,15 +23,18 @@ public class RecipesController : BaseApiController
     private readonly IHubContext<SyncHub> _hubContext;
     private readonly UnitConverterService _unitConverterService;
     private readonly IUserContext _userContext;
+    private readonly HomeSync.Api.Features.Recipes.Services.IRecipeAvailabilityCalculator _availabilityCalculator;
 
     public RecipesController(
         IHubContext<SyncHub> hubContext,
         UnitConverterService unitConverterService,
-        IUserContext userContext)
+        IUserContext userContext,
+        HomeSync.Api.Features.Recipes.Services.IRecipeAvailabilityCalculator availabilityCalculator)
     {
         _hubContext = hubContext;
         _unitConverterService = unitConverterService;
         _userContext = userContext;
+        _availabilityCalculator = availabilityCalculator;
     }
 
     /// <summary>
@@ -142,29 +145,14 @@ public class RecipesController : BaseApiController
         var pantryItems = await Mediator.QueryAsync(new HomeSync.Api.Features.Pantry.GetPantryItemsQuery());
         var recipes = await Mediator.QueryAsync(new GetRecipesByAvailableIngredientsQuery(pantryItems, exactMatch));
 
-        var pantryDict = pantryItems.ToDictionary(p => p.Name.ToLowerInvariant(), p => p);
-        var expiryThreshold = DateTime.UtcNow.AddDays(3);
-        var expiringNames = pantryItems
-            .Where(p => p.ExpirationDate.HasValue && p.ExpirationDate.Value <= expiryThreshold)
-            .Select(p => p.Name.ToLowerInvariant())
-            .ToHashSet();
-
         var dtos = recipes.Select(recipe =>
         {
             var dto = Mapper.Map<RecipeDto>(recipe);
             if (recipe.Ingredients.Count > 0)
             {
-                var matched = recipe.Ingredients.Count(ing =>
-                {
-                    var name = ing.Name.ToLowerInvariant();
-                    if (pantryDict.TryGetValue(name, out var p) && p.Quantity >= ing.Quantity) return true;
-                    return ing.Alternatives.Any(alt =>
-                        pantryDict.TryGetValue(alt.Name.ToLowerInvariant(), out var ap) && ap.Quantity >= alt.Quantity);
-                });
-                dto.MatchPercentage = Math.Round((double)matched / recipe.Ingredients.Count * 100, 1);
-                dto.UrgencyScore = recipe.Ingredients.Count(ing =>
-                    expiringNames.Contains(ing.Name.ToLowerInvariant()) ||
-                    ing.Alternatives.Any(alt => expiringNames.Contains(alt.Name.ToLowerInvariant())));
+                var result = _availabilityCalculator.Calculate(recipe, pantryItems);
+                dto.MatchPercentage = result.MatchPercentage;
+                dto.UrgencyScore = result.UrgencyScore;
             }
             return dto;
         })

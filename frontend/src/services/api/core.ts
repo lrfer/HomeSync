@@ -3,6 +3,7 @@ import { sendLog } from '../logger';
 import { isCapacitor } from '../../utils/platform';
 import i18n from '../../i18n';
 import { handleOfflineMutation, getOfflineFallback } from './offlineInterceptor';
+import { tryRefreshToken } from './authRefresh';
 
 export function getApiBase(): string {
   const envApiBase = import.meta.env.VITE_API_BASE_URL as string | undefined;
@@ -34,50 +35,12 @@ export function logApiError(level: 'Info' | 'Warning' | 'Error' | 'Fatal', messa
   sendLog({ level, source, message, userId, userEmail, userAgent: navigator.userAgent, requestPath: endpoint, requestMethod: method }).catch(() => {});
 }
 
-let _refreshPromise: Promise<string | null> | null = null;
-
-export async function tryRefreshToken(): Promise<string | null> {
-  if (_refreshPromise) return _refreshPromise;
-  const refreshToken = localStorage.getItem('refreshToken');
-  if (!refreshToken) return null;
-  _refreshPromise = fetch(`${getApiBase()}/auth/refresh`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ refreshToken })
-  }).then(async res => {
-    if (!res.ok) return null;
-    const data = await res.json();
-    if (data.token) {
-      localStorage.setItem('jwtToken', data.token);
-      if (data.refreshToken) localStorage.setItem('refreshToken', data.refreshToken);
-      return data.token as string;
-    }
-    return null;
-  }).catch(() => null).finally(() => { _refreshPromise = null; });
-  return _refreshPromise;
-}
-
-export async function request<T = any>(endpoint: string, options: CustomRequestInit = {}): Promise<T> {
-  const method = options.method || 'GET';
-  const isMutation = method !== 'GET';
-
-  if (!isOnline()) {
-    if (isMutation) {
-      return await handleOfflineMutation(endpoint, method, options.body);
-    } else {
-      return await getOfflineFallback(endpoint);
-    }
-  }
-
-  const apiBase = getApiBase();
-  const url = `${apiBase}${endpoint}`;
-  
+export function buildHeaders(options: CustomRequestInit, token: string | null): Record<string, string> {
   const headers: Record<string, string> = { 
     'ngrok-skip-browser-warning': 'true',
     ...(options.headers as Record<string, string>)
   };
 
-  const token = localStorage.getItem('jwtToken');
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
   }
@@ -86,31 +49,10 @@ export async function request<T = any>(endpoint: string, options: CustomRequestI
     headers['Content-Type'] = 'application/json';
   }
 
-  const config: RequestInit = {
-    ...options,
-    headers,
-  } as RequestInit;
+  return headers;
+}
 
-  if (config.body && typeof config.body === 'object' && !(config.body instanceof FormData)) {
-    config.body = JSON.stringify(config.body);
-  }
-
-  let response: Response;
-  try {
-    response = await fetch(url, config);
-  } catch (fetchErr) {
-    logApiError('Error', `Falha na conexão com o back end: ${(fetchErr as any)?.message || fetchErr || 'Erro de rede'} ao acessar ${method} ${endpoint}`, endpoint, method);
-
-    window.dispatchEvent(new CustomEvent('backend-status-changed', { detail: { available: false } }));
-    if (isMutation) {
-      return await handleOfflineMutation(endpoint, method, options.body);
-    } else {
-      try { return await getOfflineFallback(endpoint); } catch { throw fetchErr; }
-    }
-  }
-
-  const allowedTabsHeader = response.headers.get('X-User-Allowed-Tabs');
-  const roleHeader = response.headers.get('X-User-Role');
+export function syncPermissionsFromHeaders(allowedTabsHeader: string | null, roleHeader: string | null): void {
   if (allowedTabsHeader && roleHeader) {
     try {
       const u = localStorage.getItem('currentUser');
@@ -131,19 +73,104 @@ export async function request<T = any>(endpoint: string, options: CustomRequestI
       logApiError('Error', `Erro ao sincronizar permissões via cabeçalhos: ${(err as any)?.message || err}`, '/permissions', 'GET');
     }
   }
+}
+
+export async function mapErrorResponse(response: Response, endpoint: string, method: string): Promise<Error> {
+  let errorMsg = `Erro no servidor (HTTP ${response.status})`;
+  const responseClone = response.clone();
+  try {
+    const errorData = await response.json();
+    errorMsg = errorData.message || errorData.detail || errorData.title || errorMsg;
+    if (errorMsg.startsWith('error.')) {
+      const keyParts = errorMsg.split(':');
+      const rawKey = keyParts[0];
+      errorMsg = i18n.t(rawKey, { ns: 'common', defaultValue: errorMsg });
+    }
+  } catch {
+    const text = await responseClone.text().catch(() => "");
+    const lowerText = text.toLowerCase();
+    if (lowerText.includes("<!doctype") || lowerText.includes("<html") || lowerText.includes("ngrok")) {
+      errorMsg = "O servidor retornou uma resposta inválida (HTML). Verifique se o ngrok está ativo e se a URL da API está correta.";
+    }
+  }
+
+  if (response.status !== 404) {
+    logApiError('Error', `Erro HTTP ${response.status} em ${method} ${endpoint}: ${errorMsg}`, endpoint, method);
+  }
+  return new Error(errorMsg);
+}
+
+export async function cacheGetResult(endpoint: string, result: any): Promise<void> {
+  const cleanEndpoint = endpoint.split('?')[0];
+  if (cleanEndpoint === '/recipes') {
+    await setLocalRecipes(result);
+  } else if (cleanEndpoint === '/pantry') {
+    await setLocalPantry(result);
+  } else if (cleanEndpoint === '/shopping') {
+    await setLocalShopping(result);
+  }
+}
+
+export async function handleAuthRefresh(apiBase: string, url: string, config: RequestInit): Promise<Response | null> {
+  const newToken = await tryRefreshToken(apiBase, { jwtKey: 'jwtToken', refreshKey: 'refreshToken' });
+  if (newToken) {
+    const retryHeaders = new Headers(config.headers);
+    retryHeaders.set('Authorization', `Bearer ${newToken}`);
+    return fetch(url, { ...config, headers: retryHeaders });
+  }
+  return null;
+}
+
+export async function request<T = any>(endpoint: string, options: CustomRequestInit = {}): Promise<T> {
+  const method = options.method || 'GET';
+  const isMutation = method !== 'GET';
+
+  if (!isOnline()) {
+    if (isMutation) {
+      return await handleOfflineMutation(endpoint, method, options.body);
+    } else {
+      return await getOfflineFallback(endpoint);
+    }
+  }
+
+  const apiBase = getApiBase();
+  const url = `${apiBase}${endpoint}`;
+  
+  const token = localStorage.getItem('jwtToken');
+  const headers = buildHeaders(options, token);
+
+  const config: RequestInit = {
+    ...options,
+    headers,
+  } as RequestInit;
+
+  if (config.body && typeof config.body === 'object' && !(config.body instanceof FormData)) {
+    config.body = JSON.stringify(config.body);
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(url, config);
+  } catch (fetchErr) {
+    logApiError('Error', `Falha na conexão com o back end: ${(fetchErr as any)?.message || fetchErr || 'Erro de rede'} ao acessar ${method} ${endpoint}`, endpoint, method);
+    window.dispatchEvent(new CustomEvent('backend-status-changed', { detail: { available: false } }));
+    if (isMutation) {
+      return await handleOfflineMutation(endpoint, method, options.body);
+    } else {
+      try { return await getOfflineFallback(endpoint); } catch { throw fetchErr; }
+    }
+  }
+
+  syncPermissionsFromHeaders(response.headers.get('X-User-Allowed-Tabs'), response.headers.get('X-User-Role'));
 
   if (!response.ok) {
     if (response.status === 401) {
-      const newToken = await tryRefreshToken();
-      if (newToken) {
-        const retryResponse = await fetch(url, {
-          ...config,
-          headers: { ...headers, 'Authorization': `Bearer ${newToken}` }
-        });
-        if (retryResponse.ok) {
-          if (retryResponse.status === 204) return null as any;
-          return await retryResponse.json();
-        }
+      const retryResponse = await handleAuthRefresh(apiBase, url, config);
+      if (retryResponse && retryResponse.ok) {
+        if (retryResponse.status === 204) return null as any;
+        const retryResult = await retryResponse.json();
+        if (method === 'GET') await cacheGetResult(endpoint, retryResult);
+        return retryResult;
       }
       localStorage.removeItem('currentUser');
       localStorage.removeItem('jwtToken');
@@ -164,9 +191,7 @@ export async function request<T = any>(endpoint: string, options: CustomRequestI
           const permHeaders: Record<string, string> = { 'ngrok-skip-browser-warning': 'true' };
           const currentToken = localStorage.getItem('jwtToken');
           if (currentToken) permHeaders['Authorization'] = `Bearer ${currentToken}`;
-          const updated = await fetch(`${apiBase}/auth/user/${currentUser.id}`, {
-            headers: permHeaders
-          }).then(r => r.json());
+          const updated = await fetch(`${apiBase}/auth/user/${currentUser.id}`, { headers: permHeaders }).then(r => r.json());
           if (updated && updated.allowedTabs) {
             localStorage.setItem('currentUser', JSON.stringify(updated));
             window.dispatchEvent(new Event('user-permissions-changed'));
@@ -177,28 +202,7 @@ export async function request<T = any>(endpoint: string, options: CustomRequestI
       }
       throw new Error('Acesso negado: você não tem permissão para acessar esta funcionalidade.');
     }
-    let errorMsg = `Erro no servidor (HTTP ${response.status})`;
-    const responseClone = response.clone();
-    try {
-      const errorData = await response.json();
-      errorMsg = errorData.message || errorData.detail || errorData.title || errorMsg;
-      if (errorMsg.startsWith('error.')) {
-        const keyParts = errorMsg.split(':');
-        const rawKey = keyParts[0];
-        errorMsg = i18n.t(rawKey, { ns: 'common', defaultValue: errorMsg });
-      }
-    } catch {
-      const text = await responseClone.text().catch(() => "");
-      const lowerText = text.toLowerCase();
-      if (lowerText.includes("<!doctype") || lowerText.includes("<html") || lowerText.includes("ngrok")) {
-        errorMsg = "O servidor retornou uma resposta inválida (HTML). Verifique se o ngrok está ativo e se a URL da API está correta.";
-      }
-    }
-
-    if (response.status !== 404) {
-      logApiError('Error', `Erro HTTP ${response.status} em ${method} ${endpoint}: ${errorMsg}`, endpoint, method);
-    }
-    throw new Error(errorMsg);
+    throw await mapErrorResponse(response, endpoint, method);
   }
 
   if (response.status === 204) return null as any;
@@ -220,14 +224,7 @@ export async function request<T = any>(endpoint: string, options: CustomRequestI
   }
 
   if (method === 'GET') {
-    const cleanEndpoint = endpoint.split('?')[0];
-    if (cleanEndpoint === '/recipes') {
-      await setLocalRecipes(result);
-    } else if (cleanEndpoint === '/pantry') {
-      await setLocalPantry(result);
-    } else if (cleanEndpoint === '/shopping') {
-      await setLocalShopping(result);
-    }
+    await cacheGetResult(endpoint, result);
   }
 
   return result;

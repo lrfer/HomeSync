@@ -126,10 +126,7 @@ while (retries > 0)
         using (var scope = app.Services.CreateScope())
         {
             var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            if (app.Environment.IsDevelopment())
-            {
-                await dbContext.Database.MigrateAsync();
-            }
+            await dbContext.Database.MigrateAsync();
 
             // Migrar TwoFactorSecret de texto claro para cifrado (one-time, idempotente)
             var totpProtector = scope.ServiceProvider.GetRequiredService<ITotpSecretProtector>();
@@ -166,7 +163,7 @@ while (retries > 0)
                         Name = "Admin",
                         Role = Roles.SystemAdmin,
                         PasswordHash = HomeSync.Api.Helpers.PasswordHasher.HashPassword(adminSeedPassword),
-                        AllowedTabs = new List<string> { "recipes", "shopping", "pantry", "diet", "dashboard", "remove_member" }
+                        AllowedTabs = new List<string> { AllowedTabs.Recipes, AllowedTabs.Shopping, AllowedTabs.Pantry, AllowedTabs.Diet, AllowedTabs.Dashboard, AllowedTabs.RemoveMember }
                     };
                     dbContext.Users.Add(adminUser);
                     await dbContext.SaveChangesAsync();

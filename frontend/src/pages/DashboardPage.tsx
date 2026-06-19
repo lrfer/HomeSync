@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useState, lazy, Suspense } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { Button } from '../components/ui';
 import { useTranslation } from 'react-i18next';
 import { formatCurrency } from '../i18n/format';
 import { useDashboardData } from '../hooks/useDashboardData';
+
+const MonthlyExpensesChart = lazy(() => import('../components/dashboard/MonthlyExpensesChart'));
 
 interface DashboardPageProps {
   profileId: string | null;
@@ -92,25 +93,9 @@ export default function DashboardPage({ profileId }: DashboardPageProps) {
           <h3 style={{ marginBottom: 'var(--space-lg)' }}>{t('charts.monthlyTitle')}</h3>
           {monthlyExpenses.length > 0 ? (
             <div style={{ flex: 1, minHeight: '220px' }}>
-              <ResponsiveContainer width="100%" height={220}>
-                <BarChart data={monthlyExpenses} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
-                  <XAxis dataKey="label" tick={{ fill: 'var(--text-secondary)', fontSize: 12 }} axisLine={false} tickLine={false} />
-                  <YAxis tickFormatter={(v: number) => formatCurrency(v)} tick={{ fill: 'var(--text-secondary)', fontSize: 11 }} axisLine={false} tickLine={false} width={80} />
-                  <Tooltip
-                    formatter={(value: number) => [formatCurrency(value), t('charts.tooltipSpent')]}
-                    contentStyle={{ background: 'var(--surface-2)', border: '1px solid var(--border-color)', borderRadius: '8px', color: 'var(--text-primary)' }}
-                    cursor={{ fill: 'rgba(255,255,255,0.04)' }}
-                  />
-                  <Bar dataKey="totalSpent" fill="url(#barGradient)" radius={[4, 4, 0, 0]} />
-                  <defs>
-                    <linearGradient id="barGradient" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="var(--accent-primary)" stopOpacity={0.9} />
-                      <stop offset="100%" stopColor="var(--accent-secondary, var(--accent-primary))" stopOpacity={0.5} />
-                    </linearGradient>
-                  </defs>
-                </BarChart>
-              </ResponsiveContainer>
+              <Suspense fallback={<div className="skeleton" style={{ height: '100%', width: '100%', borderRadius: '8px' }} />}>
+                <MonthlyExpensesChart data={monthlyExpenses} formatCurrency={formatCurrency} tooltipLabel={t('charts.tooltipSpent')} />
+              </Suspense>
             </div>
           ) : (
             <div className="empty-state" style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>

@@ -9,6 +9,9 @@ using HomeSync.Api.Services.Implementations;
 using HomeSync.Api.Repositories;
 using HomeSync.Api.Models;
 using FluentValidation;
+using HomeSync.Api.Architecture.Events;
+using HomeSync.Api.Architecture.CQRS;
+using HomeSync.Api.DomainEvents;
 
 namespace Microsoft.Extensions.DependencyInjection
 {
@@ -31,22 +34,22 @@ namespace Microsoft.Extensions.DependencyInjection
 
         public static IServiceCollection AddHomeSyncCqrs(this IServiceCollection services)
         {
-            services.AddSingleton<HomeSync.Api.Architecture.Events.DomainEventDispatcher>();
-            services.AddSingleton<HomeSync.Api.Architecture.Events.IDomainEventDispatcher>(sp => sp.GetRequiredService<HomeSync.Api.Architecture.Events.DomainEventDispatcher>());
-            services.AddHostedService(sp => sp.GetRequiredService<HomeSync.Api.Architecture.Events.DomainEventDispatcher>());
-            services.AddSingleton<HomeSync.Api.Architecture.CQRS.IMediatorBus, HomeSync.Api.Architecture.CQRS.MediatorBus>();
-            services.AddScoped<HomeSync.Api.Architecture.CQRS.IUnitOfWork, HomeSync.Api.Architecture.CQRS.EfUnitOfWork>();
+            services.AddSingleton<DomainEventDispatcher>();
+            services.AddSingleton<IDomainEventDispatcher>(sp => sp.GetRequiredService<DomainEventDispatcher>());
+            services.AddHostedService(sp => sp.GetRequiredService<DomainEventDispatcher>());
+            services.AddSingleton<IMediatorBus, MediatorBus>();
+            services.AddScoped<IUnitOfWork, EfUnitOfWork>();
 
             // Handlers
-            services.AddScoped<HomeSync.Api.DomainEvents.ShoppingEventsHandler>();
-            services.AddScoped<HomeSync.Api.Architecture.Events.IDomainEventHandler<HomeSync.Api.DomainEvents.RecipeCookedEvent>, HomeSync.Api.DomainEvents.RecipeCookedEventHandler>();
-            services.AddScoped<HomeSync.Api.Architecture.Events.IDomainEventHandler<HomeSync.Api.DomainEvents.ShoppingItemCreatedEvent>>(sp => sp.GetRequiredService<HomeSync.Api.DomainEvents.ShoppingEventsHandler>());
-            services.AddScoped<HomeSync.Api.Architecture.Events.IDomainEventHandler<HomeSync.Api.DomainEvents.ShoppingItemCheckedEvent>>(sp => sp.GetRequiredService<HomeSync.Api.DomainEvents.ShoppingEventsHandler>());
-            services.AddScoped<HomeSync.Api.Architecture.Events.IDomainEventHandler<HomeSync.Api.DomainEvents.ShoppingItemEditedEvent>>(sp => sp.GetRequiredService<HomeSync.Api.DomainEvents.ShoppingEventsHandler>());
-            services.AddScoped<HomeSync.Api.Architecture.Events.IDomainEventHandler<HomeSync.Api.DomainEvents.ShoppingItemDeletedEvent>>(sp => sp.GetRequiredService<HomeSync.Api.DomainEvents.ShoppingEventsHandler>());
-            services.AddScoped<HomeSync.Api.Architecture.Events.IDomainEventHandler<HomeSync.Api.DomainEvents.ShoppingItemsClearedEvent>>(sp => sp.GetRequiredService<HomeSync.Api.DomainEvents.ShoppingEventsHandler>());
-            services.AddScoped<HomeSync.Api.Architecture.Events.IDomainEventHandler<HomeSync.Api.DomainEvents.ShoppingItemsBatchImportedEvent>>(sp => sp.GetRequiredService<HomeSync.Api.DomainEvents.ShoppingEventsHandler>());
-            services.AddScoped<HomeSync.Api.Architecture.Events.IDomainEventHandler<HomeSync.Api.DomainEvents.ShoppingItemCheckedEvent>, HomeSync.Api.DomainEvents.ShoppingItemCheckedBusinessHandler>();
+            services.AddScoped<ShoppingEventsHandler>();
+            services.AddScoped<IDomainEventHandler<RecipeCookedEvent>, RecipeCookedEventHandler>();
+            services.AddScoped<IDomainEventHandler<ShoppingItemCreatedEvent>>(sp => sp.GetRequiredService<ShoppingEventsHandler>());
+            services.AddScoped<IDomainEventHandler<ShoppingItemCheckedEvent>>(sp => sp.GetRequiredService<ShoppingEventsHandler>());
+            services.AddScoped<IDomainEventHandler<ShoppingItemEditedEvent>>(sp => sp.GetRequiredService<ShoppingEventsHandler>());
+            services.AddScoped<IDomainEventHandler<ShoppingItemDeletedEvent>>(sp => sp.GetRequiredService<ShoppingEventsHandler>());
+            services.AddScoped<IDomainEventHandler<ShoppingItemsClearedEvent>>(sp => sp.GetRequiredService<ShoppingEventsHandler>());
+            services.AddScoped<IDomainEventHandler<ShoppingItemsBatchImportedEvent>>(sp => sp.GetRequiredService<ShoppingEventsHandler>());
+            services.AddScoped<IDomainEventHandler<ShoppingItemCheckedEvent>, ShoppingItemCheckedBusinessHandler>();
 
             // Automatic registration of CQRS Handlers (optimized single pass)
             var assembly = typeof(DependencyInjectionExtensions).Assembly;
@@ -88,6 +91,7 @@ namespace Microsoft.Extensions.DependencyInjection
             services.AddScoped<IMacronutrientEngine, MacronutrientEngine>();
             services.AddTransient<IAiAssistantService, GeminiService>();
             services.AddTransient<IEmailService, SmtpEmailService>();
+            services.AddScoped<HomeSync.Api.Features.Recipes.Services.IRecipeAvailabilityCalculator, HomeSync.Api.Features.Recipes.Services.RecipeAvailabilityCalculator>();
             services.AddHttpContextAccessor();
             services.AddTransient<IUserContext, UserContext>();
             return services;

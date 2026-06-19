@@ -152,6 +152,7 @@ export function useShoppingList(profileId: string | null) {
     removeCustomListName,
     activeCoShoppers,
     loadShoppingList,
-    setLoading
+    setLoading,
+    setItems
   };
 }
