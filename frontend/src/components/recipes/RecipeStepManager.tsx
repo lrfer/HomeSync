@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 
 interface RecipeStepManagerProps {
   steps: string[];
@@ -13,6 +14,8 @@ export function RecipeStepManager({
   stepTimers,
   setStepTimers,
 }: RecipeStepManagerProps) {
+  const { t } = useTranslation(['recipes']);
+
   function handleAddStep() {
     setSteps([...steps, '']);
     setStepTimers([...stepTimers, null]);
@@ -38,7 +41,7 @@ export function RecipeStepManager({
 
   return (
     <div className="glass-card" style={{ padding: 'var(--space-md)' }}>
-      <h3 style={{ marginBottom: 'var(--space-md)' }}>Modo de Preparo</h3>
+      <h3 style={{ marginBottom: 'var(--space-md)' }}>{t('step.title')}</h3>
 
       <div className="flex flex-col gap-sm">
         {steps.map((step, idx) => (
@@ -47,15 +50,15 @@ export function RecipeStepManager({
             <textarea
               rows={2}
               style={{ flex: 1 }}
-              placeholder={`Passo ${idx + 1}...`}
+              placeholder={t('step.placeholder', { num: idx + 1 })}
               value={step}
               onChange={(e) => handleStepChange(idx, e.target.value)}
             />
             <div style={{ width: 110, display: 'flex', flexDirection: 'column' }}>
-              <label className="form-label" style={{ fontSize: '0.65rem', marginBottom: 4, letterSpacing: '0.5px' }}>⏱️ Timer (min)</label>
+              <label className="form-label" style={{ fontSize: '0.65rem', marginBottom: 4, letterSpacing: '0.5px' }}>{t('step.timerLabel')}</label>
               <input
                 type="number"
-                placeholder="Nenhum"
+                placeholder={t('step.timerPlaceholder')}
                 value={stepTimers[idx] !== null && stepTimers[idx] !== undefined ? Math.round(stepTimers[idx]! / 60) : ''}
                 onChange={(e) => {
                   const mins = e.target.value ? parseFloat(e.target.value) : null;
@@ -90,7 +93,7 @@ export function RecipeStepManager({
           className="btn btn-secondary"
           onClick={handleAddStep}
         >
-          ＋ Adicionar Passo
+          {t('step.addBtn')}
         </button>
       </div>
     </div>

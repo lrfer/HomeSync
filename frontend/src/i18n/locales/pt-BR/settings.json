@@ -1,0 +1,134 @@
+{
+  "title": "Configurações & Perfil",
+  "logout": "🚪 Sair da Conta",
+  "roles": {
+    "SysAdmin": "SysAdmin",
+    "FamilyAdmin": "Admin Família",
+    "Member": "Membro"
+  },
+  "menu": {
+    "family": {
+      "title": "Grupo Familiar",
+      "descWithId": "Código da família e QR Code",
+      "descWithoutId": "Criar ou entrar em uma família"
+    },
+    "members": {
+      "title": "Membros & Atividades",
+      "desc": "Membros do grupo e histórico de ações"
+    },
+    "password": {
+      "title": "Alterar Senha",
+      "desc": "Atualize a senha de acesso da sua conta"
+    },
+    "privacy": {
+      "title": "Privacidade & LGPD",
+      "desc": "Exportar dados e gerenciamento de conta"
+    },
+    "preferences": {
+      "title": "Preferências",
+      "desc": "Idioma do aplicativo"
+    }
+  },
+  "admin": {
+    "title": "⚙️ Painel Global (SystemAdmin)",
+    "desc": "Visão de administração geral (Não empacotado no APK móvel)",
+    "noFamily": "Sem Família"
+  },
+  "account": {
+    "title": "🔒 Alterar Senha",
+    "currentPass": "Senha Atual",
+    "newPass": "Nova Senha",
+    "confirmPass": "Confirmar Nova Senha",
+    "changing": "Alterando...",
+    "updateBtn": "Atualizar Senha",
+    "errNotMatch": "A nova senha e a confirmação não conferem.",
+    "errLength": "A nova senha deve ter pelo menos 6 caracteres.",
+    "success": "Senha alterada com sucesso!",
+    "errChange": "Erro ao alterar senha: "
+  },
+  "privacy": {
+    "title": "🛡️ Privacidade & LGPD",
+    "desc": "Gerencie seus direitos de privacidade, portabilidade e exclusão de dados sob a lei LGPD brasileira.",
+    "exportBtn": "📋 Exportar Meus Dados (Portabilidade)",
+    "deleteBtn": "⚠️ Excluir Minha Conta & Dados",
+    "exporting": "Iniciando exportação de dados...",
+    "exportSuccess": "Dados exportados com sucesso!",
+    "exportErr": "Erro ao exportar dados: ",
+    "deleteTitle": "⚠️ Excluir Conta Permanentemente?",
+    "deleteAlert": "Sob os termos da LGPD, esta ação é definitiva e apagará permanentemente:",
+    "deleteItem1": "Seu perfil de usuário (nome, e-mail, senha).",
+    "deleteItem2": "Suas receitas e dietas individuais.",
+    "deleteItem3": "Seus itens de dispensa e listas de compras pessoais.",
+    "deleteItem4": "Se for o único administrador da família, o cargo será transferido automaticamente.",
+    "confirmPassLabel": "Confirme sua senha para continuar",
+    "confirmPassPlaceholder": "Sua senha atual",
+    "exportCheck": "Exportar e baixar meus dados antes de excluir",
+    "cancelBtn": "Cancelar",
+    "deletingBtn": "Excluindo...",
+    "deleteConfirmBtn": "Excluir Definitivamente",
+    "requirePassMsg": "Confirme sua senha atual para prosseguir com a exclusão.",
+    "deleteSuccess": "Sua conta e todos os dados foram excluídos permanentemente (LGPD).",
+    "deleteErr": "Erro ao excluir conta: "
+  },
+  "family": {
+    "title": "🏠 Grupo Familiar",
+    "accessCode": "Código de Acesso da Família:",
+    "copyBtn": "📋 Copiar Código",
+    "scanQr": "Escanear QR Code:",
+    "shareMsg": "Compartilhe este código ou o QR Code com membros da sua família!",
+    "leaveBtn": "🚪 Sair da Família",
+    "noFamily": "Você não faz parte de nenhuma família ainda.",
+    "createTitle": "Nome da Família",
+    "createPlaceholder": "Ex: Família Silva",
+    "creatingBtn": "Criando...",
+    "createBtn": "Criar",
+    "joinTitle": "Código da Família",
+    "joinPlaceholder": "Ex: AB12CD",
+    "joiningBtn": "Entrando...",
+    "joinBtn": "Entrar",
+    "copiedMsg": "Código copiado!",
+    "createSuccess": "Família criada! Use o código {{code}} para convidar membros.",
+    "createErr": "Erro ao criar família: ",
+    "joinSuccess": "Você entrou na família com sucesso!",
+    "joinErr": "Erro ao entrar na família: ",
+    "leaveSuccess": "Você saiu da família com sucesso!",
+    "leaveErr": "Erro ao sair da família: "
+  },
+  "members": {
+    "title": "👥 Membros & Atividades",
+    "countTitle": "Membros da Família ({{count}})",
+    "you": "(Você)",
+    "roleLabel": "Função:",
+    "permsLabel": "Permissões:",
+    "tabs": {
+      "recipes": "🍳 Receitas",
+      "shopping": "🛒 Compras",
+      "pantry": "🥫 Despensa",
+      "diet": "🥗 Dieta",
+      "dashboard": "📊 Dashboard",
+      "remove_member": "❌ Remover Membros"
+    },
+    "removeBtn": "❌ Remover da Família",
+    "historyTitle": "📋 Histórico de Atividades",
+    "noActivity": "Nenhuma atividade registrada.",
+    "updateSuccess": "Permissões atualizadas com sucesso!",
+    "updateErr": "Erro ao atualizar permissões: ",
+    "removeTitle": "Remover membro",
+    "removeMsg": "Tem certeza de que deseja remover este membro da família?",
+    "removeSuccess": "Membro removido da família com sucesso!",
+    "removeErr": "Erro ao remover membro: "
+  },
+  "leaveModal": {
+    "title": "Sair da Família?",
+    "adminWarn": "⚠️ Você é o único administrador. Ao sair, o membro mais antigo será promovido automaticamente.",
+    "deleteWarn": "🗑️ Você é o único membro. Ao sair, o grupo familiar será excluído permanentemente.",
+    "desc": "Você perderá acesso à dispensa, receitas e listas compartilhadas. Seus dados pessoais serão mantidos.",
+    "cancelBtn": "Cancelar",
+    "leavingBtn": "Saindo...",
+    "confirmBtn": "Confirmar Sair"
+  },
+  "preferences": {
+    "title": "⚙️ Preferências",
+    "language": "Idioma"
+  }
+}

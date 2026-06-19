@@ -51,7 +51,7 @@ public class PantryItem : IEntity
     {
         if (quantityUsed < 0)
         {
-            throw new ArgumentException("A quantidade a ser deduzida não pode ser negativa.");
+            throw new ArgumentException("error.negativePantryDeduction");
         }
         var deduct = Math.Min(Quantity, quantityUsed);
         Quantity -= deduct;

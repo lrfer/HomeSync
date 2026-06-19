@@ -8,7 +8,9 @@ import { isCapacitor } from '../utils/platform';
 import { FamilySettingsSection } from '../components/settings/FamilySettingsSection';
 import { AccountSettingsSection } from '../components/settings/AccountSettingsSection';
 import { PrivacySection } from '../components/settings/PrivacySection';
+import { PreferencesSection } from '../components/settings/PreferencesSection';
 import { Button } from '../components/ui';
+import { useTranslation } from 'react-i18next';
 
 export default function SettingsPage() {
   const { showSnackbar } = useSnackbar();
@@ -21,7 +23,8 @@ export default function SettingsPage() {
   const [familyLogs, setFamilyLogs] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [allUsers, setAllUsers] = useState<User[]>([]);
-  const [activeDrawer, setActiveDrawer] = useState<'family' | 'members' | 'password' | 'privacy' | null>(null);
+  const [activeDrawer, setActiveDrawer] = useState<'family' | 'members' | 'password' | 'privacy' | 'preferences' | null>(null);
+  const { t } = useTranslation(['settings']);
 
   const isOnlyFamilyAdmin = currentUser.role === 'FamilyAdmin' &&
     members.filter(m => m.role === 'FamilyAdmin').length <= 1;
@@ -86,24 +89,24 @@ export default function SettingsPage() {
     try {
       await authApi.updateMemberRole(memberId, role, allowedTabs);
       loadSettingsData(true);
-      showSnackbar('Permissões atualizadas com sucesso!', 'success');
+      showSnackbar(t('members.updateSuccess'), 'success');
     } catch (err: any) {
-      showSnackbar('Erro ao atualizar permissões: ' + err.message, 'error');
+      showSnackbar(t('members.updateErr') + err.message, 'error');
     }
   }
 
   function handleRemoveFromFamily(memberId: string) {
     setConfirmState({
-      title: 'Remover membro',
-      message: 'Tem certeza de que deseja remover este membro da família?',
+      title: t('members.removeTitle'),
+      message: t('members.removeMsg'),
       onConfirm: async () => {
         setConfirmState(null);
         try {
           await authApi.removeFromFamily(memberId);
           loadSettingsData(true);
-          showSnackbar('Membro removido da família com sucesso!', 'success');
+          showSnackbar(t('members.removeSuccess'), 'success');
         } catch (err: any) {
-          showSnackbar('Erro ao remover membro: ' + err.message, 'error');
+          showSnackbar(t('members.removeErr') + err.message, 'error');
         }
       },
     });
@@ -122,7 +125,7 @@ export default function SettingsPage() {
       )}
 
       <h1 className="section-title">
-        <span className="text-gradient">Configurações & Perfil</span>
+        <span className="text-gradient">{t('title')}</span>
       </h1>
 
       <div className="grid grid-2" style={{ gap: 'var(--space-lg)', alignItems: 'start' }}>
@@ -135,21 +138,22 @@ export default function SettingsPage() {
                 <h3 style={{ margin: 0 }}>{currentUser.name}</h3>
                 <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>{currentUser.email}</span>
                 <div style={{ fontSize: '0.78rem', marginTop: '4px', textTransform: 'uppercase', color: 'var(--accent-primary)', fontWeight: 'bold' }}>
-                  {currentUser.role === 'SystemAdmin' ? 'SysAdmin' : currentUser.role === 'FamilyAdmin' ? 'Admin Família' : 'Membro'}
+                  {currentUser.role === 'SystemAdmin' ? t('roles.SysAdmin') : currentUser.role === 'FamilyAdmin' ? t('roles.FamilyAdmin') : t('roles.Member')}
                 </div>
               </div>
             </div>
             <Button variant="danger" style={{ marginTop: 'var(--space-md)', width: '100%' }} onClick={handleLogout}>
-              🚪 Sair da Conta
+              {t('logout')}
             </Button>
           </div>
 
           <div className="settings-list">
             {[
-              { key: 'family' as const, icon: '🏠', label: 'Grupo Familiar', desc: currentUser.familyId ? 'Código da família e QR Code' : 'Criar ou entrar em uma família' },
-              ...(currentUser.familyId ? [{ key: 'members' as const, icon: '👥', label: 'Membros & Atividades', desc: 'Membros do grupo e histórico de ações' }] : []),
-              { key: 'password' as const, icon: '🔒', label: 'Alterar Senha', desc: 'Atualize a senha de acesso da sua conta' },
-              { key: 'privacy' as const, icon: '🛡️', label: 'Privacidade & LGPD', desc: 'Exportar dados e gerenciamento de conta' },
+              { key: 'family' as const, icon: '🏠', label: t('menu.family.title'), desc: currentUser.familyId ? t('menu.family.descWithId') : t('menu.family.descWithoutId') },
+              ...(currentUser.familyId ? [{ key: 'members' as const, icon: '👥', label: t('menu.members.title'), desc: t('menu.members.desc') }] : []),
+              { key: 'password' as const, icon: '🔒', label: t('menu.password.title'), desc: t('menu.password.desc') },
+              { key: 'privacy' as const, icon: '🛡️', label: t('menu.privacy.title'), desc: t('menu.privacy.desc') },
+              { key: 'preferences' as const, icon: '⚙️', label: t('menu.preferences.title'), desc: t('menu.preferences.desc') },
             ].map((item) => (
               <div key={item.key} className="settings-item" onClick={() => setActiveDrawer(item.key)}>
                 <div className="settings-item-content">
@@ -169,13 +173,13 @@ export default function SettingsPage() {
         <div className="flex flex-col gap-md">
           {currentUser.role === 'SystemAdmin' && !isCapacitor() && (
             <div className="glass-card" style={{ padding: 'var(--space-md)', border: '1px solid var(--accent-success)' }}>
-              <h3 style={{ color: 'var(--accent-success)' }}>⚙️ Painel Global (SystemAdmin)</h3>
-              <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Visão de administração geral (Não empacotado no APK móvel)</p>
+              <h3 style={{ color: 'var(--accent-success)' }}>{t('admin.title')}</h3>
+              <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>{t('admin.desc')}</p>
               <div style={{ maxHeight: '400px', overflowY: 'auto', marginTop: 'var(--space-md)' }}>
                 {allUsers.map(user => (
                   <div key={user.id} style={{ fontSize: '0.85rem', padding: '6px 0', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
                     <strong>{user.name}</strong> ({user.email}) - {user.role}
-                    <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Família: {user.familyId || 'Sem Família'}</div>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{t('family.family')}: {user.familyId || t('admin.noFamily')}</div>
                   </div>
                 ))}
               </div>
@@ -201,6 +205,8 @@ export default function SettingsPage() {
       <AccountSettingsSection isOpen={activeDrawer === 'password'} onClose={() => setActiveDrawer(null)} />
 
       <PrivacySection isOpen={activeDrawer === 'privacy'} onClose={() => setActiveDrawer(null)} />
+
+      <PreferencesSection isOpen={activeDrawer === 'preferences'} onClose={() => setActiveDrawer(null)} />
     </div>
   );
 }

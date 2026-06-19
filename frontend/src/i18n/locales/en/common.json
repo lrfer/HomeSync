@@ -1,0 +1,60 @@
+{
+  "action": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "edit": "Edit",
+    "add": "Add",
+    "close": "Close",
+    "confirm": "Confirm",
+    "logout": "Logout"
+  },
+  "status": {
+    "loading": "Loading...",
+    "error": "An error occurred.",
+    "success": "Success",
+    "online": "Online",
+    "offline": "Offline",
+    "onlineSync": "Online — click to sync"
+  },
+  "roles": {
+    "SystemAdmin": "SysAdmin",
+    "FamilyAdmin": "Family Admin",
+    "Member": "Member"
+  },
+  "sync": {
+    "pending_one": "{{count}} pending — click to sync",
+    "pending_other": "{{count}} pending — click to sync",
+    "saved_one": "⏳ {{count}} Saved",
+    "saved_other": "⏳ {{count}} Saved"
+  },
+  "theme": {
+    "dark": "Dark Mode",
+    "light": "Light Mode"
+  },
+  "nav": {
+    "dashboard": "Dashboard",
+    "recipes": "Recipes",
+    "pantry": "Pantry",
+    "diet": "Diet",
+    "shopping": "Shopping",
+    "settings": "Settings"
+  },
+  "layout": {
+    "addRecipe": "Add Recipe"
+  },
+  "error": {
+    "recipeNotFound": "Recipe not found.",
+    "pantryItemNotFound": "Pantry item not found.",
+    "profileNotFound": "Profile not found.",
+    "shoppingItemNotFound": "Shopping item not found.",
+    "userNotFound": "User not found.",
+    "notInFamily": "The user does not belong to this family.",
+    "adminOnly": "Only administrators can perform this action.",
+    "mealPlanEmpty": "There is no meal plan registered for this week. Create or schedule meals in the weekly board first to be able to generate the shopping list!",
+    "invalidServings": "The amount of servings must be greater than zero.",
+    "negativePantryDeduction": "The deduction amount cannot be negative.",
+    "invalidDietAmount": "The consumed amount must be greater than zero.",
+    "invalidRole": "Invalid Role."
+  }
+}

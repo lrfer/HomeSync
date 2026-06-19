@@ -20,7 +20,7 @@ export default function DatabasePage({ onReportBug }: Props) {
 
   useEffect(() => {
     if (!currentUser) return;
-    fetchTables(currentUser.id!)
+    fetchTables()
       .then(data => {
         setTables(data);
         if (data.length > 0) setSelectedTable(data[0]);
@@ -32,7 +32,7 @@ export default function DatabasePage({ onReportBug }: Props) {
     if (!currentUser || !selectedTable) return;
     setIsLoading(true);
     setError('');
-    fetchTableRows(selectedTable, currentUser.id!, page)
+    fetchTableRows(selectedTable, page)
       .then(data => {
         setTableData(data.items || []);
         setTotalPages(data.totalPages || 1);

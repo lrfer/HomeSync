@@ -4,6 +4,7 @@ import { Recipe, PantryItem, DietEntry } from '../../types';
 import { useSnackbar } from '../../context/SnackbarContext';
 import { calcRecipeMacros } from '../../utils/macroCalculator';
 import { Button } from '../ui';
+import { useTranslation } from 'react-i18next';
 
 interface DietAddEntryFormProps {
   recipes: Recipe[];
@@ -23,6 +24,7 @@ export function DietAddEntryForm({
   prefillValues,
 }: DietAddEntryFormProps) {
   const { showSnackbar } = useSnackbar();
+  const { t } = useTranslation(['diet', 'common']);
 
   // Form states
   const [inputType, setInputType] = useState('manual');
@@ -116,7 +118,7 @@ export function DietAddEntryForm({
       setName(''); setQuantity(''); setCalories(''); setCarbs(''); setProteins(''); setFats('');
       setSelectedRecipeId(''); setSelectedPantryId('');
     } catch (err: any) {
-      alert('Erro ao salvar refeição: ' + err.message);
+      alert(t('form.saveError') + err.message);
     }
   }
 
@@ -133,12 +135,12 @@ export function DietAddEntryForm({
         setCarbs(String(macros.carbs || ''));
         setProteins(String(macros.proteins || ''));
         setFats(String(macros.fats || ''));
-        showSnackbar('Tabela nutricional escaneada! Revise os dados.', 'success');
+        showSnackbar(t('form.ocrSuccess'), 'success');
       } else {
-        showSnackbar('Não foi possível extrair dados da imagem.', 'warning');
+        showSnackbar(t('form.ocrWarning'), 'warning');
       }
     } catch (err: any) {
-      showSnackbar('Erro ao processar imagem: ' + err.message, 'error');
+      showSnackbar(t('form.ocrError') + err.message, 'error');
     }
     setOcrLoading(false);
     e.target.value = '';
@@ -146,64 +148,64 @@ export function DietAddEntryForm({
 
   return (
     <div className="glass-card" style={{ padding: 'var(--space-md)' }}>
-      <h3>＋ Registrar Alimento</h3>
+      <h3>{t('form.title')}</h3>
       <div className="flex gap-sm" style={{ margin: 'var(--space-md) 0' }}>
-        {(['manual', 'receita', 'dispensa'] as const).map(t => (
-          <Button key={t} type="button" variant={inputType === t ? 'primary' : 'secondary'} style={{ flex: 1 }} onClick={() => setInputType(t)}>
-            {t === 'manual' ? 'Manual' : t === 'receita' ? 'Receita' : 'Dispensa'}
+        {(['manual', 'receita', 'dispensa'] as const).map(type => (
+          <Button key={type} type="button" variant={inputType === type ? 'primary' : 'secondary'} style={{ flex: 1 }} onClick={() => setInputType(type)}>
+            {type === 'manual' ? t('form.typeManual') : type === 'receita' ? t('form.typeRecipe') : t('form.typePantry')}
           </Button>
         ))}
       </div>
       <form onSubmit={handleAddEntry} className="flex flex-col gap-sm">
         {inputType === 'receita' && (
           <div>
-            <label className="form-label">Selecionar Receita</label>
+            <label className="form-label">{t('form.selectRecipeLabel')}</label>
             <select value={selectedRecipeId} onChange={(e) => setSelectedRecipeId(e.target.value)} required>
-              <option value="">-- Escolha uma receita --</option>
+              <option value="">{t('form.selectRecipeOption')}</option>
               {recipes.map(r => <option key={r.id} value={r.id}>{r.title}</option>)}
             </select>
           </div>
         )}
         {inputType === 'dispensa' && (
           <div>
-            <label className="form-label">Selecionar Item da Dispensa</label>
+            <label className="form-label">{t('form.selectPantryLabel')}</label>
             <select value={selectedPantryId} onChange={(e) => setSelectedPantryId(e.target.value)} required>
-              <option value="">-- Escolha um item --</option>
+              <option value="">{t('form.selectPantryOption')}</option>
               {pantryItems.map(p => <option key={p.id} value={p.id}>{p.name} ({p.quantity} {p.unit})</option>)}
             </select>
           </div>
         )}
         <div>
-          <label className="form-label">Nome do Alimento / Refeição</label>
-          <input type="text" placeholder="Ex: Panqueca" value={name} onChange={(e) => setName(e.target.value)} required disabled={inputType !== 'manual'} />
+          <label className="form-label">{t('form.nameLabel')}</label>
+          <input type="text" placeholder={t('form.namePlaceholder')} value={name} onChange={(e) => setName(e.target.value)} required disabled={inputType !== 'manual'} />
         </div>
         <div className="grid grid-3" style={{ gap: 'var(--space-sm)' }}>
-          <div><label className="form-label">Qtd</label><input type="number" placeholder="100" value={quantity} onChange={(e) => setQuantity(e.target.value)} required /></div>
-          <div><label className="form-label">Unidade</label><input type="text" value={unit} onChange={(e) => setUnit(e.target.value)} required disabled={inputType !== 'manual'} /></div>
-          <div><label className="form-label">Horário</label><input type="time" value={hour} onChange={(e) => setHour(e.target.value)} required /></div>
+          <div><label className="form-label">{t('form.qtyLabel')}</label><input type="number" placeholder="100" value={quantity} onChange={(e) => setQuantity(e.target.value)} required /></div>
+          <div><label className="form-label">{t('form.unitLabel')}</label><input type="text" value={unit} onChange={(e) => setUnit(e.target.value)} required disabled={inputType !== 'manual'} /></div>
+          <div><label className="form-label">{t('form.timeLabel')}</label><input type="time" value={hour} onChange={(e) => setHour(e.target.value)} required /></div>
         </div>
         <div className="grid grid-4" style={{ gap: 'var(--space-xs)' }}>
-          <div><label className="form-label" style={{ fontSize: '0.75rem' }}>kcal</label><input type="number" value={calories} onChange={(e) => setCalories(e.target.value)} required disabled={inputType !== 'manual'} /></div>
-          <div><label className="form-label" style={{ fontSize: '0.75rem' }}>Carb (g)</label><input type="number" value={carbs} onChange={(e) => setCarbs(e.target.value)} required disabled={inputType !== 'manual'} /></div>
-          <div><label className="form-label" style={{ fontSize: '0.75rem' }}>Prot (g)</label><input type="number" value={proteins} onChange={(e) => setProteins(e.target.value)} required disabled={inputType !== 'manual'} /></div>
-          <div><label className="form-label" style={{ fontSize: '0.75rem' }}>Fat (g)</label><input type="number" value={fats} onChange={(e) => setFats(e.target.value)} required disabled={inputType !== 'manual'} /></div>
+          <div><label className="form-label" style={{ fontSize: '0.75rem' }}>{t('form.kcal')}</label><input type="number" value={calories} onChange={(e) => setCalories(e.target.value)} required disabled={inputType !== 'manual'} /></div>
+          <div><label className="form-label" style={{ fontSize: '0.75rem' }}>{t('form.carbs')}</label><input type="number" value={carbs} onChange={(e) => setCarbs(e.target.value)} required disabled={inputType !== 'manual'} /></div>
+          <div><label className="form-label" style={{ fontSize: '0.75rem' }}>{t('form.proteins')}</label><input type="number" value={proteins} onChange={(e) => setProteins(e.target.value)} required disabled={inputType !== 'manual'} /></div>
+          <div><label className="form-label" style={{ fontSize: '0.75rem' }}>{t('form.fats')}</label><input type="number" value={fats} onChange={(e) => setFats(e.target.value)} required disabled={inputType !== 'manual'} /></div>
         </div>
         {inputType === 'dispensa' && (
           <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: '0.9rem', marginTop: 5 }}>
             <input type="checkbox" checked={deductFromPantry} onChange={(e) => setDeductFromPantry(e.target.checked)} />
-            Dar baixa automaticamente na quantidade da dispensa
+            {t('form.deductPantryLabel')}
           </label>
         )}
         {inputType === 'manual' && (
           <div style={{ marginTop: 10, background: 'var(--bg-secondary)', padding: 'var(--space-sm)', borderRadius: 'var(--border-radius-md)' }}>
             <label className="form-label" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span>📸 Escanear Tabela Nutricional (OCR)</span>
-              {ocrLoading && <span style={{ fontSize: '0.8rem' }}>Processando...</span>}
+              <span>{t('form.ocrLabel')}</span>
+              {ocrLoading && <span style={{ fontSize: '0.8rem' }}>{t('form.ocrProcessing')}</span>}
             </label>
             <input type="file" accept="image/*" onChange={handleOcrUpload} disabled={ocrLoading} />
           </div>
         )}
-        <Button type="submit" variant="primary" style={{ marginTop: 'var(--space-xs)' }}>Registrar na Dieta</Button>
+        <Button type="submit" variant="primary" style={{ marginTop: 'var(--space-xs)' }}>{t('form.submitBtn')}</Button>
       </form>
     </div>
   );

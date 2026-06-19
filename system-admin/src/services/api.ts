@@ -31,19 +31,18 @@ export async function registerUser(email: string, password: string) {
 
 // ── Users ─────────────────────────────────────────────────────────────────────
 
-export async function fetchUsers(requestingUserId: string): Promise<User[]> {
-  const res = await authFetch(`${API_BASE}/auth/users?requestingUserId=${requestingUserId}`);
+export async function fetchUsers(): Promise<User[]> {
+  const res = await authFetch(`${API_BASE}/auth/users`);
   if (!res.ok) throw new Error('Não foi possível carregar os usuários.');
   return res.json();
 }
 
 export async function updateUserRole(
   userId: string,
-  requestingUserId: string,
   payload: { role: string; allowedTabs: string[] }
 ) {
   const res = await authFetch(
-    `${API_BASE}/auth/update-member-role/${userId}?requestingUserId=${requestingUserId}`,
+    `${API_BASE}/auth/update-member-role/${userId}`,
     { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }
   );
   if (!res.ok) {
@@ -52,9 +51,9 @@ export async function updateUserRole(
   }
 }
 
-export async function deleteUser(userId: string, requestingUserId: string) {
+export async function deleteUser(userId: string) {
   const res = await authFetch(
-    `${API_BASE}/auth/users/${userId}?requestingUserId=${requestingUserId}`,
+    `${API_BASE}/auth/users/${userId}`,
     { method: 'DELETE' }
   );
   if (!res.ok) throw new Error('Falha ao excluir usuário.');
@@ -62,8 +61,8 @@ export async function deleteUser(userId: string, requestingUserId: string) {
 
 // ── Families ──────────────────────────────────────────────────────────────────
 
-export async function fetchFamilies(requestingUserId: string): Promise<Family[]> {
-  const res = await authFetch(`${API_BASE}/auth/families?requestingUserId=${requestingUserId}`);
+export async function fetchFamilies(): Promise<Family[]> {
+  const res = await authFetch(`${API_BASE}/auth/families`);
   if (!res.ok) throw new Error('Não foi possível carregar as famílias.');
   return res.json();
 }
@@ -71,7 +70,6 @@ export async function fetchFamilies(requestingUserId: string): Promise<Family[]>
 // ── Logs ──────────────────────────────────────────────────────────────────────
 
 export interface LogsQuery {
-  requestingUserId: string;
   level?: string;
   source?: string;
   search?: string;
@@ -89,7 +87,6 @@ export interface LogsPage {
 
 export async function fetchLogs(q: LogsQuery): Promise<LogsPage> {
   const params = new URLSearchParams({
-    requestingUserId: q.requestingUserId,
     level: q.level || 'all',
     source: q.source || 'all',
     search: q.search || '',
@@ -103,49 +100,45 @@ export async function fetchLogs(q: LogsQuery): Promise<LogsPage> {
   return res.json();
 }
 
-export async function clearLogs(requestingUserId: string) {
-  const res = await authFetch(`${API_BASE}/logs?requestingUserId=${requestingUserId}`, {
-    method: 'DELETE',
-  });
+export async function clearLogs() {
+  const res = await authFetch(`${API_BASE}/logs`, { method: 'DELETE' });
   if (!res.ok) throw new Error('Erro ao limpar os logs.');
 }
 
 // ── DB Stats ──────────────────────────────────────────────────────────────────
 
-export async function fetchDbStats(requestingUserId: string) {
-  const res = await authFetch(`${API_BASE}/logs/db-stats?requestingUserId=${requestingUserId}`);
+export async function fetchDbStats() {
+  const res = await authFetch(`${API_BASE}/logs/db-stats`);
   if (!res.ok) return null;
   return res.json();
 }
 
 // ── Database Manager ──────────────────────────────────────────────────────────
 
-export async function fetchTables(requestingUserId: string): Promise<string[]> {
-  const res = await authFetch(`${API_BASE}/logs/db-tables?requestingUserId=${requestingUserId}`);
+export async function fetchTables(): Promise<string[]> {
+  const res = await authFetch(`${API_BASE}/logs/db-tables`);
   if (!res.ok) throw new Error('Não foi possível carregar as tabelas.');
   return res.json();
 }
 
 export async function fetchTableRows(
   tableName: string,
-  requestingUserId: string,
   page: number,
   pageSize = 10
 ) {
   const res = await authFetch(
-    `${API_BASE}/logs/db-tables/${tableName}?requestingUserId=${requestingUserId}&page=${page}&pageSize=${pageSize}`
+    `${API_BASE}/logs/db-tables/${tableName}?page=${page}&pageSize=${pageSize}`
   );
   if (!res.ok) throw new Error('Não foi possível carregar os registros.');
-  return res.json() as Promise<{ items: any[]; totalPages: number; totalItems: number }>;
+  return res.json() as Promise<{ items: Record<string, unknown>[]; totalPages: number; totalItems: number }>;
 }
 
 // ── Bug Report ────────────────────────────────────────────────────────────────
 
 export async function sendBugReport(
-  requestingUserId: string,
   payload: { title: string; description: string; logId: string | null }
 ) {
-  const res = await authFetch(`${API_BASE}/logs/report-bug?requestingUserId=${requestingUserId}`, {
+  const res = await authFetch(`${API_BASE}/logs/report-bug`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
@@ -157,49 +150,49 @@ export async function sendBugReport(
 
 // ── GitHub Issues ─────────────────────────────────────────────────────────────
 
-export async function fetchGithubIssues(requestingUserId: string) {
-  const res = await authFetch(`${API_BASE}/logs/github-issues?requestingUserId=${requestingUserId}`);
+export async function fetchGithubIssues() {
+  const res = await authFetch(`${API_BASE}/logs/github-issues`);
   if (!res.ok) throw new Error('Não foi possível carregar as issues do GitHub.');
   return res.json() as Promise<any[]>;
 }
 
-export async function fetchIssueTimeline(issueNumber: number, requestingUserId: string) {
+export async function fetchIssueTimeline(issueNumber: number) {
   const res = await authFetch(
-    `${API_BASE}/logs/github-issues/${issueNumber}/timeline?requestingUserId=${requestingUserId}`
+    `${API_BASE}/logs/github-issues/${issueNumber}/timeline`
   );
   if (!res.ok) throw new Error('Não foi possível carregar a linha do tempo.');
   return res.json() as Promise<any[]>;
 }
 
-export async function closeIssue(issueNumber: number, reason: string, requestingUserId: string) {
+export async function closeIssue(issueNumber: number, reason: string) {
   const res = await authFetch(
-    `${API_BASE}/logs/github-issues/${issueNumber}/close?stateReason=${reason}&requestingUserId=${requestingUserId}`,
+    `${API_BASE}/logs/github-issues/${issueNumber}/close?stateReason=${reason}`,
     { method: 'PATCH' }
   );
   if (!res.ok) throw new Error('Erro ao fechar a issue.');
   return res.json();
 }
 
-export async function reopenIssue(issueNumber: number, requestingUserId: string) {
+export async function reopenIssue(issueNumber: number) {
   const res = await authFetch(
-    `${API_BASE}/logs/github-issues/${issueNumber}/reopen?requestingUserId=${requestingUserId}`,
+    `${API_BASE}/logs/github-issues/${issueNumber}/reopen`,
     { method: 'PATCH' }
   );
   if (!res.ok) throw new Error('Erro ao reabrir a issue.');
   return res.json();
 }
 
-export async function fetchIssueComments(issueNumber: number, requestingUserId: string) {
+export async function fetchIssueComments(issueNumber: number) {
   const res = await authFetch(
-    `${API_BASE}/logs/github-issues/${issueNumber}/comments?requestingUserId=${requestingUserId}`
+    `${API_BASE}/logs/github-issues/${issueNumber}/comments`
   );
   if (!res.ok) throw new Error('Não foi possível carregar os comentários.');
   return res.json() as Promise<any[]>;
 }
 
-export async function addIssueComment(issueNumber: number, requestingUserId: string, body: string) {
+export async function addIssueComment(issueNumber: number, body: string) {
   const res = await authFetch(
-    `${API_BASE}/logs/github-issues/${issueNumber}/comments?requestingUserId=${requestingUserId}`,
+    `${API_BASE}/logs/github-issues/${issueNumber}/comments`,
     { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ body }) }
   );
   if (!res.ok) throw new Error('Erro ao publicar comentário.');

@@ -70,7 +70,7 @@ public class GenerateMealPlanShoppingListQueryHandler : IQueryHandler<GenerateMe
 
         if (plan is null)
         {
-            throw new Exceptions.NotFoundException("Não há um plano de refeições cadastrado para esta semana. Crie ou agende refeições no quadro semanal primeiro para poder gerar a lista de compras!");
+            throw new Exceptions.NotFoundException("error.mealPlanEmpty");
         }
 
         var pantryItems = await _mediator.QueryAsync(new Pantry.GetPantryItemsQuery(), cancellationToken);

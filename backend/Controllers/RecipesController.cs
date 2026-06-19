@@ -202,7 +202,7 @@ public class RecipesController : BaseApiController
         var existing = await Mediator.QueryAsync(new GetRecipeByIdQuery(id));
         if (existing is null)
         {
-            throw new Exceptions.NotFoundException($"Receita com ID '{id}' não foi encontrada para atualização.");
+            throw new Exceptions.NotFoundException("error.recipeNotFound");
         }
 
         var recipe = Mapper.Map<Recipe>(recipeDto);
@@ -227,7 +227,7 @@ public class RecipesController : BaseApiController
         var existing = await Mediator.QueryAsync(new GetRecipeByIdQuery(id));
         if (existing is null)
         {
-            throw new Exceptions.NotFoundException($"Receita com ID '{id}' não foi encontrada para exclusão.");
+            throw new Exceptions.NotFoundException("error.recipeNotFound");
         }
         await Mediator.SendAsync(new DeleteRecipeCommand(id));
         return NoContent();

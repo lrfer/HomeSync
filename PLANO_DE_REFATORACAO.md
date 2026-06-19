@@ -107,7 +107,7 @@ fogem do padrão por overrides ad-hoc, não por cor base.
 
 ---
 
-## Fase F — Limpezas menores 🟢
+## Fase F — Limpezas menores ✅ CONCLUÍDA (2026-06-19)
 
 1. Remover `requestingUserId` das ~14 chamadas de [system-admin/src/services/api.ts](system-admin/src/services/api.ts)
    (backend autoriza por JWT em [LogsController.cs:58](backend/Controllers/LogsController.cs#L58); o param é peso morto).

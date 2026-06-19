@@ -9,16 +9,21 @@ interface ConfirmDialogProps {
   onConfirm: () => void;
   onCancel: () => void;
 }
+import { useTranslation } from 'react-i18next';
 
 export function ConfirmDialog({
   title,
   message,
-  confirmLabel = 'Confirmar',
-  cancelLabel = 'Cancelar',
+  confirmLabel,
+  cancelLabel,
   danger = false,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
+  const { t } = useTranslation('common');
+  const finalConfirmLabel = confirmLabel || t('action.confirm');
+  const finalCancelLabel = cancelLabel || t('action.cancel');
+
   return (
     <div className="modal-overlay modal-overlay-center" onClick={onCancel}>
       <div className="modal-content modal-content-center" onClick={e => e.stopPropagation()}>
@@ -29,10 +34,10 @@ export function ConfirmDialog({
         </p>
         <div className="flex gap-md">
           <Button variant="secondary" style={{ flex: 1 }} onClick={onCancel}>
-            {cancelLabel}
+            {finalCancelLabel}
           </Button>
           <Button variant={danger ? 'danger' : 'primary'} style={{ flex: 1 }} onClick={onConfirm}>
-            {confirmLabel}
+            {finalConfirmLabel}
           </Button>
         </div>
       </div>

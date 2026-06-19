@@ -50,7 +50,7 @@ public class MealPlan : IEntity
         }
         if (servings <= 0)
         {
-            throw new ArgumentException("A quantidade de porções deve ser maior que zero.", nameof(servings));
+            throw new ArgumentException("error.invalidServings", nameof(servings));
         }
 
         var existing = Entries.FirstOrDefault(e => e.DayOfWeek == dayOfWeek && e.MealType == mealType);

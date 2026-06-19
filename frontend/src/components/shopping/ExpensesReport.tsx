@@ -2,12 +2,15 @@ import { useState, useEffect } from 'react';
 import { shoppingApi } from '../../services/api';
 import { ShoppingItem } from '../../types';
 import { Button } from '../ui';
+import { useTranslation } from 'react-i18next';
+import { formatCurrency } from '../../i18n/format';
 
 interface ExpensesReportProps {
   profileId: string | null;
 }
 
 export function ExpensesReport({ profileId }: ExpensesReportProps) {
+  const { t } = useTranslation(['shopping', 'common']);
   const [fromDate, setFromDate] = useState(() => {
     const today = new Date();
     const startOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
@@ -26,8 +29,8 @@ export function ExpensesReport({ profileId }: ExpensesReportProps) {
     try {
       const data = await shoppingApi.getExpenses(fromDate, toDate);
       setExpensesData(data || { totalSpent: 0, items: [] });
-    } catch (err) {
-      console.error('Erro ao carregar relatório de gastos:', err);
+    } catch (err: any) {
+      console.error(t('expenses.loadError'), err);
     }
     setLoadingExpenses(false);
   }
@@ -47,20 +50,20 @@ export function ExpensesReport({ profileId }: ExpensesReportProps) {
         onClick={() => setShowReport(!showReport)}
         style={{ width: '100%' }}
       >
-        {showReport ? '📊 Ocultar Controle de Gastos' : '📊 Exibir Controle de Gastos'}
+        {showReport ? t('expenses.hideReport') : t('expenses.showReport')}
       </Button>
 
       {showReport && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-lg)', animation: 'fadeIn 0.4s ease' }}>
           <div className="glass-card" style={{ padding: 'var(--space-md)' }}>
-            <h3 style={{ marginBottom: 'var(--space-md)' }}>Filtro de Período</h3>
+            <h3 style={{ marginBottom: 'var(--space-md)' }}>{t('expenses.filterPeriod')}</h3>
             <div className="grid grid-2" style={{ gap: 'var(--space-md)', alignItems: 'end' }}>
               <div>
-                <label className="form-label">Data de Início</label>
+                <label className="form-label">{t('expenses.startDate')}</label>
                 <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
               </div>
               <div>
-                <label className="form-label">Data de Término</label>
+                <label className="form-label">{t('expenses.endDate')}</label>
                 <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} />
               </div>
             </div>
@@ -81,18 +84,18 @@ export function ExpensesReport({ profileId }: ExpensesReportProps) {
                     animation: 'fadeIn 0.4s ease'
                   }}
                 >
-                  <h4 style={{ margin: 0, color: 'var(--text-secondary)' }}>Total Pago no Período</h4>
+                  <h4 style={{ margin: 0, color: 'var(--text-secondary)' }}>{t('expenses.totalSpent')}</h4>
                   <h1 style={{ color: 'var(--accent-success)', fontSize: '3rem', margin: '15px 0 5px 0', fontFamily: 'monospace' }}>
-                    R$ {expensesData.totalSpent.toFixed(2).replace('.', ',')}
+                    {formatCurrency(expensesData.totalSpent)}
                   </h1>
                   <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                    Comprados: {expensesData.items?.length || 0} itens
+                    {t('expenses.boughtItems', { count: expensesData.items?.length || 0 })}
                   </span>
                 </div>
               </div>
 
               <div className="glass-card" style={{ padding: 'var(--space-lg)', animation: 'fadeIn 0.4s ease' }}>
-                <h3 style={{ marginBottom: 'var(--space-md)' }}>Gastos por Categoria</h3>
+                <h3 style={{ marginBottom: 'var(--space-md)' }}>{t('expenses.expensesByCategory')}</h3>
 
                 {Object.keys(expensesByTag).length > 0 ? (
                   <div className="flex flex-col gap-md" style={{ marginBottom: 'var(--space-lg)' }}>
@@ -102,7 +105,7 @@ export function ExpensesReport({ profileId }: ExpensesReportProps) {
                         <div key={tag}>
                           <div className="flex justify-between" style={{ fontSize: '0.9rem', marginBottom: 4 }}>
                             <span style={{ textTransform: 'capitalize', fontWeight: '600' }}>#{tag}</span>
-                            <span style={{ fontWeight: 'bold' }}>R$ {total.toFixed(2).replace('.', ',')} ({percentage.toFixed(0)}%)</span>
+                            <span style={{ fontWeight: 'bold' }}>{formatCurrency(total)} ({percentage.toFixed(0)}%)</span>
                           </div>
                           <div style={{ height: 8, background: 'var(--bg-secondary)', borderRadius: 4, overflow: 'hidden' }}>
                             <div style={{ height: '100%', background: 'var(--accent-success)', width: `${percentage}%`, borderRadius: 4 }} />
@@ -113,11 +116,11 @@ export function ExpensesReport({ profileId }: ExpensesReportProps) {
                   </div>
                 ) : (
                   <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', fontStyle: 'italic', marginBottom: 'var(--space-lg)' }}>
-                    Nenhum gasto com tag no período selecionado.
+                    {t('expenses.noExpensesByTag')}
                   </p>
                 )}
 
-                <h3 style={{ marginBottom: 'var(--space-sm)' }}>Histórico de Compras</h3>
+                <h3 style={{ marginBottom: 'var(--space-sm)' }}>{t('expenses.purchaseHistory')}</h3>
                 {expensesData.items?.length > 0 ? (
                   <div style={{ maxHeight: 300, overflowY: 'auto', paddingRight: 6 }}>
                     {expensesData.items.map(item => (
@@ -138,18 +141,18 @@ export function ExpensesReport({ profileId }: ExpensesReportProps) {
                           <strong style={{ textTransform: 'capitalize' }}>{item.name}</strong>
                           <span style={{ color: 'var(--text-secondary)', marginLeft: 6 }}>({item.quantity} {item.unit})</span>
                           <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: 2 }}>
-                            Pago em: {item.checkedAt ? new Date(item.checkedAt).toLocaleDateString() : ''}
+                            {t('expenses.paidAt')} {item.checkedAt ? new Date(item.checkedAt).toLocaleDateString() : ''}
                           </div>
                         </div>
                         <span style={{ color: 'var(--accent-success)', fontWeight: '700' }}>
-                          R$ {((item.price || 0) * (item.quantity || 1)).toFixed(2).replace('.', ',')}
+                          {formatCurrency((item.price || 0) * (item.quantity || 1))}
                         </span>
                       </div>
                     ))}
                   </div>
                 ) : (
                   <span style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}>
-                    Nenhuma compra finalizada neste período.
+                    {t('expenses.noPurchases')}
                   </span>
                 )}
               </div>

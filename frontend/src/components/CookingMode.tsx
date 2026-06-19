@@ -8,6 +8,7 @@ import { isCapacitor } from '../utils/platform';
 import { useWakeLock } from '../hooks/useWakeLock';
 import { CookingTimerCircle } from './recipes/CookingTimerCircle';
 import { styles } from './recipes/CookingMode.styles';
+import { useTranslation } from 'react-i18next';
 
 const NativeTimerService = registerPlugin<any>('TimerService');
 
@@ -18,6 +19,7 @@ export default function CookingMode() {
   const [recipe, setRecipe] = useState<Recipe | null>(null);
   const [loading, setLoading] = useState(true);
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
+  const { t } = useTranslation(['recipes']);
 
   // Timer
   const [timerSeconds, setTimerSeconds] = useState(0);
@@ -62,9 +64,9 @@ export default function CookingMode() {
     try {
       await NativeTimerService.startTimer({
         seconds,
-        message: `Passo ${currentStepIndex + 1}: ${recipe?.title || 'Receita'}`
+        message: t('cooking.nativeTimerTitle', { step: currentStepIndex + 1, title: recipe?.title || 'Receita' })
       });
-    } catch (e) { console.error('Erro ao iniciar timer nativo:', e); }
+    } catch (e) { console.error(t('cooking.nativeTimerError'), e); }
   };
 
   const stopNativeTimer = async () => {
@@ -125,7 +127,7 @@ export default function CookingMode() {
 
   function playAlarm() {
     if ('vibrate' in navigator) navigator.vibrate([500, 250, 500, 250, 500]);
-    speakText('O tempo do cronômetro acabou!');
+    speakText(t('cooking.alarmMsg'));
     try {
       const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
       [0, 0.3, 0.6].forEach(t => {
@@ -166,7 +168,7 @@ export default function CookingMode() {
       try {
         await recipesApi.cook(recipe.id, recipe.servings || 1);
       } catch (err) {
-        console.error("Erro ao dar baixa nos ingredientes da receita:", err);
+        console.error(t('cooking.finishError'), err);
       }
     }
     
@@ -214,7 +216,7 @@ export default function CookingMode() {
       };
 
       rec.onerror = (e: any) => {
-        console.warn('Erro no reconhecimento de voz:', e.error);
+        console.warn(t('cooking.voiceWarning'), e.error);
       };
 
       rec.onend = () => {
@@ -237,7 +239,7 @@ export default function CookingMode() {
   const toggleVoiceCommands = () => {
     const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SpeechRecognition) {
-      showSnackbar('Seu navegador não suporta comandos de voz. Tente usar o Google Chrome.', 'warning');
+      showSnackbar(t('cooking.voiceNotSupported'), 'warning');
       return;
     }
 
@@ -246,10 +248,10 @@ export default function CookingMode() {
       if (recognitionRef.current) {
         recognitionRef.current.stop();
       }
-      speakText("Comandos de voz desativados.");
+      speakText(t('cooking.voiceOff'));
     } else {
       setVoiceCommandsActive(true);
-      speakText("Comandos de voz ativados. Fale 'Próximo', 'Voltar' ou 'Repetir'.");
+      speakText(t('cooking.voiceOn'));
     }
   };
 
@@ -274,10 +276,10 @@ export default function CookingMode() {
   const isLastStep = currentStepIndex >= totalSteps - 1;
   const hasSteps = totalSteps > 0;
 
-  if (loading) return <div className="empty-state">Carregando...</div>;
-  if (!recipe) return <div className="empty-state">Receita não encontrada.</div>;
+  if (loading) return <div className="empty-state">{t('cooking.loading')}</div>;
+  if (!recipe) return <div className="empty-state">{t('cooking.notFound')}</div>;
 
-  const currentStepText = hasSteps ? (recipe.steps[currentStepIndex] || '') : 'Nenhum passo cadastrado.';
+  const currentStepText = hasSteps ? (recipe.steps[currentStepIndex] || '') : t('cooking.noSteps');
   const formatTime = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, '0')}`;
 
   return (
@@ -288,13 +290,13 @@ export default function CookingMode() {
         <div style={styles.overlay as any} onClick={() => setShowExitDialog(false)}>
           <div style={styles.dialog as any} onClick={e => e.stopPropagation()}>
             <div style={styles.dialogIcon as any}>🍳</div>
-            <h3 style={styles.dialogTitle as any}>Sair do Modo Culinária?</h3>
-            <p style={styles.dialogText as any}>O timer será cancelado e o progresso será perdido.</p>
+            <h3 style={styles.dialogTitle as any}>{t('cooking.exitTitle')}</h3>
+            <p style={styles.dialogText as any}>{t('cooking.exitMsg')}</p>
             <div style={styles.dialogActions as any}>
               <button style={styles.dialogBtnCancel as any} onClick={() => setShowExitDialog(false)}>
-                Continuar Cozinhando
+                {t('cooking.exitCancelBtn')}
               </button>
-              <button style={styles.dialogBtnConfirm as any} onClick={handleExit}>Sair</button>
+              <button style={styles.dialogBtnConfirm as any} onClick={handleExit}>{t('cooking.exitConfirmBtn')}</button>
             </div>
           </div>
         </div>
@@ -331,13 +333,13 @@ export default function CookingMode() {
         onTouchEnd={handleTouchEnd}
       >
         <span style={styles.stepLabel as any}>
-          Passo {currentStepIndex + 1} de {totalSteps}
+          {t('cooking.stepOf', { current: currentStepIndex + 1, total: totalSteps })}
         </span>
         <p style={styles.stepText as any}>{currentStepText}</p>
 
         {/* Swipe hint */}
         <div style={styles.swipeHint as any}>
-          ← deslize para navegar →
+          {t('cooking.swipeHint')}
         </div>
 
         {/* Timer circular display - starts FULL orange, drains as time passes */}
@@ -378,7 +380,7 @@ export default function CookingMode() {
             disabled={currentStepIndex === 0}
             onClick={goPrev}
           >
-            ◀ Anterior
+            {t('cooking.prevBtn')}
           </button>
 
           <div style={styles.navCenter as any}>
@@ -391,7 +393,7 @@ export default function CookingMode() {
                 position: 'relative'
               }}
               onClick={toggleVoiceCommands}
-              title="Voz Hands-Free"
+              title={t('cooking.voiceTitle')}
             >
               {voiceCommandsActive ? '🎙️' : '🔇'}
             </button>
@@ -399,7 +401,7 @@ export default function CookingMode() {
             <button
               style={{ ...(styles.navIconBtn as any), background: isScreenActive ? '#FF6B35' : 'var(--bg-primary)' }}
               onClick={toggleWakeLock}
-              title="Tela ativa"
+              title={t('cooking.wakeTitle')}
             >{isScreenActive ? '💡' : '💤'}</button>
           </div>
 
@@ -408,7 +410,7 @@ export default function CookingMode() {
               style={{ ...(styles.navBtn as any), background: '#22c55e', color: '#fff', borderColor: '#22c55e' }}
               onClick={handleFinishCooking}
             >
-              🎉 Finalizar
+              {t('cooking.finishBtn')}
             </button>
           ) : (
             <button
@@ -416,7 +418,7 @@ export default function CookingMode() {
               disabled={!hasSteps}
               onClick={goNext}
             >
-              Próximo ▶
+              {t('cooking.nextBtn')}
             </button>
           )}
         </div>

@@ -7,8 +7,6 @@ interface ModalProps {
   children: React.ReactNode;
   maxWidth?: number;
   center?: boolean;
-  /** Centraliza verticalmente o overlay sem afetar o alinhamento do conteúdo interno */
-  vCenter?: boolean;
   zIndex?: number;
 }
 
@@ -19,12 +17,11 @@ export function Modal({
   children,
   maxWidth = 450,
   center = false,
-  vCenter = false,
   zIndex,
 }: ModalProps) {
   if (!isOpen) return null;
-  const overlayClass = `modal-overlay${center ? ' modal-overlay-center' : ''}${vCenter ? ' modal-overlay-center' : ''}`;
-  const contentClass = `modal-content${center ? ' modal-content-center' : ''}${vCenter ? ' modal-content-vcenter' : ''}`;
+  const overlayClass = `modal-overlay${center ? ' modal-overlay-center' : ''}`;
+  const contentClass = `modal-content${center ? ' modal-content-center' : ''}`;
   return (
     <div
       className={overlayClass}

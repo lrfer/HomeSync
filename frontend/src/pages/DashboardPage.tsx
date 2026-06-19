@@ -4,6 +4,8 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 import { shoppingApi, pantryApi } from '../services/api';
 import { PantryItem, ShoppingItem } from '../types';
 import { Button } from '../components/ui';
+import { useTranslation } from 'react-i18next';
+import { formatCurrency } from '../i18n/format';
 
 interface DashboardPageProps {
   profileId: string | null;
@@ -19,6 +21,7 @@ export default function DashboardPage({ profileId }: DashboardPageProps) {
   const [shoppingList, setShoppingList] = useState<ShoppingItem[]>([]);
   const [activeTagIndex, setActiveTagIndex] = useState<number | null>(null);
   const [monthlyExpenses, setMonthlyExpenses] = useState<{ label: string; totalSpent: number; itemCount: number }[]>([]);
+  const { t, i18n } = useTranslation(['dashboard']);
 
   useEffect(() => {
     loadDashboardData();
@@ -84,7 +87,7 @@ export default function DashboardPage({ profileId }: DashboardPageProps) {
   // Agrupar gastos recentes por tags para o gráfico de Rosca
   const expensesByTag: Record<string, number> = {};
   recentExpenses.forEach(item => {
-    const tags = item.tags && item.tags.length > 0 ? item.tags : ['Outros'];
+    const tags = item.tags && item.tags.length > 0 ? item.tags : [t('others')];
     tags.forEach(tag => {
       expensesByTag[tag] = (expensesByTag[tag] || 0) + (item.price || 0);
     });
@@ -100,7 +103,7 @@ export default function DashboardPage({ profileId }: DashboardPageProps) {
   if (loading) {
     return (
       <div style={{ padding: 'var(--space-lg)' }}>
-        <h1 className="section-title">Carregando Dashboard...</h1>
+        <h1 className="section-title">{t('loading')}</h1>
         <div className="skeleton" style={{ height: 120, width: '100%', marginBottom: 'var(--space-md)' }} />
         <div className="skeleton" style={{ height: 350, width: '100%' }} />
       </div>
@@ -111,35 +114,35 @@ export default function DashboardPage({ profileId }: DashboardPageProps) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-lg)' }}>
       <div>
         <h1 className="section-title" style={{ margin: 0 }}>
-          <span className="text-gradient">Painel de Gastos & Economia</span>
+          <span className="text-gradient">{t('title')}</span>
         </h1>
-        <p className="section-subtitle" style={{ margin: '4px 0 0 0' }}>Acompanhamento financeiro da sua dispensa e compras de mantimentos</p>
+        <p className="section-subtitle" style={{ margin: '4px 0 0 0' }}>{t('subtitle')}</p>
       </div>
 
       {/* Grid de Cards de Métricas */}
       <div className="grid grid-4" style={{ gap: 'var(--space-md)' }}>
         <div className="glass-card" style={{ padding: 'var(--space-md)' }}>
           <div style={{ fontSize: '1.8rem', marginBottom: '8px' }}>💸</div>
-          <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Gasto (Últimos 30d)</span>
-          <h2 style={{ color: 'var(--accent-primary)', marginTop: '4px' }}>R$ {totalSpent.toFixed(2).replace('.', ',')}</h2>
+          <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>{t('metrics.spent')}</span>
+          <h2 style={{ color: 'var(--accent-primary)', marginTop: '4px' }}>{formatCurrency(totalSpent)}</h2>
         </div>
 
         <div className="glass-card" style={{ padding: 'var(--space-md)' }}>
           <div style={{ fontSize: '1.8rem', marginBottom: '8px' }}>🧊</div>
-          <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Valor na Dispensa</span>
-          <h2 style={{ color: 'var(--success)', marginTop: '4px' }}>R$ {pantryTotalValue.toFixed(2).replace('.', ',')}</h2>
+          <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>{t('metrics.pantryValue')}</span>
+          <h2 style={{ color: 'var(--success)', marginTop: '4px' }}>{formatCurrency(pantryTotalValue)}</h2>
         </div>
 
         <div className="glass-card" style={{ padding: 'var(--space-md)' }}>
           <div style={{ fontSize: '1.8rem', marginBottom: '8px' }}>⚠️</div>
-          <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Risco de Desperdício</span>
-          <h2 style={{ color: 'var(--warning)', marginTop: '4px' }}>R$ {wastedValue.toFixed(2).replace('.', ',')}</h2>
+          <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>{t('metrics.wastedRisk')}</span>
+          <h2 style={{ color: 'var(--warning)', marginTop: '4px' }}>{formatCurrency(wastedValue)}</h2>
         </div>
 
         <div className="glass-card" style={{ padding: 'var(--space-md)' }}>
           <div style={{ fontSize: '1.8rem', marginBottom: '8px' }}>🛒</div>
-          <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Próxima Compra (Est.)</span>
-          <h2 style={{ color: 'var(--info)', marginTop: '4px' }}>R$ {estimatedNextPurchase.toFixed(2).replace('.', ',')}</h2>
+          <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>{t('metrics.nextPurchase')}</span>
+          <h2 style={{ color: 'var(--info)', marginTop: '4px' }}>{formatCurrency(estimatedNextPurchase)}</h2>
         </div>
       </div>
 
@@ -147,16 +150,16 @@ export default function DashboardPage({ profileId }: DashboardPageProps) {
       <div className="grid grid-2" style={{ gap: 'var(--space-lg)' }}>
         {/* Gráfico de Barras - Histórico Mensal (recharts) */}
         <div className="glass-card" style={{ padding: 'var(--space-lg)', minHeight: '320px', display: 'flex', flexDirection: 'column' }}>
-          <h3 style={{ marginBottom: 'var(--space-lg)' }}>📊 Gastos Mensais (6 meses)</h3>
+          <h3 style={{ marginBottom: 'var(--space-lg)' }}>{t('charts.monthlyTitle')}</h3>
           {monthlyExpenses.length > 0 ? (
             <div style={{ flex: 1, minHeight: '220px' }}>
               <ResponsiveContainer width="100%" height={220}>
                 <BarChart data={monthlyExpenses} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
                   <XAxis dataKey="label" tick={{ fill: 'var(--text-secondary)', fontSize: 12 }} axisLine={false} tickLine={false} />
-                  <YAxis tickFormatter={(v: number) => `R$${v}`} tick={{ fill: 'var(--text-secondary)', fontSize: 11 }} axisLine={false} tickLine={false} width={56} />
+                  <YAxis tickFormatter={(v: number) => formatCurrency(v)} tick={{ fill: 'var(--text-secondary)', fontSize: 11 }} axisLine={false} tickLine={false} width={80} />
                   <Tooltip
-                    formatter={(value: number) => [`R$ ${value.toFixed(2).replace('.', ',')}`, 'Gasto']}
+                    formatter={(value: number) => [formatCurrency(value), t('charts.tooltipSpent')]}
                     contentStyle={{ background: 'var(--surface-2)', border: '1px solid var(--border-color)', borderRadius: '8px', color: 'var(--text-primary)' }}
                     cursor={{ fill: 'rgba(255,255,255,0.04)' }}
                   />
@@ -173,14 +176,14 @@ export default function DashboardPage({ profileId }: DashboardPageProps) {
           ) : (
             <div className="empty-state" style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
               <div className="empty-state-icon">📊</div>
-              <p>Sem dados de compras nos últimos 6 meses.</p>
+              <p>{t('charts.noMonthlyData')}</p>
             </div>
           )}
         </div>
 
         {/* Gráfico de Pizza/Rosca - Divisão por Categoria */}
         <div className="glass-card" style={{ padding: 'var(--space-lg)', minHeight: '320px', display: 'flex', flexDirection: 'column' }}>
-          <h3 style={{ marginBottom: 'var(--space-lg)' }}>🍕 Gastos por Categoria (Tags)</h3>
+          <h3 style={{ marginBottom: 'var(--space-lg)' }}>{t('charts.categoryTitle')}</h3>
           
           {tagPercentages.length > 0 ? (
             <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 'var(--space-lg)', flexWrap: 'wrap' }}>
@@ -228,7 +231,7 @@ export default function DashboardPage({ profileId }: DashboardPageProps) {
                     </>
                   ) : (
                     <>
-                      <span style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Tags</span>
+                      <span style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>{t('charts.tags')}</span>
                       <span style={{ fontSize: '1rem', fontWeight: 'bold' }}>{tagPercentages.length}</span>
                     </>
                   )}
@@ -259,7 +262,7 @@ export default function DashboardPage({ profileId }: DashboardPageProps) {
                         <span style={{ width: 10, height: 10, borderRadius: '50%', background: color, display: 'inline-block' }} />
                         <span style={{ textTransform: 'capitalize' }}>{item.name}</span>
                       </span>
-                      <strong style={{ color: 'var(--text-primary)' }}>R$ {item.value.toFixed(2).replace('.', ',')} ({Math.round(item.percent)}%)</strong>
+                      <strong style={{ color: 'var(--text-primary)' }}>{formatCurrency(item.value)} ({Math.round(item.percent)}%)</strong>
                     </div>
                   );
                 })}
@@ -268,7 +271,7 @@ export default function DashboardPage({ profileId }: DashboardPageProps) {
           ) : (
             <div className="empty-state" style={{ flex: 1, padding: 0 }}>
               <div className="empty-state-icon">🛒</div>
-              <p>Nenhuma compra recente registrada para categorizar.</p>
+              <p>{t('charts.noCategoryData')}</p>
             </div>
           )}
         </div>
@@ -278,7 +281,7 @@ export default function DashboardPage({ profileId }: DashboardPageProps) {
       <div className="grid grid-2" style={{ gap: 'var(--space-lg)' }}>
         {/* Desperdício e Próximos de Vencer */}
         <div className="glass-card" style={{ padding: 'var(--space-md)' }}>
-          <h3>⏰ Consumir Urgente (Validade)</h3>
+          <h3>{t('alerts.urgentTitle')}</h3>
           {expiringItems.length > 0 ? (
             <div style={{ marginTop: 'var(--space-md)' }}>
               {expiringItems.slice(0, 4).map(item => (
@@ -286,29 +289,29 @@ export default function DashboardPage({ profileId }: DashboardPageProps) {
                   <div>
                     <h4 style={{ margin: 0 }}>{item.name}</h4>
                     <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                      Quantidade: {item.quantity} {item.unit} | Preço: R$ {(item.price || 0).toFixed(2).replace('.', ',')}
+                      {t('alerts.qty')} {item.quantity} {item.unit} | {t('alerts.price')} {formatCurrency(item.price || 0)}
                     </span>
                   </div>
                   <span style={{ fontSize: '0.8rem', padding: '2px 8px', borderRadius: 'var(--border-radius-full)', background: 'rgba(239,68,68,0.15)', color: 'var(--danger)', fontWeight: 'bold' }}>
-                    Vence {item.expirationDate ? new Date(item.expirationDate).toLocaleDateString('pt-BR') : ''}
+                    {t('alerts.expires')} {item.expirationDate ? new Date(item.expirationDate).toLocaleDateString(i18n.language === 'en' ? 'en-US' : 'pt-BR') : ''}
                   </span>
                 </div>
               ))}
               <Button variant="secondary" size="sm" style={{ width: '100%', marginTop: 'var(--space-md)' }} onClick={() => navigate('/pantry')}>
-                Ir para a Dispensa
+                {t('alerts.goToPantry')}
               </Button>
             </div>
           ) : (
             <div className="empty-state" style={{ padding: 'var(--space-lg) 0' }}>
               <div className="empty-state-icon">✅</div>
-              <p>Todos os itens da sua dispensa estão em dia!</p>
+              <p>{t('alerts.allGood')}</p>
             </div>
           )}
         </div>
 
         {/* Itens em falta na dispensa */}
         <div className="glass-card" style={{ padding: 'var(--space-md)' }}>
-          <h3>🛍️ Lista de Compras Pendente</h3>
+          <h3>{t('alerts.shoppingTitle')}</h3>
           {shoppingList.filter(x => !x.isChecked).length > 0 ? (
             <div style={{ marginTop: 'var(--space-md)' }}>
               {shoppingList.filter(x => !x.isChecked).slice(0, 4).map(item => (
@@ -316,22 +319,22 @@ export default function DashboardPage({ profileId }: DashboardPageProps) {
                   <div>
                     <h4 style={{ margin: 0 }}>{item.name}</h4>
                     <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                      Qtd Necessária: {item.quantity} {item.unit}
+                      {t('alerts.qtyNeeded')} {item.quantity} {item.unit}
                     </span>
                   </div>
                   <strong style={{ fontSize: '0.9rem', color: 'var(--info)' }}>
-                    {item.price && item.price > 0 ? `R$ ${(item.price * item.quantity).toFixed(2).replace('.', ',')}` : 'Sem preço'}
+                    {item.price && item.price > 0 ? formatCurrency((item.price * item.quantity)) : t('alerts.noPrice')}
                   </strong>
                 </div>
               ))}
               <Button variant="secondary" size="sm" style={{ width: '100%', marginTop: 'var(--space-md)' }} onClick={() => navigate('/shoppinglist')}>
-                Ir para a Lista de Compras
+                {t('alerts.goToShopping')}
               </Button>
             </div>
           ) : (
             <div className="empty-state" style={{ padding: 'var(--space-lg) 0' }}>
               <div className="empty-state-icon">🛒</div>
-              <p>Lista de compras vazia ou todos os itens comprados.</p>
+              <p>{t('alerts.shoppingEmpty')}</p>
             </div>
           )}
         </div>

@@ -7,6 +7,7 @@ import { showMessage } from '../utils/showMessage';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { DietDiary } from '../components/diet/DietDiary';
 import { WeeklyMealPlan } from '../components/diet/WeeklyMealPlan';
+import { useTranslation } from 'react-i18next';
 
 interface DietPageProps {
   profileId: string | null;
@@ -14,6 +15,7 @@ interface DietPageProps {
 
 export default function DietPage({ profileId }: DietPageProps) {
   const { showSnackbar } = useSnackbar();
+  const { t } = useTranslation(['diet', 'common']);
   const alert = (msg: string) => showMessage(showSnackbar, msg);
   const [confirmState, setConfirmState] = useState<{ title: string; message: string; onConfirm: () => void } | null>(null);
 
@@ -90,16 +92,16 @@ export default function DietPage({ profileId }: DietPageProps) {
 
   async function handleGenerateAiPlan() {
     if (!isOnline()) {
-      alert('Você precisa estar online para gerar o cardápio com IA.');
+      alert(t('page.offlineAiError'));
       return;
     }
     setAiGenerating(true);
     try {
       const plan = await mealPlanApi.generateWeeklyPlan(weekStart);
       setWeeklyPlan(plan);
-      alert('Cardápio semanal gerado com sucesso pela inteligência artificial!');
+      alert(t('page.aiSuccess'));
     } catch (err: any) {
-      alert('Erro ao gerar cardápio com IA: ' + err.message);
+      alert(t('page.aiError') + err.message);
     } finally {
       setAiGenerating(false);
     }
@@ -107,8 +109,8 @@ export default function DietPage({ profileId }: DietPageProps) {
 
   function handleClearPlan() {
     setConfirmState({
-      title: 'Limpar planejamento',
-      message: 'Deseja limpar todo o planejamento desta semana?',
+      title: t('page.clearPlanTitle'),
+      message: t('page.clearPlanMsg'),
       onConfirm: async () => {
         setConfirmState(null);
         if (weeklyPlan?.id) {
@@ -116,7 +118,7 @@ export default function DietPage({ profileId }: DietPageProps) {
             await mealPlanApi.delete(weeklyPlan.id);
             loadWeeklyPlan();
           } catch (err: any) {
-            alert('Erro ao limpar plano: ' + err.message);
+            alert(t('page.clearPlanError') + err.message);
           }
         }
       },
@@ -135,9 +137,9 @@ export default function DietPage({ profileId }: DietPageProps) {
     try {
       await mealPlanApi.upsert(payload);
       loadWeeklyPlan();
-      alert('Refeição removida do planejamento.');
+      alert(t('page.removeMealSuccess'));
     } catch (err: any) {
-      alert('Erro ao excluir refeição planejada: ' + err.message);
+      alert(t('page.removeMealError') + err.message);
     }
   }
 
@@ -172,7 +174,7 @@ export default function DietPage({ profileId }: DietPageProps) {
       {/* Sub-tabs */}
       <div className="tab-bar">
         {(['daily', 'planner'] as const).map((tab) => {
-          const labels = { daily: '🍎 Diário de Alimentação', planner: '📅 Planejamento Semanal' };
+          const labels = { daily: t('page.tabDaily'), planner: t('page.tabPlanner') };
           return (
             <button
               key={tab}

@@ -5,6 +5,8 @@ import { useSnackbar } from '../../context/SnackbarContext';
 import { showMessage } from '../../utils/showMessage';
 import { NfceImportModal } from './NfceImportModal';
 import { Button } from '../ui';
+import { useTranslation } from 'react-i18next';
+import { formatCurrency } from '../../i18n/format';
 
 interface GroupedPurchases {
   [dateStr: string]: ShoppingItem[];
@@ -20,6 +22,7 @@ interface PurchaseHistoryProps {
 
 export function PurchaseHistory({ groupedPurchases, profileId, selectedListName, onDeleteItem, onReload }: PurchaseHistoryProps) {
   const { showSnackbar } = useSnackbar();
+  const { t } = useTranslation(['shopping', 'common']);
   const alert = (msg: string) => showMessage(showSnackbar, msg);
 
   // NFC-e scanner state
@@ -50,7 +53,7 @@ export function PurchaseHistory({ groupedPurchases, profileId, selectedListName,
       setEditingHistoryItemId(null);
       onReload();
     } catch (err: any) {
-      alert('Erro ao editar item: ' + err.message);
+      alert(t('history.editError') + err.message);
     }
   }
 
@@ -60,10 +63,10 @@ export function PurchaseHistory({ groupedPurchases, profileId, selectedListName,
     <div>
       <div className="flex gap-sm" style={{ marginBottom: 'var(--space-md)', flexWrap: 'wrap' }}>
         <Button variant="primary" style={{ flex: 1, whiteSpace: 'nowrap' }} onClick={() => setIsNfceModalOpen(true)}>
-          📸 Registrar Compra
+          {t('history.registerPurchase')}
         </Button>
         <Button variant="secondary" style={{ flex: 1, whiteSpace: 'nowrap' }} onClick={() => setShowHistory(!showHistory)}>
-          {showHistory ? '🧾 Ocultar Histórico' : '🧾 Exibir Histórico'}
+          {showHistory ? t('history.hideHistory') : t('history.showHistory')}
         </Button>
       </div>
 
@@ -77,7 +80,7 @@ export function PurchaseHistory({ groupedPurchases, profileId, selectedListName,
                   <div key={dateStr} className="glass-card" style={{ padding: 'var(--space-md)' }}>
                     <div className="flex justify-between items-center" style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.05)', paddingBottom: 8, marginBottom: 8 }}>
                       <span style={{ fontWeight: 'bold', fontSize: '1.05rem' }}>📅 {dateStr}</span>
-                      <span style={{ color: 'var(--accent-success)', fontWeight: 'bold', fontSize: '1.05rem' }}>Total: R$ {dayTotal.toFixed(2).replace('.', ',')}</span>
+                      <span style={{ color: 'var(--accent-success)', fontWeight: 'bold', fontSize: '1.05rem' }}>{t('history.total')} {formatCurrency(dayTotal)}</span>
                     </div>
 
                     <div className="flex flex-col gap-sm">
@@ -86,16 +89,16 @@ export function PurchaseHistory({ groupedPurchases, profileId, selectedListName,
                           {editingHistoryItemId === item.id ? (
                             <div className="flex flex-col gap-xs" style={{ width: '100%', background: 'var(--bg-secondary)', padding: '8px', borderRadius: 'var(--border-radius-sm)' }}>
                               <div className="grid grid-2" style={{ gap: '6px' }}>
-                                <input type="text" value={editHistoryName} onChange={e => setEditHistoryName(e.target.value)} placeholder="Nome" style={{ padding: '6px', fontSize: '0.85rem' }} />
-                                <input type="text" value={editHistoryPrice} onChange={e => setEditHistoryPrice(e.target.value)} placeholder="Preço R$" style={{ padding: '6px', fontSize: '0.85rem' }} />
+                                <input type="text" value={editHistoryName} onChange={e => setEditHistoryName(e.target.value)} placeholder={t('history.namePlaceholder')} style={{ padding: '6px', fontSize: '0.85rem' }} />
+                                <input type="text" value={editHistoryPrice} onChange={e => setEditHistoryPrice(e.target.value)} placeholder={t('history.pricePlaceholder')} style={{ padding: '6px', fontSize: '0.85rem' }} />
                               </div>
                               <div className="grid grid-2" style={{ gap: '6px' }}>
-                                <input type="text" value={editHistoryQuantity} onChange={e => setEditHistoryQuantity(e.target.value)} placeholder="Qtd" style={{ padding: '6px', fontSize: '0.85rem' }} />
-                                <input type="text" value={editHistoryUnit} onChange={e => setEditHistoryUnit(e.target.value)} placeholder="Unidade" style={{ padding: '6px', fontSize: '0.85rem' }} />
+                                <input type="text" value={editHistoryQuantity} onChange={e => setEditHistoryQuantity(e.target.value)} placeholder={t('history.qtyPlaceholder')} style={{ padding: '6px', fontSize: '0.85rem' }} />
+                                <input type="text" value={editHistoryUnit} onChange={e => setEditHistoryUnit(e.target.value)} placeholder={t('history.unitPlaceholder')} style={{ padding: '6px', fontSize: '0.85rem' }} />
                               </div>
                               <div className="flex gap-xs" style={{ marginTop: 6 }}>
-                                <Button variant="primary" size="sm" onClick={() => handleSaveHistoryEdit(item)}>Salvar</Button>
-                                <Button variant="secondary" size="sm" onClick={() => setEditingHistoryItemId(null)}>Cancelar</Button>
+                                <Button variant="primary" size="sm" onClick={() => handleSaveHistoryEdit(item)}>{t('common:action.save')}</Button>
+                                <Button variant="secondary" size="sm" onClick={() => setEditingHistoryItemId(null)}>{t('common:action.cancel')}</Button>
                               </div>
                             </div>
                           ) : (
@@ -106,9 +109,9 @@ export function PurchaseHistory({ groupedPurchases, profileId, selectedListName,
                               </div>
                               <div className="flex items-center gap-sm">
                                 <span style={{ color: 'var(--accent-success)', fontWeight: 'bold' }}>
-                                  R$ {((item.price || 0) * (item.quantity || 1)).toFixed(2).replace('.', ',')}
+                                  {formatCurrency((item.price || 0) * (item.quantity || 1))}
                                   <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 'normal', marginLeft: 4 }}>
-                                    (R$ {(item.price || 0).toFixed(2).replace('.', ',')}/un)
+                                    ({formatCurrency(item.price || 0)}/un)
                                   </span>
                                 </span>
                                 <Button
@@ -138,7 +141,7 @@ export function PurchaseHistory({ groupedPurchases, profileId, selectedListName,
           ) : (
             <div className="empty-state">
               <div className="empty-state-icon">🧾</div>
-              <p>Nenhuma compra registrada no histórico. Use o botão acima para registrar uma nova compra por imagem ou nota fiscal!</p>
+              <p>{t('history.emptyState')}</p>
             </div>
           )}
         </>

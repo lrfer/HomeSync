@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import HomeSyncIcon from './HomeSyncIcon';
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { getSyncQueue } from '../services/offlineSync';
 import { useAuth } from '../context/AuthContext';
 import { isNative } from '../utils/platform';
@@ -14,6 +15,7 @@ export default function Layout({ isOnline }: LayoutProps) {
   const location = useLocation();
   const { currentUser, logout: handleLogout } = useAuth();
   const isNativeApp = isNative();
+  const { t } = useTranslation('common');
   const [pendingSyncCount, setPendingSyncCount] = useState(0);
   const [isLight, setIsLight] = useState(() => {
     return document.documentElement.classList.contains('light-theme');
@@ -118,11 +120,11 @@ export default function Layout({ isOnline }: LayoutProps) {
           {currentUser && (
             <>
               <span className="hide-mobile" style={{ fontSize: '0.8rem', marginRight: 8, color: 'var(--text-secondary)' }}>
-                👤 {currentUser.name} ({currentUser.role === 'SystemAdmin' ? 'SysAdmin' : currentUser.role === 'FamilyAdmin' ? 'Admin Família' : 'Membro'})
+                👤 {currentUser.name} ({t(`roles.${currentUser.role}`)})
               </span>
               <button
                 onClick={handleLogout}
-                data-tooltip="Sair"
+                data-tooltip={t('action.logout')}
                 className="header-tooltip"
                 style={{
                   width: 32, height: 32,
@@ -140,13 +142,13 @@ export default function Layout({ isOnline }: LayoutProps) {
                   minWidth: isNativeApp ? 32 : 'auto',
                 }}
               >
-                {isNativeApp ? '🚪' : '🚪 Sair'}
+                {isNativeApp ? '🚪' : `🚪 ${t('action.logout')}`}
               </button>
             </>
           )}
           {pendingSyncCount > 0 && (
             <button
-              data-tooltip={`${pendingSyncCount} pendente${pendingSyncCount > 1 ? 's' : ''} — clique para sincronizar`}
+              data-tooltip={t('sync.pending', { count: pendingSyncCount })}
               className="header-tooltip"
               onClick={() => window.dispatchEvent(new Event('trigger-manual-sync'))}
               style={{
@@ -173,12 +175,12 @@ export default function Layout({ isOnline }: LayoutProps) {
                   <span style={{ fontSize: '0.6rem' }}>{pendingSyncCount}</span>
                 </>
               ) : (
-                <>⏳ {pendingSyncCount} Salvo{pendingSyncCount > 1 ? 's' : ''}</>
+                <>{t('sync.saved', { count: pendingSyncCount })}</>
               )}
             </button>
           )}
           <button
-            data-tooltip={isOnline ? 'Online — clique para sincronizar' : 'Offline'}
+            data-tooltip={isOnline ? t('status.onlineSync') : t('status.offline')}
             className="header-tooltip"
             onClick={() => isOnline && window.dispatchEvent(new Event('trigger-manual-sync'))}
             style={{
@@ -199,11 +201,11 @@ export default function Layout({ isOnline }: LayoutProps) {
               className="online-dot"
               style={{ background: isOnline ? 'var(--success)' : 'var(--warning)' }}
             />
-            {!isNativeApp && <span style={{ fontSize: '0.75rem' }}>{isOnline ? 'Online' : 'Offline'}</span>}
+            {!isNativeApp && <span style={{ fontSize: '0.75rem' }}>{isOnline ? t('status.online') : t('status.offline')}</span>}
           </button>
           <button
             onClick={handleToggleTheme}
-            data-tooltip={isLight ? 'Modo Escuro' : 'Modo Claro'}
+            data-tooltip={isLight ? t('theme.dark') : t('theme.light')}
             className="header-tooltip"
             style={{
               width: 32, height: 32,
@@ -235,13 +237,13 @@ export default function Layout({ isOnline }: LayoutProps) {
             {hasAccess("dashboard") && (
               <NavLink to="/" end className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
                 <span className="nav-icon">📊</span>
-                <span>Dashboard</span>
+                <span>{t('nav.dashboard')}</span>
               </NavLink>
             )}
             {hasAccess("recipes") && (
               <NavLink to="/recipes" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
                 <span className="nav-icon">🍔</span>
-                <span>Receitas</span>
+                <span>{t('nav.recipes')}</span>
               </NavLink>
             )}
           </>
@@ -249,37 +251,37 @@ export default function Layout({ isOnline }: LayoutProps) {
           hasAccess("recipes") && (
             <NavLink to="/" end className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
               <span className="nav-icon">🍔</span>
-              <span>Receitas</span>
+              <span>{t('nav.recipes')}</span>
             </NavLink>
           )
         )}
         {hasAccess("pantry") && (
           <NavLink to="/pantry" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
             <span className="nav-icon">🧊</span>
-            <span>Dispensa</span>
+            <span>{t('nav.pantry')}</span>
           </NavLink>
         )}
         {hasAccess("diet") && (
           <NavLink to="/diet" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
             <span className="nav-icon">🍎</span>
-            <span>Dieta</span>
+            <span>{t('nav.diet')}</span>
           </NavLink>
         )}
         {hasAccess("shopping") && (
           <NavLink to="/shoppinglist" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
             <span className="nav-icon">🛒</span>
-            <span>Compras</span>
+            <span>{t('nav.shopping')}</span>
           </NavLink>
         )}
         <NavLink to="/settings" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
           <span className="nav-icon">⚙️</span>
-          <span>Config</span>
+          <span>{t('nav.settings')}</span>
         </NavLink>
       </nav>
 
       {/* FAB: Adicionar Receita */}
       {showRecipeFab && (
-        <button className="fab" onClick={() => navigate('/recipe/new')} title="Adicionar Receita">
+        <button className="fab" onClick={() => navigate('/recipe/new')} title={t('layout.addRecipe')}>
           ＋
         </button>
       )}

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { recipesApi } from '../services/api';
 import { getLocalRecipes, setLocalRecipes, isOnline } from '../services/offlineSync';
 import { Recipe } from '../types';
+import { useTranslation, Trans } from 'react-i18next';
 
 interface HomePageProps {
   profileId: string | null;
@@ -19,6 +20,7 @@ export default function HomePage({ profileId }: HomePageProps) {
   const [loading, setLoading] = useState(true);
   const [suggestionsLoading, setSuggestionsLoading] = useState(false);
   const navigate = useNavigate();
+  const { t } = useTranslation('recipes');
 
   useEffect(() => { loadRecipes(); }, [profileId]);
   useEffect(() => {
@@ -78,7 +80,7 @@ export default function HomePage({ profileId }: HomePageProps) {
             background: 'var(--warning)', color: '#000', borderRadius: '20px',
             padding: '2px 10px', fontSize: '0.72rem', fontWeight: 700
           }}>
-            ⚠️ Vence em breve
+            {t('home.warningCloseToExpire')}
           </div>
         )}
         {recipe.imageUrl ? (
@@ -94,8 +96,8 @@ export default function HomePage({ profileId }: HomePageProps) {
         <div className="recipe-card-body">
           <h3 className="recipe-card-title">{recipe.title}</h3>
           <div className="recipe-card-meta">
-            {(recipe as any).prepTime > 0 && <span>⏱ {(recipe as any).prepTime} min</span>}
-            {recipe.servings > 0 && <span>👤 {recipe.servings} porções</span>}
+            {(recipe as any).prepTime > 0 && <span>{t('home.prepTime', { time: (recipe as any).prepTime })}</span>}
+            {recipe.servings > 0 && <span>{t('home.servings', { count: recipe.servings })}</span>}
             {(recipe as any).category && <span className="tag tag-category">{(recipe as any).category}</span>}
           </div>
           {showScores && (
@@ -111,7 +113,7 @@ export default function HomePage({ profileId }: HomePageProps) {
                   }} />
                 </div>
                 <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
-                  {match}% disponível
+                  {t('home.availableMatch', { match })}
                 </span>
               </div>
             </div>
@@ -132,7 +134,7 @@ export default function HomePage({ profileId }: HomePageProps) {
   return (
     <div>
       <h1 className="section-title">
-        <span className="text-gradient">Minhas Receitas</span>
+        <span className="text-gradient">{t('home.title')}</span>
       </h1>
 
       {/* Abas */}
@@ -141,13 +143,13 @@ export default function HomePage({ profileId }: HomePageProps) {
           className={`tab-bar-btn ${activeTab === 'todas' ? 'active' : ''}`}
           onClick={() => setActiveTab('todas')}
         >
-          📖 Todas
+          {t('home.tabAll')}
         </button>
         <button
           className={`tab-bar-btn ${activeTab === 'sugestoes' ? 'active' : ''}`}
           onClick={() => setActiveTab('sugestoes')}
         >
-          🧊 Sugestões
+          {t('home.tabSuggestions')}
         </button>
       </div>
 
@@ -158,7 +160,7 @@ export default function HomePage({ profileId }: HomePageProps) {
             <span className="search-icon">🔍</span>
             <input
               type="text"
-              placeholder="Buscar receita, ingrediente ou tag..."
+              placeholder={t('home.searchPlaceholder')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -171,7 +173,7 @@ export default function HomePage({ profileId }: HomePageProps) {
               onClick={() => setFilterCategory('')}
               style={{ cursor: 'pointer' }}
             >
-              Todas
+              {t('home.filterAll')}
             </button>
             {categories.map(cat => (
               <button
@@ -206,9 +208,11 @@ export default function HomePage({ profileId }: HomePageProps) {
           ) : (
             <div className="empty-state">
               <div className="empty-state-icon">📖</div>
-              <p>Nenhuma receita encontrada.</p>
+              <p>{t('home.emptyAllTitle')}</p>
               <p style={{ fontSize: '0.85rem', marginTop: 8 }}>
-                Clique no botão <strong style={{ color: 'var(--accent-primary)' }}>＋</strong> para adicionar sua primeira receita!
+                <Trans i18nKey="home.emptyAllDesc" t={t}>
+                  Clique no botão <strong style={{ color: 'var(--accent-primary)' }}>＋</strong> para adicionar sua primeira receita!
+                </Trans>
               </p>
             </div>
           )}
@@ -218,7 +222,7 @@ export default function HomePage({ profileId }: HomePageProps) {
       {activeTab === 'sugestoes' && (
         <>
           <p style={{ color: 'var(--text-secondary)', marginBottom: 'var(--space-lg)', fontSize: '0.9rem' }}>
-            Receitas ordenadas por ingredientes disponíveis na sua dispensa. Itens marcados com ⚠️ usam ingredientes prestes a vencer.
+            {t('home.suggestionsDesc')}
           </p>
 
           {suggestionsLoading ? (
@@ -242,9 +246,9 @@ export default function HomePage({ profileId }: HomePageProps) {
           ) : (
             <div className="empty-state">
               <div className="empty-state-icon">🧊</div>
-              <p>Nenhuma receita compatível com a dispensa atual.</p>
+              <p>{t('home.emptySuggTitle')}</p>
               <p style={{ fontSize: '0.85rem', marginTop: 8 }}>
-                Adicione itens à dispensa para ver sugestões de receitas que você já pode preparar.
+                {t('home.emptySuggDesc')}
               </p>
             </div>
           )}

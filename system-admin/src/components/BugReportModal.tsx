@@ -31,7 +31,7 @@ export default function BugReportModal({ isOpen, initialTitle = '', initialDescr
 
   useEffect(() => {
     if (!isOpen || !currentUser) return;
-    fetchLogs({ requestingUserId: currentUser.id!, level: 'all', pageSize: 30 })
+    fetchLogs({ level: 'all', pageSize: 30 })
       .then(data => setRecentLogs(data.logs || []))
       .catch(() => {});
   }, [isOpen, currentUser]);
@@ -53,7 +53,7 @@ export default function BugReportModal({ isOpen, initialTitle = '', initialDescr
     setIsSending(true);
     setResult(null);
     try {
-      const data = await sendBugReport(currentUser.id!, { title: title.trim(), description, logId });
+      const data = await sendBugReport({ title: title.trim(), description, logId });
       setResult({ success: true, message: data.message, issueUrl: data.issueUrl, issueNumber: data.issueNumber });
     } catch (err: any) {
       setResult({ success: false, message: err.message || 'Erro de conexão.' });

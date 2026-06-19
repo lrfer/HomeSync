@@ -18,9 +18,9 @@ export default function DashboardPage() {
     setIsLoading(true);
     setError('');
     Promise.all([
-      fetchUsers(currentUser.id!),
-      fetchFamilies(currentUser.id!),
-      fetchDbStats(currentUser.id!),
+      fetchUsers(),
+      fetchFamilies(),
+      fetchDbStats(),
     ])
       .then(([users, families, stats]) => {
         setTotalUsers(users.length);

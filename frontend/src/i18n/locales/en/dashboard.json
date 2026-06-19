@@ -1,0 +1,33 @@
+{
+  "title": "Spending & Savings Dashboard",
+  "subtitle": "Financial tracking of your pantry and grocery shopping",
+  "loading": "Loading Dashboard...",
+  "metrics": {
+    "spent": "Spent (Last 30d)",
+    "pantryValue": "Pantry Value",
+    "wastedRisk": "Waste Risk",
+    "nextPurchase": "Next Purchase (Est.)"
+  },
+  "charts": {
+    "monthlyTitle": "📊 Monthly Expenses (6 months)",
+    "noMonthlyData": "No shopping data for the last 6 months.",
+    "categoryTitle": "🍕 Expenses by Category (Tags)",
+    "tags": "Tags",
+    "noCategoryData": "No recent purchases recorded to categorize.",
+    "tooltipSpent": "Spent"
+  },
+  "alerts": {
+    "urgentTitle": "⏰ Consume Urgent (Expiration)",
+    "qty": "Quantity:",
+    "price": "Price:",
+    "expires": "Expires",
+    "goToPantry": "Go to Pantry",
+    "allGood": "All your pantry items are up to date!",
+    "shoppingTitle": "🛍️ Pending Shopping List",
+    "qtyNeeded": "Qty Needed:",
+    "noPrice": "No price",
+    "goToShopping": "Go to Shopping List",
+    "shoppingEmpty": "Shopping list is empty or all items purchased."
+  },
+  "others": "Others"
+}

@@ -4,9 +4,10 @@ import { authApi } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useSnackbar } from '../../context/SnackbarContext';
 import { ConfirmDialog } from '../ConfirmDialog';
-import { Modal } from '../Modal';
 import { User, Family } from '../../types';
+import { Modal } from '../Modal';
 import { Button } from '../ui';
+import { useTranslation } from 'react-i18next';
 
 interface FamilySettingsSectionProps {
   activeFamilyDrawer: boolean;
@@ -37,6 +38,7 @@ export function FamilySettingsSection({
   const [showLeaveFamilyModal, setShowLeaveFamilyModal] = useState(false);
   const [leavingLoading, setLeavingLoading] = useState(false);
   const [confirmState, setConfirmState] = useState<{ title: string; message: string; onConfirm: () => void } | null>(null);
+  const { t } = useTranslation(['settings']);
 
   if (!currentUser) return null;
 
@@ -50,11 +52,11 @@ export function FamilySettingsSection({
       setCurrentUser(updatedUser);
       localStorage.setItem('currentUser', JSON.stringify(updatedUser));
       setActiveProfile(newFamily.id || null);
-      showSnackbar(`Família criada! Use o código ${newFamily.familyCode} para convidar membros.`, 'success');
+      showSnackbar(t('family.createSuccess', { code: newFamily.familyCode }), 'success');
       onClose();
       onFamilyChanged();
     } catch (err: any) {
-      showSnackbar('Erro ao criar família: ' + err.message, 'error');
+      showSnackbar(t('family.createErr') + err.message, 'error');
     } finally {
       setCreateFamilyLoading(false);
     }
@@ -69,11 +71,11 @@ export function FamilySettingsSection({
       setCurrentUser(updatedUser);
       localStorage.setItem('currentUser', JSON.stringify(updatedUser));
       setActiveProfile(updatedUser.familyId || null);
-      showSnackbar('Você entrou na família com sucesso!', 'success');
+      showSnackbar(t('family.joinSuccess'), 'success');
       onClose();
       onFamilyChanged();
     } catch (err: any) {
-      showSnackbar('Erro ao entrar na família: ' + err.message, 'error');
+      showSnackbar(t('family.joinErr') + err.message, 'error');
     } finally {
       setJoinFamilyLoading(false);
     }
@@ -85,12 +87,12 @@ export function FamilySettingsSection({
       const updatedUser = await authApi.leaveFamily();
       setCurrentUser(updatedUser);
       setActiveProfile(updatedUser.id || null);
-      showSnackbar('Você saiu da família com sucesso!', 'success');
+      showSnackbar(t('family.leaveSuccess'), 'success');
       setShowLeaveFamilyModal(false);
       onClose();
       onFamilyChanged();
     } catch (err: any) {
-      showSnackbar('Erro ao sair da família: ' + err.message, 'error');
+      showSnackbar(t('family.leaveErr') + err.message, 'error');
     } finally {
       setLeavingLoading(false);
     }
@@ -115,7 +117,7 @@ export function FamilySettingsSection({
         <div className="drawer-overlay" onClick={onClose}>
           <div className="drawer-content" onClick={(e) => e.stopPropagation()}>
             <div className="drawer-header">
-              <h3>🏠 Grupo Familiar</h3>
+              <h3>{t('family.title')}</h3>
               <button className="drawer-close" onClick={onClose}>✕</button>
             </div>
 
@@ -123,48 +125,48 @@ export function FamilySettingsSection({
               <div className="skeleton" style={{ height: 100, width: '100%' }} />
             ) : currentUser.familyId ? (
               <div className="flex flex-col gap-md" style={{ marginTop: 'var(--space-sm)' }}>
-                <p><strong>Código de Acesso da Família:</strong></p>
+                <p><strong>{t('family.accessCode')}</strong></p>
                 <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                   <code style={{ fontSize: '1.4rem', fontWeight: 'bold', background: 'var(--bg-secondary)', padding: '6px 12px', borderRadius: 'var(--border-radius-sm)', color: 'var(--accent-primary)', fontFamily: 'monospace', width: '100%', textAlign: 'center' }}>
                     {familyDisplayCode}
                   </code>
                 </div>
-                <Button variant="secondary" style={{ width: '100%' }} onClick={() => { navigator.clipboard.writeText(familyDisplayCode); showSnackbar('Código copiado!', 'success'); }}>
-                  📋 Copiar Código
+                <Button variant="secondary" style={{ width: '100%' }} onClick={() => { navigator.clipboard.writeText(familyDisplayCode); showSnackbar(t('family.copiedMsg'), 'success'); }}>
+                  {t('family.copyBtn')}
                 </Button>
 
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: 'var(--space-md)', padding: 'var(--space-md)', background: 'rgba(255, 255, 255, 0.02)', borderRadius: 'var(--border-radius-md)', border: '1px solid rgba(255, 255, 255, 0.05)' }}>
-                  <span style={{ fontSize: '0.85rem', marginBottom: 'var(--space-sm)', color: 'var(--text-secondary)' }}>Escanear QR Code:</span>
+                  <span style={{ fontSize: '0.85rem', marginBottom: 'var(--space-sm)', color: 'var(--text-secondary)' }}>{t('family.scanQr')}</span>
                   <div style={{ background: '#FFFFFF', padding: '12px', borderRadius: '8px', display: 'inline-block' }}>
                     <QRCodeSVG value={familyDisplayCode} size={150} bgColor="#FFFFFF" fgColor="#000000" level="H" />
                   </div>
                 </div>
 
                 <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', lineHeight: '1.4' }}>
-                  Compartilhe este código ou o QR Code com membros da sua família!
+                  {t('family.shareMsg')}
                 </p>
 
                 <Button variant="danger" style={{ marginTop: 'var(--space-md)', width: '100%' }} onClick={() => setShowLeaveFamilyModal(true)}>
-                  🚪 Sair da Família
+                  {t('family.leaveBtn')}
                 </Button>
               </div>
             ) : (
               <div className="flex flex-col gap-md" style={{ marginTop: 'var(--space-sm)' }}>
-                <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>Você não faz parte de nenhuma família ainda.</p>
+                <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>{t('family.noFamily')}</p>
 
                 <form onSubmit={handleCreateFamily} className="flex flex-col gap-xs" style={{ borderTop: '1px solid rgba(255,255,255,0.05)', paddingTop: '16px' }}>
-                  <label className="form-label">Nome da Família</label>
+                  <label className="form-label">{t('family.createTitle')}</label>
                   <div style={{ display: 'flex', gap: '8px' }}>
-                    <input type="text" placeholder="Ex: Família Silva" value={familyName} onChange={(e) => setFamilyName(e.target.value)} style={{ flex: 1, padding: '8px' }} disabled={createFamilyLoading || joinFamilyLoading} required />
-                    <Button type="submit" variant="primary" disabled={createFamilyLoading || joinFamilyLoading}>{createFamilyLoading ? 'Criando...' : 'Criar'}</Button>
+                    <input type="text" placeholder={t('family.createPlaceholder')} value={familyName} onChange={(e) => setFamilyName(e.target.value)} style={{ flex: 1, padding: '8px' }} disabled={createFamilyLoading || joinFamilyLoading} required />
+                    <Button type="submit" variant="primary" disabled={createFamilyLoading || joinFamilyLoading}>{createFamilyLoading ? t('family.creatingBtn') : t('family.createBtn')}</Button>
                   </div>
                 </form>
 
                 <form onSubmit={handleJoinFamily} className="flex flex-col gap-xs" style={{ borderTop: '1px solid rgba(255,255,255,0.05)', paddingTop: '16px' }}>
-                  <label className="form-label">Código da Família</label>
+                  <label className="form-label">{t('family.joinTitle')}</label>
                   <div style={{ display: 'flex', gap: '8px' }}>
-                    <input type="text" placeholder="Ex: AB12CD" value={familyCode} onChange={(e) => setFamilyCode(e.target.value)} style={{ flex: 1, padding: '8px' }} disabled={createFamilyLoading || joinFamilyLoading} required />
-                    <Button type="submit" variant="primary" disabled={createFamilyLoading || joinFamilyLoading}>{joinFamilyLoading ? 'Entrando...' : 'Entrar'}</Button>
+                    <input type="text" placeholder={t('family.joinPlaceholder')} value={familyCode} onChange={(e) => setFamilyCode(e.target.value)} style={{ flex: 1, padding: '8px' }} disabled={createFamilyLoading || joinFamilyLoading} required />
+                    <Button type="submit" variant="primary" disabled={createFamilyLoading || joinFamilyLoading}>{joinFamilyLoading ? t('family.joiningBtn') : t('family.joinBtn')}</Button>
                   </div>
                 </form>
               </div>
@@ -178,7 +180,7 @@ export function FamilySettingsSection({
         <div className="drawer-overlay" onClick={onClose}>
           <div className="drawer-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '520px' }}>
             <div className="drawer-header">
-              <h3>👥 Membros & Atividades</h3>
+              <h3>{t('members.title')}</h3>
               <button className="drawer-close" onClick={onClose}>✕</button>
             </div>
 
@@ -186,7 +188,7 @@ export function FamilySettingsSection({
               <div className="skeleton" style={{ height: 250, width: '100%' }} />
             ) : (
               <div className="flex flex-col gap-md" style={{ overflowY: 'auto', flex: 1 }}>
-                <h4>Membros da Família ({members.length})</h4>
+                <h4>{t('members.countTitle', { count: members.length })}</h4>
                 <div className="flex flex-col gap-sm">
                   {members.map(member => {
                     const isSelf = member.id === currentUser.id;
@@ -195,33 +197,33 @@ export function FamilySettingsSection({
                       <div key={member.id} className="glass-card" style={{ padding: 'var(--space-sm)', background: 'rgba(255,255,255,0.01)', border: '1px solid rgba(255,255,255,0.03)' }}>
                         <div className="flex justify-between items-center">
                           <div>
-                            <h4 style={{ margin: 0, fontSize: '0.95rem' }}>{member.name} {isSelf && '(Você)'}</h4>
+                            <h4 style={{ margin: 0, fontSize: '0.95rem' }}>{member.name} {isSelf && t('members.you')}</h4>
                             <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>{member.email}</span>
                           </div>
                           <span style={{ fontSize: '0.75rem', fontWeight: 'bold', color: 'var(--accent-primary)', textTransform: 'uppercase' }}>
-                            {member.role === 'SystemAdmin' ? 'SysAdmin' : member.role === 'FamilyAdmin' ? 'Admin' : 'Membro'}
+                            {member.role === 'SystemAdmin' ? t('roles.SysAdmin') : member.role === 'FamilyAdmin' ? t('roles.FamilyAdmin') : t('roles.Member')}
                           </span>
                         </div>
 
                         {isAdmin && !isSelf && (
                           <div style={{ marginTop: '10px', paddingTop: '8px', borderTop: '1px solid rgba(255,255,255,0.05)' }}>
                             <div className="flex justify-between items-center" style={{ marginBottom: '8px' }}>
-                              <span style={{ fontSize: '0.8rem' }}>Função:</span>
+                              <span style={{ fontSize: '0.8rem' }}>{t('members.roleLabel')}</span>
                               <select value={member.role} onChange={(e) => onUpdateMemberRole(member.id!, e.target.value, member.allowedTabs)} style={{ padding: '4px', fontSize: '0.8rem' }}>
-                                <option value="Member">Membro</option>
-                                <option value="FamilyAdmin">Admin Família</option>
+                                <option value="Member">{t('roles.Member')}</option>
+                                <option value="FamilyAdmin">{t('roles.FamilyAdmin')}</option>
                               </select>
                             </div>
                             <div className="flex flex-col gap-xs">
-                              <span style={{ fontSize: '0.8rem' }}>Permissões:</span>
+                              <span style={{ fontSize: '0.8rem' }}>{t('members.permsLabel')}</span>
                               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '4px' }}>
                                 {[
-                                  { key: 'recipes', label: '🍳 Receitas' },
-                                  { key: 'shopping', label: '🛒 Compras' },
-                                  { key: 'pantry', label: '🥫 Despensa' },
-                                  { key: 'diet', label: '🥗 Dieta' },
-                                  { key: 'dashboard', label: '📊 Dashboard' },
-                                  ...(currentUser.role === 'SystemAdmin' ? [{ key: 'remove_member', label: '❌ Remover Membros' }] : [])
+                                  { key: 'recipes', label: t('members.tabs.recipes') },
+                                  { key: 'shopping', label: t('members.tabs.shopping') },
+                                  { key: 'pantry', label: t('members.tabs.pantry') },
+                                  { key: 'diet', label: t('members.tabs.diet') },
+                                  { key: 'dashboard', label: t('members.tabs.dashboard') },
+                                  ...(currentUser.role === 'SystemAdmin' ? [{ key: 'remove_member', label: t('members.tabs.remove_member') }] : [])
                                 ].map(tab => {
                                   const isChecked = member.allowedTabs?.includes(tab.key);
                                   return (
@@ -241,7 +243,7 @@ export function FamilySettingsSection({
                             </div>
                             {(currentUser.role === 'SystemAdmin' || (currentUser.role === 'FamilyAdmin' && currentUser.allowedTabs?.includes('remove_member'))) && (
                               <Button variant="danger" size="sm" style={{ marginTop: '10px', width: '100%' }} onClick={() => onRemoveFromFamily(member.id!)}>
-                                ❌ Remover da Família
+                                {t('members.removeBtn')}
                               </Button>
                             )}
                           </div>
@@ -251,7 +253,7 @@ export function FamilySettingsSection({
                   })}
                 </div>
 
-                <h4 style={{ marginTop: 'var(--space-md)' }}>📋 Histórico de Atividades</h4>
+                <h4 style={{ marginTop: 'var(--space-md)' }}>{t('members.historyTitle')}</h4>
                 <div style={{ overflowY: 'auto', maxHeight: '250px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                   {familyLogs.length > 0 ? (
                     familyLogs.map(log => (
@@ -264,7 +266,7 @@ export function FamilySettingsSection({
                       </div>
                     ))
                   ) : (
-                    <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', textAlign: 'center', margin: '10px 0' }}>Nenhuma atividade registrada.</p>
+                    <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', textAlign: 'center', margin: '10px 0' }}>{t('members.noActivity')}</p>
                   )}
                 </div>
               </div>
@@ -274,12 +276,12 @@ export function FamilySettingsSection({
       )}
 
       {/* Modal: Sair da Família */}
-      <Modal isOpen={showLeaveFamilyModal} onClose={() => setShowLeaveFamilyModal(false)} title="Sair da Família?" maxWidth={400} center zIndex={9999}>
+      <Modal isOpen={showLeaveFamilyModal} onClose={() => setShowLeaveFamilyModal(false)} title={t('leaveModal.title')} maxWidth={400} center zIndex={9999}>
         <div style={{ textAlign: 'center' }}>
           {isOnlyFamilyAdmin && members.length > 1 && (
             <div style={{ background: 'rgba(245, 158, 11, 0.1)', border: '1px solid rgba(245, 158, 11, 0.4)', borderRadius: 'var(--border-radius-md)', padding: '10px 14px', marginBottom: 'var(--space-md)', textAlign: 'left' }}>
               <p style={{ color: '#f59e0b', fontSize: '0.82rem', margin: 0, lineHeight: 1.5 }}>
-                ⚠️ <strong>Você é o único administrador</strong>. Ao sair, o membro mais antigo será promovido automaticamente.
+                {t('leaveModal.adminWarn')}
               </p>
             </div>
           )}
@@ -287,18 +289,18 @@ export function FamilySettingsSection({
           {isOnlyFamilyAdmin && members.length === 1 && (
             <div style={{ background: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239, 68, 68, 0.4)', borderRadius: 'var(--border-radius-md)', padding: '10px 14px', marginBottom: 'var(--space-md)', textAlign: 'left' }}>
               <p style={{ color: 'var(--danger)', fontSize: '0.82rem', margin: 0, lineHeight: 1.5 }}>
-                🗑️ <strong>Você é o único membro</strong>. Ao sair, <strong>o grupo familiar será excluído permanentemente</strong>.
+                {t('leaveModal.deleteWarn')}
               </p>
             </div>
           )}
 
           <p style={{ color: 'var(--text-secondary)', marginBottom: 'var(--space-lg)', fontSize: '0.9rem', lineHeight: '1.5' }}>
-            Você perderá acesso à dispensa, receitas e listas compartilhadas. Seus dados pessoais serão mantidos.
+            {t('leaveModal.desc')}
           </p>
           <div className="flex gap-md">
-            <Button variant="secondary" style={{ flex: 1 }} onClick={() => setShowLeaveFamilyModal(false)} disabled={leavingLoading}>Cancelar</Button>
+            <Button variant="secondary" style={{ flex: 1 }} onClick={() => setShowLeaveFamilyModal(false)} disabled={leavingLoading}>{t('leaveModal.cancelBtn')}</Button>
             <Button variant="danger" style={{ flex: 1 }} onClick={handleLeaveFamily} disabled={leavingLoading}>
-              {leavingLoading ? 'Saindo...' : 'Confirmar Sair'}
+              {leavingLoading ? t('leaveModal.leavingBtn') : t('leaveModal.confirmBtn')}
             </Button>
           </div>
         </div>

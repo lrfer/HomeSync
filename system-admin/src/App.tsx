@@ -51,7 +51,7 @@ function AdminShell() {
     if (!window.confirm('Tem certeza de que deseja limpar todos os logs do banco de dados?')) return;
     setIsClearingLogs(true);
     try {
-      await clearLogs(currentUser.id!);
+      await clearLogs();
     } catch (err: any) {
       alert(err.message || 'Erro de rede.');
     } finally {

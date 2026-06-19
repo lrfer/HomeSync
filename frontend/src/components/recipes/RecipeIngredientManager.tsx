@@ -4,6 +4,8 @@ import { conversions } from '../../services/conversions';
 import { PantryItem } from '../../types';
 import { matchPantryItem } from '../../utils/pantryMatcher';
 import { Button } from '../ui';
+import { useTranslation } from 'react-i18next';
+import { formatCurrency } from '../../i18n/format';
 
 interface RecipeIngredient {
   name: string;
@@ -35,6 +37,7 @@ export function RecipeIngredientManager({
   const [ingSubs, setIngSubs] = useState('');
   const [ingMacros, setIngMacros] = useState({ calories: 0, carbs: 0, proteins: 0, fats: 0 });
   const [showMacroForm, setShowMacroForm] = useState(false);
+  const { t } = useTranslation(['recipes']);
 
   // Preenche macros base do ingrediente de acordo com conversões pré-definidas se disponível
   useEffect(() => {
@@ -50,7 +53,7 @@ export function RecipeIngredientManager({
 
   function handleAddIngredient() {
     if (!ingName || !ingQty) {
-      alert('Preencha pelo menos Nome e Quantidade do ingrediente.');
+      alert(t('ingredient.validationError'));
       return;
     }
 
@@ -101,7 +104,7 @@ export function RecipeIngredientManager({
 
   return (
     <div className="glass-card" style={{ padding: 'var(--space-md)' }}>
-      <h3 style={{ marginBottom: 'var(--space-md)' }}>Ingredientes</h3>
+      <h3 style={{ marginBottom: 'var(--space-md)' }}>{t('ingredient.title')}</h3>
 
       {ingredients.length > 0 && (
         <>
@@ -110,16 +113,16 @@ export function RecipeIngredientManager({
               <li key={idx} className="flex justify-between items-center" style={{ padding: '8px 0', borderBottom: '1px solid var(--border-color)' }}>
                 <div>
                   <strong>{ing.quantity} {ing.unit}</strong> {ing.name}
-                  {ing.estimatedCost! > 0 && <span style={{ color: 'var(--accent-success)', marginLeft: 8 }}>(R$ {ing.estimatedCost!.toFixed(2).replace('.', ',')})</span>}
-                  {ing.substitutes && ing.substitutes.length > 0 && <span style={{ color: 'var(--text-secondary)', fontSize: '0.8rem', marginLeft: 8 }}>(Sub: {ing.substitutes.join(', ')})</span>}
+                  {ing.estimatedCost! > 0 && <span style={{ color: 'var(--accent-success)', marginLeft: 8 }}>{t('ingredient.costVal', { cost: formatCurrency(ing.estimatedCost!) })}</span>}
+                  {ing.substitutes && ing.substitutes.length > 0 && <span style={{ color: 'var(--text-secondary)', fontSize: '0.8rem', marginLeft: 8 }}>{t('ingredient.subVal', { subs: ing.substitutes.join(', ') })}</span>}
                 </div>
                 <Button type="button" variant="danger" size="sm" onClick={() => handleRemoveIngredient(idx)}>✕</Button>
               </li>
             ))}
           </ul>
           <div className="flex justify-between items-center" style={{ margin: 'var(--space-md) 0', padding: '10px 0', borderTop: '1px dashed var(--border-color)', fontWeight: 'bold' }}>
-            <span>Custo Estimado da Receita:</span>
-            <span style={{ color: 'var(--accent-success)', fontSize: '1.1rem' }}>R$ {getEstimatedRecipeCost().toFixed(2).replace('.', ',')}</span>
+            <span>{t('ingredient.estimatedCost')}</span>
+            <span style={{ color: 'var(--accent-success)', fontSize: '1.1rem' }}>{formatCurrency(getEstimatedRecipeCost())}</span>
           </div>
         </>
       )}
@@ -127,7 +130,7 @@ export function RecipeIngredientManager({
       <div className="flex flex-col gap-sm" style={{ background: 'var(--bg-secondary)', padding: 'var(--space-sm)', borderRadius: 'var(--border-radius-md)' }}>
         <div className="grid grid-3" style={{ gap: 'var(--space-sm)' }}>
           <div>
-            <label className="form-label">Nome do Ingrediente</label>
+            <label className="form-label">{t('ingredient.nameLabel')}</label>
             <AutocompleteInput
               value={ingName}
               onChange={setIngName}
@@ -137,12 +140,12 @@ export function RecipeIngredientManager({
                   setIngUnit(predictedUnit);
                 }
               }}
-              placeholder="Ex: Leite"
+              placeholder={t('ingredient.namePlaceholder')}
               context="recipe"
             />
           </div>
           <div>
-            <label className="form-label">Qtd</label>
+            <label className="form-label">{t('ingredient.qtyLabel')}</label>
             <input
               type="number"
               placeholder="100"
@@ -151,20 +154,20 @@ export function RecipeIngredientManager({
             />
           </div>
           <div>
-            <label className="form-label">Unidade</label>
+            <label className="form-label">{t('ingredient.unitLabel')}</label>
             <select value={ingUnit} onChange={(e) => setIngUnit(e.target.value)}>
-              <option value="g">g</option>
-              <option value="ml">ml</option>
-              <option value="unidade">unidade(s)</option>
-              <option value="colher de sopa">colher(es) de sopa</option>
-              <option value="xícara">xícara(s)</option>
+              <option value="g">{t('ingredient.unitG')}</option>
+              <option value="ml">{t('ingredient.unitMl')}</option>
+              <option value="unidade">{t('ingredient.unitUnid')}</option>
+              <option value="colher de sopa">{t('ingredient.unitSpoon')}</option>
+              <option value="xícara">{t('ingredient.unitCup')}</option>
             </select>
           </div>
         </div>
 
         <div className="grid grid-2" style={{ gap: 'var(--space-sm)' }}>
           <div>
-            <label className="form-label">Custo Estimado (R$)</label>
+            <label className="form-label">{t('ingredient.costLabel')}</label>
             <input
               type="number"
               step="0.01"
@@ -174,10 +177,10 @@ export function RecipeIngredientManager({
             />
           </div>
           <div>
-            <label className="form-label">Substitutos (vírgula)</label>
+            <label className="form-label">{t('ingredient.subsLabel')}</label>
             <input
               type="text"
-              placeholder="Ex: Bebida de soja, Aveia"
+              placeholder={t('ingredient.subsPlaceholder')}
               value={ingSubs}
               onChange={(e) => setIngSubs(e.target.value)}
             />
@@ -187,13 +190,13 @@ export function RecipeIngredientManager({
         {/* Macros Form */}
         <div>
           <Button type="button" variant="secondary" size="sm" onClick={() => setShowMacroForm(!showMacroForm)}>
-            {showMacroForm ? 'Ocultar Macros' : 'Editar Macros (por 100g / 100ml / unid)'}
+            {showMacroForm ? t('ingredient.hideMacros') : t('ingredient.editMacros')}
           </Button>
 
           {(showMacroForm || ingMacros.calories > 0) && (
             <div className="grid grid-4" style={{ gap: 'var(--space-xs)', marginTop: 'var(--space-sm)' }}>
               <div>
-                <label className="form-label" style={{ fontSize: '0.75rem' }}>kcal</label>
+                <label className="form-label" style={{ fontSize: '0.75rem' }}>{t('ingredient.kcal')}</label>
                 <input
                   type="number"
                   value={ingMacros.calories}
@@ -201,7 +204,7 @@ export function RecipeIngredientManager({
                 />
               </div>
               <div>
-                <label className="form-label" style={{ fontSize: '0.75rem' }}>Carbos (g)</label>
+                <label className="form-label" style={{ fontSize: '0.75rem' }}>{t('ingredient.carbs')}</label>
                 <input
                   type="number"
                   value={ingMacros.carbs}
@@ -209,7 +212,7 @@ export function RecipeIngredientManager({
                 />
               </div>
               <div>
-                <label className="form-label" style={{ fontSize: '0.75rem' }}>Proteínas (g)</label>
+                <label className="form-label" style={{ fontSize: '0.75rem' }}>{t('ingredient.proteins')}</label>
                 <input
                   type="number"
                   value={ingMacros.proteins}
@@ -217,7 +220,7 @@ export function RecipeIngredientManager({
                 />
               </div>
               <div>
-                <label className="form-label" style={{ fontSize: '0.75rem' }}>Gorduras (g)</label>
+                <label className="form-label" style={{ fontSize: '0.75rem' }}>{t('ingredient.fats')}</label>
                 <input
                   type="number"
                   value={ingMacros.fats}
@@ -229,7 +232,7 @@ export function RecipeIngredientManager({
         </div>
 
         <Button type="button" variant="primary" style={{ marginTop: 'var(--space-xs)' }} onClick={handleAddIngredient}>
-          ＋ Adicionar Ingrediente
+          {t('ingredient.addBtn')}
         </Button>
       </div>
     </div>

@@ -6,6 +6,8 @@ import { useSnackbar } from '../context/SnackbarContext';
 import { showMessage } from '../utils/showMessage';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Button } from '../components/ui';
+import { useTranslation } from 'react-i18next';
+import { formatCurrency } from '../../i18n/format';
 
 interface RecipeDetailPageProps {
   profileId: string | null;
@@ -13,6 +15,7 @@ interface RecipeDetailPageProps {
 
 export default function RecipeDetailPage({ profileId }: RecipeDetailPageProps) {
   const { showSnackbar } = useSnackbar();
+  const { t } = useTranslation(['recipes', 'common']);
   const alert = (msg: string) => showMessage(showSnackbar, msg);
 
   const { id } = useParams<{ id: string }>();
@@ -47,15 +50,15 @@ export default function RecipeDetailPage({ profileId }: RecipeDetailPageProps) {
       const res = await recipesApi.cook(recipe.id, servingsInput);
       if (res && res.success) {
         if (res.deducted && res.deducted.length > 0) {
-          alert(`Sucesso: Receita cozinhada! Baixa realizada na dispensa para: ${res.deducted.join(', ')}`);
+          alert(t('detail.cookSuccess', { items: res.deducted.join(', ') }));
         } else {
-          alert('Sucesso: Receita cozinhada! Nenhum ingrediente correspondente foi encontrado na dispensa para dar baixa.');
+          alert(t('detail.cookSuccessNoDeduct'));
         }
       } else {
-        alert('Sucesso: Receita cozinhada!');
+        alert(t('detail.cookSuccessBasic'));
       }
     } catch (err: any) {
-      alert('Erro ao registrar preparo: ' + err.message);
+      alert(t('detail.cookError') + err.message);
     } finally {
       setCookingLoading(false);
     }
@@ -67,7 +70,7 @@ export default function RecipeDetailPage({ profileId }: RecipeDetailPageProps) {
       await recipesApi.delete(id);
       navigate('/');
     } catch (err: any) {
-      alert('Erro ao excluir: ' + err.message);
+      alert(t('detail.deleteError') + err.message);
     }
   }
 
@@ -85,8 +88,8 @@ export default function RecipeDetailPage({ profileId }: RecipeDetailPageProps) {
     return (
       <div className="empty-state">
         <div className="empty-state-icon">❌</div>
-        <p>Receita não encontrada.</p>
-        <Button variant="primary" onClick={() => navigate('/')}>Voltar ao Início</Button>
+        <p>{t('detail.notFound')}</p>
+        <Button variant="primary" onClick={() => navigate('/')}>{t('detail.backHome')}</Button>
       </div>
     );
   }
@@ -118,22 +121,22 @@ export default function RecipeDetailPage({ profileId }: RecipeDetailPageProps) {
       <div style={{ marginBottom: 'var(--space-md)' }}>
         <div className="flex gap-sm" style={{ marginBottom: 'var(--space-sm)', flexWrap: 'wrap' }}>
           <Button variant="secondary" style={{ flex: 1, minWidth: '100px' }} onClick={() => navigate('/')}>
-            ⬅ Voltar
+            {t('detail.back')}
           </Button>
           <Button variant="primary" style={{ flex: 1, minWidth: '150px' }} onClick={() => navigate(`/cooking/${recipe.id}`)}>
-            🍳 Modo Culinária
+            {t('detail.cookingMode')}
           </Button>
           <Button variant="success" style={{ flex: 2, minWidth: '200px' }} disabled={cookingLoading} onClick={handleDirectCook}>
-            {cookingLoading ? 'Processando...' : '✔️ Marcar como Cozinhado'}
+            {cookingLoading ? t('detail.processing') : t('detail.markCooked')}
           </Button>
         </div>
         {/* Secondary actions row */}
         <div className="flex gap-sm">
           <Button variant="secondary" style={{ flex: 1 }} onClick={() => navigate(`/recipe/edit/${recipe.id}`)}>
-            ✏️ Editar
+            {t('detail.edit')}
           </Button>
           <Button variant="danger" style={{ flex: 1 }} onClick={() => setShowDeleteDialog(true)}>
-            🗑️ Excluir
+            {t('detail.delete')}
           </Button>
         </div>
       </div>
@@ -155,7 +158,7 @@ export default function RecipeDetailPage({ profileId }: RecipeDetailPageProps) {
           <p style={{ color: 'var(--text-secondary)', marginBottom: 'var(--space-md)' }}>{recipe.description}</p>
 
           <div className="flex gap-sm" style={{ marginBottom: 'var(--space-lg)', flexWrap: 'wrap' }}>
-            {recipe.prepTime > 0 && <span className="tag">⏱️ {recipe.prepTime} min</span>}
+            {recipe.prepTime > 0 && <span className="tag">{t('detail.prepTime', { time: recipe.prepTime })}</span>}
             {(recipe as any).category && <span className="tag tag-category">{(recipe as any).category}</span>}
             {recipe.tags?.map(t => <span key={t} className="tag">{t}</span>)}
           </div>
@@ -163,7 +166,7 @@ export default function RecipeDetailPage({ profileId }: RecipeDetailPageProps) {
           {/* Porções e Custos */}
           <div className="glass-card" style={{ padding: 'var(--space-md)', marginBottom: 'var(--space-lg)' }}>
             <div className="flex justify-between items-center" style={{ marginBottom: 'var(--space-sm)' }}>
-              <label style={{ fontWeight: '600' }}>Ajustar Porções:</label>
+              <label style={{ fontWeight: '600' }}>{t('detail.adjustServings')}</label>
               <div className="flex items-center gap-sm">
                 <Button variant="secondary" size="sm" style={{ minWidth: 0 }} onClick={() => setServingsInput(Math.max(1, servingsInput - 1))}>-</Button>
                 <span style={{ fontWeight: 'bold', minWidth: 20, textAlign: 'center' }}>{servingsInput}</span>
@@ -172,15 +175,15 @@ export default function RecipeDetailPage({ profileId }: RecipeDetailPageProps) {
             </div>
             {totalCost > 0 && (
               <div className="flex justify-between" style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
-                <span>Custo Aproximado Total:</span>
-                <span style={{ color: 'var(--accent-success)', fontWeight: 'bold' }}>R$ {(totalCost * factor).toFixed(2).replace('.', ',')}</span>
+                <span>{t('detail.totalCost')}</span>
+                <span style={{ color: 'var(--accent-success)', fontWeight: 'bold' }}>{formatCurrency(totalCost * factor)}</span>
               </div>
             )}
           </div>
 
           {/* Ingredientes */}
           <div className="glass-card" style={{ padding: 'var(--space-md)', marginBottom: 'var(--space-lg)' }}>
-            <h3 style={{ marginBottom: 'var(--space-md)' }}>Ingredientes</h3>
+            <h3 style={{ marginBottom: 'var(--space-md)' }}>{t('detail.ingredients')}</h3>
             <ul style={{ listStyle: 'none', padding: 0 }}>
               {recipe.ingredients?.map((ing, i) => (
                 <li key={i} style={{ padding: 'var(--space-xs) 0', borderBottom: '1px solid var(--border-color)', display: 'flex', justifyContent: 'space-between', flexDirection: 'column' }}>
@@ -190,13 +193,13 @@ export default function RecipeDetailPage({ profileId }: RecipeDetailPageProps) {
                     </span>
                     {(ing as any).estimatedCost > 0 && (
                       <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                        R$ {((ing as any).estimatedCost * factor).toFixed(2).replace('.', ',')}
+                        {formatCurrency((ing as any).estimatedCost * factor)}
                       </span>
                     )}
                   </div>
                   {(ing as any).substitutes?.length > 0 && (
                     <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: 4 }}>
-                      🔄 Substitutos: {(ing as any).substitutes.join(', ')}
+                      {t('detail.substitutes', { subs: (ing as any).substitutes.join(', ') })}
                     </div>
                   )}
                 </li>
@@ -207,31 +210,31 @@ export default function RecipeDetailPage({ profileId }: RecipeDetailPageProps) {
           {/* Macros */}
           {totalMacros.calories > 0 && (
             <div className="glass-card" style={{ padding: 'var(--space-md)' }}>
-              <h3 style={{ marginBottom: 'var(--space-md)' }}>Informação Nutricional</h3>
+              <h3 style={{ marginBottom: 'var(--space-md)' }}>{t('detail.nutritionInfo')}</h3>
               <div style={{ display: 'flex', gap: 'var(--space-xs)', textAlign: 'center' }}>
                 <div style={{ flex: 1, minWidth: 0, background: 'var(--bg-secondary)', padding: 'var(--space-xs)', borderRadius: 'var(--border-radius-sm)' }}>
                   <div style={{ fontSize: '1.25rem', fontWeight: 'bold', color: 'var(--accent-primary)' }}>
                     {Math.round(totalMacros.calories * factor)}
                   </div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>kcal</div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t('detail.kcal')}</div>
                 </div>
                 <div style={{ flex: 1, minWidth: 0, background: 'var(--bg-secondary)', padding: 'var(--space-xs)', borderRadius: 'var(--border-radius-sm)' }}>
                   <div style={{ fontSize: '1.25rem', fontWeight: 'bold', color: 'var(--accent-secondary)' }}>
                     {Math.round(totalMacros.carbs * factor)}g
                   </div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Carboidratos</div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t('detail.carbs')}</div>
                 </div>
                 <div style={{ flex: 1, minWidth: 0, background: 'var(--bg-secondary)', padding: 'var(--space-xs)', borderRadius: 'var(--border-radius-sm)' }}>
                   <div style={{ fontSize: '1.25rem', fontWeight: 'bold', color: 'var(--accent-success)' }}>
                     {Math.round((totalMacros.proteins || 0) * factor)}g
                   </div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Proteínas</div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t('detail.proteins')}</div>
                 </div>
                 <div style={{ flex: 1, minWidth: 0, background: 'var(--bg-secondary)', padding: 'var(--space-xs)', borderRadius: 'var(--border-radius-sm)' }}>
                   <div style={{ fontSize: '1.25rem', fontWeight: 'bold', color: 'var(--text-primary)' }}>
                     {Math.round((totalMacros.fats || 0) * factor)}g
                   </div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Gorduras</div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t('detail.fats')}</div>
                 </div>
               </div>
             </div>
@@ -240,7 +243,7 @@ export default function RecipeDetailPage({ profileId }: RecipeDetailPageProps) {
 
         {/* Lado Direito: Modo de Preparo */}
         <div className="glass-card" style={{ padding: 'var(--space-lg)' }}>
-          <h3>Modo de Preparo</h3>
+          <h3>{t('detail.prepMode')}</h3>
           <ol style={{ paddingLeft: 'var(--space-md)', marginTop: 'var(--space-md)' }}>
             {recipe.steps?.map((step, i) => (
               <li key={i} style={{ marginBottom: 'var(--space-md)', lineHeight: '1.6' }}>
@@ -253,9 +256,9 @@ export default function RecipeDetailPage({ profileId }: RecipeDetailPageProps) {
 
       {showDeleteDialog && (
         <ConfirmDialog
-          title="Excluir Receita?"
-          message={`Essa ação não pode ser desfeita. A receita "${recipe.title}" será removida permanentemente.`}
-          confirmLabel="Excluir Permanentemente"
+          title={t('detail.deleteDialogTitle')}
+          message={t('detail.deleteDialogMsg', { title: recipe.title })}
+          confirmLabel={t('detail.deleteConfirm')}
           danger
           onConfirm={() => { setShowDeleteDialog(false); handleDelete(); }}
           onCancel={() => setShowDeleteDialog(false)}

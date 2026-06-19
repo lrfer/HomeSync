@@ -62,7 +62,7 @@ public class DietLog : IEntity
     {
         if (entry.Quantity <= 0)
         {
-            throw new ArgumentException("A quantidade consumida deve ser maior que zero.");
+            throw new ArgumentException("error.invalidDietAmount");
         }
         Entries.Add(entry);
     }

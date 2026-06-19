@@ -33,7 +33,6 @@ export default function LogsPage({ onReportBug }: Props) {
     setIsLoading(true);
     setError('');
     fetchLogs({
-      requestingUserId: currentUser.id!,
       level: filterLevel,
       source: filterSource,
       search: filterSearch,

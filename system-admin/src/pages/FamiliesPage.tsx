@@ -14,7 +14,7 @@ export default function FamiliesPage() {
     if (!currentUser) return;
     setIsLoading(true);
     setError('');
-    Promise.all([fetchFamilies(currentUser.id!), fetchUsers(currentUser.id!)])
+    Promise.all([fetchFamilies(), fetchUsers()])
       .then(([f, u]) => { setFamilies(f); setUsers(u); })
       .catch(err => setError(err.message || 'Erro ao carregar dados.'))
       .finally(() => setIsLoading(false));

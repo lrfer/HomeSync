@@ -1,0 +1,126 @@
+{
+  "list": {
+    "title": "Lista & Gastos",
+    "tabList": "🛒 Lista de Compras",
+    "tabPurchases": "🧾 Compras Realizadas",
+    "tabExpenses": "📈 Controle de Gastos",
+    "activeList": "📋 Lista Ativa:",
+    "newList": "🆕 Nova Lista",
+    "selectList": "Selecionar Lista",
+    "createList": "Criar Nova Lista",
+    "listName": "Nome da Lista",
+    "listNamePlaceholder": "Ex: Supermercado, Feira, Farmácia",
+    "createAndActivate": "Criar e Ativar",
+    "finishList": "🏁 Finalizar Compras da Lista",
+    "emptyState": "Sua lista de compras está vazia! Adicione novos itens acima ou importe do planejador semanal.",
+    "empty": "Lista vazia!",
+    "finishSuccess": "Lista finalizada com sucesso! Dispensa abastecida.",
+    "finishError": "Erro ao finalizar lista: ",
+    "importSuccess": "Lista semanal importada!",
+    "importError": "Erro ao importar: ",
+    "addItemSuccess": "Item adicionado!",
+    "addItemError": "Erro ao salvar item: ",
+    "updateError": "Erro ao atualizar item: ",
+    "coShoppers": "👥 Compras conjuntas:"
+  },
+  "checklist": {
+    "filterAll": "Todas",
+    "importWeek": "📅 Importar da Semana",
+    "newItem": "＋ Novo Item",
+    "shoppingMode": "🛒 Modo Compra",
+    "payLater": "Pagar depois"
+  },
+  "item": {
+    "deleteTitle": "Excluir item",
+    "deleteMessage": "Excluir este item da lista?",
+    "deleteError": "Erro ao excluir item: "
+  },
+  "clear": {
+    "title": "Limpar itens comprados",
+    "message": "Deseja limpar todos os itens comprados da lista?",
+    "error": "Erro ao limpar itens: "
+  },
+  "finishModal": {
+    "title": "Finalizar lista de compras?",
+    "message": "Deseja realmente terminar as compras? Todos os itens marcados vão sair da lista e entrar na dispensa. Os itens que sobraram serão excluídos."
+  },
+  "mode": {
+    "boughtCount": "{{checked}} de {{total}} comprados",
+    "doubleTapHint": "(toque duplo rápido para desriscar)",
+    "exit": "✕ Sair",
+    "exitModalTitle": "Sair do Modo Compra",
+    "exitModalMarked_one": "Você marcou <strong>{{count}}</strong> item como comprado.",
+    "exitModalMarked_other": "Você marcou <strong>{{count}}</strong> itens como comprados.",
+    "exitModalAsk": "Deseja registrar as compras e abastecer a dispensa?",
+    "exitModalNo": "Não registrar",
+    "exitModalYes": "✓ Registrar"
+  },
+  "newItemModal": {
+    "title": "Novo Item",
+    "placeholder": "Ex: banana",
+    "lastPrice": "💡 Último preço: {{price}}",
+    "tags": "Tags: ",
+    "showPrice": "＋ Informar preço (opcional)",
+    "hidePrice": "− Ocultar preço",
+    "pricePlaceholder": "Ex: 5,50"
+  },
+  "importModal": {
+    "title": "📅 Importar Lista da Semana",
+    "description": "Selecione o início da semana para importar os ingredientes necessários.",
+    "dateLabel": "Data de Início da Semana",
+    "importing": "Importando...",
+    "importBtn": "Importar Lista",
+    "emptyWarning": "Nenhum ingrediente em falta no planejamento desta semana!"
+  },
+  "history": {
+    "editError": "Erro ao editar item: ",
+    "registerPurchase": "📸 Registrar Compra",
+    "hideHistory": "🧾 Ocultar Histórico",
+    "showHistory": "🧾 Exibir Histórico",
+    "total": "Total: ",
+    "namePlaceholder": "Nome",
+    "pricePlaceholder": "Preço",
+    "qtyPlaceholder": "Qtd",
+    "unitPlaceholder": "Unidade",
+    "emptyState": "Nenhuma compra registrada no histórico. Use o botão acima para registrar uma nova compra por imagem ou nota fiscal!"
+  },
+  "expenses": {
+    "loadError": "Erro ao carregar relatório de gastos: ",
+    "hideReport": "📊 Ocultar Controle de Gastos",
+    "showReport": "📊 Exibir Controle de Gastos",
+    "filterPeriod": "Filtro de Período",
+    "startDate": "Data de Início",
+    "endDate": "Data de Término",
+    "totalSpent": "Total Pago no Período",
+    "boughtItems_one": "Comprados: {{count}} item",
+    "boughtItems_other": "Comprados: {{count}} itens",
+    "expensesByCategory": "Gastos por Categoria",
+    "noExpensesByTag": "Nenhum gasto com tag no período selecionado.",
+    "purchaseHistory": "Histórico de Compras",
+    "paidAt": "Pago em: ",
+    "noPurchases": "Nenhuma compra finalizada neste período."
+  },
+  "nfce": {
+    "extractError": "Não foi possível extrair itens deste cupom.",
+    "ocrError": "Erro ao processar cupom fiscal por OCR: ",
+    "selectOneError": "Selecione pelo menos um item para importar.",
+    "importSuccess": "Itens adicionados à dispensa com sucesso e despesas salvas!",
+    "importError": "Erro ao importar itens da nota: ",
+    "modalTitle": "📸 Registrar Compra por Foto/Nota",
+    "processing": "Processando cupom com Gemini...",
+    "waitGemini": "Aguarde enquanto o Gemini Flash lê e categoriza os itens.",
+    "confirmTitle": "📋 Confirmar e Editar Itens",
+    "purchaseDate": "Data da Compra",
+    "manualReviewWarning": "⚠️ Revisão manual obrigatória: quantidade ou unidade inválida",
+    "productNamePlaceholder": "Nome do produto",
+    "mappedFrom": "✨ Mapeado de: {{name}}",
+    "qty": "Qtd",
+    "unit": "Unidade",
+    "unitPrice": "Preço Un.",
+    "totalSelected": "Total Selecionado:",
+    "importingBtn": "Importando...",
+    "confirmBtn": "Confirmar Importação",
+    "description": "Tire uma foto do cupom de compras ou selecione um arquivo de imagem para extrair os itens e preços de forma automatizada com Gemini.",
+    "takePhotoBtn": "📷 Tirar Foto / Selecionar Imagem"
+  }
+}

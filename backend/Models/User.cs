@@ -35,7 +35,7 @@ public class User : IEntity
     {
         if (role != "SystemAdmin" && role != "FamilyAdmin" && role != "Member")
         {
-            throw new ArgumentException("Cargo/Role inválido.");
+            throw new ArgumentException("error.invalidRole");
         }
         Role = role;
         AllowedTabs = allowedTabs ?? new List<string>();

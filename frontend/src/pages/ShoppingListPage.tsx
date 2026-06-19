@@ -13,6 +13,7 @@ import { PurchaseHistory } from '../components/shopping/PurchaseHistory';
 import { ExpensesReport } from '../components/shopping/ExpensesReport';
 import { Modal } from '../components/Modal';
 import { Button } from '../components/ui';
+import { useTranslation } from 'react-i18next';
 
 interface ShoppingListPageProps {
   profileId: string | null;
@@ -20,6 +21,7 @@ interface ShoppingListPageProps {
 
 export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
   const { showSnackbar } = useSnackbar();
+  const { t } = useTranslation(['shopping', 'common']);
   const alert = (msg: string) => showMessage(showSnackbar, msg);
   const [confirmState, setConfirmState] = useState<{ title: string; message: string; danger?: boolean; onConfirm: () => void } | null>(null);
 
@@ -52,8 +54,8 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
 
   async function handleFinishShopping(modeCheckedIds?: Set<string>, onSuccess?: () => void) {
     setConfirmState({
-      title: 'Finalizar lista de compras?',
-      message: 'Deseja realmente terminar as compras? Todos os itens marcados vão sair da lista e entrar na dispensa. Os itens que sobraram serão excluídos.',
+      title: t('finishModal.title'),
+      message: t('finishModal.message'),
       danger: true,
       onConfirm: async () => {
         setConfirmState(null);
@@ -65,11 +67,11 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
             : activeListItems.filter(item => item.isChecked).map(item => item.id!).filter(Boolean);
 
           await shoppingApi.finish(selectedListName, checkedIds);
-          showSnackbar('Lista finalizada com sucesso! Dispensa abastecida.', 'success');
+          showSnackbar(t('list.finishSuccess'), 'success');
           await loadShoppingList();
           onSuccess?.();
         } catch (err: any) {
-          alert('Erro ao finalizar lista: ' + err.message);
+          alert(t('list.finishError') + err.message);
         }
         setLoading(false);
       }
@@ -211,15 +213,15 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
       await shoppingApi.update(item.id, updated);
       loadShoppingList();
     } catch (err: any) {
-      alert('Erro ao atualizar item: ' + err.message);
+      alert(t('list.updateError') + err.message);
     }
   }
 
 
   function handleDeleteItem(id: string) {
     setConfirmState({
-      title: 'Excluir item',
-      message: 'Excluir este item da lista?',
+      title: t('item.deleteTitle'),
+      message: t('item.deleteMessage'),
       danger: true,
       onConfirm: async () => {
         setConfirmState(null);
@@ -227,7 +229,7 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
           await shoppingApi.delete(id);
           loadShoppingList();
         } catch (err: any) {
-          alert('Erro ao excluir item: ' + err.message);
+          alert(t('item.deleteError') + err.message);
         }
       },
     });
@@ -235,15 +237,15 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
 
   function handleClearCompleted() {
     setConfirmState({
-      title: 'Limpar itens comprados',
-      message: 'Deseja limpar todos os itens comprados da lista?',
+      title: t('clear.title'),
+      message: t('clear.message'),
       onConfirm: async () => {
         setConfirmState(null);
         try {
           await shoppingApi.clearCompleted();
           loadShoppingList();
         } catch (err: any) {
-          alert('Erro ao limpar itens: ' + err.message);
+          alert(t('clear.error') + err.message);
         }
       },
     });
@@ -279,7 +281,7 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-md)', flexWrap: 'wrap', gap: 'var(--space-sm)' }}>
         <h1 className="section-title" style={{ margin: 0 }}>
-          <span className="text-gradient">Lista & Gastos</span>
+          <span className="text-gradient">{t('list.title')}</span>
         </h1>
         <CoShoppersBadge activeCoShoppers={activeCoShoppers} />
       </div>
@@ -287,7 +289,7 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
       {/* Tabs */}
       <div className="tab-bar">
         {(['list', 'purchases', 'expenses'] as const).map((tab) => {
-          const labels = { list: '🛒 Lista de Compras', purchases: '🧾 Compras Realizadas', expenses: '📈 Controle de Gastos' };
+          const labels = { list: t('list.tabList'), purchases: t('list.tabPurchases'), expenses: t('list.tabExpenses') };
           return (
             <button
               key={tab}
@@ -304,7 +306,7 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
       {activeTab !== 'expenses' && (
         <div className="glass-card flex justify-between items-center" style={{ padding: 'var(--space-sm) var(--space-md)', marginBottom: 'var(--space-md)', gap: 'var(--space-md)', flexWrap: 'wrap' }}>
           <div className="flex items-center gap-sm" style={{ flex: 1 }}>
-            <span style={{ fontSize: '0.9rem', fontWeight: '600', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>📋 Lista Ativa:</span>
+            <span style={{ fontSize: '0.9rem', fontWeight: '600', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>{t('list.activeList')}</span>
             <button
               onClick={() => setIsListSelectorOpen(true)}
               style={{
@@ -327,7 +329,7 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
             </button>
           </div>
           <Button variant="secondary" size="sm" onClick={() => setIsNewListModalOpen(true)}>
-            🆕 Nova Lista
+            {t('list.newList')}
           </Button>
         </div>
       )}
@@ -363,7 +365,7 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
       )}
 
       {/* MODAL: SELETOR DE LISTA */}
-      <Modal isOpen={isListSelectorOpen} onClose={() => setIsListSelectorOpen(false)} title="Selecionar Lista" maxWidth={360}>
+      <Modal isOpen={isListSelectorOpen} onClose={() => setIsListSelectorOpen(false)} title={t('list.selectList')} maxWidth={360}>
         <div className="flex flex-col gap-xs">
           {listNames.map(name => (
             <button
@@ -391,19 +393,19 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
             style={{ marginTop: 'var(--space-sm)' }}
             onClick={() => { setIsListSelectorOpen(false); setIsNewListModalOpen(true); }}
           >
-            🆕 Nova Lista
+            {t('list.newList')}
           </Button>
         </div>
       </Modal>
 
       {/* MODAL: NOVA LISTA */}
-      <Modal isOpen={isNewListModalOpen} onClose={() => setIsNewListModalOpen(false)} title="Criar Nova Lista" maxWidth={400}>
+      <Modal isOpen={isNewListModalOpen} onClose={() => setIsNewListModalOpen(false)} title={t('list.createList')} maxWidth={400}>
         <div className="flex flex-col gap-sm">
           <div>
-            <label className="form-label">Nome da Lista</label>
+            <label className="form-label">{t('list.listName')}</label>
             <input
               type="text"
-              placeholder="Ex: Supermercado, Feira, Farmácia"
+              placeholder={t('list.listNamePlaceholder')}
               value={newListName}
               onChange={(e) => setNewListName(e.target.value)}
               style={{ width: '100%', padding: '10px', background: 'var(--bg-primary)', border: '1px solid var(--border-color)', borderRadius: 'var(--border-radius-md)', color: 'var(--text-primary)', outline: 'none' }}
@@ -411,7 +413,7 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
             />
           </div>
           <div className="flex gap-md" style={{ marginTop: 'var(--space-sm)' }}>
-            <Button variant="secondary" style={{ flex: 1 }} onClick={() => setIsNewListModalOpen(false)}>Cancelar</Button>
+            <Button variant="secondary" style={{ flex: 1 }} onClick={() => setIsNewListModalOpen(false)}>{t('common:action.cancel')}</Button>
             <Button
               variant="primary"
               style={{ flex: 1 }}
@@ -427,7 +429,7 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
                 }
               }}
             >
-              Criar e Ativar
+              {t('list.createAndActivate')}
             </Button>
           </div>
         </div>
@@ -451,10 +453,10 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
           <Button
             variant="primary"
             size="lg"
-            onClick={handleFinishShopping}
+            onClick={() => handleFinishShopping()}
             style={{ width: '100%', borderRadius: 'var(--border-radius-lg)', boxShadow: 'var(--shadow-glow)' }}
           >
-            🏁 Finalizar Compras da Lista
+            {t('list.finishList')}
           </Button>
         </div>
       )}

@@ -644,7 +644,7 @@ public class AuthController : BaseApiController
         var user = await _mediator.QueryAsync(new GetUserByIdQuery(id));
         if (user == null)
         {
-            throw new Exceptions.NotFoundException("Usuário alvo não encontrado.");
+            throw new Exceptions.NotFoundException("error.userNotFound");
         }
 
         // Tratar transferência de admin caso o usuário a ser deletado seja FamilyAdmin
@@ -678,7 +678,7 @@ public class AuthController : BaseApiController
         var requester = await _mediator.QueryAsync(new GetUserByIdQuery(requestingUserId));
         if (requester == null)
         {
-            throw new Exceptions.NotFoundException("Usuário solicitante não encontrado.");
+            throw new Exceptions.NotFoundException("error.userNotFound");
         }
 
         bool isAllowed = false;
@@ -703,7 +703,7 @@ public class AuthController : BaseApiController
         var user = await _mediator.QueryAsync(new GetUserByIdQuery(id));
         if (user == null)
         {
-            throw new Exceptions.NotFoundException("Usuário alvo não encontrado.");
+            throw new Exceptions.NotFoundException("error.userNotFound");
         }
 
         // Transferir cargo de admin antes de remover (se necessário)

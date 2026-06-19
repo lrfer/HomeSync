@@ -2,6 +2,7 @@ import { User, Family, PantryItem, ShoppingItem, Recipe, DietLog, MealPlan } fro
 import { isOnline, addToSyncQueue, getLocalRecipes, setLocalRecipes, getLocalPantry, setLocalPantry, getLocalShopping, setLocalShopping } from './offlineSync';
 import { sendLog } from './logger';
 import { isCapacitor } from '../utils/platform';
+import i18n from '../i18n';
 
 
 export function getApiBase(): string {
@@ -344,6 +345,11 @@ async function request<T = any>(endpoint: string, options: CustomRequestInit = {
     try {
       const errorData = await response.json();
       errorMsg = errorData.message || errorData.detail || errorData.title || errorMsg;
+      if (errorMsg.startsWith('error.')) {
+        const keyParts = errorMsg.split(':'); // just in case it's e.g. "error.recipeNotFound"
+        const rawKey = keyParts[0];
+        errorMsg = i18n.t(rawKey, { ns: 'common', defaultValue: errorMsg });
+      }
     } catch {
       const text = await responseClone.text().catch(() => "");
       const lowerText = text.toLowerCase();

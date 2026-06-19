@@ -39,7 +39,7 @@ export default function IssuesPage() {
     if (!currentUser) return;
     setIsLoading(true);
     setError('');
-    fetchGithubIssues(currentUser.id!)
+    fetchGithubIssues()
       .then(setIssues)
       .catch(err => setError(err.message))
       .finally(() => setIsLoading(false));
@@ -49,7 +49,7 @@ export default function IssuesPage() {
     if (!currentUser) return;
     setIsTimelineLoading(true);
     try {
-      setTimeline(await fetchIssueTimeline(number, currentUser.id!));
+      setTimeline(await fetchIssueTimeline(number));
     } catch {
       // non-critical
     } finally {
@@ -67,7 +67,7 @@ export default function IssuesPage() {
     if (!currentUser) return;
     setIsClosing(true);
     try {
-      await closeIssue(number, reason, currentUser.id!);
+      await closeIssue(number, reason);
       setIssues(prev => prev.map(i => i.number === number ? { ...i, state: 'closed', state_reason: reason } : i));
       if (selectedIssue?.number === number) {
         setSelectedIssue((prev: any) => ({ ...prev, state: 'closed', state_reason: reason }));

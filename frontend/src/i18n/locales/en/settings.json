@@ -1,0 +1,134 @@
+{
+  "title": "Settings & Profile",
+  "logout": "🚪 Logout",
+  "roles": {
+    "SysAdmin": "SysAdmin",
+    "FamilyAdmin": "Family Admin",
+    "Member": "Member"
+  },
+  "menu": {
+    "family": {
+      "title": "Family Group",
+      "descWithId": "Family code and QR Code",
+      "descWithoutId": "Create or join a family"
+    },
+    "members": {
+      "title": "Members & Activities",
+      "desc": "Group members and action history"
+    },
+    "password": {
+      "title": "Change Password",
+      "desc": "Update your account password"
+    },
+    "privacy": {
+      "title": "Privacy & GDPR",
+      "desc": "Export data and account management"
+    },
+    "preferences": {
+      "title": "Preferences",
+      "desc": "App language"
+    }
+  },
+  "admin": {
+    "title": "⚙️ Global Panel (SystemAdmin)",
+    "desc": "General administration view (Not packaged in mobile APK)",
+    "noFamily": "No Family"
+  },
+  "account": {
+    "title": "🔒 Change Password",
+    "currentPass": "Current Password",
+    "newPass": "New Password",
+    "confirmPass": "Confirm New Password",
+    "changing": "Changing...",
+    "updateBtn": "Update Password",
+    "errNotMatch": "The new password and confirmation do not match.",
+    "errLength": "The new password must be at least 6 characters long.",
+    "success": "Password changed successfully!",
+    "errChange": "Error changing password: "
+  },
+  "privacy": {
+    "title": "🛡️ Privacy & GDPR",
+    "desc": "Manage your privacy rights, portability and data deletion under GDPR laws.",
+    "exportBtn": "📋 Export My Data (Portability)",
+    "deleteBtn": "⚠️ Delete My Account & Data",
+    "exporting": "Starting data export...",
+    "exportSuccess": "Data exported successfully!",
+    "exportErr": "Error exporting data: ",
+    "deleteTitle": "⚠️ Permanently Delete Account?",
+    "deleteAlert": "Under GDPR terms, this action is final and will permanently delete:",
+    "deleteItem1": "Your user profile (name, email, password).",
+    "deleteItem2": "Your individual recipes and diets.",
+    "deleteItem3": "Your pantry items and personal shopping lists.",
+    "deleteItem4": "If you are the only family admin, the role will be automatically transferred.",
+    "confirmPassLabel": "Confirm your password to continue",
+    "confirmPassPlaceholder": "Your current password",
+    "exportCheck": "Export and download my data before deleting",
+    "cancelBtn": "Cancel",
+    "deletingBtn": "Deleting...",
+    "deleteConfirmBtn": "Permanently Delete",
+    "requirePassMsg": "Confirm your current password to proceed with deletion.",
+    "deleteSuccess": "Your account and all data have been permanently deleted.",
+    "deleteErr": "Error deleting account: "
+  },
+  "family": {
+    "title": "🏠 Family Group",
+    "accessCode": "Family Access Code:",
+    "copyBtn": "📋 Copy Code",
+    "scanQr": "Scan QR Code:",
+    "shareMsg": "Share this code or QR Code with your family members!",
+    "leaveBtn": "🚪 Leave Family",
+    "noFamily": "You are not part of any family yet.",
+    "createTitle": "Family Name",
+    "createPlaceholder": "Ex: Smith Family",
+    "creatingBtn": "Creating...",
+    "createBtn": "Create",
+    "joinTitle": "Family Code",
+    "joinPlaceholder": "Ex: AB12CD",
+    "joiningBtn": "Joining...",
+    "joinBtn": "Join",
+    "copiedMsg": "Code copied!",
+    "createSuccess": "Family created! Use code {{code}} to invite members.",
+    "createErr": "Error creating family: ",
+    "joinSuccess": "You joined the family successfully!",
+    "joinErr": "Error joining family: ",
+    "leaveSuccess": "You left the family successfully!",
+    "leaveErr": "Error leaving family: "
+  },
+  "members": {
+    "title": "👥 Members & Activities",
+    "countTitle": "Family Members ({{count}})",
+    "you": "(You)",
+    "roleLabel": "Role:",
+    "permsLabel": "Permissions:",
+    "tabs": {
+      "recipes": "🍳 Recipes",
+      "shopping": "🛒 Shopping",
+      "pantry": "🥫 Pantry",
+      "diet": "🥗 Diet",
+      "dashboard": "📊 Dashboard",
+      "remove_member": "❌ Remove Members"
+    },
+    "removeBtn": "❌ Remove from Family",
+    "historyTitle": "📋 Activity History",
+    "noActivity": "No activity recorded.",
+    "updateSuccess": "Permissions updated successfully!",
+    "updateErr": "Error updating permissions: ",
+    "removeTitle": "Remove member",
+    "removeMsg": "Are you sure you want to remove this member from the family?",
+    "removeSuccess": "Member successfully removed from family!",
+    "removeErr": "Error removing member: "
+  },
+  "leaveModal": {
+    "title": "Leave Family?",
+    "adminWarn": "⚠️ You are the only admin. When leaving, the oldest member will be promoted automatically.",
+    "deleteWarn": "🗑️ You are the only member. When leaving, the family group will be permanently deleted.",
+    "desc": "You will lose access to the shared pantry, recipes, and lists. Your personal data will be kept.",
+    "cancelBtn": "Cancel",
+    "leavingBtn": "Leaving...",
+    "confirmBtn": "Confirm Leave"
+  },
+  "preferences": {
+    "title": "⚙️ Preferences",
+    "language": "Language"
+  }
+}

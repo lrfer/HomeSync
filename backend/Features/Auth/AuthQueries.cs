@@ -201,7 +201,7 @@ public class ExportUserDataQueryHandler : IQueryHandler<ExportUserDataQuery, obj
         var user = await _userRepository.GetByIdAsync(query.UserId);
         if (user == null)
         {
-            throw new Exceptions.NotFoundException("Usuário não encontrado.");
+            throw new Exceptions.NotFoundException("error.userNotFound");
         }
 
         var recipes = await _recipeRepository.FindAsync(r => r.ProfileId == query.UserId);

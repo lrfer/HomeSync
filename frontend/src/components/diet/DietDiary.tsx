@@ -8,6 +8,7 @@ import { DietMacroRings } from './DietMacroRings';
 import { DietAddEntryForm } from './DietAddEntryForm';
 import { calcRecipeMacros } from '../../utils/macroCalculator';
 import { Button } from '../ui';
+import { useTranslation } from 'react-i18next';
 
 interface Totals {
   calories: number;
@@ -37,6 +38,7 @@ export function DietDiary({
   onEntryAdded, onGoalSaved
 }: DietDiaryProps) {
   const { showSnackbar } = useSnackbar();
+  const { t } = useTranslation(['diet', 'common']);
   const alert = (msg: string) => showMessage(showSnackbar, msg);
 
   // UI toggles
@@ -90,13 +92,13 @@ export function DietDiary({
         await dietApi.addEntry(date, newEntry);
         try {
           await recipesApi.cook(match.id, plannedMeal.servings);
-          alert(`"${plannedMeal.recipeTitle}" adicionado ao diário e ingredientes deduzidos da dispensa!`);
+          alert(t('diary.consumeSuccess', { recipeTitle: plannedMeal.recipeTitle }));
         } catch (cookErr: any) {
-          alert(`"${plannedMeal.recipeTitle}" adicionado ao diário! (Não foi possível dar baixa automática: ${cookErr.message})`);
+          alert(t('diary.consumeSuccessNoDeduct', { recipeTitle: plannedMeal.recipeTitle, error: cookErr.message }));
         }
         onEntryAdded();
       } catch (err: any) {
-        alert('Erro ao registrar consumo: ' + err.message);
+        alert(t('diary.consumeError') + err.message);
       }
     } else {
       setPrefillValues({
@@ -111,7 +113,7 @@ export function DietDiary({
         fats: ''
       });
       setShowAddForm(true);
-      alert(`Receita "${plannedMeal.recipeTitle}" não encontrada. Preencha os macros manualmente.`);
+      alert(t('diary.recipeNotFound', { recipeTitle: plannedMeal.recipeTitle }));
     }
   }
 
@@ -132,14 +134,14 @@ export function DietDiary({
       setIsGoalModalOpen(false);
       onGoalSaved();
     } catch (err: any) {
-      alert('Erro ao atualizar metas: ' + err.message);
+      alert(t('diary.goalUpdateError') + err.message);
     }
   }
 
   return (
     <div className="animate-fade-in">
       <h1 className="section-title">
-        <span className="text-gradient">Diário de Dieta</span>
+        <span className="text-gradient">{t('diary.title')}</span>
       </h1>
 
       {/* Controls */}
@@ -147,16 +149,16 @@ export function DietDiary({
         <input type="date" value={date} onChange={(e) => setDate(e.target.value)} style={{ width: 'auto', flex: '1 1 120px', padding: 'var(--space-sm) var(--space-md)' }} />
         <div className="flex gap-sm" style={{ flex: '1 1 auto', flexWrap: 'wrap' }}>
           <Button variant="secondary" onClick={() => setShowMacros(!showMacros)} style={{ flex: 1, whiteSpace: 'nowrap' }}>
-            {showMacros ? '📊 Ocultar Resumo' : '📊 Exibir Resumo'}
+            {showMacros ? t('diary.hideSummary') : t('diary.showSummary')}
           </Button>
           <Button variant="secondary" onClick={() => setShowTimeline(!showTimeline)} style={{ flex: 1, whiteSpace: 'nowrap' }}>
-            {showTimeline ? '🕒 Ocultar Linha do Tempo' : '🕒 Exibir Linha do Tempo'}
+            {showTimeline ? t('diary.hideTimeline') : t('diary.showTimeline')}
           </Button>
           <Button variant="secondary" onClick={() => setIsGoalModalOpen(true)} style={{ flex: 1, whiteSpace: 'nowrap' }}>
-            🎯 Meta: {calorieGoal} kcal
+            {t('diary.goalBtn', { calorieGoal })}
           </Button>
           <Button variant="primary" onClick={() => setShowAddForm(!showAddForm)} style={{ flex: 1, whiteSpace: 'nowrap' }}>
-            {showAddForm ? '✕ Fechar' : '＋ Registrar Alimento'}
+            {showAddForm ? t('diary.closeBtn') : t('diary.addFoodBtn')}
           </Button>
         </div>
       </div>
@@ -172,19 +174,19 @@ export function DietDiary({
       {/* Today's Planned Meals */}
       {todaysPlannedMeals.length > 0 && (
         <div className="glass-card" style={{ padding: 'var(--space-md)', marginBottom: 'var(--space-lg)', borderLeft: '4px solid var(--accent-primary)' }}>
-          <h3 style={{ fontSize: '1.05rem', marginBottom: 'var(--space-sm)' }}>📅 Planejado para Hoje</h3>
+          <h3 style={{ fontSize: '1.05rem', marginBottom: 'var(--space-sm)' }}>{t('diary.plannedTodayTitle')}</h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             {todaysPlannedMeals.map((meal: any, idx: number) => {
               const wasLogged = (log?.entries || []).some(entry => entry.title.toLowerCase().trim() === meal.recipeTitle.toLowerCase().trim());
               return (
                 <div key={idx} className="flex justify-between items-center" style={{ padding: '6px 0', borderBottom: idx < todaysPlannedMeals.length - 1 ? '1px solid rgba(255,255,255,0.03)' : 'none' }}>
                   <div>
-                    <strong style={{ color: 'var(--accent-secondary)', marginRight: 6 }}>{meal.mealType}:</strong>
+                    <strong style={{ color: 'var(--accent-secondary)', marginRight: 6 }}>{entryTypeDisplay(meal.mealType)}:</strong>
                     <span>{meal.recipeTitle}</span>
-                    <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginLeft: 6 }}>({meal.servings} porções)</span>
+                    <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginLeft: 6 }}>{t('diary.servings', { servings: meal.servings })}</span>
                   </div>
                   <Button variant="secondary" size="sm" onClick={() => handleConsumePlanned(meal)} disabled={wasLogged} style={{ opacity: wasLogged ? 0.4 : 1 }}>
-                    {wasLogged ? '✓ Consumido' : '🍳 Consumir'}
+                    {wasLogged ? t('diary.consumedBtn') : t('diary.consumeBtn')}
                   </Button>
                 </div>
               );
@@ -213,7 +215,7 @@ export function DietDiary({
         {/* Timeline */}
         {showTimeline && (
           <div className="glass-card" style={{ padding: 'var(--space-md)' }}>
-            <h3>Linha do Tempo</h3>
+            <h3>{t('diary.timelineTitle')}</h3>
             {loading ? (
               <div className="skeleton" style={{ height: 200, width: '100%', marginTop: 'var(--space-md)' }} />
             ) : (log?.entries?.length ?? 0) > 0 ? (
@@ -224,7 +226,7 @@ export function DietDiary({
                       <span style={{ fontSize: '0.85rem', color: 'var(--accent-primary)', fontWeight: 'bold' }}>{entry.time}</span>
                       <h4 style={{ margin: '2px 0 4px 0', textTransform: 'capitalize' }}>{entry.title}</h4>
                       <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                        Qtd: {entry.quantity} {entry.unit} | {entry.macros?.calories || 0} kcal (C: {entry.macros?.carbs || 0}g P: {entry.macros?.proteins || 0}g G: {entry.macros?.fats || 0}g)
+                        {t('diary.macroSummary', { quantity: entry.quantity, unit: entry.unit, calories: entry.macros?.calories || 0, carbs: entry.macros?.carbs || 0, proteins: entry.macros?.proteins || 0, fats: entry.macros?.fats || 0 })}
                       </span>
                     </div>
                   </div>
@@ -233,7 +235,7 @@ export function DietDiary({
             ) : (
               <div className="empty-state" style={{ padding: 'var(--space-lg) 0' }}>
                 <div className="empty-state-icon">🍽️</div>
-                <p>Nenhum alimento registrado para esta data.</p>
+                <p>{t('diary.emptyTimeline')}</p>
               </div>
             )}
           </div>
@@ -241,15 +243,15 @@ export function DietDiary({
       </div>
 
       {/* Goal Config Modal */}
-      <Modal isOpen={isGoalModalOpen} onClose={() => setIsGoalModalOpen(false)} title="🎯 Ajustar Metas Nutritivas">
+      <Modal isOpen={isGoalModalOpen} onClose={() => setIsGoalModalOpen(false)} title={t('diary.goalModalTitle')}>
         <form onSubmit={handleSaveGoalModal} className="flex flex-col gap-sm">
-          <div><label className="form-label">Calorias Diárias (kcal)</label><input type="number" placeholder="Ex: 2000" value={calInput} onChange={(e) => setCalInput(e.target.value)} required /></div>
-          <div><label className="form-label">Carboidratos (g)</label><input type="number" placeholder="Ex: 250" value={carbInput} onChange={(e) => setCarbInput(e.target.value)} /></div>
-          <div><label className="form-label">Proteínas (g)</label><input type="number" placeholder="Ex: 150" value={protInput} onChange={(e) => setProtInput(e.target.value)} /></div>
-          <div><label className="form-label">Gorduras (g)</label><input type="number" placeholder="Ex: 70" value={fatInput} onChange={(e) => setFatInput(e.target.value)} /></div>
+          <div><label className="form-label">{t('diary.goalCalories')}</label><input type="number" placeholder="Ex: 2000" value={calInput} onChange={(e) => setCalInput(e.target.value)} required /></div>
+          <div><label className="form-label">{t('diary.goalCarbs')}</label><input type="number" placeholder="Ex: 250" value={carbInput} onChange={(e) => setCarbInput(e.target.value)} /></div>
+          <div><label className="form-label">{t('diary.goalProteins')}</label><input type="number" placeholder="Ex: 150" value={protInput} onChange={(e) => setProtInput(e.target.value)} /></div>
+          <div><label className="form-label">{t('diary.goalFats')}</label><input type="number" placeholder="Ex: 70" value={fatInput} onChange={(e) => setFatInput(e.target.value)} /></div>
           <div className="flex gap-md" style={{ marginTop: 'var(--space-md)' }}>
-            <Button type="button" variant="secondary" style={{ flex: 1 }} onClick={() => setIsGoalModalOpen(false)}>Cancelar</Button>
-            <Button type="submit" variant="primary" style={{ flex: 1 }}>Salvar Metas</Button>
+            <Button type="button" variant="secondary" style={{ flex: 1 }} onClick={() => setIsGoalModalOpen(false)}>{t('common:action.cancel')}</Button>
+            <Button type="submit" variant="primary" style={{ flex: 1 }}>{t('diary.saveGoalBtn')}</Button>
           </div>
         </form>
       </Modal>

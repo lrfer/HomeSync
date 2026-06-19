@@ -256,13 +256,13 @@ public class UpdateMemberRoleCommandHandler : ICommandHandler<UpdateMemberRoleCo
         var requester = await _userRepository.GetByIdAsync(command.RequestingUserId);
         if (requester == null)
         {
-            throw new Exceptions.NotFoundException("Usuário solicitante não encontrado.");
+            throw new Exceptions.NotFoundException("error.userNotFound");
         }
 
         var user = await _userRepository.GetByIdAsync(command.TargetUserId);
         if (user == null)
         {
-            throw new Exceptions.NotFoundException("Usuário a ser editado não encontrado.");
+            throw new Exceptions.NotFoundException("error.userNotFound");
         }
 
         var request = command.Request;

@@ -39,7 +39,7 @@ export default function UsersPage() {
     if (!currentUser) return;
     setIsLoading(true);
     setError('');
-    Promise.all([fetchUsers(currentUser.id!), fetchFamilies(currentUser.id!)])
+    Promise.all([fetchUsers(), fetchFamilies()])
       .then(([u, f]) => { setUsers(u); setFamilies(f); })
       .catch(err => setError(err.message || 'Erro ao carregar dados.'))
       .finally(() => setIsLoading(false));
@@ -73,7 +73,7 @@ export default function UsersPage() {
     e.preventDefault();
     if (!editingUser?.id || !currentUser) return;
     try {
-      await updateUserRole(editingUser.id, currentUser.id!, {
+      await updateUserRole(editingUser.id, {
         role: editingUser.role,
         allowedTabs: editingUser.allowedTabs,
       });
@@ -87,7 +87,7 @@ export default function UsersPage() {
   const handleDeleteUser = async () => {
     if (!deletingUser?.id || !currentUser) return;
     try {
-      await deleteUser(deletingUser.id, currentUser.id!);
+      await deleteUser(deletingUser.id);
       setUsers(prev => prev.filter(u => u.id !== deletingUser.id));
       setDeletingUser(null);
     } catch (err: any) {

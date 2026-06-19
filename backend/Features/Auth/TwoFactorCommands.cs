@@ -74,7 +74,7 @@ public class SetupTwoFactorCommandHandler : ICommandHandler<SetupTwoFactorComman
     public async Task<TwoFactorSetupDto> HandleAsync(SetupTwoFactorCommand command, CancellationToken cancellationToken = default)
     {
         var user = await _userRepository.GetByIdAsync(command.UserId)
-            ?? throw new Exceptions.NotFoundException("Usuário não encontrado.");
+            ?? throw new Exceptions.NotFoundException("error.userNotFound");
 
         var secretBytes = KeyGeneration.GenerateRandomKey(20);
         var base32Secret = Base32Encoding.ToString(secretBytes);
@@ -136,7 +136,7 @@ public class DisableTwoFactorCommandHandler : ICommandHandler<DisableTwoFactorCo
     public async Task HandleAsync(DisableTwoFactorCommand command, CancellationToken cancellationToken = default)
     {
         var user = await _userRepository.GetByIdAsync(command.UserId)
-            ?? throw new Exceptions.NotFoundException("Usuário não encontrado.");
+            ?? throw new Exceptions.NotFoundException("error.userNotFound");
 
         user.TwoFactorSecret = null;
         await _userRepository.UpdateAsync(user.Id!, user);

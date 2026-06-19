@@ -32,7 +32,7 @@ public class CookRecipeCommandHandler : ICommandHandler<CookRecipeCommand, List<
         var recipe = await _mediator.QueryAsync(new GetRecipeByIdQuery(command.RecipeId), cancellationToken);
         if (recipe is null)
         {
-            throw new Exceptions.NotFoundException("Receita não encontrada.");
+            throw new Exceptions.NotFoundException("error.recipeNotFound");
         }
 
         var profileId = _userContext.ActiveProfileId;

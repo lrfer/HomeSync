@@ -5,8 +5,8 @@ import { useSnackbar } from '../../context/SnackbarContext';
 import { showMessage } from '../../utils/showMessage';
 import { calcRecipeMacros } from '../../utils/macroCalculator';
 import { Button } from '../ui';
-
-const DAYS_OF_WEEK = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
+import { useTranslation } from 'react-i18next';
+import { formatCurrency } from '../../../i18n/format';
 
 interface WeeklyMealPlanProps {
   weeklyPlan: MealPlan | null;
@@ -29,6 +29,7 @@ export function WeeklyMealPlan({
   onGenerateAiPlan, onDeleteMeal, onClearPlan, onPlanChanged
 }: WeeklyMealPlanProps) {
   const { showSnackbar } = useSnackbar();
+  const { t } = useTranslation(['diet', 'common']);
   const alert = (msg: string) => showMessage(showSnackbar, msg);
 
   const [plannerRecipeName, setPlannerRecipeName] = useState('');
@@ -59,6 +60,16 @@ export function WeeklyMealPlan({
     weeklyPlan?.entries?.filter((x) => x.dayOfWeek === i) || []
   );
 
+  const DAYS_OF_WEEK = [
+    t('common:days.sunday'),
+    t('common:days.monday'),
+    t('common:days.tuesday'),
+    t('common:days.wednesday'),
+    t('common:days.thursday'),
+    t('common:days.friday'),
+    t('common:days.saturday')
+  ];
+
   async function handleAddMeal(e: React.FormEvent) {
     e.preventDefault();
     if (!plannerRecipeName) return;
@@ -87,7 +98,7 @@ export function WeeklyMealPlan({
       setPlannerRecipeName('');
       setShowAddPlanForm(false);
     } catch (err: any) {
-      alert('Erro ao atualizar planejamento: ' + err.message);
+      alert(t('planner.updateError') + err.message);
     }
   }
 
@@ -98,11 +109,11 @@ export function WeeklyMealPlan({
       const data = await mealPlanApi.getShoppingList(weekStart);
       setPlannerShoppingList(data || []);
       if (!data || data.length === 0) {
-        setShoppingListInfo('Todos os ingredientes necessários já estão na dispensa! Nada para comprar.');
+        setShoppingListInfo(t('planner.shoppingListEmpty'));
       }
     } catch (err: any) {
       setPlannerShoppingList([]);
-      alert('Erro ao carregar lista de compras: ' + err.message);
+      alert(t('planner.shoppingListError') + err.message);
     }
     setLoadingList(false);
   }
@@ -110,12 +121,12 @@ export function WeeklyMealPlan({
   return (
     <div className="animate-fade-in">
       <h1 className="section-title">
-        <span className="text-gradient">Planejamento Semanal</span>
+        <span className="text-gradient">{t('planner.title')}</span>
       </h1>
 
       <div className="flex justify-between items-center gap-sm" style={{ marginBottom: 'var(--space-lg)', flexWrap: 'wrap' }}>
         <div className="flex items-center gap-sm" style={{ flex: '1 1 auto', minWidth: '200px' }}>
-          <label style={{ fontWeight: '600' }}>Início da Semana:</label>
+          <label style={{ fontWeight: '600' }}>{t('planner.weekStart')}</label>
           <input type="date" value={weekStart} onChange={(e) => setWeekStart(e.target.value)} style={{ width: 'auto', flex: 1, padding: 'var(--space-sm) var(--space-md)' }} />
         </div>
         <div className="flex gap-sm" style={{ flex: '1 1 auto', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
@@ -125,16 +136,16 @@ export function WeeklyMealPlan({
             disabled={aiGenerating}
             style={{ flex: '1 1 auto', background: 'linear-gradient(135deg, #a78bfa, #7c3aed)', border: 'none' }}
           >
-            {aiGenerating ? '🪄 Gerando...' : '🪄 Planejar com IA'}
+            {aiGenerating ? t('planner.aiGeneratingBtn') : t('planner.aiPlanBtn')}
           </Button>
           <Button variant="secondary" onClick={() => setShowAddPlanForm(!showAddPlanForm)} style={{ flex: '1 1 auto' }}>
-            {showAddPlanForm ? '✕ Fechar' : '＋ Agendar Refeição'}
+            {showAddPlanForm ? t('planner.closeBtn') : t('planner.addMealBtn')}
           </Button>
           {weeklyPlan?.id && (
-            <Button variant="danger" onClick={onClearPlan} style={{ flex: '1 1 auto' }}>🗑️ Limpar Semana</Button>
+            <Button variant="danger" onClick={onClearPlan} style={{ flex: '1 1 auto' }}>{t('planner.clearWeekBtn')}</Button>
           )}
           <Button variant="primary" onClick={handleGenerateShoppingList} disabled={loadingList} style={{ flex: '1 1 auto' }}>
-            🛒 Gerar Lista<span className="hide-mobile"> de Compras</span>
+            {t('planner.generateListBtn')}<span className="hide-mobile">{t('planner.generateListMobileBtn')}</span>
           </Button>
         </div>
       </div>
@@ -143,16 +154,16 @@ export function WeeklyMealPlan({
         {/* Add meal form */}
         {showAddPlanForm && (
           <div className="glass-card" style={{ padding: 'var(--space-md)' }}>
-            <h3>＋ Agendar Refeição</h3>
+            <h3>{t('planner.addMealTitle')}</h3>
             <form onSubmit={handleAddMeal} className="flex flex-col gap-sm" style={{ marginTop: 'var(--space-md)' }}>
               <div>
-                <label className="form-label">Dia da Semana</label>
+                <label className="form-label">{t('planner.dayOfWeekLabel')}</label>
                 <select value={plannerDayIdx} onChange={(e) => setPlannerDayIdx(parseInt(e.target.value) || 0)}>
                   {DAYS_OF_WEEK.map((d, idx) => <option key={idx} value={idx}>{d}</option>)}
                 </select>
               </div>
               <div>
-                <label className="form-label">Refeição</label>
+                <label className="form-label">{t('planner.mealLabel')}</label>
                 <select value={plannerMealType} onChange={(e) => setPlannerMealType(e.target.value)}>
                   <option value="Café da Manhã">Café da Manhã</option>
                   <option value="Almoço">Almoço</option>
@@ -161,28 +172,28 @@ export function WeeklyMealPlan({
                 </select>
               </div>
               <div>
-                <label className="form-label">Selecionar Receita</label>
+                <label className="form-label">{t('planner.selectRecipeLabel')}</label>
                 <select value={plannerRecipeName} onChange={(e) => setPlannerRecipeName(e.target.value)}>
-                  <option value="">-- Escolha uma receita --</option>
+                  <option value="">{t('planner.selectRecipeOption')}</option>
                   {recipes.map(r => <option key={r.id} value={r.title}>{r.title}</option>)}
                 </select>
                 <div style={{ marginTop: '6px' }}>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Ou digite manualmente:</span>
-                  <input type="text" placeholder="Ex: Tapioca com Queijo" value={plannerRecipeName} onChange={(e) => setPlannerRecipeName(e.target.value)} style={{ marginTop: '4px' }} />
+                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{t('planner.orManualLabel')}</span>
+                  <input type="text" placeholder={t('planner.manualPlaceholder')} value={plannerRecipeName} onChange={(e) => setPlannerRecipeName(e.target.value)} style={{ marginTop: '4px' }} />
                 </div>
               </div>
               <div>
-                <label className="form-label">Porções / Pessoas</label>
+                <label className="form-label">{t('planner.portionsLabel')}</label>
                 <input type="number" value={plannerPortions} onChange={(e) => setPlannerPortions(parseInt(e.target.value) || 2)} required />
               </div>
-              <Button type="submit" variant="primary" style={{ marginTop: 'var(--space-xs)' }}>Agendar Refeição</Button>
+              <Button type="submit" variant="primary" style={{ marginTop: 'var(--space-xs)' }}>{t('planner.submitMealBtn')}</Button>
             </form>
           </div>
         )}
 
         {/* Weekly grid */}
         <div className="glass-card" style={{ padding: 'var(--space-md)', gridColumn: showAddPlanForm ? 'span 2' : 'span 3' }}>
-          <h3>Quadro da Semana</h3>
+          <h3>{t('planner.boardTitle')}</h3>
           {plannerLoading ? (
             <div className="skeleton" style={{ height: 200, width: '100%', marginTop: 'var(--space-md)' }} />
           ) : (
@@ -218,7 +229,7 @@ export function WeeklyMealPlan({
                             </div>
                           ))
                         ) : (
-                          <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}>Nenhuma refeição</span>
+                          <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}>{t('planner.noMeal')}</span>
                         )}
                       </div>
                     </div>
@@ -240,7 +251,7 @@ export function WeeklyMealPlan({
       {/* Smart Shopping List */}
       {(plannerShoppingList.length > 0 || shoppingListInfo) && (
         <div className="glass-card" style={{ marginTop: 'var(--space-lg)', padding: 'var(--space-lg)' }}>
-          <h3 style={{ marginBottom: 'var(--space-md)' }}>🛒 Lista de Compras Inteligente</h3>
+          <h3 style={{ marginBottom: 'var(--space-md)' }}>{t('planner.shoppingListTitle')}</h3>
           {shoppingListInfo && (
             <div style={{ padding: 'var(--space-md)', borderRadius: 'var(--border-radius-md)', background: 'rgba(34, 197, 94, 0.1)', color: 'var(--accent-success)', border: '1px solid rgba(34, 197, 94, 0.2)', marginBottom: 'var(--space-md)' }}>
               ✅ {shoppingListInfo}
@@ -249,7 +260,7 @@ export function WeeklyMealPlan({
           {plannerShoppingList.length > 0 && (
             <>
               <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: 'var(--space-md)' }}>
-                Calculada cruzando as receitas planejadas com os itens disponíveis na sua dispensa.
+                {t('planner.shoppingListDesc')}
               </p>
               <div className="grid grid-2" style={{ gap: 'var(--space-md)' }}>
                 {plannerShoppingList.map((item, idx) => (
@@ -257,12 +268,12 @@ export function WeeklyMealPlan({
                     <div>
                       <span style={{ fontWeight: '600' }}>{item.name}</span>
                       <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                        Falta: {item.needed} {item.unit} | Necessário: {item.required} {item.unit} (Na Dispensa: {item.inStock} {item.unit})
+                        {t('planner.shoppingListItemDesc', { needed: item.needed, required: item.required, inStock: item.inStock, unit: item.unit })}
                       </div>
                     </div>
                     {item.estimatedCost > 0 && (
                       <span style={{ color: 'var(--accent-success)', fontWeight: 'bold' }}>
-                        Est. R$ {item.estimatedCost.toFixed(2).replace('.', ',')}
+                        {t('planner.estimatedCost', { cost: formatCurrency(item.estimatedCost) })}
                       </span>
                     )}
                   </div>

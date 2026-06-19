@@ -1,5 +1,5 @@
-import React from 'react';
 import { DietLog } from '../../types';
+import { useTranslation } from 'react-i18next';
 
 interface Totals {
   calories: number;
@@ -16,13 +16,15 @@ interface DietMacroRingsProps {
 }
 
 export function DietMacroRings({ showMacros, totals, calorieGoal, log }: DietMacroRingsProps) {
+  const { t } = useTranslation(['diet']);
+
   if (!showMacros) return null;
 
   const macroConfigs = [
-    { label: 'Calorias', value: totals.calories, max: calorieGoal || 2000, color: 'var(--accent-primary)', unit: ' kcal', subtext: 'Energia Diária' },
-    { label: 'Carboidratos', value: totals.carbs, max: (log as any)?.carbGoal || 250, color: 'var(--accent-secondary)', unit: 'g', subtext: `${totals.carbs * 4} kcal` },
-    { label: 'Proteínas', value: totals.proteins, max: (log as any)?.proteinGoal || 120, color: 'var(--accent-tertiary)', unit: 'g', subtext: `${totals.proteins * 4} kcal` },
-    { label: 'Gorduras', value: totals.fats, max: (log as any)?.fatGoal || 65, color: 'var(--success)', unit: 'g', subtext: `${totals.fats * 9} kcal` }
+    { label: t('rings.calories'), value: totals.calories, max: calorieGoal || 2000, color: 'var(--accent-primary)', unit: ' kcal', subtext: t('rings.dailyEnergy') },
+    { label: t('rings.carbs'), value: totals.carbs, max: (log as any)?.carbGoal || 250, color: 'var(--accent-secondary)', unit: 'g', subtext: t('rings.kcal', { kcal: totals.carbs * 4 }) },
+    { label: t('rings.proteins'), value: totals.proteins, max: (log as any)?.proteinGoal || 120, color: 'var(--accent-tertiary)', unit: 'g', subtext: t('rings.kcal', { kcal: totals.proteins * 4 }) },
+    { label: t('rings.fats'), value: totals.fats, max: (log as any)?.fatGoal || 65, color: 'var(--success)', unit: 'g', subtext: t('rings.kcal', { kcal: totals.fats * 9 }) }
   ];
 
   return (

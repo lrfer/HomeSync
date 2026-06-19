@@ -1,0 +1,126 @@
+{
+  "list": {
+    "title": "Shopping & Expenses",
+    "tabList": "🛒 Shopping List",
+    "tabPurchases": "🧾 Purchases",
+    "tabExpenses": "📈 Expenses",
+    "activeList": "📋 Active List:",
+    "newList": "🆕 New List",
+    "selectList": "Select List",
+    "createList": "Create New List",
+    "listName": "List Name",
+    "listNamePlaceholder": "Ex: Groceries, Pharmacy",
+    "createAndActivate": "Create and Activate",
+    "finishList": "🏁 Finish Shopping",
+    "emptyState": "Your shopping list is empty! Add new items above or import from weekly planner.",
+    "empty": "Empty list!",
+    "finishSuccess": "List finished successfully! Pantry restocked.",
+    "finishError": "Error finishing list: ",
+    "importSuccess": "Weekly list imported!",
+    "importError": "Error importing: ",
+    "addItemSuccess": "Item added!",
+    "addItemError": "Error saving item: ",
+    "updateError": "Error updating item: ",
+    "coShoppers": "👥 Co-shopping:"
+  },
+  "checklist": {
+    "filterAll": "All",
+    "importWeek": "📅 Import from Week",
+    "newItem": "＋ New Item",
+    "shoppingMode": "🛒 Shopping Mode",
+    "payLater": "Pay later"
+  },
+  "item": {
+    "deleteTitle": "Delete Item",
+    "deleteMessage": "Delete this item from the list?",
+    "deleteError": "Error deleting item: "
+  },
+  "clear": {
+    "title": "Clear Bought Items",
+    "message": "Do you want to clear all bought items from the list?",
+    "error": "Error clearing items: "
+  },
+  "finishModal": {
+    "title": "Finish shopping list?",
+    "message": "Do you really want to finish shopping? All checked items will leave the list and enter the pantry. The remaining items will be deleted."
+  },
+  "mode": {
+    "boughtCount": "{{checked}} of {{total}} bought",
+    "doubleTapHint": "(double tap quickly to uncheck)",
+    "exit": "✕ Exit",
+    "exitModalTitle": "Exit Shopping Mode",
+    "exitModalMarked_one": "You marked <strong>{{count}}</strong> item as bought.",
+    "exitModalMarked_other": "You marked <strong>{{count}}</strong> items as bought.",
+    "exitModalAsk": "Do you want to register purchases and restock the pantry?",
+    "exitModalNo": "Don't register",
+    "exitModalYes": "✓ Register"
+  },
+  "newItemModal": {
+    "title": "New Item",
+    "placeholder": "Ex: banana",
+    "lastPrice": "💡 Last price: {{price}}",
+    "tags": "Tags: ",
+    "showPrice": "＋ Add price (optional)",
+    "hidePrice": "− Hide price",
+    "pricePlaceholder": "Ex: 5.50"
+  },
+  "importModal": {
+    "title": "📅 Import Weekly List",
+    "description": "Select the start of the week to import the necessary ingredients.",
+    "dateLabel": "Week Start Date",
+    "importing": "Importing...",
+    "importBtn": "Import List",
+    "emptyWarning": "No missing ingredients in this week's plan!"
+  },
+  "history": {
+    "editError": "Error editing item: ",
+    "registerPurchase": "📸 Register Purchase",
+    "hideHistory": "🧾 Hide History",
+    "showHistory": "🧾 Show History",
+    "total": "Total: ",
+    "namePlaceholder": "Name",
+    "pricePlaceholder": "Price",
+    "qtyPlaceholder": "Qty",
+    "unitPlaceholder": "Unit",
+    "emptyState": "No purchases recorded in history. Use the button above to register a new purchase via image or receipt!"
+  },
+  "expenses": {
+    "loadError": "Error loading expenses report: ",
+    "hideReport": "📊 Hide Expenses",
+    "showReport": "📊 Show Expenses",
+    "filterPeriod": "Period Filter",
+    "startDate": "Start Date",
+    "endDate": "End Date",
+    "totalSpent": "Total Paid in Period",
+    "boughtItems_one": "Bought: {{count}} item",
+    "boughtItems_other": "Bought: {{count}} items",
+    "expensesByCategory": "Expenses by Category",
+    "noExpensesByTag": "No tagged expenses in the selected period.",
+    "purchaseHistory": "Purchase History",
+    "paidAt": "Paid at: ",
+    "noPurchases": "No purchases finished in this period."
+  },
+  "nfce": {
+    "extractError": "Could not extract items from this receipt.",
+    "ocrError": "Error processing receipt via OCR: ",
+    "selectOneError": "Select at least one item to import.",
+    "importSuccess": "Items successfully added to pantry and expenses saved!",
+    "importError": "Error importing receipt items: ",
+    "modalTitle": "📸 Register Purchase via Photo/Receipt",
+    "processing": "Processing receipt with Gemini...",
+    "waitGemini": "Please wait while Gemini Flash reads and categorizes the items.",
+    "confirmTitle": "📋 Confirm and Edit Items",
+    "purchaseDate": "Purchase Date",
+    "manualReviewWarning": "⚠️ Manual review required: invalid quantity or unit",
+    "productNamePlaceholder": "Product name",
+    "mappedFrom": "✨ Mapped from: {{name}}",
+    "qty": "Qty",
+    "unit": "Unit",
+    "unitPrice": "Unit Price",
+    "totalSelected": "Selected Total:",
+    "importingBtn": "Importing...",
+    "confirmBtn": "Confirm Import",
+    "description": "Take a photo of your shopping receipt or select an image file to automatically extract items and prices using Gemini.",
+    "takePhotoBtn": "📷 Take Photo / Select Image"
+  }
+}

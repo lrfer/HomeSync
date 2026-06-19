@@ -43,7 +43,12 @@
       "PowerShell(try { $r = Invoke-RestMethod -Uri \"https://b8e7-177-191-116-176.ngrok-free.app/api/v1/health\" -Headers @{\"ngrok-skip-browser-warning\"=\"true\"} -TimeoutSec 8 -ErrorAction Stop; $r } catch { \"ERRO: $_\" })",
       "PowerShell(try { $r = Invoke-RestMethod -Uri \"http://localhost:5000/api/v1/health\" -Headers @{\"ngrok-skip-browser-warning\"=\"true\"} -TimeoutSec 5 -ErrorAction Stop; $r } catch { \"ERRO local: $_\" })",
       "PowerShell(try { $r = Invoke-WebRequest -Uri \"https://b8e7-177-191-116-176.ngrok-free.app/api/v1/auth/login\" -Method POST -Headers @{\"ngrok-skip-browser-warning\"=\"true\"; \"Content-Type\"=\"application/json\"} -Body '{\"email\":\"x\",\"password\":\"x\"}' -TimeoutSec 8 -ErrorAction Stop; $r.StatusCode } catch { $_.Exception.Response.StatusCode.value__ })",
-      "Bash(curl -s -o /dev/null -w \"%{http_code}\" -X POST \"https://b8e7-177-191-116-176.ngrok-free.app/api/v1/auth/login\" -H \"ngrok-skip-browser-warning: true\" -H \"Content-Type: application/json\" -d '{\"email\":\"x\",\"password\":\"x\"}' --max-time 10)"
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" -X POST \"https://b8e7-177-191-116-176.ngrok-free.app/api/v1/auth/login\" -H \"ngrok-skip-browser-warning: true\" -H \"Content-Type: application/json\" -d '{\"email\":\"x\",\"password\":\"x\"}' --max-time 10)",
+      "Bash(echo \"EXIT: $?\")",
+      "Bash(echo \"Exit: $?\")",
+      "Bash(dotnet test *)",
+      "Read(//tmp/**)",
+      "PowerShell(cd a:\\\\HomeSync\\\\backend; $proc = Start-Process -FilePath \"dotnet\" -ArgumentList \"test\", \"--no-restore\" -Wait -PassThru -NoNewWindow -RedirectStandardOutput \"C:\\\\Temp\\\\stdout.txt\" -RedirectStandardError \"C:\\\\Temp\\\\stderr.txt\"; Write-Host \"ExitCode: $\\($proc.ExitCode\\)\"; Get-Content \"C:\\\\Temp\\\\stdout.txt\" | Select-Object -Last 20; Get-Content \"C:\\\\Temp\\\\stderr.txt\" | Select-Object -Last 5)"
     ]
   }
 }

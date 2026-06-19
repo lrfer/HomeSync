@@ -9,6 +9,7 @@ import { PantryItemForm } from '../components/pantry/PantryItemForm';
 import { PantryStockList } from '../components/pantry/PantryStockList';
 import { useOfflineList } from '../hooks/useOfflineList';
 import { Button } from '../components/ui';
+import { useTranslation } from 'react-i18next';
 
 interface PantryPageProps {
   profileId: string | null;
@@ -16,6 +17,7 @@ interface PantryPageProps {
 
 export default function PantryPage({ profileId }: PantryPageProps) {
   const { showSnackbar } = useSnackbar();
+  const { t } = useTranslation(['pantry', 'common']);
   const [confirmState, setConfirmState] = useState<{ title: string; message: string; onConfirm: () => void } | null>(null);
   const [expiringItems, setExpiringItems] = useState<PantryItem[]>([]);
   const [showAddForm, setShowAddForm] = useState(false);
@@ -72,12 +74,12 @@ export default function PantryPage({ profileId }: PantryPageProps) {
         setInitialFormValues(initialVals);
         setShowAddForm(true);
         setIsOcrModalOpen(false);
-        showSnackbar('Tabela nutricional / produto processado com sucesso! Revise os dados no formulário.', 'success');
+        showSnackbar(t('page.ocrSuccess'), 'success');
       } else {
-        showSnackbar('Não foi possível extrair dados nutricionais da imagem.', 'warning');
+        showSnackbar(t('page.ocrWarning'), 'warning');
       }
     } catch (err: any) {
-      showSnackbar('Erro ao processar imagem do produto: ' + err.message, 'error');
+      showSnackbar(t('page.ocrError') + err.message, 'error');
     }
     setOcrLoading(false);
   }
@@ -110,21 +112,21 @@ export default function PantryPage({ profileId }: PantryPageProps) {
       setShowAddForm(false);
       setInitialFormValues(null);
     } catch (err: any) {
-      showSnackbar('Erro ao adicionar item: ' + err.message, 'error');
+      showSnackbar(t('page.addError') + err.message, 'error');
     }
   }
 
   function handleDelete(id: string) {
     setConfirmState({
-      title: 'Excluir item',
-      message: 'Excluir este item da dispensa?',
+      title: t('page.deleteTitle'),
+      message: t('page.deleteMsg'),
       onConfirm: async () => {
         setConfirmState(null);
         try {
           await pantryApi.delete(id);
           loadPantry();
         } catch (err: any) {
-          showSnackbar('Erro ao deletar item: ' + err.message, 'error');
+          showSnackbar(t('page.deleteError') + err.message, 'error');
         }
       },
     });
@@ -135,15 +137,15 @@ export default function PantryPage({ profileId }: PantryPageProps) {
     const nextQty = Math.max(0, item.quantity + change);
     if (nextQty === 0) {
       setConfirmState({
-        title: 'Remover item',
-        message: `Deseja remover ${item.name} da dispensa?`,
+        title: t('page.removeTitle'),
+        message: t('page.removeMsg', { name: item.name }),
         onConfirm: async () => {
           setConfirmState(null);
           try {
             await pantryApi.delete(item.id!);
             loadPantry();
           } catch (err: any) {
-            showSnackbar('Erro ao remover: ' + err.message, 'error');
+            showSnackbar(t('page.removeError') + err.message, 'error');
           }
         },
       });
@@ -152,7 +154,7 @@ export default function PantryPage({ profileId }: PantryPageProps) {
         await pantryApi.update(item.id, { ...item, quantity: nextQty });
         loadPantry();
       } catch (err: any) {
-        showSnackbar('Erro ao atualizar: ' + err.message, 'error');
+        showSnackbar(t('page.updateError') + err.message, 'error');
       }
     }
   }
@@ -184,7 +186,7 @@ export default function PantryPage({ profileId }: PantryPageProps) {
       )}
       <div style={{ marginBottom: 'var(--space-lg)' }}>
         <h1 className="section-title" style={{ margin: '0 0 var(--space-md) 0' }}>
-          <span className="text-gradient">Dispensa & Desperdício</span>
+          <span className="text-gradient">{t('page.title')}</span>
         </h1>
         <div className="flex gap-sm" style={{ flexWrap: 'wrap' }}>
           <Button
@@ -192,7 +194,7 @@ export default function PantryPage({ profileId }: PantryPageProps) {
             onClick={() => setIsOcrModalOpen(true)}
             style={{ flex: 1, whiteSpace: 'nowrap' }}
           >
-            📸 Cadastrar por Foto
+            {t('page.photoAdd')}
           </Button>
           <Button
             variant="primary"
@@ -202,14 +204,14 @@ export default function PantryPage({ profileId }: PantryPageProps) {
             }}
             style={{ flex: 1, whiteSpace: 'nowrap' }}
           >
-            {showAddForm ? '✕ Fechar' : '＋ Novo Item'}
+            {showAddForm ? t('page.close') : t('page.newItem')}
           </Button>
           <Button
             variant="secondary"
             onClick={() => setShowStock(!showStock)}
             style={{ flex: 1, whiteSpace: 'nowrap' }}
           >
-            {showStock ? '📦 Ocultar Estoque' : '📦 Exibir Estoque'}
+            {showStock ? t('page.hideStock') : t('page.showStock')}
           </Button>
         </div>
       </div>
@@ -217,12 +219,12 @@ export default function PantryPage({ profileId }: PantryPageProps) {
       {/* Alertas de Vencimento */}
       {expiringItems.length > 0 && (
         <div className="glass-card" style={{ borderLeft: '4px solid var(--accent-danger)', padding: 'var(--space-md)', marginBottom: 'var(--space-lg)' }}>
-          <h3 style={{ color: 'var(--accent-danger)', marginBottom: 'var(--space-sm)' }}>⚠️ Alerta de Desperdício!</h3>
-          <p style={{ fontSize: '0.9rem', marginBottom: 'var(--space-sm)' }}>Os seguintes itens vencem nos próximos 7 dias:</p>
+          <h3 style={{ color: 'var(--accent-danger)', marginBottom: 'var(--space-sm)' }}>{t('page.wasteAlertTitle')}</h3>
+          <p style={{ fontSize: '0.9rem', marginBottom: 'var(--space-sm)' }}>{t('page.wasteAlertMsg')}</p>
           <ul style={{ paddingLeft: 'var(--space-md)' }}>
             {expiringItems.map(item => (
               <li key={item.id} style={{ fontSize: '0.9rem', margin: '4px 0' }}>
-                <strong>{item.name}</strong> - vence em {item.expirationDate ? new Date(item.expirationDate).toLocaleDateString('pt-BR') : ''} (Qtd: {item.quantity} {item.unit})
+                <strong>{item.name}</strong> - {t('page.expiresIn')} {item.expirationDate ? new Date(item.expirationDate).toLocaleDateString() : ''} ({t('page.qty')} {item.quantity} {item.unit})
               </li>
             ))}
           </ul>
@@ -233,7 +235,7 @@ export default function PantryPage({ profileId }: PantryPageProps) {
         {/* Adicionar novo item */}
         {showAddForm && (
           <div className="glass-card" style={{ padding: 'var(--space-md)' }}>
-            <h3>＋ Novo Item na Dispensa</h3>
+            <h3>{t('page.formTitle')}</h3>
             <PantryItemForm
               onSubmit={handleFormSubmit}
               initialValues={initialFormValues}
@@ -254,23 +256,23 @@ export default function PantryPage({ profileId }: PantryPageProps) {
       </div>
 
       {/* MODAL: ESCANEAR PRODUTO / TABELA NUTRICIONAL */}
-      <Modal isOpen={isOcrModalOpen} onClose={() => setIsOcrModalOpen(false)} title="📸 Cadastrar por Tabela Nutricional">
+      <Modal isOpen={isOcrModalOpen} onClose={() => setIsOcrModalOpen(false)} title={t('page.ocrModalTitle')}>
         {ocrLoading ? (
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 'var(--space-md)', padding: 'var(--space-lg) 0' }}>
             <div className="skeleton" style={{ width: 80, height: 80, borderRadius: '50%' }} />
-            <span style={{ fontWeight: '600', color: 'var(--accent-primary)' }}>Processando imagem com Gemini...</span>
+            <span style={{ fontWeight: '600', color: 'var(--accent-primary)' }}>{t('page.processing')}</span>
             <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', textAlign: 'center' }}>
-              Aguarde enquanto o Gemini lê a tabela e preenche os macronutrientes.
+              {t('page.waitGemini')}
             </span>
           </div>
         ) : (
           <div className="flex flex-col gap-md">
             <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-              Tire uma foto legível da tabela nutricional ou da embalagem do produto. O Gemini vai preencher automaticamente o nome, macros, unidade de medida e códigos para você.
+              {t('page.ocrDescription')}
             </p>
 
             <label className="btn btn-primary" style={{ display: 'flex', width: '100%', padding: 'var(--space-md)', justifyContent: 'center', cursor: 'pointer', gap: 'var(--space-sm)', fontSize: '0.95rem', alignItems: 'center' }}>
-              📷 Fotografar Tabela / Embalagem
+              {t('page.takePhotoBtn')}
               <input
                 type="file"
                 accept="image/*"
@@ -282,7 +284,7 @@ export default function PantryPage({ profileId }: PantryPageProps) {
 
             <div className="flex gap-md" style={{ marginTop: 'var(--space-sm)' }}>
               <Button type="button" variant="secondary" style={{ flex: 1 }} onClick={() => setIsOcrModalOpen(false)}>
-                Cancelar
+                {t('common:action.cancel')}
               </Button>
             </div>
           </div>

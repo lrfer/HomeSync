@@ -1,0 +1,60 @@
+{
+  "action": {
+    "save": "Salvar",
+    "cancel": "Cancelar",
+    "delete": "Excluir",
+    "edit": "Editar",
+    "add": "Adicionar",
+    "close": "Fechar",
+    "confirm": "Confirmar",
+    "logout": "Sair"
+  },
+  "status": {
+    "loading": "Carregando...",
+    "error": "Ocorreu um erro.",
+    "success": "Sucesso",
+    "online": "Online",
+    "offline": "Offline",
+    "onlineSync": "Online — clique para sincronizar"
+  },
+  "roles": {
+    "SystemAdmin": "SysAdmin",
+    "FamilyAdmin": "Admin Família",
+    "Member": "Membro"
+  },
+  "sync": {
+    "pending_one": "{{count}} pendente — clique para sincronizar",
+    "pending_other": "{{count}} pendentes — clique para sincronizar",
+    "saved_one": "⏳ {{count}} Salvo",
+    "saved_other": "⏳ {{count}} Salvos"
+  },
+  "theme": {
+    "dark": "Modo Escuro",
+    "light": "Modo Claro"
+  },
+  "nav": {
+    "dashboard": "Dashboard",
+    "recipes": "Receitas",
+    "pantry": "Dispensa",
+    "diet": "Dieta",
+    "shopping": "Compras",
+    "settings": "Config"
+  },
+  "layout": {
+    "addRecipe": "Adicionar Receita"
+  },
+  "error": {
+    "recipeNotFound": "Receita não encontrada.",
+    "pantryItemNotFound": "Item da despensa não encontrado.",
+    "profileNotFound": "Perfil não encontrado.",
+    "shoppingItemNotFound": "Item de compras não encontrado.",
+    "userNotFound": "Usuário não encontrado.",
+    "notInFamily": "O usuário não pertence a esta família.",
+    "adminOnly": "Apenas administradores podem realizar esta ação.",
+    "mealPlanEmpty": "Não há um plano de refeições cadastrado para esta semana. Crie ou agende refeições no quadro semanal primeiro para poder gerar a lista de compras!",
+    "invalidServings": "A quantidade de porções deve ser maior que zero.",
+    "negativePantryDeduction": "A quantidade a ser deduzida não pode ser negativa.",
+    "invalidDietAmount": "A quantidade consumida deve ser maior que zero.",
+    "invalidRole": "Cargo/Role inválido."
+  }
+}

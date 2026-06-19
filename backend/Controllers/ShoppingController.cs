@@ -169,7 +169,7 @@ public class ShoppingController : BaseApiController
         var existing = await _mediator.QueryAsync(new GetShoppingItemByIdQuery(id));
         if (existing == null)
         {
-            throw new Exceptions.NotFoundException("Item de compras não encontrado.");
+            throw new Exceptions.NotFoundException("error.shoppingItemNotFound");
         }
 
         var item = Mapper.Map<ShoppingItem>(itemDto);
@@ -197,7 +197,7 @@ public class ShoppingController : BaseApiController
         var existing = await _mediator.QueryAsync(new GetShoppingItemByIdQuery(id));
         if (existing == null)
         {
-            throw new Exceptions.NotFoundException("Item de compras não encontrado.");
+            throw new Exceptions.NotFoundException("error.shoppingItemNotFound");
         }
 
         await _mediator.SendAsync(new DeleteShoppingItemCommand(id));

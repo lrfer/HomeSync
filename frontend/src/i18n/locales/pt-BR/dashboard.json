@@ -1,0 +1,33 @@
+{
+  "title": "Painel de Gastos & Economia",
+  "subtitle": "Acompanhamento financeiro da sua dispensa e compras de mantimentos",
+  "loading": "Carregando Dashboard...",
+  "metrics": {
+    "spent": "Gasto (Últimos 30d)",
+    "pantryValue": "Valor na Dispensa",
+    "wastedRisk": "Risco de Desperdício",
+    "nextPurchase": "Próxima Compra (Est.)"
+  },
+  "charts": {
+    "monthlyTitle": "📊 Gastos Mensais (6 meses)",
+    "noMonthlyData": "Sem dados de compras nos últimos 6 meses.",
+    "categoryTitle": "🍕 Gastos por Categoria (Tags)",
+    "tags": "Tags",
+    "noCategoryData": "Nenhuma compra recente registrada para categorizar.",
+    "tooltipSpent": "Gasto"
+  },
+  "alerts": {
+    "urgentTitle": "⏰ Consumir Urgente (Validade)",
+    "qty": "Quantidade:",
+    "price": "Preço:",
+    "expires": "Vence",
+    "goToPantry": "Ir para a Dispensa",
+    "allGood": "Todos os itens da sua dispensa estão em dia!",
+    "shoppingTitle": "🛍️ Lista de Compras Pendente",
+    "qtyNeeded": "Qtd Necessária:",
+    "noPrice": "Sem preço",
+    "goToShopping": "Ir para a Lista de Compras",
+    "shoppingEmpty": "Lista de compras vazia ou todos os itens comprados."
+  },
+  "others": "Outros"
+}

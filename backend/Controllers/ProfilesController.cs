@@ -91,7 +91,7 @@ public class ProfilesController : BaseApiController
         var existing = await _mediator.QueryAsync(new GetProfileByIdQuery(id));
         if (existing is null)
         {
-            throw new Exceptions.NotFoundException($"Perfil com ID '{id}' não foi encontrado para atualização.");
+            throw new Exceptions.NotFoundException("error.profileNotFound");
         }
 
         var profile = Mapper.Map<UserProfile>(profileDto);
@@ -116,7 +116,7 @@ public class ProfilesController : BaseApiController
         var existing = await _mediator.QueryAsync(new GetProfileByIdQuery(id));
         if (existing is null)
         {
-            throw new Exceptions.NotFoundException($"Perfil com ID '{id}' não foi encontrado para exclusão.");
+            throw new Exceptions.NotFoundException("error.profileNotFound");
         }
         await _mediator.SendAsync(new DeleteProfileCommand(id));
         return NoContent();

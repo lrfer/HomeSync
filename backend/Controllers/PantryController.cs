@@ -140,7 +140,7 @@ public class PantryController : BaseApiController
         var existing = await _mediator.QueryAsync(new GetPantryItemByIdQuery(id));
         if (existing is null)
         {
-            throw new Exceptions.NotFoundException($"Item de despensa com ID '{id}' não foi encontrado para atualização.");
+            throw new Exceptions.NotFoundException("error.pantryItemNotFound");
         }
 
         var item = Mapper.Map<PantryItem>(itemDto);
@@ -169,7 +169,7 @@ public class PantryController : BaseApiController
         var existing = await _mediator.QueryAsync(new GetPantryItemByIdQuery(id));
         if (existing is null)
         {
-            throw new Exceptions.NotFoundException($"Item de despensa com ID '{id}' não foi encontrado para dedução.");
+            throw new Exceptions.NotFoundException("error.pantryItemNotFound");
         }
         await _mediator.SendAsync(new DeductPantryItemQuantityCommand(id, quantity));
 
@@ -194,7 +194,7 @@ public class PantryController : BaseApiController
         var existing = await _mediator.QueryAsync(new GetPantryItemByIdQuery(id));
         if (existing is null)
         {
-            throw new Exceptions.NotFoundException($"Item de despensa com ID '{id}' não foi encontrado para exclusão.");
+            throw new Exceptions.NotFoundException("error.pantryItemNotFound");
         }
         await _mediator.SendAsync(new DeletePantryItemCommand(id));
 

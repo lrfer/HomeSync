@@ -7,6 +7,8 @@ import { AutocompleteInput } from '../AutocompleteInput';
 import { Modal } from '../Modal';
 import { ConfirmDialog } from '../ConfirmDialog';
 import { Button, Chip } from '../ui';
+import { useTranslation } from 'react-i18next';
+import { formatCurrency } from '../../i18n/format';
 
 interface ShoppingChecklistProps {
   filteredItems: ShoppingItem[];
@@ -64,6 +66,7 @@ export function ShoppingChecklist({
   onFinishShoppingFromMode,
 }: ShoppingChecklistProps) {
   const { showSnackbar } = useSnackbar();
+  const { t } = useTranslation(['shopping', 'common']);
   const alert = (msg: string) => showMessage(showSnackbar, msg);
 
   const [isShoppingMode, setIsShoppingMode] = useState(false);
@@ -200,12 +203,12 @@ export function ShoppingChecklist({
     };
     try {
       await shoppingApi.create(payload);
-      alert('Item adicionado!');
+      alert(t('list.addItemSuccess'));
       setName(''); setQuantity('1'); setUnit('un'); setPrice('');
       setLastPriceHint(null); setShowFinancialDetails(false); setShowCategory(false);
       onReload();
     } catch (err: any) {
-      alert('Erro ao salvar item: ' + err.message);
+      alert(t('list.addItemError') + err.message);
     }
   }
 
@@ -214,7 +217,7 @@ export function ShoppingChecklist({
     try {
       const raw = await mealPlanApi.getShoppingList(importDate);
       if (!raw?.length) {
-        alert('Nenhum ingrediente em falta no planejamento desta semana!');
+        alert(t('importModal.emptyWarning'));
         setImporting(false); setIsImportModalOpen(false); return;
       }
       await shoppingApi.createBatch(raw.map(x => ({
@@ -224,9 +227,9 @@ export function ShoppingChecklist({
         profileId: profileId || undefined, listName: selectedListName,
       })));
       setIsImportModalOpen(false); onReload();
-      alert('Lista semanal importada!');
+      alert(t('list.importSuccess'));
     } catch (err: any) {
-      alert('Erro ao importar: ' + err.message);
+      alert(t('list.importError') + err.message);
     }
     setImporting(false);
   }
@@ -253,10 +256,10 @@ export function ShoppingChecklist({
               🛒 {selectedListName}
             </div>
             <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: 1, display: 'flex', flexDirection: 'column', gap: '2px' }}>
-              <span>{checkedCount} de {filteredItems.length} comprados</span>
+              <span>{t('mode.boughtCount', { checked: checkedCount, total: filteredItems.length })}</span>
               {checkedCount > 0 && (
                 <span style={{ color: 'var(--text-secondary)', fontStyle: 'italic', fontSize: '0.65rem' }}>
-                  (toque duplo rápido para desriscar)
+                  {t('mode.doubleTapHint')}
                 </span>
               )}
             </div>
@@ -268,7 +271,7 @@ export function ShoppingChecklist({
             onClick={handleExitPress}
             disabled={markingBought}
           >
-            {markingBought ? '...' : '✕ Sair'}
+            {markingBought ? '...' : t('mode.exit')}
           </Button>
         </div>
 
@@ -285,7 +288,7 @@ export function ShoppingChecklist({
         {/* Drawers (sticky headers resolve scroll issue) */}
         <div className="shopping-mode-body">
           {filteredItems.length === 0 ? (
-            <div className="empty-state"><div className="empty-state-icon">🛒</div><p>Lista vazia!</p></div>
+            <div className="empty-state"><div className="empty-state-icon">🛒</div><p>{t('list.empty')}</p></div>
           ) : (
             tags.map(tag => {
               const rows = getDrawerItems(filteredItems, tag, checkedIds);
@@ -340,21 +343,19 @@ export function ShoppingChecklist({
         <Modal
           isOpen={showExitModal}
           onClose={() => setShowExitModal(false)}
-          title="Sair do Modo Compra"
-          vCenter
+          title={t('mode.exitModalTitle')}
+          center
         >
-          <p style={{ marginBottom: 'var(--space-sm)' }}>
-            Você marcou <strong>{checkedIds.size}</strong> item{checkedIds.size !== 1 ? 'ns' : ''} como comprado{checkedIds.size !== 1 ? 's' : ''}.
-          </p>
+          <p style={{ marginBottom: 'var(--space-sm)' }} dangerouslySetInnerHTML={{ __html: t('mode.exitModalMarked', { count: checkedIds.size }) }} />
           <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: 'var(--space-md)' }}>
-            Deseja registrar as compras e abastecer a dispensa?
+            {t('mode.exitModalAsk')}
           </p>
           <div className="flex gap-md">
             <Button variant="secondary" style={{ flex: 1 }} onClick={() => handleConfirmExit(false)}>
-              Não registrar
+              {t('mode.exitModalNo')}
             </Button>
             <Button variant="primary" style={{ flex: 1 }} onClick={() => handleConfirmExit(true)}>
-              ✓ Registrar
+              {t('mode.exitModalYes')}
             </Button>
           </div>
         </Modal>
@@ -367,7 +368,7 @@ export function ShoppingChecklist({
             disabled={markingBought}
             style={{ flex: 1 }}
           >
-            🏁 Finalizar Compras da Lista
+            {t('list.finishList')}
           </Button>
         </div>
       </div>
@@ -381,7 +382,7 @@ export function ShoppingChecklist({
       <div className="flex justify-between items-center" style={{ marginBottom: 'var(--space-md)', flexWrap: 'wrap', gap: 'var(--space-sm)' }}>
         <div className="flex gap-xs" style={{ overflowX: 'auto', paddingBottom: 4, maxWidth: '100%', scrollbarWidth: 'none' }}>
           <Chip variant="filter" selected={!selectedTag} onClick={() => onTagChange('')}>
-            Todas
+            {t('checklist.filterAll')}
           </Chip>
           {allTags.map(tag => (
             <Chip key={tag} variant="filter" selected={selectedTag === tag} onClick={() => onTagChange(tag)}>
@@ -392,13 +393,13 @@ export function ShoppingChecklist({
 
         <div className="flex gap-xs" style={{ width: '100%', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
           <Button variant="secondary" style={{ flex: 1, whiteSpace: 'nowrap' }} onClick={() => setIsImportModalOpen(true)}>
-            📅 Importar da Semana
+            {t('checklist.importWeek')}
           </Button>
           <Button variant="primary" style={{ flex: 1, whiteSpace: 'nowrap' }} onClick={() => setIsModalOpen(true)}>
-            ＋ Novo Item
+            {t('checklist.newItem')}
           </Button>
           <Button variant="secondary" style={{ flex: 1, whiteSpace: 'nowrap' }} onClick={enterShoppingMode}>
-            🛒 Modo Compra
+            {t('checklist.shoppingMode')}
           </Button>
         </div>
       </div>
@@ -425,9 +426,9 @@ export function ShoppingChecklist({
               </div>
               <div className="flex items-center gap-md">
                 {item.price != null ? (
-                  <span style={{ fontWeight: 'bold', color: 'var(--success)' }}>R$ {item.price.toFixed(2).replace('.', ',')}</span>
+                  <span style={{ fontWeight: 'bold', color: 'var(--success)' }}>{formatCurrency(item.price)}</span>
                 ) : (
-                  <span style={{ fontStyle: 'italic', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Pagar depois</span>
+                  <span style={{ fontStyle: 'italic', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{t('checklist.payLater')}</span>
                 )}
                 <Button variant="danger" size="sm" style={{ minWidth: 0 }} onClick={() => onDeleteItem(item.id!)}>✕</Button>
               </div>
@@ -437,21 +438,21 @@ export function ShoppingChecklist({
       ) : (
         <div className="empty-state">
           <div className="empty-state-icon">🛒</div>
-          <p>Sua lista de compras está vazia! Adicione novos itens acima ou importe do planejador semanal.</p>
+          <p>{t('list.emptyState')}</p>
         </div>
       )}
 
       {/* MODAL: NOVO ITEM */}
-      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="Novo Item" vCenter>
+      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={t('newItemModal.title')} center>
         <form onSubmit={handleAddItem} className="flex flex-col gap-sm">
           <AutocompleteInput
             value={name} onChange={setName}
             onSelectSuggestion={(n, u) => { setName(n); if (u) setUnit(u); }}
-            placeholder="Ex: banana" context="shopping" required
+            placeholder={t('newItemModal.placeholder')} context="shopping" required
           />
           {lastPriceHint !== null && (
             <span style={{ fontSize: '0.75rem', color: 'var(--success)', marginTop: -4, display: 'block' }}>
-              💡 Último preço: R$ {lastPriceHint.toFixed(2).replace('.', ',')}
+              {t('newItemModal.lastPrice', { price: lastPriceHint.toFixed(2).replace('.', ',') })}
             </span>
           )}
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -477,7 +478,7 @@ export function ShoppingChecklist({
             className="btn btn-secondary"
             style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
           >
-            <span>Tags: <strong style={{ textTransform: 'capitalize' }}>{tagsInput}</strong></span>
+            <span>{t('newItemModal.tags')}<strong style={{ textTransform: 'capitalize' }}>{tagsInput}</strong></span>
             <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>{showCategory ? '▲' : '▼'}</span>
           </button>
           {showCategory && (
@@ -501,32 +502,32 @@ export function ShoppingChecklist({
             onClick={() => setShowFinancialDetails(v => !v)}
             style={{ padding: '2px 0', fontWeight: '600', textAlign: 'left', justifyContent: 'flex-start' }}
           >
-            {showFinancialDetails ? '− Ocultar preço' : '＋ Informar preço (opcional)'}
+            {showFinancialDetails ? t('newItemModal.hidePrice') : t('newItemModal.showPrice')}
           </Button>
           {showFinancialDetails && (
-            <input type="text" inputMode="decimal" placeholder="Ex: 5,50" value={price} onChange={e => setPrice(e.target.value)} />
+            <input type="text" inputMode="decimal" placeholder={t('newItemModal.pricePlaceholder')} value={price} onChange={e => setPrice(e.target.value)} />
           )}
           <div className="flex gap-md" style={{ marginTop: 4 }}>
-            <Button type="button" variant="secondary" style={{ flex: 1 }} onClick={() => setIsModalOpen(false)}>Fechar</Button>
-            <Button type="submit" variant="primary" style={{ flex: 1 }}>Adicionar</Button>
+            <Button type="button" variant="secondary" style={{ flex: 1 }} onClick={() => setIsModalOpen(false)}>{t('common:action.close')}</Button>
+            <Button type="submit" variant="primary" style={{ flex: 1 }}>{t('common:action.add')}</Button>
           </div>
         </form>
       </Modal>
 
       {/* MODAL: IMPORTAR DA SEMANA */}
-      <Modal isOpen={isImportModalOpen} onClose={() => setIsImportModalOpen(false)} title="📅 Importar Lista da Semana" vCenter>
+      <Modal isOpen={isImportModalOpen} onClose={() => setIsImportModalOpen(false)} title={t('importModal.title')} center>
         <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: 'var(--space-md)' }}>
-          Seleciona o início da semana para importar os ingredientes necessários.
+          {t('importModal.description')}
         </p>
         <div className="flex flex-col gap-md">
           <div>
-            <label className="form-label">Data de Início da Semana</label>
+            <label className="form-label">{t('importModal.dateLabel')}</label>
             <input type="date" value={importDate} onChange={e => setImportDate(e.target.value)} />
           </div>
           <div className="flex gap-md">
-            <Button type="button" variant="secondary" style={{ flex: 1 }} onClick={() => setIsImportModalOpen(false)}>Cancelar</Button>
+            <Button type="button" variant="secondary" style={{ flex: 1 }} onClick={() => setIsImportModalOpen(false)}>{t('common:action.cancel')}</Button>
             <Button type="button" variant="primary" style={{ flex: 1 }} onClick={handleImportFromMealPlan} disabled={importing}>
-              {importing ? 'Importando...' : 'Importar Lista'}
+              {importing ? t('importModal.importing') : t('importModal.importBtn')}
             </Button>
           </div>
         </div>

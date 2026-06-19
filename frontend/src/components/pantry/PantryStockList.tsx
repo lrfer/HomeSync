@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { PantryItem } from '../../types';
+import { useTranslation } from 'react-i18next';
+import { formatCurrency } from '../../i18n/format';
 
 interface PantryStockListProps {
   items: PantryItem[];
@@ -16,18 +18,19 @@ export function PantryStockList({
   onDelete,
   onCorrectMacros,
 }: PantryStockListProps) {
+  const { t } = useTranslation(['pantry', 'common']);
   const [selectedTypeTab, setSelectedTypeTab] = useState<'Food' | 'Hygiene' | 'Cleaning' | 'Others'>('Food');
 
   const filteredItems = items.filter(item => (item.type || 'Food') === selectedTypeTab);
 
   return (
     <div className="glass-card" style={{ padding: 'var(--space-md)' }}>
-      <h3>Estoque Atual</h3>
+      <h3>{t('stock.title')}</h3>
 
       {/* Abas internas para agrupar por tipo */}
       <div className="tab-bar" style={{ margin: '12px 0' }}>
         {(['Food', 'Hygiene', 'Cleaning', 'Others'] as const).map(tab => {
-          const labels = { Food: '🍏 Alimentos', Hygiene: '🧴 Higiene', Cleaning: '🧼 Limpeza', Others: '📦 Outros' };
+          const labels = { Food: t('stock.tabFood'), Hygiene: t('stock.tabHygiene'), Cleaning: t('stock.tabCleaning'), Others: t('stock.tabOthers') };
           const isSelected = selectedTypeTab === tab;
           return (
             <button
@@ -53,7 +56,7 @@ export function PantryStockList({
                 <div>
                   <h4 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                     {item.name}
-                    {isExpiringSoon && <span style={{ color: 'var(--accent-danger)', fontSize: '0.8rem' }}>⚠️ Próximo ao vencimento!</span>}
+                    {isExpiringSoon && <span style={{ color: 'var(--accent-danger)', fontSize: '0.8rem' }}>{t('stock.expiringSoon')}</span>}
                     {item.type === 'Food' && item.isGenericMacros && (
                       <span 
                         style={{ 
@@ -66,18 +69,18 @@ export function PantryStockList({
                           cursor: 'pointer',
                           fontWeight: '600'
                         }}
-                        title="Utilizando macros genéricos. Clique para fotografar a tabela nutricional deste produto!"
+                        title={t('stock.genericMacrosTooltip')}
                         onClick={() => onCorrectMacros(item)}
                       >
-                        ⚠️ Macros Genéricos (Corrigir)
+                        {t('stock.genericMacrosLabel')}
                       </span>
                     )}
                   </h4>
                   <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: 4 }}>
-                    Quantidade: {item.quantity} {item.unit}
-                    {item.price && item.price > 0 && ` | Preço: R$ ${item.price.toFixed(2).replace('.', ',')}`}
-                    {item.expirationDate && ` | Validade: ${new Date(item.expirationDate).toLocaleDateString('pt-BR')}`}
-                    {item.barcode && ` | EAN: ${item.barcode}`}
+                    {t('stock.quantity')} {item.quantity} {item.unit}
+                    {item.price && item.price > 0 && ` | ${t('stock.price')} ${formatCurrency(item.price)}`}
+                    {item.expirationDate && ` | ${t('stock.expiration')} ${new Date(item.expirationDate).toLocaleDateString()}`}
+                    {item.barcode && ` | ${t('stock.ean')} ${item.barcode}`}
                   </div>
                 </div>
                 <div className="flex gap-sm" style={{ alignItems: 'center' }}>
@@ -117,7 +120,7 @@ export function PantryStockList({
       ) : (
         <div className="empty-state" style={{ padding: 'var(--space-lg) 0' }}>
           <div className="empty-state-icon">🧊</div>
-          <p>Nenhum item desta categoria na dispensa.</p>
+          <p>{t('stock.empty')}</p>
         </div>
       )}
     </div>
