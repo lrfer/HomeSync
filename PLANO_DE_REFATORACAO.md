@@ -96,16 +96,14 @@ fogem do padrão por overrides ad-hoc, não por cor base.
 
 ---
 
-## Fase E — Regra de negócio → domain event 🟡
+## Fase E — Regra de negócio → domain event ✅ CONCLUÍDA (2026-06-19)
 
-**Problema:** incremento de `FrequenciaUso` e `PurchaseHistory` está embutido no Update genérico, com
-`AppDbContext` injetado direto no handler ([ShoppingCommands.cs:101,136-192](backend/Features/Shopping/ShoppingCommands.cs#L101)).
+**Problema:** incremento de `FrequenciaUso` e `PurchaseHistory` estava embutido no Update genérico, com
+`AppDbContext` injetado direto no handler.
 
-**Passos:**
-1. Mover essa lógica para um handler de `ShoppingItemCheckedEvent` (evento já é publicado ali).
-2. `UpdateShoppingItemCommandHandler` fica enxuto e volta a depender só do repositório.
+**Resultado:** `ShoppingItemCheckedEvent` ganhou `ActiveProfileId`. Criado `ShoppingItemCheckedBusinessHandler` em `DomainEvents` com dois try/catch independentes (catalog + history). `UpdateShoppingItemCommandHandler` agora depende só de `IRepository<ShoppingItem>`, `IDomainEventDispatcher` e `IUserContext`. 405 unit tests passando (+8 novos).
 
-**Aceite:** Update não acessa `AppDbContext` cru; regra coberta por teste do event handler.
+**Aceite:** Update não acessa `AppDbContext` cru; regra coberta por 7 testes do event handler. ✅
 
 ---
 

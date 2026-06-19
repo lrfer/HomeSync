@@ -3,11 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
 using HomeSync.Api.Architecture.CQRS;
 using HomeSync.Api.Models;
-using HomeSync.Api.Models.Nutrition;
 using HomeSync.Api.Repositories;
 using HomeSync.Api.DomainEvents;
 using HomeSync.Api.Architecture.Events;
@@ -104,26 +101,17 @@ public class CreateShoppingItemsBatchCommandHandler : ICommandHandler<CreateShop
 public class UpdateShoppingItemCommandHandler : ICommandHandler<UpdateShoppingItemCommand>
 {
     private readonly IRepository<ShoppingItem> _shoppingItemRepository;
-    private readonly IRepository<PurchaseHistory> _purchaseHistoryRepository;
     private readonly IDomainEventDispatcher _domainEventDispatcher;
     private readonly IUserContext _userContext;
-    private readonly AppDbContext _dbContext;
-    private readonly ILogger<UpdateShoppingItemCommandHandler> _logger;
 
     public UpdateShoppingItemCommandHandler(
         IRepository<ShoppingItem> shoppingItemRepository,
-        IRepository<PurchaseHistory> purchaseHistoryRepository,
         IDomainEventDispatcher domainEventDispatcher,
-        IUserContext userContext,
-        AppDbContext dbContext,
-        ILogger<UpdateShoppingItemCommandHandler> logger)
+        IUserContext userContext)
     {
         _shoppingItemRepository = shoppingItemRepository;
-        _purchaseHistoryRepository = purchaseHistoryRepository;
         _domainEventDispatcher = domainEventDispatcher;
         _userContext = userContext;
-        _dbContext = dbContext;
-        _logger = logger;
     }
 
     public async Task HandleAsync(UpdateShoppingItemCommand command, CancellationToken cancellationToken = default)
@@ -131,7 +119,7 @@ public class UpdateShoppingItemCommandHandler : ICommandHandler<UpdateShoppingIt
         var item = command.Item;
         item.ProfileId = _userContext.ActiveProfileId;
         var existing = await _shoppingItemRepository.GetByIdAsync(command.Id);
-        
+
         var fId = _userContext.FamilyId ?? _userContext.UserId;
         var userId = _userContext.UserId;
         var userName = _userContext.UserName ?? _userContext.UserEmail ?? "Usuário";
@@ -143,63 +131,8 @@ public class UpdateShoppingItemCommandHandler : ICommandHandler<UpdateShoppingIt
                 existing.ToggleChecked(item.IsChecked);
                 item.IsChecked = existing.IsChecked;
                 item.CheckedAt = existing.CheckedAt;
-                _domainEventDispatcher.Publish(new ShoppingItemCheckedEvent(item.Name, item.IsChecked, fId, userId, userName));
-
-                if (item.IsChecked && !string.IsNullOrEmpty(item.Name))
-                {
-                    try
-                    {
-                        var cleanName = item.Name.Trim();
-                        var activeProfileId = _userContext.ActiveProfileId;
-                        
-                        // Incrementa UsageFrequency no catálogo local
-                        var lowerName = cleanName.ToLowerInvariant();
-                        var ingBase = await _dbContext.BaseIngredients
-                            .FirstOrDefaultAsync(i => i.Name.ToLower() == lowerName, cancellationToken);
-
-                        if (ingBase != null)
-                        {
-                            ingBase.UsageFrequency++;
-                        }
-                        else
-                        {
-                            var syn = await _dbContext.Synonyms
-                                .Include(s => s.BaseIngredient)
-                                .FirstOrDefaultAsync(s => s.Term.ToLower() == lowerName, cancellationToken);
-
-                            if (syn != null && syn.BaseIngredient != null)
-                            {
-                                syn.BaseIngredient.UsageFrequency++;
-                            }
-                        }
-                        var historyEntry = await _purchaseHistoryRepository.FindOneAsync(h =>
-                            h.Name.ToLower() == cleanName.ToLower() && 
-                            h.ProfileId == activeProfileId);
-                            
-                        if (historyEntry != null)
-                        {
-                            historyEntry.TimesBought++;
-                            historyEntry.LastBoughtAt = DateTime.UtcNow;
-                            await _purchaseHistoryRepository.UpdateAsync(historyEntry.Id!, historyEntry);
-                        }
-                        else
-                        {
-                            var newHistory = new PurchaseHistory
-                            {
-                                Id = Guid.NewGuid().ToString(),
-                                Name = cleanName,
-                                ProfileId = activeProfileId,
-                                TimesBought = 1,
-                                LastBoughtAt = DateTime.UtcNow
-                            };
-                            await _purchaseHistoryRepository.CreateAsync(newHistory);
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.LogWarning(ex, "Falha ao atualizar PurchaseHistory/UsageFrequency para o item {Name}", item.Name);
-                    }
-                }
+                _domainEventDispatcher.Publish(new ShoppingItemCheckedEvent(
+                    item.Name, item.IsChecked, _userContext.ActiveProfileId, fId, userId, userName));
             }
             else
             {

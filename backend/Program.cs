@@ -43,6 +43,7 @@ builder.Services.AddScoped<HomeSync.Api.Architecture.Events.IDomainEventHandler<
 builder.Services.AddScoped<HomeSync.Api.Architecture.Events.IDomainEventHandler<HomeSync.Api.DomainEvents.ShoppingItemDeletedEvent>>(sp => sp.GetRequiredService<HomeSync.Api.DomainEvents.ShoppingEventsHandler>());
 builder.Services.AddScoped<HomeSync.Api.Architecture.Events.IDomainEventHandler<HomeSync.Api.DomainEvents.ShoppingItemsClearedEvent>>(sp => sp.GetRequiredService<HomeSync.Api.DomainEvents.ShoppingEventsHandler>());
 builder.Services.AddScoped<HomeSync.Api.Architecture.Events.IDomainEventHandler<HomeSync.Api.DomainEvents.ShoppingItemsBatchImportedEvent>>(sp => sp.GetRequiredService<HomeSync.Api.DomainEvents.ShoppingEventsHandler>());
+builder.Services.AddScoped<HomeSync.Api.Architecture.Events.IDomainEventHandler<HomeSync.Api.DomainEvents.ShoppingItemCheckedEvent>, HomeSync.Api.DomainEvents.ShoppingItemCheckedBusinessHandler>();
 // === Automatic registration of CQRS Handlers ===
 var assemblies = new[] { typeof(Program).Assembly };
 foreach (var assembly in assemblies)

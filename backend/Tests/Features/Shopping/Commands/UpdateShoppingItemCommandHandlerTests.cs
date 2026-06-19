@@ -5,8 +5,6 @@ using HomeSync.Api.Features.Shopping;
 using HomeSync.Api.Models;
 using HomeSync.Api.Repositories;
 using HomeSync.Api.Services;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
 using Moq;
 
 namespace HomeSync.Api.Tests.Features.Shopping.Commands;
@@ -14,16 +12,8 @@ namespace HomeSync.Api.Tests.Features.Shopping.Commands;
 public class UpdateShoppingItemCommandHandlerTests
 {
     private readonly Mock<IRepository<ShoppingItem>> _repoMock = new();
-    private readonly Mock<IRepository<PurchaseHistory>> _historyMock = new();
     private readonly Mock<IDomainEventDispatcher> _dispatcherMock = new();
     private readonly Mock<IUserContext> _contextMock = new();
-
-    // AppDbContext sem provider: operações EF Core lançam exceção capturada pelo try-catch do handler
-    private static AppDbContext CreateEmptyDbContext()
-    {
-        var opts = new DbContextOptionsBuilder<AppDbContext>().Options;
-        return new AppDbContext(opts);
-    }
 
     public UpdateShoppingItemCommandHandlerTests()
     {
@@ -32,11 +22,8 @@ public class UpdateShoppingItemCommandHandlerTests
         _contextMock.Setup(c => c.UserName).Returns("Ana");
     }
 
-    private static ILogger<UpdateShoppingItemCommandHandler> NullLogger =>
-        new Mock<ILogger<UpdateShoppingItemCommandHandler>>().Object;
-
     private UpdateShoppingItemCommandHandler CreateSut() =>
-        new(_repoMock.Object, _historyMock.Object, _dispatcherMock.Object, _contextMock.Object, CreateEmptyDbContext(), NullLogger);
+        new(_repoMock.Object, _dispatcherMock.Object, _contextMock.Object);
 
     [Fact]
     public async Task Handle_ItemNaoEncontrado_NaoPublicaEvento_ChamaUpdateAsync()
@@ -110,7 +97,7 @@ public class UpdateShoppingItemCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ToggleParaChecked_NomeVazio_PublicaCheckedEvent_SemEFCore()
+    public async Task Handle_ToggleParaChecked_NomeVazio_PublicaCheckedEvent()
     {
         var existing = new ShoppingItem { Id = "item-1", Name = "", IsChecked = false };
         _repoMock.Setup(r => r.GetByIdAsync("item-1")).ReturnsAsync(existing);
@@ -124,6 +111,22 @@ public class UpdateShoppingItemCommandHandlerTests
 
         captured.Should().NotBeNull();
         captured!.IsChecked.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Handle_ToggleParaChecked_PassaActiveProfileIdNoEvento()
+    {
+        var existing = new ShoppingItem { Id = "item-1", Name = "Leite", IsChecked = false };
+        _repoMock.Setup(r => r.GetByIdAsync("item-1")).ReturnsAsync(existing);
+        var sut = CreateSut();
+        ShoppingItemCheckedEvent? captured = null;
+        _dispatcherMock
+            .Setup(d => d.Publish(It.IsAny<IDomainEvent>()))
+            .Callback<IDomainEvent>(e => captured = e as ShoppingItemCheckedEvent);
+
+        await sut.HandleAsync(new UpdateShoppingItemCommand("item-1", new ShoppingItem { Name = "Leite", IsChecked = true }));
+
+        captured!.ActiveProfileId.Should().Be("profile-1");
     }
 
     [Fact]

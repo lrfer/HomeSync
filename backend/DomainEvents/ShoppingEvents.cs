@@ -29,15 +29,17 @@ public class ShoppingItemCheckedEvent : IDomainEvent
 {
     public string ItemName { get; }
     public bool IsChecked { get; }
+    public string? ActiveProfileId { get; }
     public string? ProfileId { get; }
     public string? UserId { get; }
     public string UserName { get; }
     public DateTime OccurredOn { get; }
 
-    public ShoppingItemCheckedEvent(string itemName, bool isChecked, string? profileId, string? userId, string userName)
+    public ShoppingItemCheckedEvent(string itemName, bool isChecked, string? activeProfileId, string? profileId, string? userId, string userName)
     {
         ItemName = itemName;
         IsChecked = isChecked;
+        ActiveProfileId = activeProfileId;
         ProfileId = profileId;
         UserId = userId;
         UserName = userName;
