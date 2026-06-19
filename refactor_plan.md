@@ -45,3 +45,12 @@ Tabela de acompanhamento das melhorias e correções no ecossistema do HomeSync.
 - [x] Dividir fisicamente os testes em `HomeSync.Api.UnitTests.csproj` e `HomeSync.Api.IntegrationTests.csproj`
 - [x] Validar a execução completa da suíte de testes (`dotnet test`)
 - [x] Executar `git add`, `git commit` e `git push`
+
+### Passo 8: Localização e Tradução de Erros do Backend
+- [x] Mapear mensagens de erro hardcoded no backend para chaves de tradução no padrão `error.key`
+- [x] Atualizar controladores e handlers do backend para lançar exceções com chaves de tradução
+- [x] Atualizar o arquivo `frontend/src/i18n/locales/pt-BR/common.json` com as traduções das novas chaves
+- [x] Atualizar o arquivo `frontend/src/i18n/locales/en/common.json` com as traduções das novas chaves e mapear chaves pendentes
+- [x] Verificar a suíte de testes do backend (`dotnet test`) e ajustar asserções de mensagem de erro se necessário
+- [ ] Executar `git add`, `git commit` e `git push`
+

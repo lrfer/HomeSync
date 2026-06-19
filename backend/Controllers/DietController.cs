@@ -130,7 +130,7 @@ public class DietController : BaseApiController
     public async Task<IActionResult> OcrNutrition(IFormFile file)
     {
         if (file == null || file.Length == 0)
-            throw new Exceptions.BadRequestException("Nenhum arquivo de imagem enviado.");
+            throw new Exceptions.BadRequestException("error.noImageFileSent");
 
         byte[] fileBytes;
         using (var ms = new MemoryStream())

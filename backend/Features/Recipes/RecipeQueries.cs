@@ -100,7 +100,7 @@ public class GetRecipeByIdQueryHandler : IQueryHandler<GetRecipeByIdQuery, Recip
         var profileId = _userContext.ActiveProfileId;
         if (!string.IsNullOrEmpty(profileId) && recipe.ProfileId != profileId)
         {
-            throw new Exceptions.ForbiddenException("Acesso negado: esta receita não pertence ao seu perfil.");
+            throw new Exceptions.ForbiddenException("error.accessDeniedNotYourRecipe");
         }
 
         return recipe;

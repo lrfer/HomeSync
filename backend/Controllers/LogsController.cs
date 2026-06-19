@@ -144,7 +144,7 @@ public class LogsController : BaseApiController
     {
         if (request == null || string.IsNullOrWhiteSpace(request.Title))
         {
-            throw new Exceptions.BadRequestException("Título do bug é obrigatório.");
+            throw new Exceptions.BadRequestException("error.bugTitleRequired");
         }
 
         var result = await _mediator.SendAsync(new ReportBugCommand(request));
@@ -228,7 +228,7 @@ public class LogsController : BaseApiController
     {
         if (request == null || string.IsNullOrWhiteSpace(request.Body))
         {
-            throw new Exceptions.BadRequestException("O corpo do comentário é obrigatório.");
+            throw new Exceptions.BadRequestException("error.commentBodyRequired");
         }
 
         var result = await _mediator.SendAsync(new CreateGitHubIssueCommentCommand(issueNumber, request.Body));

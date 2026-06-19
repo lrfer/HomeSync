@@ -8,7 +8,7 @@ public static class UserContextExtensions
     /// </summary>
     public static string GetRequiredUserId(
         this IUserContext userContext,
-        string errorMessage = "Identificação do usuário é necessária.")
+        string errorMessage = "error.userIdRequired")
     {
         var userId = userContext.UserId;
         if (string.IsNullOrEmpty(userId))

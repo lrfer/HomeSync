@@ -32,11 +32,11 @@ public class RotateRefreshTokenCommandHandler : ICommandHandler<RotateRefreshTok
     {
         var stored = await _refreshTokenRepository.FindOneAsync(rt => rt.Token == command.OldToken && !rt.IsRevoked);
         if (stored == null || stored.ExpiresAt <= DateTime.UtcNow)
-            throw new Exceptions.UnauthorizedException("Refresh token inválido ou expirado.");
+            throw new Exceptions.UnauthorizedException("error.invalidOrExpiredRefreshToken");
 
         var user = await _userRepository.GetByIdAsync(stored.UserId);
         if (user == null)
-            throw new Exceptions.UnauthorizedException("Usuário não encontrado.");
+            throw new Exceptions.UnauthorizedException("error.userNotFound");
 
         stored.IsRevoked = true;
         await _refreshTokenRepository.UpdateAsync(stored.Id!, stored);

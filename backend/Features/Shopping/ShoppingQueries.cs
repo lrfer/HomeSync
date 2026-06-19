@@ -78,7 +78,7 @@ public class GetShoppingItemByIdQueryHandler : IQueryHandler<GetShoppingItemById
         var profileId = _userContext.ActiveProfileId;
         if (!string.IsNullOrEmpty(profileId) && item.ProfileId != profileId)
         {
-            throw new Exceptions.ForbiddenException("Acesso negado: este item não pertence ao seu perfil.");
+            throw new Exceptions.ForbiddenException("error.accessDeniedNotYourProfile");
         }
 
         return item;

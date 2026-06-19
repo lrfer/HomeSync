@@ -32,7 +32,7 @@ public abstract class BaseApiController : ControllerBase
     {
         if (source is null)
         {
-            throw new Exceptions.NotFoundException(errorMessage ?? "O recurso solicitado não foi encontrado.");
+            throw new Exceptions.NotFoundException(errorMessage ?? "error.resourceNotFound");
         }
         return Ok(Mapper.Map<TDestination>(source));
     }

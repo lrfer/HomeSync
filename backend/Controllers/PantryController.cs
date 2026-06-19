@@ -82,7 +82,7 @@ public class PantryController : BaseApiController
     public async Task<ActionResult<PantryItemDto>> GetById(string id)
     {
         var item = await _mediator.QueryAsync(new GetPantryItemByIdQuery(id));
-        return OkMapOrNotFound<PantryItemDto>(item, $"Item de despensa com ID '{id}' não foi encontrado.");
+        return OkMapOrNotFound<PantryItemDto>(item, "error.pantryItemNotFound");
     }
 
     /// <summary>
@@ -218,7 +218,7 @@ public class PantryController : BaseApiController
     {
         if (file == null || file.Length == 0)
         {
-            throw new Exceptions.BadRequestException("Nenhum arquivo de imagem enviado.");
+            throw new Exceptions.BadRequestException("error.noImageFileSent");
         }
 
         byte[] fileBytes;
@@ -260,7 +260,7 @@ public class PantryController : BaseApiController
         var profileId = _userContext.ActiveProfileId;
         if (string.IsNullOrEmpty(profileId))
         {
-            throw new Exceptions.BadRequestException("Perfil ativo não identificado.");
+            throw new Exceptions.BadRequestException("error.activeProfileNotIdentified");
         }
 
         var macros = new Macros

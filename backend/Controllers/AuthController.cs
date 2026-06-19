@@ -207,7 +207,7 @@ public class AuthController : BaseApiController
     {
         if (!_env.IsDevelopment())
         {
-            throw new Exceptions.BadRequestException("O login simulado via Google SSO está desativado em produção.");
+            throw new Exceptions.BadRequestException("error.googleSsoDisabledInProduction");
         }
 
         return await Login(new LoginRequest { Email = request.Email ?? "sso-temp@homesync.com", Password = "" });

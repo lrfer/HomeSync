@@ -56,11 +56,11 @@ public class UsersController : BaseApiController
 
         if (!isSelf && !isSystemAdmin && !isFamilyAdminOfTarget)
         {
-            throw new Exceptions.ForbiddenException("Acesso negado: você só pode consultar o seu próprio perfil ou de membros da sua família (admin).");
+            throw new Exceptions.ForbiddenException("error.onlyQueryOwnOrFamilyMembers");
         }
 
         var user = await _mediator.QueryAsync(new GetUserByIdQuery(id));
-        return OkMapOrNotFound<UserDto>(user, "Usuário não encontrado.");
+        return OkMapOrNotFound<UserDto>(user, "error.userNotFound");
     }
 
     /// <summary>
@@ -78,7 +78,7 @@ public class UsersController : BaseApiController
         var requester = requestingUserId != null ? await _mediator.QueryAsync(new GetUserByIdQuery(requestingUserId)) : null;
         if (requester == null || requester.Role != Roles.SystemAdmin)
         {
-            throw new Exceptions.ForbiddenException("Apenas Administradores do Sistema têm acesso global.");
+            throw new Exceptions.ForbiddenException("error.systemAdminGlobalAccessOnly");
         }
 
         var users = await _mediator.QueryAsync(new GetAllUsersQuery());
@@ -103,7 +103,7 @@ public class UsersController : BaseApiController
         var requester = requestingUserId != null ? await _mediator.QueryAsync(new GetUserByIdQuery(requestingUserId)) : null;
         if (requester == null || requester.Role != Roles.SystemAdmin)
         {
-            throw new Exceptions.ForbiddenException("Apenas Administradores do Sistema podem excluir usuários.");
+            throw new Exceptions.ForbiddenException("error.systemAdminOnlyDeleteUsers");
         }
 
         var user = await _mediator.QueryAsync(new GetUserByIdQuery(id));
@@ -145,7 +145,7 @@ public class UsersController : BaseApiController
         var user = await _mediator.QueryAsync(new GetUserByIdQuery(userId));
         if (user == null)
         {
-            throw new Exceptions.NotFoundException("Usuário não encontrado.");
+            throw new Exceptions.NotFoundException("error.userNotFound");
         }
 
         // Confirmar identidade via senha antes de executar operação destrutiva irreversível.
@@ -154,7 +154,7 @@ public class UsersController : BaseApiController
             string.IsNullOrEmpty(user.PasswordHash) ||
             !Helpers.PasswordHasher.VerifyPassword(request.Password, user.PasswordHash))
         {
-            throw new Exceptions.BadRequestException("Senha de confirmação incorreta. Informe sua senha atual para prosseguir com a exclusão.");
+            throw new Exceptions.BadRequestException("error.incorrectConfirmationPassword");
         }
 
         await _mediator.SendAsync(new DeleteUserAccountCommand(userId));

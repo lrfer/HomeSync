@@ -36,7 +36,7 @@ public class PasswordController : BaseApiController
     public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequest request)
     {
         if (string.IsNullOrWhiteSpace(request.Email))
-            return BadRequest(new { message = "E-mail é obrigatório." });
+            return BadRequest(new { message = "error.emailRequired" });
 
         await _mediator.SendAsync(new ForgotPasswordCommand(request.Email));
 
@@ -58,12 +58,12 @@ public class PasswordController : BaseApiController
     public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordRequest request)
     {
         if (string.IsNullOrWhiteSpace(request.Token) || string.IsNullOrWhiteSpace(request.NewPassword))
-            return BadRequest(new { message = "Token e nova senha são obrigatórios." });
+            return BadRequest(new { message = "error.tokenAndNewPasswordRequired" });
 
         var success = await _mediator.SendAsync(new ResetPasswordCommand(request.Token, request.NewPassword));
 
         if (!success)
-            return BadRequest(new { message = "Token inválido ou expirado." });
+            return BadRequest(new { message = "error.invalidOrExpiredToken" });
 
         return Ok(new { message = "Senha redefinida com sucesso. Faça login com a nova senha." });
     }
@@ -81,7 +81,7 @@ public class PasswordController : BaseApiController
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest request)
     {
-        var requestingUserId = _userContext.GetRequiredUserId("Identificação do solicitante é necessária.");
+        var requestingUserId = _userContext.GetRequiredUserId("error.requesterIdRequired");
 
         await _mediator.SendAsync(new ChangePasswordCommand(requestingUserId, request));
 

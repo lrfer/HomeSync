@@ -36,7 +36,7 @@ public class TwoFactorController : BaseApiController
 
         var requester = await _mediator.QueryAsync(new Features.Auth.GetUserByIdQuery(userId));
         if (requester?.Role != Models.Roles.SystemAdmin)
-            throw new Exceptions.ForbiddenException("Apenas SystemAdmin pode configurar 2FA.");
+            throw new Exceptions.ForbiddenException("error.systemAdminOnly2fa");
 
         var setup = await _mediator.SendAsync(new Features.Auth.SetupTwoFactorCommand(userId));
         return Ok(setup);
@@ -59,11 +59,11 @@ public class TwoFactorController : BaseApiController
 
         var requester = await _mediator.QueryAsync(new Features.Auth.GetUserByIdQuery(userId));
         if (requester?.Role != Models.Roles.SystemAdmin)
-            throw new Exceptions.ForbiddenException("Apenas SystemAdmin pode ativar 2FA.");
+            throw new Exceptions.ForbiddenException("error.systemAdminOnly2fa");
 
         var success = await _mediator.SendAsync(new Features.Auth.ConfirmTwoFactorCommand(userId, request.TotpCode));
         if (!success)
-            return BadRequest(new { message = "Código TOTP inválido ou sessão de configuração expirada. Inicie o processo novamente em /auth/setup-2fa." });
+            return BadRequest(new { message = "error.invalidTotpCodeOrSessionExpired" });
 
         return Ok(new { message = "2FA ativado com sucesso. Guarde o segredo em local seguro." });
     }
@@ -82,7 +82,7 @@ public class TwoFactorController : BaseApiController
 
         var requester = await _mediator.QueryAsync(new Features.Auth.GetUserByIdQuery(userId));
         if (requester?.Role != Models.Roles.SystemAdmin)
-            throw new Exceptions.ForbiddenException("Apenas SystemAdmin pode desativar 2FA.");
+            throw new Exceptions.ForbiddenException("error.systemAdminOnly2fa");
 
         await _mediator.SendAsync(new Features.Auth.DisableTwoFactorCommand(userId));
         return Ok(new { message = "2FA desativado. Recomendamos ativar novamente assim que possível." });

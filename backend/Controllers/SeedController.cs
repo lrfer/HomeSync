@@ -40,9 +40,7 @@ public class SeedController : BaseApiController
     {
         // Segurança avançada: Seeding é bloqueado em produção a menos que o solicitante seja um SystemAdmin logado
         if (!_environment.IsDevelopment() && !User.IsInRole(Roles.SystemAdmin))
-        {
-            throw new Exceptions.ForbiddenException("O seeding de dados não é permitido neste ambiente a menos que seja executado por um Administrador do Sistema.");
-        }
+            throw new Exceptions.ForbiddenException("error.seedingNotAllowed");
 
         // 1. Criar Perfil de Exemplo se não houver
         var profiles = await _mediator.QueryAsync(new GetAllProfilesQuery());

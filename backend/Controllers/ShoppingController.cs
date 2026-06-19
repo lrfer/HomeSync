@@ -101,7 +101,7 @@ public class ShoppingController : BaseApiController
     {
         if (itemDtos == null || itemDtos.Count == 0)
         {
-            throw new Exceptions.BadRequestException("Nenhum item enviado.");
+            throw new Exceptions.BadRequestException("error.noItemSent");
         }
 
         var items = Mapper.Map<List<ShoppingItem>>(itemDtos);
@@ -127,7 +127,7 @@ public class ShoppingController : BaseApiController
     {
         if (string.IsNullOrEmpty(name))
         {
-            throw new Exceptions.BadRequestException("Nome do produto é obrigatório.");
+            throw new Exceptions.BadRequestException("error.productNameRequired");
         }
 
         var price = await _mediator.QueryAsync(new GetLastShoppingItemPriceQuery(name));
@@ -301,7 +301,7 @@ public class ShoppingController : BaseApiController
     {
         if (string.IsNullOrEmpty(familyId))
         {
-            throw new Exceptions.BadRequestException("ID da família é obrigatório.");
+            throw new Exceptions.BadRequestException("error.familyIdRequired");
         }
 
         var logs = await _mediator.QueryAsync(new GetFamilyAuditLogsQuery(familyId));
@@ -324,7 +324,7 @@ public class ShoppingController : BaseApiController
     {
         if (file == null || file.Length == 0)
         {
-            throw new Exceptions.BadRequestException("Nenhum arquivo de imagem enviado.");
+            throw new Exceptions.BadRequestException("error.noImageFileSent");
         }
 
         byte[] fileBytes;
