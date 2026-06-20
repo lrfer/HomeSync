@@ -392,3 +392,40 @@ Núcleo essencialmente auditado. Restam só não-itens condicionais (**R2-D2**/*
 - **R9-F3 ✅** — novo `PlannerShoppingItem` em [responses.ts](frontend/src/types/responses.ts) (espelha `ShoppingListPredictionDto`); `mealPlanApi.getShoppingList` e o estado deixam de ser `any[]`.
 - **R9-F2 ⏸️ DEFERIDO (decisão de escopo):** as 9 classes `u-*` >40 chars são single-use (1–3 usos) espalhadas por settings/recipes/shopping/diet. Um fix completo (reverter p/ inline OU promover a tokens semânticos) re-tocaria arquivos já auditados **sem quebra de contrato** — viola a regra de escopo acordada. É *smell* cosmético (funciona), não bug. **Pendente decisão do dono:** (a) reverter single-use p/ inline; (b) criar tokens semânticos (`.card-gradient-violet`, `.grid-cards`); (c) aceitar como está. Tratar em rodada dedicada só de CSS.
 - **Verificado:** frontend `tsc -p tsconfig.json` exit 0 + jest **113/113** ✅ (era 111, +2). Backend não afetado.
+
+---
+
+# 🔁 Rodada 10 — `MacronutrientEngine` (lookup de nutrição) — fatia NOVA (PLANEJADA, não implementada) 2026-06-20
+
+> Fatia backend nunca auditada: [`MacronutrientEngine.cs`](backend/Services/Implementations/MacronutrientEngine.cs) (347 linhas, **zero testes**) — orquestra a cadeia de lookup de nutrição: catálogo local (EF) → catálogo global (repo) → Open Food Facts (HTTP) → ingrediente genérico → fallback zerado. Varredura: arquivo integral + checagem de índices no `AppDbContext`. Nenhum 🔴; cluster de robustez/correção.
+
+## 🛡️ Especialista em Segurança
+### R10-B1 🟡 — `barcode` concatenado na URL do Open Food Facts sem validação/encode + HttpClient sem timeout
+- [ ] [`MacronutrientEngine.cs:239`](backend/Services/Implementations/MacronutrientEngine.cs#L239) interpola `barcode` cru na URL (`.../product/{barcode}.json`) — barcode vem de OCR/scan (entrada do usuário); caracteres como `/`/`?`/`..` alteram o path (path injection). E [`:237`](backend/Services/Implementations/MacronutrientEngine.cs#L237) usa `CreateClient()` **default sem timeout** (100s) e **sem `CancellationToken`** → request externa pode travar (inconsistente com o client "Gemini" que ganhou 30s no R7-B1).
+- [ ] **Fix:** validar barcode (regex `^[0-9]{8,14}$`) e/ou `Uri.EscapeDataString(barcode)`; usar `HttpClient` nomeado com `Timeout`; propagar `CancellationToken` nas assinaturas públicas.
+
+## 🛠️ Inspetor de Código C# / ⚙️ Arquiteto Backend
+### R10-B2 🟡 — CQS quebrado + `DbUpdateException` não tratada na corrida de cache
+- [ ] `LookupNutritionAsync` é semanticamente uma leitura mas **grava** no banco (cacheia em `CommercialProducts`): [`:89-90`](backend/Services/Implementations/MacronutrientEngine.cs#L89) (global), [`:121-122`](backend/Services/Implementations/MacronutrientEngine.cs#L121) (OFF). Como `Barcode` tem índice único, duas requests concorrentes do mesmo barcode → a 2ª `SaveChangesAsync` lança `DbUpdateException`. O path global está dentro de `try/catch` (l.108), mas o **path OFF (l.121-122) NÃO** e o `CrowdsourceProductAsync` (l.229) também não → 500 sob corrida.
+- [ ] **Fix:** envolver os writes de cache em try/catch (degradar p/ retornar o DTO mesmo se o cache falhar) ou usar upsert idempotente (`ON CONFLICT`); idealmente separar "lookup" (leitura) de "cache write" (CQS).
+### R10-B4 🟢 — God service / SRP (refator maior, decisão)
+- [ ] 347 linhas misturam catálogo local + global + cliente HTTP externo + escrita de cache + mapeamento. Candidato a **Chain of Responsibility / strategy** de provedores (`INutritionProvider`: Local, Global, OpenFoodFacts, GenericFallback). Avaliar custo×benefício antes (refator estrutural).
+
+## 🗄️ Especialista em Banco de Dados
+### R10-B3 🟡 — Buscas `Contains` reversas, case-sensitive e em loop
+- [ ] [`:51`](backend/Services/Implementations/MacronutrientEngine.cs#L51) e [`:59`](backend/Services/Implementations/MacronutrientEngine.cs#L59): `p.Name.Contains(x) || x.Contains(p.Name)` → `LIKE '%...%'` (sem índice) e `BaseIngredient.Name` **não é `citext`** nem gravado em lowercase → comparação case-sensitive no Postgres pode **perder matches** (o `normalizedName` é minúsculo, o seed não). [`:131-136`](backend/Services/Implementations/MacronutrientEngine.cs#L131): loop palavra-a-palavra dispara **N queries** (uma por palavra).
+- [ ] **Fix:** normalizar lados da comparação (lower nos dois) ou `EF.Functions.ILike`; consolidar o loop em uma única query (`words.Any(w => i.Name.Contains(w))` ou full-text). Reavaliar a heurística `x.Contains(p.Name)` (mismatch em nomes curtos).
+### R10-B5 🟢 — Unidade de `Sodium` inconsistente entre fontes
+- [ ] [`:288`](backend/Services/Implementations/MacronutrientEngine.cs#L288) converte sódio g→mg **só** no path OFF; demais fontes gravam o valor cru. Confirmar a unidade canônica do campo `Sodium` e padronizar (risco de dado inconsistente entre produtos locais/globais/OFF).
+
+## 🧪 Engenheiro de Qualidade QA
+### R10-QA 🧪 — `MacronutrientEngine` sem nenhum teste
+- [ ] Cobrir a cadeia de fallback (local→global→OFF→genérico→zerado), o parse do Open Food Facts (mock `IHttpClientFactory`/`HttpMessageHandler`, incl. `status != 1`, nutriments ausentes, sódio g→mg) e o upsert do `CrowdsourceProductAsync`.
+
+## ⚛️🎨 Frontend
+- Nenhuma anomalia detectada nesta área (fatia puramente backend).
+
+## 📌 Ordem recomendada (Rodada 10)
+`R10-B1 (segurança/timeout 🛡️) → R10-B2 (CQS/race) → R10-B3 (DB/case) → R10-QA (cobertura) → R10-B5 (unidade) → R10-B4 (refator estrutural — decisão)`.
+
+> **Escopo:** fatia nova e isolada (`MacronutrientEngine`); sem revisitar áreas antigas (nenhuma quebra de contrato encontrada). `system-admin` fora de escopo. **Após implementar+verificar verde → commit & push** (regra acordada 2026-06-20).
