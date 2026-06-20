@@ -207,6 +207,7 @@ public class PantryController : BaseApiController
     /// Processa a imagem de uma tabela nutricional utilizando OCR e IA para extrair dados do ingrediente.
     /// </summary>
     /// <param name="file">O arquivo de imagem da tabela nutricional.</param>
+    /// <param name="cancellationToken">Token de cancelamento.</param>
     /// <response code="200">Processamento concluído com sucesso.</response>
     /// <response code="400">Nenhum arquivo enviado ou inválido.</response>
     /// <response code="401">Usuário não autenticado.</response>

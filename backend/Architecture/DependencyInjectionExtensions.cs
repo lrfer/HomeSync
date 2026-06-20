@@ -82,6 +82,11 @@ namespace Microsoft.Extensions.DependencyInjection
             {
                 client.Timeout = TimeSpan.FromSeconds(30);
             });
+            services.AddHttpClient("OpenFoodFacts", client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(15);
+                client.DefaultRequestHeaders.Add("User-Agent", "HomeSyncApp/1.0 (Luiz@HomeSync.com)");
+            });
 
             // Data Protection para cifrar TwoFactorSecret em repouso
             services.AddDataProtection()
@@ -92,7 +97,14 @@ namespace Microsoft.Extensions.DependencyInjection
             services.AddSingleton<ITokenService, TokenService>();
             services.AddSingleton<UnitConverterService>();
             services.AddScoped<IOcrSanitizerService, OcrSanitizerService>();
+
+            // Nutrição
+            services.AddScoped<HomeSync.Api.Services.NutritionProviders.INutritionProvider, HomeSync.Api.Services.NutritionProviders.LocalCatalogProvider>();
+            services.AddScoped<HomeSync.Api.Services.NutritionProviders.INutritionProvider, HomeSync.Api.Services.NutritionProviders.GlobalCatalogProvider>();
+            services.AddScoped<HomeSync.Api.Services.NutritionProviders.INutritionProvider, HomeSync.Api.Services.NutritionProviders.OpenFoodFactsProvider>();
+            services.AddScoped<HomeSync.Api.Services.NutritionProviders.INutritionProvider, HomeSync.Api.Services.NutritionProviders.GenericFallbackProvider>();
             services.AddScoped<IMacronutrientEngine, MacronutrientEngine>();
+
             services.AddTransient<IAiAssistantService, GeminiService>();
             services.AddTransient<IEmailService, SmtpEmailService>();
             services.AddScoped<HomeSync.Api.Features.Recipes.Services.IRecipeAvailabilityCalculator, HomeSync.Api.Features.Recipes.Services.RecipeAvailabilityCalculator>();

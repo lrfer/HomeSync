@@ -316,6 +316,7 @@ public class ShoppingController : BaseApiController
     /// Processa a imagem de um cupom fiscal (NFC-e) usando OCR e IA para extrair itens comprados e preços.
     /// </summary>
     /// <param name="file">Arquivo de imagem do cupom fiscal.</param>
+    /// <param name="cancellationToken">Token de cancelamento.</param>
     /// <response code="200">Cupom processado com sucesso. Retorna itens e valor total.</response>
     /// <response code="400">Nenhum arquivo enviado ou arquivo inválido.</response>
     /// <response code="401">Usuário não autenticado.</response>
