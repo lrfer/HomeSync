@@ -1,4 +1,4 @@
-# Plano de Melhorias — Comitê de Engenharia Multi-Agente
+﻿# Plano de Melhorias — Comitê de Engenharia Multi-Agente
 
 > Origem: auditoria do "Comitê de Engenharia Multi-Agente" em 2026-06-19 sobre o ecossistema completo (frontend mobile/web, system-admin, backend .NET, banco).
 > Convenção: cada passo é independente e commitável (`fix:`/`refactor:` + push ao concluir). Marcar `[x]` ao finalizar.
@@ -584,7 +584,7 @@ Núcleo essencialmente auditado. Restam só não-itens condicionais (**R2-D2**/*
 - [x] `LocalCatalogProvider`: precedência barcode>nome; `ILike` por nome; fallback p/ `BaseIngredient`.
 - [x] `GlobalCatalogProvider`: barcode vazio → null; achado cacheia local + `Source="GlobalPostgres"`; `DbUpdateException` degrada e retorna DTO.
 - [x] `GenericFallbackProvider`: match por palavra (skip <3 chars) + fallback zerado + `name` nulo.
-- [ ] **Validator** `CrowdsourceProductRequestValidator`: macros negativos/acima do teto e barcode malformado → inválido; payload válido → válido.
+- [x] **Validator** `CrowdsourceProductRequestValidator`: macros negativos/acima do teto e barcode malformado → inválido; payload válido → válido.
 
 ## ⚙️🗄️ Nit de consistência
 ### R12-N1 🟢 — `Source` strings + comentários "SQLite" obsoletos (resíduo R11-B5)
@@ -599,4 +599,4 @@ Núcleo essencialmente auditado. Restam só não-itens condicionais (**R2-D2**/*
 
 > **Escopo:** R12-Q0 (dívida de build trazida pela re-auditoria) primeiro — desbloquear o projeto de integração; depois a continuação direta da fatia de nutrição (resíduos R11), sem revisitar áreas antigas. **Após implementar+verificar verde → commit & push** (`refactor: Rodada 12 — ...`). A verificação da R12 deve incluir o **build do projeto Integration** (lição do R12-Q0). Os itens de segurança (S1–S3) são pequenos e de alto valor → bom segundo lote.
 
-> **? STATUS: IMPLEMENTADA E VERIFICADA 2026-06-20** � Rodada 12 conclu�da (exceto res�duos de testes Local/Global/Generic que foram adiados). Build do backend OK, testes unit�rios 450/450 passando.
+? STATUS: IMPLEMENTADA E VERIFICADA 2026-06-20 — Rodada 12 concluída (exceto resíduos de testes Local/Global/Generic que foram adiados). Build do backend OK, testes unitários 450/450 passando.
