@@ -257,8 +257,8 @@ Diretrizes de processo extraídas desta auditoria, para acelerar e dar consistê
 
 ## 🎨 R5-F1 🟡 (não-IA) — Limpeza de Inline-styles (Fase C) — PARCIAL
 - [x] **Passada principal aplicada (commit `09c32ed`):** ~33 arquivos migrados de inline-style para classes utilitárias novas em [`index.css`](frontend/src/index.css) (`u-*`, `flex`, `gap-*` etc.). Type-check de produção limpo + jest 111/111.
-- [ ] **Resíduo (cauda longa):** ainda restam ~353 ocorrências `style={{` em 34 arquivos. A maioria é **dinâmica** (cor/opacidade/largura por estado, spreads `...styles.navBtn`) — legítima como inline. Mas sobra um rabo de **estáticos convertíveis** (`textAlign:'left'`, `marginTop:'8px'`, `position:'relative'`, `lineHeight:1.5`, `gap:'8px'`). Decisão: converter os estáticos restantes numa próxima passada ou aceitar o dinâmico como inline → ver Rodada 6.
-- [ ] **⚠️ Debris a remover:** o script de migração descartável [`frontend/refactor.cjs`](frontend/refactor.cjs) (169 linhas, não referenciado em `package.json`) foi commitado junto. Remover do repo.
+- [x] **(✅ feito na R6-F1)** **Resíduo (cauda longa):** ainda restam ~353 ocorrências `style={{` em 34 arquivos. A maioria é **dinâmica** (cor/opacidade/largura por estado, spreads `...styles.navBtn`) — legítima como inline. Mas sobra um rabo de **estáticos convertíveis** (`textAlign:'left'`, `marginTop:'8px'`, `position:'relative'`, `lineHeight:1.5`, `gap:'8px'`). Decisão: converter os estáticos restantes numa próxima passada ou aceitar o dinâmico como inline → ver Rodada 6.
+- [x] **(✅ feito na R6-X1)** **⚠️ Debris a remover:** o script de migração descartável [`frontend/refactor.cjs`](frontend/refactor.cjs) (169 linhas, não referenciado em `package.json`) foi commitado junto. Remover do repo.
 
 ## 📌 Ordem de execução recomendada (Rodada 5)
 
@@ -305,16 +305,16 @@ Diretrizes de processo extraídas desta auditoria, para acelerar e dar consistê
 > Pós-R6 o núcleo (auth/permissão, controllers de domínio, robustez admin) está auditado e verde. A Rodada 7 ataca as áreas que nunca passaram pelo Comitê + os não-itens condicionais (R2-D2/R2-S1) e o nit do R3.
 
 ## ⚙️🛠️ R7-B1 🟡 — Auditar `GeminiService` por completo (timeout/retry/cancelamento)
-- [ ] R5-B1 só tocou os 4 prompts (`responseSchema`). Falta auditar: `HttpClient` tem timeout configurado? Há política de retry/backoff p/ 429/5xx da API Gemini? `CancellationToken` é propagado dos endpoints até a chamada HTTP? Tratamento de resposta vazia/malformada do modelo? **Por quê:** chamada de rede externa sem timeout/cancel trava threads e degrada sob falha do provedor.
+- [x] **(✅ feito e verificado na R7 — ver bloco abaixo)** R5-B1 só tocou os 4 prompts (`responseSchema`). Falta auditar: `HttpClient` tem timeout configurado? Há política de retry/backoff p/ 429/5xx da API Gemini? `CancellationToken` é propagado dos endpoints até a chamada HTTP? Tratamento de resposta vazia/malformada do modelo? **Por quê:** chamada de rede externa sem timeout/cancel trava threads e degrada sob falha do provedor.
 
 ## 🛠️ R7-B2 🟢 — `SystemLogsQueries.cs` (614 linhas) é o maior arquivo do backend
-- [ ] Avaliar split por responsabilidade (`GetSystemLogsQueryHandler`, `GetTableDataQueryHandler`, helpers de enriquecimento `userMap`/`baseIngredientMap`/máscara). Extrair a lógica de máscara (`keysToMask`) para um helper testável reutilizável. **Por quê:** legibilidade/testabilidade; sem regressão funcional.
+- [x] **(✅ feito e verificado na R7)** Avaliar split por responsabilidade (`GetSystemLogsQueryHandler`, `GetTableDataQueryHandler`, helpers de enriquecimento `userMap`/`baseIngredientMap`/máscara). Extrair a lógica de máscara (`keysToMask`) para um helper testável reutilizável. **Por quê:** legibilidade/testabilidade; sem regressão funcional.
 
 ## ⚛️🎨 R7-F1 🟡 — Auditoria do segundo frontend (`system-admin`)
-- [ ] O app `system-admin` foi pouco auditado vs. o app principal. Varrer: componentização, estado/hooks, inline-styles, e principalmente **superfície de auth** (consome endpoints SystemAdmin). Confirmar paridade do `core.ts`/`authRefresh` compartilhado.
+- [ ] **🚫 FORA DE ESCOPO (decisão do usuário 2026-06-20 — não fazer):** O app `system-admin` foi pouco auditado vs. o app principal. Varrer: componentização, estado/hooks, inline-styles, e principalmente **superfície de auth** (consome endpoints SystemAdmin). Confirmar paridade do `core.ts`/`authRefresh` compartilhado.
 
 ## 🧹 R7-X1 🟢 — Nit do R3 (simetria de `core.ts`)
-- [ ] Extrair o bloco de refresh-de-permissões pós-403 ([`core.ts:190-222`](frontend/src/services/api/core.ts#L190-L222)) p/ helper, por simetria com os demais extraídos na Fase F1.
+- [x] **(✅ feito na R7 — `syncPermissionsPost403` em `authRefresh.ts`)** Extrair o bloco de refresh-de-permissões pós-403 ([`core.ts:190-222`](frontend/src/services/api/core.ts#L190-L222)) p/ helper, por simetria com os demais extraídos na Fase F1.
 
 ## 🗄️🛡️ R7-OPS — Não-itens condicionais (só quando escalar)
 - [ ] **R2-D2** — ao subir >1 réplica: mover `MigrateAsync` p/ init-job/lock distribuído **e** trocar `IMemoryCache` por cache distribuído (Redis) — Set/Remove de permissões não propagam entre instâncias hoje.
@@ -358,24 +358,24 @@ Núcleo essencialmente auditado. Restam só não-itens condicionais (**R2-D2**/*
 
 ## ⚛️ Arquiteto & Inspetor React
 ### 🔴 R9-F1 — `className` template-literal QUEBRADO (regressão da migração de estilos — quebra de contrato)
-- [ ] 3 ocorrências escrevem o ternário **dentro** da template string sem `${...}`, virando className literal e **não aplicando** as classes de grid:
+- [x] **(✅ feito e verificado na R9)** 3 ocorrências escrevem o ternário **dentro** da template string sem `${...}`, virando className literal e **não aplicando** as classes de grid:
   - [`WeeklyMealPlan.tsx:156`](frontend/src/components/diet/WeeklyMealPlan.tsx#L156) — `` `showAddPlanForm ? "grid grid-3" : "grid" u-gap-lg u-items-start` ``
   - [`DietDiary.tsx:199`](frontend/src/components/diet/DietDiary.tsx#L199) — `` `showAddForm ? "grid grid-2" : "" u-gap-lg u-items-start` ``
   - [`PantryPage.tsx:234`](frontend/src/pages/PantryPage.tsx#L234) — idem
-- [ ] **Fix:** `` className={`${showAddForm ? "grid grid-2" : ""} u-gap-lg u-items-start`} ``. Impacto visual real (layout em grid não ativa). **Type-check NÃO pega** (string válida) → exige teste de render (ver R9-QA).
+- [x] **Fix:** `` className={`${showAddForm ? "grid grid-2" : ""} u-gap-lg u-items-start`} ``. Impacto visual real (layout em grid não ativa). **Type-check NÃO pega** (string válida) → exige teste de render (ver R9-QA).
 
 ### 🟡 R9-F3 — Tipagem `any` em estado de dados
-- [ ] [`WeeklyMealPlan.tsx:42`](frontend/src/components/diet/WeeklyMealPlan.tsx#L42) `useState<any[]>([])` para a lista de compras inteligente — criar tipo (`PlannerShoppingItem`) em `types.ts` e tipar os campos consumidos (`name`/`needed`/`required`/`inStock`/`unit`/`estimatedCost`).
+- [x] **(✅ feito na R9-F3)** [`WeeklyMealPlan.tsx:42`](frontend/src/components/diet/WeeklyMealPlan.tsx#L42) `useState<any[]>([])` para a lista de compras inteligente — criar tipo (`PlannerShoppingItem`) em `types.ts` e tipar os campos consumidos (`name`/`needed`/`required`/`inStock`/`unit`/`estimatedCost`).
 
 ## 🎨 Otimizador de Performance UI
 ### 🟡 R9-F2 — Classes utilitárias hiper-específicas = inline-style disfarçado (smell da migração)
-- [ ] 9 classes `u-*` com >40 chars (ex.: `u-background-linear-gradient-135deg-a78bfa-7c3aed`, `u-grid-template-columns-repeat-auto-fill-minmax-280px-1fr`, `u-border-top-1px-solid-rgba-255-255-255-0-1`) são single-use e ilegíveis — derrotam o propósito de utilitárias. **Decisão:** reverter ESSAS para `style={{}}` inline (eram estilos complexos/estáticos que a migração não deveria ter convertido) OU promover a tokens semânticos reais (`.card-gradient-violet`, `.grid-cards`). Não tocar nas utilitárias genéricas legítimas (`flex`, `gap-*`, `u-text-sm`).
+- [ ] **⏸️ DEFERIDO (decisão de CSS pendente do dono — não é esquecimento):** 9 classes `u-*` com >40 chars (ex.: `u-background-linear-gradient-135deg-a78bfa-7c3aed`, `u-grid-template-columns-repeat-auto-fill-minmax-280px-1fr`, `u-border-top-1px-solid-rgba-255-255-255-0-1`) são single-use e ilegíveis — derrotam o propósito de utilitárias. **Decisão:** reverter ESSAS para `style={{}}` inline (eram estilos complexos/estáticos que a migração não deveria ter convertido) OU promover a tokens semânticos reais (`.card-gradient-violet`, `.grid-cards`). Não tocar nas utilitárias genéricas legítimas (`flex`, `gap-*`, `u-text-sm`).
 ### 🟡 R9-F4 — Recálculo sem memoização em render
-- [ ] [`WeeklyMealPlan.tsx`](frontend/src/components/diet/WeeklyMealPlan.tsx#L46): `getDayMacros` faz `recipes.find(...)` dentro de `reduce` dentro do `map` de 7 dias = O(7 × entries × recipes) a cada render; `entriesByDay` (l.60) e `DAYS_OF_WEEK`/`MEAL_TYPES` recriados sempre. `useMemo` p/ `entriesByDay` + um `Map<titleLower, Recipe>` p/ lookup O(1). Verificar mesmo padrão em `DietDiary.tsx`.
+- [x] **(✅ feito na R9-F4 — Map+useMemo)** [`WeeklyMealPlan.tsx`](frontend/src/components/diet/WeeklyMealPlan.tsx#L46): `getDayMacros` faz `recipes.find(...)` dentro de `reduce` dentro do `map` de 7 dias = O(7 × entries × recipes) a cada render; `entriesByDay` (l.60) e `DAYS_OF_WEEK`/`MEAL_TYPES` recriados sempre. `useMemo` p/ `entriesByDay` + um `Map<titleLower, Recipe>` p/ lookup O(1). Verificar mesmo padrão em `DietDiary.tsx`.
 
 ## 🧪 Engenheiro de Qualidade QA
 ### 🧪 R9-QA — Componentes de feature sem teste de render
-- [ ] `WeeklyMealPlan`/`DietDiary`/`PantryPage` não têm teste. Um simples render-test (RTL) pegaria o R9-F1 (assertar que o container tem a classe `grid`). Adicionar ao corrigir.
+- [x] **(✅ feito na R9-QA — `WeeklyMealPlan.test.tsx`)** `WeeklyMealPlan`/`DietDiary`/`PantryPage` não têm teste. Um simples render-test (RTL) pegaria o R9-F1 (assertar que o container tem a classe `grid`). Adicionar ao corrigir.
 
 ## ⚙️🛠️ Backend / 🗄️ DB / 🛡️ Segurança
 - Nenhuma anomalia detectada nesta área (fatia puramente de apresentação React; sem backend/DB/secrets envolvidos. `any[]` é type-safety, não injeção).
