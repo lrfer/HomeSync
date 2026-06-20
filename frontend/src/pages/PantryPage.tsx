@@ -231,7 +231,7 @@ export default function PantryPage({ profileId }: PantryPageProps) {
         </div>
       )}
 
-      <div className={`showAddForm ? "grid grid-2" : "" u-gap-lg u-items-start`}>
+      <div className={`${showAddForm ? "grid grid-2" : ""} u-gap-lg u-items-start`}>
         {/* Adicionar novo item */}
         {showAddForm && (
           <div className="glass-card u-p-md">

@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { mealPlanApi } from '../../services/api';
-import { MealPlan, MealPlanEntry, Recipe } from '../../types';
+import { MealPlan, MealPlanEntry, PlannerShoppingItem, Recipe } from '../../types';
 import { useSnackbar } from '../../context/SnackbarContext';
 import { showMessage } from '../../utils/showMessage';
 import { calcRecipeMacros } from '../../utils/macroCalculator';
@@ -39,13 +39,22 @@ export function WeeklyMealPlan({
   const [plannerMealType, setPlannerMealType] = useState('Almoço');
   const [showAddPlanForm, setShowAddPlanForm] = useState(false);
 
-  const [plannerShoppingList, setPlannerShoppingList] = useState<any[]>([]);
+  const [plannerShoppingList, setPlannerShoppingList] = useState<PlannerShoppingItem[]>([]);
   const [loadingList, setLoadingList] = useState(false);
   const [shoppingListInfo, setShoppingListInfo] = useState<string | null>(null);
 
+  // Índice título→receita (lower/trim) para lookup O(1) em vez de recipes.find por entrada.
+  const recipeByTitle = useMemo(() => {
+    const map = new Map<string, Recipe>();
+    for (const rec of recipes) {
+      map.set(rec.title.toLowerCase().trim(), rec);
+    }
+    return map;
+  }, [recipes]);
+
   const getDayMacros = (dayEntries: MealPlanEntry[]) => {
     return dayEntries.reduce((acc, entry) => {
-      const r = recipes.find(rec => rec.title.toLowerCase().trim() === entry.recipeTitle.toLowerCase().trim());
+      const r = recipeByTitle.get(entry.recipeTitle.toLowerCase().trim());
       if (r) {
         const macros = calcRecipeMacros(r.ingredients || [], r.servings || 1, entry.servings);
         acc.calories += macros.calories;
@@ -57,8 +66,11 @@ export function WeeklyMealPlan({
     }, { calories: 0, carbs: 0, protein: 0, fat: 0 });
   };
 
-  const entriesByDay = Array.from({ length: 7 }, (_, i) =>
-    weeklyPlan?.entries?.filter((x) => x.dayOfWeek === i) || []
+  const entriesByDay = useMemo(
+    () => Array.from({ length: 7 }, (_, i) =>
+      weeklyPlan?.entries?.filter((x) => x.dayOfWeek === i) || []
+    ),
+    [weeklyPlan]
   );
 
   const DAYS_OF_WEEK = [
@@ -153,7 +165,7 @@ export function WeeklyMealPlan({
         </div>
       </div>
 
-      <div className={`showAddPlanForm ? "grid grid-3" : "grid" u-gap-lg u-items-start`}>
+      <div className={`${showAddPlanForm ? "grid grid-3" : "grid"} u-gap-lg u-items-start`}>
         {/* Add meal form */}
         {showAddPlanForm && (
           <div className="glass-card u-p-md">

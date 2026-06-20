@@ -196,7 +196,7 @@ export function DietDiary({
         </div>
       )}
 
-      <div className={`showAddForm ? "grid grid-2" : "" u-gap-lg u-items-start`}>
+      <div className={`${showAddForm ? "grid grid-2" : ""} u-gap-lg u-items-start`}>
         {/* Add entry form */}
         {showAddForm && (
           <DietAddEntryForm

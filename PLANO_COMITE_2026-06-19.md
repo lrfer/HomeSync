@@ -384,3 +384,11 @@ Núcleo essencialmente auditado. Restam só não-itens condicionais (**R2-D2**/*
 `R9-F1 (bug visual 🔴 primeiro) → R9-QA (teste que trava o bug) → R9-F4 (perf) → R9-F3 (tipagem) → R9-F2 (decisão de smell de CSS)`.
 
 > **Nota de escopo:** revisitar `WeeklyMealPlan`/`DietDiary`/`PantryPage` é legítimo porque o achado R9-F1 é **regressão direta** da migração R5-F1/R6-F1 (critério acordado: só re-varrer área antiga se houver quebra de contrato). Demais telas de feature (recipes/settings) só entram se a mesma regressão aparecer no grep.
+
+### ✅ Rodada 9 — IMPLEMENTADA E VERIFICADA 2026-06-20
+- **R9-F1 ✅** — `${}` adicionado nas 3 classNames ([WeeklyMealPlan.tsx:156](frontend/src/components/diet/WeeklyMealPlan.tsx#L156), [DietDiary.tsx:199](frontend/src/components/diet/DietDiary.tsx#L199), [PantryPage.tsx:234](frontend/src/pages/PantryPage.tsx#L234)) — grid volta a aplicar.
+- **R9-QA ✅** — [WeeklyMealPlan.test.tsx](frontend/src/components/diet/__tests__/WeeklyMealPlan.test.tsx): assert `.grid` no container + ausência do token literal `showAddPlanForm ?`. Trava a regressão (type-check não pegava). +2 testes.
+- **R9-F4 ✅** — `recipeByTitle` (`Map` via `useMemo`) substitui `recipes.find` por lookup O(1); `entriesByDay` em `useMemo`. `DietDiary` verificado: o `recipes.find` lá está em **event handler** (`handleConsumePlanned`), não no render → sem ação.
+- **R9-F3 ✅** — novo `PlannerShoppingItem` em [responses.ts](frontend/src/types/responses.ts) (espelha `ShoppingListPredictionDto`); `mealPlanApi.getShoppingList` e o estado deixam de ser `any[]`.
+- **R9-F2 ⏸️ DEFERIDO (decisão de escopo):** as 9 classes `u-*` >40 chars são single-use (1–3 usos) espalhadas por settings/recipes/shopping/diet. Um fix completo (reverter p/ inline OU promover a tokens semânticos) re-tocaria arquivos já auditados **sem quebra de contrato** — viola a regra de escopo acordada. É *smell* cosmético (funciona), não bug. **Pendente decisão do dono:** (a) reverter single-use p/ inline; (b) criar tokens semânticos (`.card-gradient-violet`, `.grid-cards`); (c) aceitar como está. Tratar em rodada dedicada só de CSS.
+- **Verificado:** frontend `tsc -p tsconfig.json` exit 0 + jest **113/113** ✅ (era 111, +2). Backend não afetado.

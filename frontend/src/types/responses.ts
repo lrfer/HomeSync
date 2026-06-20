@@ -150,6 +150,17 @@ export interface MealPlanDto {
 }
 export type MealPlan = MealPlanDto;
 
+// Item da lista de compras inteligente do planejador semanal
+// (espelha ShoppingListPredictionDto do backend).
+export interface PlannerShoppingItem {
+  name: string;
+  needed: number;
+  required: number;
+  inStock: number;
+  unit: string;
+  estimatedCost: number;
+}
+
 export interface FamilyAuditLogDto {
   id: string;
   userId: string;
