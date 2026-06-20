@@ -6,7 +6,10 @@ import { handleOfflineMutation, getOfflineFallback } from './offlineInterceptor'
 import { tryRefreshToken, syncPermissionsPost403 } from './authRefresh';
 
 export function getApiBase(): string {
-  const envApiBase = (typeof process !== 'undefined' && process.env ? process.env.VITE_API_BASE_URL : undefined) as string | undefined;
+  // O valor é embutido pelo Vite via `define` (vite.config.ts). Em testes (Node/jest),
+  // resolve direto do process.env. No WebView do mobile não há `process` em runtime,
+  // por isso NÃO usamos `typeof process` aqui (zerava a URL e caía no /api/v1 relativo).
+  const envApiBase = process.env.VITE_API_BASE_URL as string | undefined;
   
   if (typeof window !== 'undefined' && !isCapacitor()) {
     if (envApiBase && envApiBase.includes('ngrok-free.app')) {
