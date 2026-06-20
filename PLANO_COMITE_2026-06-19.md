@@ -395,7 +395,7 @@ Núcleo essencialmente auditado. Restam só não-itens condicionais (**R2-D2**/*
 
 ---
 
-# 🔁 Rodada 10 — `MacronutrientEngine` (lookup de nutrição) — fatia NOVA (PLANEJADA, não implementada) 2026-06-20
+# 🔁 Rodada 10 — `MacronutrientEngine` (lookup de nutrição) — fatia NOVA (✅ IMPLEMENTADA E VERIFICADA, commit `f62a9ec`) 2026-06-20
 
 > Fatia backend nunca auditada: [`MacronutrientEngine.cs`](backend/Services/Implementations/MacronutrientEngine.cs) (347 linhas, **zero testes**) — orquestra a cadeia de lookup de nutrição: catálogo local (EF) → catálogo global (repo) → Open Food Facts (HTTP) → ingrediente genérico → fallback zerado. Varredura: arquivo integral + checagem de índices no `AppDbContext`. Nenhum 🔴; cluster de robustez/correção.
 >
@@ -409,26 +409,26 @@ Núcleo essencialmente auditado. Restam só não-itens condicionais (**R2-D2**/*
 
 ## 🛡️ Especialista em Segurança
 ### R10-B1 🟡 — `barcode` concatenado na URL do Open Food Facts sem validação/encode + HttpClient sem timeout
-- [ ] [`MacronutrientEngine.cs:239`](backend/Services/Implementations/MacronutrientEngine.cs#L239) interpola `barcode` cru na URL (`.../product/{barcode}.json`) — barcode vem de OCR/scan (entrada do usuário); caracteres como `/`/`?`/`..` alteram o path (path injection). E [`:237`](backend/Services/Implementations/MacronutrientEngine.cs#L237) usa `CreateClient()` **default sem timeout** (100s) e **sem `CancellationToken`** → request externa pode travar (inconsistente com o client "Gemini" que ganhou 30s no R7-B1).
-- [ ] **Fix:** validar barcode (regex `^[0-9]{8,14}$`) e/ou `Uri.EscapeDataString(barcode)`; usar `HttpClient` nomeado com `Timeout`; propagar `CancellationToken` nas assinaturas públicas.
+- [x] [`MacronutrientEngine.cs:239`](backend/Services/Implementations/MacronutrientEngine.cs#L239) interpola `barcode` cru na URL (`.../product/{barcode}.json`) — barcode vem de OCR/scan (entrada do usuário); caracteres como `/`/`?`/`..` alteram o path (path injection). E [`:237`](backend/Services/Implementations/MacronutrientEngine.cs#L237) usa `CreateClient()` **default sem timeout** (100s) e **sem `CancellationToken`** → request externa pode travar (inconsistente com o client "Gemini" que ganhou 30s no R7-B1).
+- [x] **Fix (✅ R10):** validar barcode (regex `^[0-9]{8,14}$`) e/ou `Uri.EscapeDataString(barcode)`; usar `HttpClient` nomeado com `Timeout`; propagar `CancellationToken` nas assinaturas públicas. _Resíduos descobertos pelo agente → R11-S2 (regex só encoda) e R11-S4 (token não chega do controller)._
 
 ## 🛠️ Inspetor de Código C# / ⚙️ Arquiteto Backend
 ### R10-B2 🟡 — CQS quebrado + `DbUpdateException` não tratada na corrida de cache
-- [ ] `LookupNutritionAsync` é semanticamente uma leitura mas **grava** no banco (cacheia em `CommercialProducts`): [`:89-90`](backend/Services/Implementations/MacronutrientEngine.cs#L89) (global), [`:121-122`](backend/Services/Implementations/MacronutrientEngine.cs#L121) (OFF). Como `Barcode` tem índice único, duas requests concorrentes do mesmo barcode → a 2ª `SaveChangesAsync` lança `DbUpdateException`. O path global está dentro de `try/catch` (l.108), mas o **path OFF (l.121-122) NÃO** e o `CrowdsourceProductAsync` (l.229) também não → 500 sob corrida.
-- [ ] **Fix:** envolver os writes de cache em try/catch (degradar p/ retornar o DTO mesmo se o cache falhar) ou usar upsert idempotente (`ON CONFLICT`); idealmente separar "lookup" (leitura) de "cache write" (CQS).
+- [x] `LookupNutritionAsync` é semanticamente uma leitura mas **grava** no banco (cacheia em `CommercialProducts`): [`:89-90`](backend/Services/Implementations/MacronutrientEngine.cs#L89) (global), [`:121-122`](backend/Services/Implementations/MacronutrientEngine.cs#L121) (OFF). Como `Barcode` tem índice único, duas requests concorrentes do mesmo barcode → a 2ª `SaveChangesAsync` lança `DbUpdateException`. O path global está dentro de `try/catch` (l.108), mas o **path OFF (l.121-122) NÃO** e o `CrowdsourceProductAsync` (l.229) também não → 500 sob corrida.
+- [x] **Fix (✅ R10 parcial):** writes de cache dos providers Global/OFF agora em try/catch (degradam). _Resíduo: o catch do crowdsource ficou vazio/sem log → reanalisado em R11-B1 (o agente refutou a parte de "fora da transação")._
 ### R10-B4 🟢 — God service / SRP (refator maior, decisão)
-- [ ] 347 linhas misturam catálogo local + global + cliente HTTP externo + escrita de cache + mapeamento. Candidato a **Chain of Responsibility / strategy** de provedores (`INutritionProvider`: Local, Global, OpenFoodFacts, GenericFallback). Avaliar custo×benefício antes (refator estrutural).
+- [x] **(✅ R10)** 347 linhas misturam catálogo local + global + cliente HTTP externo + escrita de cache + mapeamento → decompostas em **Chain of Responsibility** de provedores (`INutritionProvider`: Local=10, Global=20, OpenFoodFacts=30, GenericFallback=40); engine virou orquestrador fino.
 
 ## 🗄️ Especialista em Banco de Dados
 ### R10-B3 🟡 — Buscas `Contains` reversas, case-sensitive e em loop
-- [ ] [`:51`](backend/Services/Implementations/MacronutrientEngine.cs#L51) e [`:59`](backend/Services/Implementations/MacronutrientEngine.cs#L59): `p.Name.Contains(x) || x.Contains(p.Name)` → `LIKE '%...%'` (sem índice) e `BaseIngredient.Name` **não é `citext`** nem gravado em lowercase → comparação case-sensitive no Postgres pode **perder matches** (o `normalizedName` é minúsculo, o seed não). [`:131-136`](backend/Services/Implementations/MacronutrientEngine.cs#L131): loop palavra-a-palavra dispara **N queries** (uma por palavra).
-- [ ] **Fix:** normalizar lados da comparação (lower nos dois) ou `EF.Functions.ILike`; consolidar o loop em uma única query (`words.Any(w => i.Name.Contains(w))` ou full-text). Reavaliar a heurística `x.Contains(p.Name)` (mismatch em nomes curtos).
+- [x] [`:51`](backend/Services/Implementations/MacronutrientEngine.cs#L51) e [`:59`](backend/Services/Implementations/MacronutrientEngine.cs#L59): `p.Name.Contains(x) || x.Contains(p.Name)` → `LIKE '%...%'` (sem índice) e `BaseIngredient.Name` **não é `citext`** nem gravado em lowercase → comparação case-sensitive no Postgres pode **perder matches** (o `normalizedName` é minúsculo, o seed não). [`:131-136`](backend/Services/Implementations/MacronutrientEngine.cs#L131): loop palavra-a-palavra dispara **N queries** (uma por palavra).
+- [x] **Fix (✅ R10 parcial):** comparações por nome migradas para `EF.Functions.ILike` (case-insensitive). _Resíduo: o loop palavra-a-palavra + wildcard-à-esquerda (seq scan) seguem → reanalisados em R11-D3._
 ### R10-B5 🟢 — Unidade de `Sodium` inconsistente entre fontes
-- [ ] [`:288`](backend/Services/Implementations/MacronutrientEngine.cs#L288) converte sódio g→mg **só** no path OFF; demais fontes gravam o valor cru. Confirmar a unidade canônica do campo `Sodium` e padronizar (risco de dado inconsistente entre produtos locais/globais/OFF).
+- [x] **(✅ R10 — resolvido por verificação)** [`:288`](backend/Services/Implementations/MacronutrientEngine.cs#L288) converte sódio g→mg **só** no path OFF; demais fontes gravam o valor cru. → Verificado: unidade canônica = **mg**, seed `BaseIngredient` em mg, OFF converte g→mg, `Macros.Sodium // em mg`. **Consistente.** Doc residual → R11-D2.
 
 ## 🧪 Engenheiro de Qualidade QA
 ### R10-QA 🧪 — `MacronutrientEngine` sem nenhum teste
-- [ ] Cobrir a cadeia de fallback (local→global→OFF→genérico→zerado), o parse do Open Food Facts (mock `IHttpClientFactory`/`HttpMessageHandler`, incl. `status != 1`, nutriments ausentes, sódio g→mg) e o upsert do `CrowdsourceProductAsync`.
+- [x] **(✅ R10 parcial)** `MacronutrientEngineTests` cobre a **ordem da cadeia** + fallback (2 testes, com mocks de `INutritionProvider`). _Resíduo: os providers concretos (parse OFF + sódio g→mg) e o `CrowdsourceProductAsync` seguem sem teste → R11-QA._
 
 ## ⚛️🎨 Frontend
 - Nenhuma anomalia detectada nesta área (fatia puramente backend).
@@ -442,7 +442,7 @@ Núcleo essencialmente auditado. Restam só não-itens condicionais (**R2-D2**/*
 
 # 🔁 Rodada 11 — Robustez do catálogo de nutrição + fechamento da padronização de unidades (PLANEJADA, não implementada) 2026-06-20
 
-> Resíduos diretos da Rodada 10 (write de cache global desprotegido, cobertura dos providers, fallback morto) + o pedido do dono de **padronizar medidas físicas em unidades base (Sólidos em G, Líquidos em ML; sódio em mg)** e orientar base/documentação. Tudo ainda no working tree (R10 não commitado). `system-admin` fora de escopo.
+> Resíduos diretos da Rodada 10 (catch silencioso, cobertura dos providers, fallback morto) + achados NOVOS de uma auditoria por **2 subagentes reais** (Backend/DB e Segurança/QA) + o pedido do dono de **padronizar medidas físicas em unidades base (Sólidos em G, Líquidos em ML; sódio em mg)**. R10 já commitada (`f62a9ec`); este plano commitado em `8182486`. `system-admin` fora de escopo.
 
 ## 🗄️ Especialista em Banco de Dados
 ### R11-D1 🟡 — `GlobalProduct.Barcode` SEM índice único → duplicatas + corrida
