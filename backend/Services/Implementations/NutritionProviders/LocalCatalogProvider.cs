@@ -37,17 +37,40 @@ public class LocalCatalogProvider : INutritionProvider
         {
             var normalizedName = name.Trim().ToLowerInvariant();
 
-            var localProductByName = await _dbContext.CommercialProducts
-                .Include(p => p.BaseIngredient)
-                .FirstOrDefaultAsync(p => EF.Functions.ILike(p.Name, $"%{normalizedName}%"), cancellationToken);
+            var isInMemory = _dbContext.Database.ProviderName == "Microsoft.EntityFrameworkCore.InMemory";
+
+            CommercialProduct? localProductByName;
+            if (isInMemory)
+            {
+                localProductByName = await _dbContext.CommercialProducts
+                    .Include(p => p.BaseIngredient)
+                    .AsAsyncEnumerable()
+                    .FirstOrDefaultAsync(p => p.Name.ToLower().Contains(normalizedName), cancellationToken);
+            }
+            else
+            {
+                localProductByName = await _dbContext.CommercialProducts
+                    .Include(p => p.BaseIngredient)
+                    .FirstOrDefaultAsync(p => EF.Functions.ILike(p.Name, $"%{normalizedName}%"), cancellationToken);
+            }
 
             if (localProductByName != null)
             {
                 return localProductByName.ToDto(NutritionSources.LocalCatalog, false);
             }
 
-            var baseIngredient = await _dbContext.BaseIngredients
-                .FirstOrDefaultAsync(i => EF.Functions.ILike(i.Name, $"%{normalizedName}%"), cancellationToken);
+            BaseIngredient? baseIngredient;
+            if (isInMemory)
+            {
+                baseIngredient = await _dbContext.BaseIngredients
+                    .AsAsyncEnumerable()
+                    .FirstOrDefaultAsync(i => i.Name.ToLower().Contains(normalizedName), cancellationToken);
+            }
+            else
+            {
+                baseIngredient = await _dbContext.BaseIngredients
+                    .FirstOrDefaultAsync(i => EF.Functions.ILike(i.Name, $"%{normalizedName}%"), cancellationToken);
+            }
 
             if (baseIngredient != null)
             {

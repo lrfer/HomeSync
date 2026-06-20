@@ -30,8 +30,20 @@ public class GenericFallbackProvider : INutritionProvider
 
             if (words.Any())
             {
-                var baseIngredient = await _dbContext.BaseIngredients
+            var isInMemory = _dbContext.Database.ProviderName == "Microsoft.EntityFrameworkCore.InMemory";
+            
+            BaseIngredient? baseIngredient;
+            if (isInMemory)
+            {
+                baseIngredient = await _dbContext.BaseIngredients
+                    .AsAsyncEnumerable()
+                    .FirstOrDefaultAsync(i => words.Any(w => i.Name.ToLower().Contains(w)), cancellationToken);
+            }
+            else
+            {
+                baseIngredient = await _dbContext.BaseIngredients
                     .FirstOrDefaultAsync(i => words.Any(w => EF.Functions.ILike(i.Name, $"%{w}%")), cancellationToken);
+            }
 
                 if (baseIngredient != null)
                 {
