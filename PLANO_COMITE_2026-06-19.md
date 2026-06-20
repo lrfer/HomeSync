@@ -599,4 +599,89 @@ Núcleo essencialmente auditado. Restam só não-itens condicionais (**R2-D2**/*
 
 > **Escopo:** R12-Q0 (dívida de build trazida pela re-auditoria) primeiro — desbloquear o projeto de integração; depois a continuação direta da fatia de nutrição (resíduos R11), sem revisitar áreas antigas. **Após implementar+verificar verde → commit & push** (`refactor: Rodada 12 — ...`). A verificação da R12 deve incluir o **build do projeto Integration** (lição do R12-Q0). Os itens de segurança (S1–S3) são pequenos e de alto valor → bom segundo lote.
 
-? STATUS: IMPLEMENTADA E VERIFICADA 2026-06-20 — Rodada 12 concluída (exceto resíduos de testes Local/Global/Generic que foram adiados). Build do backend OK, testes unitários 450/450 passando.
+> STATUS: IMPLEMENTADA E VERIFICADA 2026-06-20 — Rodada 12 concluída (cobertura de providers Local/Global/Generic depois fechada na suíte). Build do backend OK.
+
+> ### ⚠️ Verificação de fechamento da R12 + migração Redis (2026-06-20, pós-rodada)
+> - A migração `IMemoryCache → IDistributedCache` com Redis (commit `c2d0b93`, **fora do plano R12**) **quebrou o build de TODOS os projetos de teste** — 6 arquivos ainda instanciavam `MemoryCache`/`IMemoryCache` (`PermissionMiddlewareTests`, `TabAuthorizationHandlerTests`, `TwoFactorCommandHandlerTests`, `AuthenticateUserCommandHandlerTests`, `AuthControllerTests`, `AuthIntegrationTests`). Mesma classe de dívida do R12-Q0/R7-FIX.
+> - **Corrigido (commit `85f0110`):** testes migrados para `MemoryDistributedCache` (impl. in-memory de `IDistributedCache`); cache-hit semeado via `SetString`/`SetStringAsync`+JSON (formato da produção); removidos mocks de `TryGetValue`/`Remove` (extension methods não-mockáveis).
+> - **Verificado:** Backend UnitTests **464/464** ✅; IntegrationTests **compila** (0 erros, R12-Q0 fechado); runtime dos 23 integration exige **Docker** (Testcontainers) — sem Docker local falham por `DockerUnavailableException` (infra, não código). Frontend não tocado (113/113).
+> - **Lição (3ª recorrência):** refator de assinatura/DI no backend exige `dotnet build` de UnitTests **E** IntegrationTests antes de commitar.
+
+---
+
+# 🔁 Rodada 13 — Infra NOVA: integração Redis (`IDistributedCache`) + bootstrap `WebApplicationExtensions` (PLANEJADA, não implementada) 2026-06-20
+
+> Fatia NOVA, nunca auditada: o código de infraestrutura recém-introduzido pelos commits `c2d0b93` (migração `IMemoryCache→IDistributedCache` com Redis) e `f93f52a` (extração do bootstrap p/ `WebApplicationExtensions`). Auditoria por **3 esquadrões reais** (Backend Arq+C# · Segurança+DB · QA). As mudanças de frontend `CookingMode` empacotadas no commit Redis ficam para uma fatia futura. `system-admin` fora de escopo.
+>
+> **Pré-condição:** UnitTests **464/464** verde; Redis registrado via `AddStackExchangeRedisCache` (fallback `AddDistributedMemoryCache` sem conn string).
+
+## ⚙️🛠️ Backend (Arquiteto + Inspetor C#)
+### 🔴 R13-B1 — `PermissionMiddleware`/`TabAuthorizationHandler` sem resiliência a falha do Redis (SPOF runtime)
+- [ ] [`PermissionMiddleware.cs:40,57`](backend/Middleware/PermissionMiddleware.cs#L40) e [`TabAuthorizationHandler.cs:37,51`](backend/Authorization/TabAuthorizationHandler.cs#L37): `GetStringAsync`/`SetStringAsync` com backend StackExchange.Redis lançam `RedisConnectionException`/`RedisTimeoutException` se o Redis cair. O middleware roda em **toda** request autenticada, **sem try/catch** → Redis fora = 100% das requests autenticadas viram 500 (era impossível com `IMemoryCache`). **Fix:** envolver leitura/escrita em try/catch que degrada para o caminho DB (fail-open na leitura, log warning na escrita) — idealmente via wrapper `IUserPermissionsCache` (ver R13-B3). **Decisão a registrar:** fail-open (degradar p/ DB) vs fail-closed. _Interage com R13-B6 (JSON corrompido) e R13-S2._
+
+### 🟡 R13-B2 — Lock de migração distribuído acopla o boot ao Redis (regressão da extração)
+- [ ] [`WebApplicationExtensions.cs:31-43,98-105`](backend/Architecture/WebApplicationExtensions.cs#L31): a extração **introduziu lógica nova** (não foi mover puro) — um lock Redis (`LockTakeAsync("homesync_migration_lock", 60s)`) que serializa `MigrateAsync` entre réplicas. **Lado bom:** resolve a corrida multi-réplica do R2-D2. **Problemas (verificados por mim):** (a) o `ConnectionMultiplexer.Connect` (síncrono, l.38) e o `LockTakeAsync` (l.39) podem lançar `RedisConnectionException` → cai no `catch` externo de retry de DB (l.109) → consome as 15 tentativas e **mata o app** (l.116) mesmo com PostgreSQL saudável; (b) o `while (!acquired) await Task.Delay(2000)` (l.39-42) **não tem limite** de tentativas (bounded só pelo TTL de 60s do holder). **Fix:** tratar `RedisConnectionException` separado do retry de DB; `ConnectAsync`; loop de lock com timeout finito + degradar p/ "seguir sem lock" se Redis fora.
+
+### 🟡 R13-B3 — Duplicação do bloco "ler-cache-ou-DB-e-gravar" (DRY) → extrair `IUserPermissionsCache`
+- [ ] Padrão (montar `cacheKey`, `GetStringAsync`, `Deserialize` null-safe, fallback `GetUserByIdQuery`, `SetStringAsync` TTL 30min) copiado em [`PermissionMiddleware.cs:38-58`](backend/Middleware/PermissionMiddleware.cs#L38) e [`TabAuthorizationHandler.cs:36-53`](backend/Authorization/TabAuthorizationHandler.cs#L36), + escrita repetida em 5 commands + 2 controllers. **Fix:** `IUserPermissionsCache` com `GetOrLoadAsync(userId)`/`InvalidateAsync(userId)`/`SetAsync(user)` centralizando serialização, TTL e o try/catch do R13-B1. **Habilita corrigir B1/B4/B6/B9/B10 num só ponto.**
+
+### 🟡 R13-B4 — Invalidação incoerente: uns `Remove`, outros `Set` recomputado
+- [ ] `Set` recomputado: [`UpdateMemberRoleCommand.cs:103-105`](backend/Features/Auth/Commands/UpdateMemberRoleCommand.cs#L103), [`RemoveFromFamilyCommand.cs:72-74`](backend/Features/Auth/Commands/RemoveFromFamilyCommand.cs#L72), [`FamilyController.cs:55,85`](backend/Controllers/FamilyController.cs#L55). `Remove`: `AuthenticateUserCommand:66`, `DeleteUserAccountCommand:89`, `HandleFamilyAdminTransferCommand:79`, `LeaveFamilyCommand:42`, `UsersController:119`. Não é bug (ambos corrigem na próxima leitura) mas o `Set` recomputado pode gravar estado stale com novo TTL de 30min sob concorrência. **Fix:** padronizar em `InvalidateAsync` (Remove/lazy reload).
+
+### 🟡 R13-B6 — `Deserialize` de entrada corrompida não trata `JsonException` nem invalida a chave
+- [ ] [`PermissionMiddleware.cs:44`](backend/Middleware/PermissionMiddleware.cs#L44), [`TabAuthorizationHandler.cs:41`](backend/Authorization/TabAuthorizationHandler.cs#L41): `JsonSerializer.Deserialize<CachedUserPermissions>` pode lançar `JsonException` (formato antigo no Redis sobrevive a restart) → 500. **Fix:** `try { Deserialize } catch (JsonException) { RemoveAsync; cached = null; }`.
+
+### 🟢 R13-B7 — `ConnectionMultiplexer.Connect` síncrono + 2º multiplexer só p/ o lock
+- [ ] [`WebApplicationExtensions.cs:38,103`](backend/Architecture/WebApplicationExtensions.cs#L38): abre/descarta um multiplexer dedicado (síncrono) por boot, duplicando o que `AddStackExchangeRedisCache` já mantém. **Fix:** `ConnectAsync` ou reaproveitar conexão do DI.
+
+### 🟢 R13-B8 — Uso direto de `StackExchange.Redis` via dependência transitiva
+- [ ] [`HomeSync.Api.csproj:21`](backend/HomeSync.Api.csproj#L21) referencia só `Microsoft.Extensions.Caching.StackExchangeRedis`; [`WebApplicationExtensions.cs:11`](backend/Architecture/WebApplicationExtensions.cs#L11) usa `ConnectionMultiplexer` (tipo transitivo). **Fix:** `PackageReference` explícito de `StackExchange.Redis` OU remover o uso direto (R13-B7).
+
+### 🟢 R13-B9 — `CancellationToken` não propagado às chamadas de cache nos commands
+- [ ] Ex.: `UpdateMemberRoleCommand:105`, `RemoveFromFamilyCommand:74`, `DeleteUserAccountCommand:89`, `AuthenticateUserCommand:66`, `LeaveFamilyCommand:42`, `HandleFamilyAdminTransferCommand:79` chamam `SetStringAsync`/`RemoveAsync` sem o token. **Fix:** propagar.
+
+### 🟢 R13-B10 / S4 — Chaves de cache montadas inline, fora de `CacheKeys`
+- [ ] `CacheKeys` só centraliza `UserPerms_`. As demais (`totp_pending:`/`totp_setup:` em [`TwoFactorCommands.cs:48,92,117`](backend/Features/Auth/TwoFactorCommands.cs#L48) e `AuthController:77,171`; `profile_owner_` em [`PermissionMiddleware.cs:74`](backend/Middleware/PermissionMiddleware.cs#L74); `homesync_migration_lock` no lock) são literais espalhadas. **Fix:** centralizar todas em `CacheKeys`. (Nota: `InstanceName="HomeSync_"` em [`DependencyInjectionExtensions.cs:89`](backend/Architecture/DependencyInjectionExtensions.cs#L89) só prefixa as chaves do `IDistributedCache`, NÃO o `homesync_migration_lock` do multiplexer direto.)
+
+## 🛡️ Segurança
+### 🟡 R13-S1 — Redis sem `requirepass` (sem AUTH)
+- [ ] [`docker-compose.yml:24-36`](docker-compose.yml#L24): serviço `redis` sem senha. **Mitigante:** porta bound a `127.0.0.1:6379` (sem exposição externa). Mas dentro da rede Compose qualquer container lê/escreve o cache (permissões de todos, segredos TOTP, lock). **Fix:** `command: ["redis-server","--requirepass","${REDIS_PASSWORD}"]` + senha na conn string (`redis:6379,password=...`); `.env` já gitignorado. _Conn string vem de env var, não hardcoded — sem segredo commitado (verificado)._
+
+### 🟡 R13-S2 — Envenenamento de cache → escalonamento de privilégio (depende de R13-S1)
+- [ ] [`PermissionMiddleware.cs:44`](backend/Middleware/PermissionMiddleware.cs#L44) / [`TabAuthorizationHandler.cs:41`](backend/Authorization/TabAuthorizationHandler.cs#L41): a autorização confia cegamente no valor do Redis. Sem AUTH (R13-S1), um atacante na rede sobrescreve `UserPerms_{id}` com `{"Role":"SystemAdmin",...}` → o middleware injeta no header `X-User-Role` e o handler concede a aba por até 30min. **Fix:** derivar `Role` sensível do JWT assinado (o handler já faz isso p/ o atalho SystemAdmin em [`:29`](backend/Authorization/TabAuthorizationHandler.cs#L29), mas `AllowedTabs` ainda vem do cache); no mínimo fechar R13-S1.
+
+### 🟢 R13-S3 — Segredo TOTP pendente em texto claro no Redis
+- [ ] [`TwoFactorCommands.cs:92`](backend/Features/Auth/TwoFactorCommands.cs#L92): `totp_setup:{userId}` grava o `base32Secret` em claro por 10min (o definitivo no Postgres é cifrado via DataProtection). TTL curto mitiga; combinado com R13-S1 vaza na rede. **Fix:** cifrar com `ITotpSecretProtector` antes de gravar, ou fechar R13-S1.
+
+## 🗄️ Banco de Dados
+### ✅ R13-D3 — Invalidação de cache cobre TODOS os caminhos de mutação de permissão (VERIFICADO, sem ação)
+- Confirmado por agente: UpdateMemberRole/RemoveFromFamily (Set), LeaveFamily/DeleteUserAccount/HandleFamilyAdminTransfer (Remove), AuthenticateUser/FamilyController/UsersController — todos invalidam. Nenhum caminho de escrita sem invalidação. Sub-nota benigna: caminho de "família vazia" em `RemoveFromFamilyCommand`/`HandleFamilyAdminTransfer` não toca cache, mas não há terceiros relevantes.
+### 🟢 R13-D1 — Lock de migração mitiga a corrida do R2-D2 (com caveats → ver R13-B2)
+- TTL de 60s pode liberar o lock durante migração longa (>60s); `MigrateAsync` do EF é idempotente (`__EFMigrationsHistory`), risco baixo. Avaliar renovação/TTL maior. Baixa prioridade.
+
+## 🧪 QA
+### 🔴 R13-QA1 — Invalidação de cache de permissões NÃO é testada em lugar nenhum (P0)
+- [ ] Após a troca de mock por `MemoryDistributedCache`, **nenhum teste verifica que `UserPerms_{id}` é removida/atualizada** quando muda role/família. Os 5 handlers (`UpdateMemberRoleCommand`, `RemoveFromFamilyCommand`, `LeaveFamilyCommand`, `HandleFamilyAdminTransferCommand`, `DeleteUserAccountCommand`) **não têm arquivo de teste**. **Fix:** semear cache com role antigo → executar handler → assertar via `cache.GetStringAsync(CacheKeys.GetUserPermissionsKey(id))` que sumiu/atualizou. 100% testável com `MemoryDistributedCache`. **Por quê P0:** se a invalidação quebrar, usuário rebaixado/removido mantém permissões por 30min (furo de autorização sem rede de proteção).
+
+### 🔴 R13-QA2 — Promoção a SuperAdmin não assere a invalidação (P0)
+- [ ] [`AuthenticateUserCommand.cs:66`](backend/Features/Auth/Commands/AuthenticateUserCommand.cs#L66) faz `RemoveAsync` após promover, mas o teste `Handle_SuperAdminEmail_PromoveParaSystemAdmin` só checa o retorno. **Fix:** semear `UserPerms_{id}` com `Member` → assertar chave removida pós-Act.
+
+### 🟡 R13-QA3 — Handlers `SetupTwoFactor` e `DisableTwoFactor` sem nenhum teste (P1)
+- [ ] `SetupTwoFactorCommandHandler` ([`TwoFactorCommands.cs:72-100`](backend/Features/Auth/TwoFactorCommands.cs#L72)): user inexistente → `NotFoundException`; feliz → grava `totp_setup:` com TTL 10min + `QrUri` `otpauth://` bem-formado. `DisableTwoFactorCommandHandler` ([`:139-156`](backend/Features/Auth/TwoFactorCommands.cs#L139)): inexistente → `NotFoundException`; feliz → `TwoFactorSecret` zerado.
+
+### 🟡 R13-QA4 — Casos de sucesso 2FA não confirmam consumo da chave (P1)
+- [ ] `ConfirmTwoFactor` ([`:133`](backend/Features/Auth/TwoFactorCommands.cs#L133)) e `VerifyTotp` ([`:67`](backend/Features/Auth/TwoFactorCommands.cs#L67)) fazem `RemoveAsync` no sucesso (replay protection), mas os testes do caminho feliz não verificam que a chave sumiu. **Fix:** `GetStringAsync` deve retornar null pós-sucesso.
+
+### 🟡 R13-QA5 — `WebApplicationExtensions.InitializeDatabaseAsync` grande, intestável, sem cobertura (P1)
+- [ ] [`WebApplicationExtensions.cs:19-121`](backend/Architecture/WebApplicationExtensions.cs#L19) mistura retry+lock+migrate+**migração TOTP texto→cifrado** (l.52-68)+**seed superadmin** (l.70-96). **Fix:** extrair lógica pura testável (`MigrateTotpSecretsAsync`, `EnsureAdminSeed`); a migração TOTP tem ramo silencioso (catch l.61-65) que reescreve segredo — merece teste (cifrado→não toca; claro→cifra; flag `anyMigrated`).
+
+### 🟢 R13-QA6/7/8 — Resiliência / TTL / smoke de DI (P2)
+- [ ] QA6: testar Redis-indisponível exige um fake `IDistributedCache` que lança (decidir fail-open vs fail-closed do R13-B1 ANTES). QA7: TTL via `TimeProvider`/`ISystemClock` (frágil, baixa prioridade). QA8: smoke de [`DependencyInjectionExtensions.cs:81-95`](backend/Architecture/DependencyInjectionExtensions.cs#L81) — sem conn string resolve `MemoryDistributedCache`; com conn string resolve sem lançar (roda sem Docker).
+
+## ⚛️🎨 Frontend
+- Fora desta fatia (infra backend). As mudanças `CookingMode` empacotadas no commit Redis (`c2d0b93`) seguem **não auditadas** → candidatas a uma Rodada 14 dedicada.
+
+## 📌 Ordem de execução recomendada (Rodada 13)
+`R13-B3 (extrair IUserPermissionsCache — base p/ os demais) → R13-B1 (resiliência runtime, decisão fail-open) + R13-B6 (JSON corrompido) → R13-QA1 + R13-QA2 (testes de invalidação 🔴 P0) → R13-B2 (desacoplar lock de boot do retry de DB) → R13-B4 (padronizar invalidação) → R13-S1 (Redis requirepass) + R13-S2 (role do JWT) → R13-QA3/QA4/QA5 (cobertura 2FA + bootstrap) → R13-B7/B8/B9/B10 + R13-S3 + R13-QA6/7/8 (nits/decisões)`.
+
+> **Escopo:** fatia nova de infra (Redis + bootstrap); sem revisitar áreas antigas. **Decisões a tomar antes de codar:** (1) fail-open vs fail-closed do cache de permissões (R13-B1); (2) derivar Role/tabs do JWT vs confiar no cache (R13-S2). **Verificação obrigatória:** build de UnitTests **E** IntegrationTests (lição recorrente). **Após verde → commit & push** (`refactor: Rodada 13 — ...`).
