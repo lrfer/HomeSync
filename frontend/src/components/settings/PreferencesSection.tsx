@@ -29,7 +29,7 @@ export function PreferencesSection({ isOpen, onClose }: PreferencesSectionProps)
             <select 
               value={i18n.language} 
               onChange={(e) => handleLanguageChange(e.target.value)}
-              className="u-w-full u-text-primary" style={{ padding: '10px', background: 'var(--bg-secondary)', border: '1px solid rgba(255, 255, 255, 0.08)', borderRadius: 'var(--border-radius-sm)', outline: 'none' }}
+              className="u-w-full u-text-primary u-padding-10px u-background-bg-secondary u-border-1px-solid-rgba-255-255-255-0-08 u-border-radius-border-radius-sm u-outline-none"
             >
               <option value="pt-BR">Português (Brasil)</option>
               <option value="en">English</option>

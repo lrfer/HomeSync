@@ -829,3 +829,35 @@ button, input, select, textarea {
   content: "✓";
   display: block;
 }
+
+/* === SYSTEM ADMIN UTILITY CLASSES === */
+.u-padding-40px { padding: 40px !important; }
+.u-text-align-center { text-align: center !important; }
+.u-color-text-dim { color: hsl(var(--text-dim)) !important; }
+.u-padding-24px { padding: 24px !important; }
+.u-margin-bottom-16px { margin-bottom: 16px !important; }
+.u-font-size-18px { font-size: 18px !important; }
+.u-font-weight-600 { font-weight: 600 !important; }
+.u-display-grid { display: grid !important; }
+.u-grid-template-columns-auto-fit { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)) !important; }
+.u-gap-16px { gap: 16px !important; }
+.u-bg-card-subtle { background-color: hsla(220, 20%, 98%, 0.03) !important; }
+.u-padding-16px { padding: 16px !important; }
+.u-border-radius-10px { border-radius: 10px !important; }
+.u-border-subtle { border: 1px solid hsl(var(--border-subtle)) !important; }
+.u-color-text-muted { color: hsl(var(--text-muted)) !important; }
+.u-font-size-12px { font-size: 12px !important; }
+.u-margin-top-4px { margin-top: 4px !important; }
+.u-font-size-14px { font-size: 14px !important; }
+.u-margin-top-20px { margin-top: 20px !important; }
+.u-display-flex { display: flex !important; }
+.u-align-items-center { align-items: center !important; }
+.u-gap-8px { gap: 8px !important; }
+.u-color-warning-orange { color: #f97316 !important; }
+.u-color-cyan { color: #22d3ee !important; }
+.u-font-size-20px { font-size: 20px !important; }
+.u-font-style-italic { font-style: italic !important; }
+.u-font-size-11px { font-size: 11px !important; }
+.u-margin-top-12px { margin-top: 12px !important; }
+.u-margin-24px-0-16px-0 { margin: 24px 0 16px 0 !important; }
+

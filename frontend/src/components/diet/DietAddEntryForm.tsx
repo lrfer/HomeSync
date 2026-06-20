@@ -149,7 +149,7 @@ export function DietAddEntryForm({
   return (
     <div className="glass-card u-p-md">
       <h3>{t('form.title')}</h3>
-      <div className="flex gap-sm" style={{ margin: 'var(--space-md) 0' }}>
+      <div className="flex gap-sm u-margin-space-md-0">
         {(['manual', 'receita', 'dispensa'] as const).map(type => (
           <Button key={type} type="button" variant={inputType === type ? 'primary' : 'secondary'} className="u-flex-1" onClick={() => setInputType(type)}>
             {type === 'manual' ? t('form.typeManual') : type === 'receita' ? t('form.typeRecipe') : t('form.typePantry')}
@@ -191,13 +191,13 @@ export function DietAddEntryForm({
           <div><label className="form-label u-text-xs">{t('form.fats')}</label><input type="number" value={fats} onChange={(e) => setFats(e.target.value)} required disabled={inputType !== 'manual'} /></div>
         </div>
         {inputType === 'dispensa' && (
-          <label className="u-flex u-items-center u-gap-2 u-text-base" style={{ cursor: 'pointer', marginTop: 5 }}>
+          <label className="u-flex u-items-center u-gap-2 u-text-base u-cursor-pointer u-margin-top-5">
             <input type="checkbox" checked={deductFromPantry} onChange={(e) => setDeductFromPantry(e.target.checked)} />
             {t('form.deductPantryLabel')}
           </label>
         )}
         {inputType === 'manual' && (
-          <div className="u-p-sm" style={{ marginTop: 10, background: 'var(--bg-secondary)', borderRadius: 'var(--border-radius-md)' }}>
+          <div className="u-p-sm u-margin-top-10 u-background-bg-secondary u-border-radius-border-radius-md">
             <label className="form-label u-flex u-justify-between u-items-center">
               <span>{t('form.ocrLabel')}</span>
               {ocrLoading && <span className="u-text-sm">{t('form.ocrProcessing')}</span>}

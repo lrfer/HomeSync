@@ -58,15 +58,15 @@ export function AccountSettingsSection({ isOpen, onClose }: AccountSettingsSecti
         <form onSubmit={handleChangePassword} className="flex flex-col gap-sm u-mt-sm">
           <div>
             <label className="form-label u-text-sm">{t('account.currentPass')}</label>
-            <input type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required className="u-w-full u-text-primary" style={{ padding: '10px', background: 'var(--bg-secondary)', border: '1px solid rgba(255, 255, 255, 0.08)', borderRadius: 'var(--border-radius-sm)', outline: 'none' }} />
+            <input type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required className="u-w-full u-text-primary u-padding-10px u-background-bg-secondary u-border-1px-solid-rgba-255-255-255-0-08 u-border-radius-border-radius-sm u-outline-none" />
           </div>
           <div>
             <label className="form-label u-text-sm">{t('account.newPass')}</label>
-            <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required className="u-w-full u-text-primary" style={{ padding: '10px', background: 'var(--bg-secondary)', border: '1px solid rgba(255, 255, 255, 0.08)', borderRadius: 'var(--border-radius-sm)', outline: 'none' }} />
+            <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required className="u-w-full u-text-primary u-padding-10px u-background-bg-secondary u-border-1px-solid-rgba-255-255-255-0-08 u-border-radius-border-radius-sm u-outline-none" />
           </div>
           <div>
             <label className="form-label u-text-sm">{t('account.confirmPass')}</label>
-            <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required className="u-w-full u-text-primary" style={{ padding: '10px', background: 'var(--bg-secondary)', border: '1px solid rgba(255, 255, 255, 0.08)', borderRadius: 'var(--border-radius-sm)', outline: 'none' }} />
+            <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required className="u-w-full u-text-primary u-padding-10px u-background-bg-secondary u-border-1px-solid-rgba-255-255-255-0-08 u-border-radius-border-radius-sm u-outline-none" />
           </div>
           <Button type="submit" variant="primary" size="lg" className="u-w-full u-mt-sm" disabled={passwordLoading}>
             {passwordLoading ? t('account.changing') : t('account.updateBtn')}

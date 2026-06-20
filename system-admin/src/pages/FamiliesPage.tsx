@@ -12,12 +12,23 @@ export default function FamiliesPage() {
 
   useEffect(() => {
     if (!currentUser) return;
+    let isMounted = true;
     setIsLoading(true);
     setError('');
     Promise.all([fetchFamilies(), fetchUsers()])
-      .then(([f, u]) => { setFamilies(f); setUsers(u); })
-      .catch(err => setError(err.message || 'Erro ao carregar dados.'))
-      .finally(() => setIsLoading(false));
+      .then(([f, u]) => {
+        if (isMounted) {
+          setFamilies(f);
+          setUsers(u);
+        }
+      })
+      .catch(err => {
+        if (isMounted) setError(err.message || 'Erro ao carregar dados.');
+      })
+      .finally(() => {
+        if (isMounted) setIsLoading(false);
+      });
+    return () => { isMounted = false; };
   }, [currentUser]);
 
   if (isLoading) return <div style={{ padding: '40px', textAlign: 'center', color: 'hsl(var(--text-dim))' }}>Carregando...</div>;

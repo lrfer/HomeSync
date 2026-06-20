@@ -101,12 +101,12 @@ function AppContent() {
     <BrowserRouter>
       <BackButtonHandler />
       {!effectiveOnline && (
-        <div className="status-pill status-pill-offline" style={{ position: 'fixed', bottom: '80px', right: '16px', zIndex: 9999, pointerEvents: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.3)' }}>
+        <div className="status-pill status-pill-offline u-position-fixed u-bottom-80px u-right-16px u-z-index-9999 u-pointer-events-none u-box-shadow-0-4px-12px-rgba-0-0-0-0-3">
           {!isOnline ? '⚠️ Modo Offline Ativo' : '🔴 Servidor Indisponível'}
         </div>
       )}
       {effectiveOnline && showReconnected && (
-        <div className="status-pill status-pill-online" style={{ position: 'fixed', bottom: '80px', right: '16px', zIndex: 9999, pointerEvents: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.3)', transition: 'all 0.5s ease' }}>
+        <div className="status-pill status-pill-online u-position-fixed u-bottom-80px u-right-16px u-z-index-9999 u-pointer-events-none u-box-shadow-0-4px-12px-rgba-0-0-0-0-3 u-transition-all-0-5s-ease">
           {'✓ Sincronizado & Online'}
         </div>
       )}

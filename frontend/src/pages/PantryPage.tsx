@@ -185,14 +185,14 @@ export default function PantryPage({ profileId }: PantryPageProps) {
         />
       )}
       <div className="u-mb-lg">
-        <h1 className="section-title" style={{ margin: '0 0 var(--space-md) 0' }}>
+        <h1 className="section-title u-margin-0-0-space-md-0">
           <span className="text-gradient">{t('page.title')}</span>
         </h1>
         <div className="flex gap-sm u-flex-wrap">
           <Button
             variant="secondary"
             onClick={() => setIsOcrModalOpen(true)}
-            className="u-flex-1" style={{ whiteSpace: 'nowrap' }}
+            className="u-flex-1 u-white-space-nowrap"
           >
             {t('page.photoAdd')}
           </Button>
@@ -202,14 +202,14 @@ export default function PantryPage({ profileId }: PantryPageProps) {
               if (showAddForm) setInitialFormValues(null);
               setShowAddForm(!showAddForm);
             }}
-            className="u-flex-1" style={{ whiteSpace: 'nowrap' }}
+            className="u-flex-1 u-white-space-nowrap"
           >
             {showAddForm ? t('page.close') : t('page.newItem')}
           </Button>
           <Button
             variant="secondary"
             onClick={() => setShowStock(!showStock)}
-            className="u-flex-1" style={{ whiteSpace: 'nowrap' }}
+            className="u-flex-1 u-white-space-nowrap"
           >
             {showStock ? t('page.hideStock') : t('page.showStock')}
           </Button>
@@ -218,12 +218,12 @@ export default function PantryPage({ profileId }: PantryPageProps) {
 
       {/* Alertas de Vencimento */}
       {expiringItems.length > 0 && (
-        <div className="glass-card u-p-md u-mb-lg" style={{ borderLeft: '4px solid var(--accent-danger)' }}>
+        <div className="glass-card u-p-md u-mb-lg u-border-left-4px-solid-accent-danger">
           <h3 className="u-text-danger u-mb-sm">{t('page.wasteAlertTitle')}</h3>
           <p className="u-text-base u-mb-sm">{t('page.wasteAlertMsg')}</p>
-          <ul style={{ paddingLeft: 'var(--space-md)' }}>
+          <ul className="u-padding-left-space-md">
             {expiringItems.map(item => (
-              <li key={item.id} className="u-text-base" style={{ margin: '4px 0' }}>
+              <li key={item.id} className="u-text-base u-margin-4px-0">
                 <strong>{item.name}</strong> - {t('page.expiresIn')} {item.expirationDate ? new Date(item.expirationDate).toLocaleDateString() : ''} ({t('page.qty')} {item.quantity} {item.unit})
               </li>
             ))}
@@ -258,8 +258,8 @@ export default function PantryPage({ profileId }: PantryPageProps) {
       {/* MODAL: ESCANEAR PRODUTO / TABELA NUTRICIONAL */}
       <Modal isOpen={isOcrModalOpen} onClose={() => setIsOcrModalOpen(false)} title={t('page.ocrModalTitle')}>
         {ocrLoading ? (
-          <div className="u-flex u-items-center u-gap-md" style={{ flexDirection: 'column', padding: 'var(--space-lg) 0' }}>
-            <div className="skeleton" style={{ width: 80, height: 80, borderRadius: '50%' }} />
+          <div className="u-flex u-items-center u-gap-md u-flex-direction-column u-padding-space-lg-0">
+            <div className="skeleton u-width-80 u-height-80 u-border-radius-50" />
             <span className="u-font-semibold u-text-accent">{t('page.processing')}</span>
             <span className="u-text-sm u-text-secondary u-text-center">
               {t('page.waitGemini')}
@@ -271,14 +271,14 @@ export default function PantryPage({ profileId }: PantryPageProps) {
               {t('page.ocrDescription')}
             </p>
 
-            <label className="btn btn-primary u-flex u-w-full u-p-md u-justify-center u-gap-sm u-items-center" style={{ cursor: 'pointer', fontSize: '0.95rem' }}>
+            <label className="btn btn-primary u-flex u-w-full u-p-md u-justify-center u-gap-sm u-items-center u-cursor-pointer u-font-size-0-95rem">
               {t('page.takePhotoBtn')}
               <input
                 type="file"
                 accept="image/*"
                 capture="environment"
                 onChange={handleOcrUpload}
-                style={{ display: 'none' }}
+                className="u-display-none"
               />
             </label>
 

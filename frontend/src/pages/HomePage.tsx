@@ -70,23 +70,18 @@ export default function HomePage({ profileId }: HomePageProps) {
     const urgency = recipe.urgencyScore ?? 0;
     return (
       <div
-        className="glass-card recipe-card"
+        className="glass-card recipe-card u-cursor-pointer u-position-relative"
         onClick={() => navigate(`/recipe/${recipe.id}`)}
-        style={{ cursor: 'pointer', position: 'relative' }}
       >
         {showScores && urgency > 0 && (
-          <div style={{
-            position: 'absolute', top: 8, right: 8, zIndex: 1,
-            background: 'var(--warning)', color: '#000', borderRadius: '20px',
-            padding: '2px 10px', fontSize: '0.72rem', fontWeight: 700
-          }}>
+          <div className="u-position-absolute u-top-8 u-right-8 u-z-index-1 u-background-warning u-color-000 u-border-radius-20px u-padding-2px-10px u-font-size-0-72rem u-font-weight-700">
             {t('home.warningCloseToExpire')}
           </div>
         )}
         {recipe.imageUrl ? (
           <img src={recipe.imageUrl} alt={recipe.title} className="recipe-card-image" />
         ) : (
-          <div className="recipe-card-image u-flex u-items-center u-justify-center u-text-3xl" style={{ background: 'var(--bg-tertiary)' }}>
+          <div className="recipe-card-image u-flex u-items-center u-justify-center u-text-3xl u-background-bg-tertiary">
             🍽️
           </div>
         )}
@@ -98,16 +93,16 @@ export default function HomePage({ profileId }: HomePageProps) {
             {recipe.category && <span className="tag tag-category">{recipe.category}</span>}
           </div>
           {showScores && (
-            <div style={{ marginTop: 6 }}>
+            <div className="u-margin-top-6">
               <div className="u-flex u-items-center u-gap-1">
-                <div className="u-flex-1" style={{ height: 6, background: 'rgba(255, 255, 255, 0.1)', borderRadius: 3, overflow: 'hidden' }}>
+                <div className="u-flex-1 u-height-6 u-background-rgba-255-255-255-0-1 u-border-radius-3 u-overflow-hidden">
                   <div style={{
                     width: `${match}%`, height: '100%',
                     background: match === 100 ? 'var(--success)' : match >= 50 ? 'var(--accent-primary)' : 'var(--warning)',
                     borderRadius: 3, transition: 'width 0.4s'
                   }} />
                 </div>
-                <span className="u-text-xs u-text-secondary" style={{ whiteSpace: 'nowrap' }}>
+                <span className="u-text-xs u-text-secondary u-white-space-nowrap">
                   {t('home.availableMatch', { match })}
                 </span>
               </div>
@@ -164,18 +159,16 @@ export default function HomePage({ profileId }: HomePageProps) {
           {/* Filtros de categoria */}
           <div className="flex gap-sm u-mb-lg u-flex-wrap">
             <button
-              className={`tag ${!filterCategory ? 'tag-category' : ''}`}
+              className={`tag ${!filterCategory ? 'tag-category' : ''} u-cursor-pointer`}
               onClick={() => setFilterCategory('')}
-              style={{ cursor: 'pointer' }}
             >
               {t('home.filterAll')}
             </button>
             {categories.map(cat => (
               <button
                 key={cat}
-                className={`tag ${filterCategory === cat ? 'tag-category' : ''}`}
+                className={`tag ${filterCategory === cat ? 'tag-category' : ''} u-cursor-pointer`}
                 onClick={() => setFilterCategory(cat)}
-                style={{ cursor: 'pointer' }}
               >
                 {cat}
               </button>
@@ -186,10 +179,10 @@ export default function HomePage({ profileId }: HomePageProps) {
             <div className="recipe-grid">
               {[1, 2, 3, 4].map(i => (
                 <div key={i} className="glass-card recipe-card">
-                  <div className="skeleton" style={{ height: 180 }} />
+                  <div className="skeleton u-height-180" />
                   <div className="recipe-card-body">
-                    <div className="skeleton u-mb-2" style={{ height: 20, width: '70%' }} />
-                    <div className="skeleton" style={{ height: 14, width: '50%' }} />
+                    <div className="skeleton u-mb-2 u-height-20 u-width-70" />
+                    <div className="skeleton u-height-14 u-width-50" />
                   </div>
                 </div>
               ))}
@@ -224,10 +217,10 @@ export default function HomePage({ profileId }: HomePageProps) {
             <div className="recipe-grid">
               {[1, 2, 3].map(i => (
                 <div key={i} className="glass-card recipe-card">
-                  <div className="skeleton" style={{ height: 180 }} />
+                  <div className="skeleton u-height-180" />
                   <div className="recipe-card-body">
-                    <div className="skeleton u-mb-2" style={{ height: 20, width: '70%' }} />
-                    <div className="skeleton u-w-full" style={{ height: 6 }} />
+                    <div className="skeleton u-mb-2 u-height-20 u-width-70" />
+                    <div className="skeleton u-w-full u-height-6" />
                   </div>
                 </div>
               ))}

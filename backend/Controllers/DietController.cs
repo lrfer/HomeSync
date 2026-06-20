@@ -127,7 +127,7 @@ public class DietController : BaseApiController
     [HttpPost("ocr-nutrition")]
     [ProducesResponseType(typeof(NutritionOcrResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> OcrNutrition(IFormFile file)
+    public async Task<IActionResult> OcrNutrition(IFormFile file, CancellationToken cancellationToken)
     {
         if (file == null || file.Length == 0)
             throw new Exceptions.BadRequestException("error.noImageFileSent");
@@ -135,11 +135,11 @@ public class DietController : BaseApiController
         byte[] fileBytes;
         using (var ms = new MemoryStream())
         {
-            await file.CopyToAsync(ms);
+            await file.CopyToAsync(ms, cancellationToken);
             fileBytes = ms.ToArray();
         }
         string base64Image = Convert.ToBase64String(fileBytes);
-        var result = await _iaService.ParseNutritionOcrAsync(base64Image);
+        var result = await _iaService.ParseNutritionOcrAsync(base64Image, cancellationToken);
         return Ok(new { success = true, data = result });
     }
 

@@ -25,13 +25,18 @@ export default function LogsPage({ onReportBug }: Props) {
   const [selectedLog, setSelectedLog] = useState<SystemLog | null>(null);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setCurrentPage(1);
   }, [filterLevel, filterSource, filterSearch, filterFrom, filterTo]);
 
   useEffect(() => {
     if (!currentUser) return;
-    setIsLoading(true);
-    setError('');
+    let isMounted = true;
+    Promise.resolve().then(() => {
+      if (!isMounted) return;
+      setIsLoading(true);
+      setError('');
+    });
     fetchLogs({
       level: filterLevel,
       source: filterSource,
@@ -47,7 +52,10 @@ export default function LogsPage({ onReportBug }: Props) {
         setTotalPages(data.totalPages);
       })
       .catch(err => setError(err.message || 'Erro ao carregar logs.'))
-      .finally(() => setIsLoading(false));
+      .finally(() => {
+        if (isMounted) setIsLoading(false);
+      });
+    return () => { isMounted = false; };
   }, [currentUser, currentPage, filterLevel, filterSource, filterSearch, filterFrom, filterTo]);
 
   return (

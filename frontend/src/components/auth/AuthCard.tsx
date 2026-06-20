@@ -77,13 +77,13 @@ export function AuthCard() {
     <div className="login-container">
       <div className="glass-card login-card">
         <HomeSyncIcon size={72} />
-        <h2 style={{ margin: 'var(--space-sm) 0 var(--space-xs) 0', fontFamily: 'var(--font-display)' }}>
-          Home<span style={{ background: 'linear-gradient(135deg, #8b5cf6, #06b6d4)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text' }}>Sync</span>
+        <h2 className="u-margin-space-sm-0-space-xs-0 u-font-family-font-display">
+          Home<span className="u-background-linear-gradient-135deg-8b5cf6-06b6d4 u--webkit-background-clip-text u--webkit-text-fill-color-transparent u-background-clip-text">Sync</span>
         </h2>
         <p className="u-text-secondary u-text-base u-mb-lg">{t('subtitle')}</p>
 
         {isForgotPassword ? (
-          <form onSubmit={handleForgotPassword} className="flex flex-col gap-sm" style={{ textAlign: 'left' }}>
+          <form onSubmit={handleForgotPassword} className="flex flex-col gap-sm u-text-align-left">
             <h3 className="u-mb-sm u-text-center">{t('forgot.title')}</h3>
             <p className="u-text-secondary u-text-sm u-mb-md u-text-center">
               {t('forgot.desc')}
@@ -118,7 +118,7 @@ export function AuthCard() {
             </button>
           </form>
         ) : (
-          <form onSubmit={handleLogin} className="flex flex-col gap-sm" style={{ textAlign: 'left' }}>
+          <form onSubmit={handleLogin} className="flex flex-col gap-sm u-text-align-left">
             <div className="login-tab-bar">
               <button
                 type="button"
@@ -226,13 +226,13 @@ export function AuthCard() {
 
         <button
           type="button"
-          className="btn btn-secondary u-w-full u-flex u-items-center u-justify-center" style={{ gap: '8px', opacity: 0.5, cursor: 'not-allowed' }}
+          className="btn btn-secondary u-w-full u-flex u-items-center u-justify-center u-gap-8px u-opacity-0p5 u-cursor-not-allowed"
           disabled
         >
           <svg width="18" height="18" viewBox="0 0 24 24"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" fill="#FBBC05"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" fill="#EA4335"/></svg>
           {t('googleBtn')}
         </button>
-        <p className="u-text-xs u-text-secondary" style={{ marginTop: '8px' }}>{t('googleNotice')}</p>
+        <p className="u-text-xs u-text-secondary u-margin-top-8px">{t('googleNotice')}</p>
       </div>
     </div>
   );

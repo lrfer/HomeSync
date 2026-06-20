@@ -9,8 +9,8 @@ namespace HomeSync.Api.Services;
 
 public interface IAiAssistantService
 {
-    Task<List<NfceItem>> ParseReceiptOcrAsync(string base64Image);
-    Task<PantryOcrResponse> ParseProductOcrAsync(string base64Image);
-    Task<NutritionOcrResponse> ParseNutritionOcrAsync(string base64Image);
-    Task<MealPlan> GenerateWeeklyMealPlanAsync(List<Recipe> availableRecipes, List<PantryItem> pantryItems, DateTime weekStart);
+    Task<List<NfceItem>> ParseReceiptOcrAsync(string base64Image, CancellationToken cancellationToken = default);
+    Task<PantryOcrResponse> ParseProductOcrAsync(string base64Image, CancellationToken cancellationToken = default);
+    Task<NutritionOcrResponse> ParseNutritionOcrAsync(string base64Image, CancellationToken cancellationToken = default);
+    Task<MealPlan> GenerateWeeklyMealPlanAsync(List<Recipe> availableRecipes, List<PantryItem> pantryItems, DateTime weekStart, CancellationToken cancellationToken = default);
 }

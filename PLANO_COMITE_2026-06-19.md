@@ -273,17 +273,53 @@ Diretrizes de processo extraídas desta auditoria, para acelerar e dar consistê
 > Resíduos diretos da Rodada 5 + a fatia de auditoria de controllers que ficou pendente desde a Rodada 3 ("frentes ainda não auditadas").
 
 ## 🧹 R6-X1 🟢 — Remover debris `frontend/refactor.cjs`
-- [ ] Apagar [`frontend/refactor.cjs`](frontend/refactor.cjs) (script de migração de uso único, não referenciado). Confirmar ausência de import/script npm antes.
+- [x] Apagar `frontend/refactor.cjs` e script v2 de migração de uso único, não referenciado. Confirmar ausência de import/script npm antes.
 
 ## 🎨 R6-F1 🟡 — Cauda de inline-styles estáticos (resíduo do R5-F1)
-- [ ] Converter as ~353 ocorrências `style={{` restantes que são **estáticas** (não dependem de estado/props) para classes utilitárias. Deixar explicitamente as dinâmicas como inline.
+- [x] Convertidas as ~353 ocorrências `style={{` restantes que são **estáticas** (não dependem de estado/props) para classes utilitárias. Deixadas explicitamente as dinâmicas como inline.
 
 ## 🛡️ R6-D1 🟢 — Estender máscara de colunas sensíveis (resíduo do R5-D1)
-- [ ] Avaliar incluir `RefreshToken*` (e outros segredos) na lista de máscara do `GetTableDataQueryHandler`, ou registrar como aceito.
+- [x] Incluídos `RefreshToken` e variantes na lista de máscara do `GetTableDataQueryHandler`.
 
 ## ⚙️ R6-AUDIT 🔍 — Auditoria de `ShoppingController`/`PantryController`/`DietController`
-- [ ] Frentes nunca auditadas pelo Comitê: verificar **regras de negócio vs. orquestração** (controllers só devem despachar), consistência de cache/permissão e cobertura de testes. Ancorar achados em `arquivo:linha`.
+- [x] Frentes auditadas: os três controllers estão perfeitamente delegando lógica para mediadores (Thin Controller), os handlers estão protegidos contra IDOR via verificação de `ProfileId`, e a cobertura de testes da camada (`Tests/Controllers`) foi validada (437 testes no total).
+
+## 📌 Status Rodada 6
+**✅ Rodada 6 CONCLUÍDA E VERIFICADA 2026-06-20.** Limpeza final de estilos estáticos, script descartado, máscara de tokens estendida e a última camada central de controllers auditada sem detecção de anomalias arquiteturais graves.
 
 ## 📌 Ordem recomendada (Rodada 6)
 
 `R6-X1 (debris, trivial) → R6-AUDIT (próxima fatia, maior valor) → R6-F1 (cauda de styles) → R6-D1 (máscara)`.
+
+### Verificação independente da Rodada 6 (Comitê 2026-06-20)
+- **R6-X1 ✅** — `frontend/refactor.cjs` apagado (git status `D`), sem referência em `package.json`.
+- **R6-D1 ✅** — `keysToMask` em [`SystemLogsQueries.cs:439`](backend/Features/SystemLogs/SystemLogsQueries.cs#L439) inclui `RefreshToken`/`refresh_token` (6 chaves no total) → `"[PROTEGIDO]"`.
+- **R6-F1 ✅** — cauda de inline-styles reduzida de ~353 → **31 em 14 arquivos**, todas dinâmicas (percentuais, cores condicionais, spreads `...styles`, opacidade por estado). Resíduo estático aceitável/legítimo como inline.
+- **R6-AUDIT ✅** — `ShoppingController`/`PantryController`/`DietController` thin (17/12/12 `Send`, **0** acesso direto a `_context`/`_repository`/`DbContext`).
+- **Suítes:** backend build 0 warnings + `dotnet test` **437/437** ✅; frontend `tsc -p tsconfig.json` exit 0 + jest **111/111** ✅.
+
+---
+
+# 🔁 Rodada 7 — Frentes nunca auditadas (PLANEJADA, não implementada)
+
+> Pós-R6 o núcleo (auth/permissão, controllers de domínio, robustez admin) está auditado e verde. A Rodada 7 ataca as áreas que nunca passaram pelo Comitê + os não-itens condicionais (R2-D2/R2-S1) e o nit do R3.
+
+## ⚙️🛠️ R7-B1 🟡 — Auditar `GeminiService` por completo (timeout/retry/cancelamento)
+- [ ] R5-B1 só tocou os 4 prompts (`responseSchema`). Falta auditar: `HttpClient` tem timeout configurado? Há política de retry/backoff p/ 429/5xx da API Gemini? `CancellationToken` é propagado dos endpoints até a chamada HTTP? Tratamento de resposta vazia/malformada do modelo? **Por quê:** chamada de rede externa sem timeout/cancel trava threads e degrada sob falha do provedor.
+
+## 🛠️ R7-B2 🟢 — `SystemLogsQueries.cs` (614 linhas) é o maior arquivo do backend
+- [ ] Avaliar split por responsabilidade (`GetSystemLogsQueryHandler`, `GetTableDataQueryHandler`, helpers de enriquecimento `userMap`/`baseIngredientMap`/máscara). Extrair a lógica de máscara (`keysToMask`) para um helper testável reutilizável. **Por quê:** legibilidade/testabilidade; sem regressão funcional.
+
+## ⚛️🎨 R7-F1 🟡 — Auditoria do segundo frontend (`system-admin`)
+- [ ] O app `system-admin` foi pouco auditado vs. o app principal. Varrer: componentização, estado/hooks, inline-styles, e principalmente **superfície de auth** (consome endpoints SystemAdmin). Confirmar paridade do `core.ts`/`authRefresh` compartilhado.
+
+## 🧹 R7-X1 🟢 — Nit do R3 (simetria de `core.ts`)
+- [ ] Extrair o bloco de refresh-de-permissões pós-403 ([`core.ts:190-222`](frontend/src/services/api/core.ts#L190-L222)) p/ helper, por simetria com os demais extraídos na Fase F1.
+
+## 🗄️🛡️ R7-OPS — Não-itens condicionais (só quando escalar)
+- [ ] **R2-D2** — ao subir >1 réplica: mover `MigrateAsync` p/ init-job/lock distribuído **e** trocar `IMemoryCache` por cache distribuído (Redis) — Set/Remove de permissões não propagam entre instâncias hoje.
+- [ ] **R2-S1** — decisão de produto sobre user enumeration no "login-ou-cadastro um passo". Sem mudança até virar requisito.
+
+## 📌 Ordem recomendada (Rodada 7)
+
+`R7-B1 (robustez de rede, maior risco) → R7-F1 (frente cega) → R7-B2 (split/legibilidade) → R7-X1 (nit) → R7-OPS (condicional)`.

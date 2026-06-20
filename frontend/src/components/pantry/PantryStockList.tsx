@@ -28,16 +28,15 @@ export function PantryStockList({
       <h3>{t('stock.title')}</h3>
 
       {/* Abas internas para agrupar por tipo */}
-      <div className="tab-bar" style={{ margin: '12px 0' }}>
+      <div className="tab-bar u-margin-12px-0">
         {(['Food', 'Hygiene', 'Cleaning', 'Others'] as const).map(tab => {
           const labels = { Food: t('stock.tabFood'), Hygiene: t('stock.tabHygiene'), Cleaning: t('stock.tabCleaning'), Others: t('stock.tabOthers') };
           const isSelected = selectedTypeTab === tab;
           return (
             <button
               key={tab}
-              className={`tab-bar-btn ${isSelected ? 'active' : ''}`}
+              className={`tab-bar-btn ${isSelected ? 'active' : ''} u-padding-6px`}
               onClick={() => setSelectedTypeTab(tab)}
-              style={{ padding: '6px' }}
             >
               {labels[tab]}
             </button>
@@ -46,20 +45,20 @@ export function PantryStockList({
       </div>
 
       {loading ? (
-        <div className="skeleton u-w-full u-mt-md" style={{ height: 200 }} />
+        <div className="skeleton u-w-full u-mt-md u-height-200" />
       ) : filteredItems.length > 0 ? (
         <div className="u-mt-md">
           {filteredItems.map(item => {
             const isExpiringSoon = item.expirationDate && (new Date(item.expirationDate).getTime() - new Date().getTime() < 3 * 24 * 60 * 60 * 1000);
             return (
-              <div key={item.id} className="flex justify-between items-center" style={{ padding: '10px 0', borderBottom: '1px solid var(--border-color)' }}>
+              <div key={item.id} className="flex justify-between items-center u-padding-10px-0 u-border-bottom-1px-solid-border-color">
                 <div>
-                  <h4 className="u-m-0 u-flex u-items-center u-flex-wrap" style={{ gap: '8px' }}>
+                  <h4 className="u-m-0 u-flex u-items-center u-flex-wrap u-gap-8px">
                     {item.name}
                     {isExpiringSoon && <span className="u-text-danger u-text-sm">{t('stock.expiringSoon')}</span>}
                     {item.type === 'Food' && item.isGenericMacros && (
                       <span 
-                        className="u-font-semibold" style={{ color: '#d48a08', background: 'rgba(243, 156, 18, 0.15)', padding: '2px 8px', borderRadius: '4px', border: '1px solid #f39c12', fontSize: '0.78rem', cursor: 'pointer' }}
+                        className="u-font-semibold u-color-d48a08 u-background-rgba-243-156-18-0-15 u-padding-2px-8px u-border-radius-4px u-border-1px-solid-f39c12 u-font-size-0-78rem u-cursor-pointer"
                         title={t('stock.genericMacrosTooltip')}
                         onClick={() => onCorrectMacros(item)}
                       >
@@ -80,13 +79,13 @@ export function PantryStockList({
                     return (
                       <>
                         <button
-                          className="btn btn-secondary btn-sm u-text-xs u-items-center u-justify-center" style={{ padding: '2px 6px', minWidth: '36px', height: '26px', display: 'inline-flex' }}
+                          className="btn btn-secondary btn-sm u-text-xs u-items-center u-justify-center u-padding-2px-6px u-min-width-36px u-height-26px u-display-inline-flex"
                           onClick={() => onUpdateQty(item, -step)}
                         >
                           -{step}
                         </button>
                         <button
-                          className="btn btn-secondary btn-sm u-text-xs u-items-center u-justify-center" style={{ padding: '2px 6px', minWidth: '36px', height: '26px', display: 'inline-flex' }}
+                          className="btn btn-secondary btn-sm u-text-xs u-items-center u-justify-center u-padding-2px-6px u-min-width-36px u-height-26px u-display-inline-flex"
                           onClick={() => onUpdateQty(item, step)}
                         >
                           +{step}
@@ -95,7 +94,7 @@ export function PantryStockList({
                     );
                   })()}
                   <button
-                    className="btn btn-danger btn-sm u-text-xs u-items-center u-justify-center" style={{ padding: '2px 6px', minWidth: '26px', height: '26px', display: 'inline-flex' }}
+                    className="btn btn-danger btn-sm u-text-xs u-items-center u-justify-center u-padding-2px-6px u-min-width-26px u-height-26px u-display-inline-flex"
                     onClick={() => onDelete(item.id!)}
                   >
                     ✕
@@ -106,7 +105,7 @@ export function PantryStockList({
           })}
         </div>
       ) : (
-        <div className="empty-state" style={{ padding: 'var(--space-lg) 0' }}>
+        <div className="empty-state u-padding-space-lg-0">
           <div className="empty-state-icon">🧊</div>
           <p>{t('stock.empty')}</p>
         </div>

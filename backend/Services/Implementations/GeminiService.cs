@@ -38,7 +38,7 @@ public class GeminiService : IAiAssistantService
         return (string.IsNullOrWhiteSpace(apiKey) || apiKey == "YOUR_API_KEY_HERE") ? "" : apiKey;
     }
 
-    private async Task<HttpResponseMessage> PostWithRetryAsync(HttpClient client, string url, string jsonBody)
+    private async Task<HttpResponseMessage> PostWithRetryAsync(HttpClient client, string url, string jsonBody, CancellationToken cancellationToken)
     {
         int maxRetries = 3;
         int delayMs = 500;
@@ -48,8 +48,9 @@ public class GeminiService : IAiAssistantService
         {
             try
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var content = new StringContent(jsonBody, Encoding.UTF8, "application/json");
-                response = await client.PostAsync(url, content);
+                response = await client.PostAsync(url, content, cancellationToken);
 
                 if (response.IsSuccessStatusCode)
                 {
@@ -66,19 +67,22 @@ public class GeminiService : IAiAssistantService
 
                 _logger.LogWarning("Resposta HTTP {StatusCode} na tentativa {Attempt} do Gemini. Retentando em {Delay}ms...", statusCode, attempt, delayMs);
             }
-            catch (Exception ex) when (attempt <= maxRetries)
+            catch (Exception ex) when (attempt <= maxRetries && (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested))
             {
-                _logger.LogWarning("Falha de rede/conexão na tentativa {Attempt} do Gemini: {Message}. Retentando em {Delay}ms...", attempt, ex.Message, delayMs);
+                _logger.LogWarning("Falha de rede/conexão ou Timeout na tentativa {Attempt} do Gemini: {Message}. Retentando em {Delay}ms...", attempt, ex.Message, delayMs);
             }
 
-            await Task.Delay(delayMs);
+            if (attempt <= maxRetries)
+            {
+                await Task.Delay(delayMs, cancellationToken);
+            }
             delayMs *= 2;
         }
 
         return response ?? new HttpResponseMessage(System.Net.HttpStatusCode.ServiceUnavailable);
     }
 
-    public async Task<List<NfceItem>> ParseReceiptOcrAsync(string base64Image)
+    public async Task<List<NfceItem>> ParseReceiptOcrAsync(string base64Image, CancellationToken cancellationToken = default)
     {
         string apiKey = GetApiKey();
         var parsedItems = new List<NfceItem>();
@@ -88,7 +92,7 @@ public class GeminiService : IAiAssistantService
             try
             {
                 // Removido 'using' para gerenciar corretamente o tempo de vida do HttpClient a partir do factory
-                var client = _httpClientFactory.CreateClient();
+                var client = _httpClientFactory.CreateClient("Gemini");
                 var geminiRequest = new
                 {
                     contents = new[]
@@ -150,7 +154,7 @@ public class GeminiService : IAiAssistantService
                 client.DefaultRequestHeaders.Remove("x-goog-api-key");
                 client.DefaultRequestHeaders.Add("x-goog-api-key", apiKey);
 
-                var geminiResponse = await PostWithRetryAsync(client, geminiUrl, jsonBody);
+                var geminiResponse = await PostWithRetryAsync(client, geminiUrl, jsonBody, cancellationToken);
 
                 if (geminiResponse.IsSuccessStatusCode)
                 {
@@ -194,7 +198,7 @@ public class GeminiService : IAiAssistantService
         return parsedItems;
     }
 
-    public async Task<PantryOcrResponse> ParseProductOcrAsync(string base64Image)
+    public async Task<PantryOcrResponse> ParseProductOcrAsync(string base64Image, CancellationToken cancellationToken = default)
     {
         string apiKey = GetApiKey();
         PantryOcrResponse result = new PantryOcrResponse();
@@ -203,7 +207,7 @@ public class GeminiService : IAiAssistantService
         {
             try
             {
-                var client = _httpClientFactory.CreateClient();
+                var client = _httpClientFactory.CreateClient("Gemini");
                 var geminiRequest = new
                 {
                     contents = new[]
@@ -279,7 +283,7 @@ public class GeminiService : IAiAssistantService
                 client.DefaultRequestHeaders.Remove("x-goog-api-key");
                 client.DefaultRequestHeaders.Add("x-goog-api-key", apiKey);
 
-                var geminiResponse = await PostWithRetryAsync(client, geminiUrl, jsonBody);
+                var geminiResponse = await PostWithRetryAsync(client, geminiUrl, jsonBody, cancellationToken);
 
                 if (geminiResponse.IsSuccessStatusCode)
                 {
@@ -332,7 +336,7 @@ public class GeminiService : IAiAssistantService
         return result;
     }
 
-    public async Task<NutritionOcrResponse> ParseNutritionOcrAsync(string base64Image)
+    public async Task<NutritionOcrResponse> ParseNutritionOcrAsync(string base64Image, CancellationToken cancellationToken = default)
     {
         string apiKey = GetApiKey();
         var result = new NutritionOcrResponse();
@@ -341,7 +345,7 @@ public class GeminiService : IAiAssistantService
         {
             try
             {
-                var client = _httpClientFactory.CreateClient();
+                var client = _httpClientFactory.CreateClient("Gemini");
                 var geminiRequest = new
                 {
                     contents = new[]
@@ -409,7 +413,7 @@ public class GeminiService : IAiAssistantService
                 client.DefaultRequestHeaders.Remove("x-goog-api-key");
                 client.DefaultRequestHeaders.Add("x-goog-api-key", apiKey);
 
-                var geminiResponse = await PostWithRetryAsync(client, geminiUrl, jsonBody);
+                var geminiResponse = await PostWithRetryAsync(client, geminiUrl, jsonBody, cancellationToken);
                 if (geminiResponse.IsSuccessStatusCode)
                 {
                     var geminiJson = await geminiResponse.Content.ReadAsStringAsync();
@@ -453,7 +457,7 @@ public class GeminiService : IAiAssistantService
         return result;
     }
 
-    public async Task<HomeSync.Api.Models.MealPlan> GenerateWeeklyMealPlanAsync(List<HomeSync.Api.Models.Recipe> availableRecipes, List<HomeSync.Api.Models.PantryItem> pantryItems, DateTime weekStart)
+    public async Task<HomeSync.Api.Models.MealPlan> GenerateWeeklyMealPlanAsync(List<HomeSync.Api.Models.Recipe> availableRecipes, List<HomeSync.Api.Models.PantryItem> pantryItems, DateTime weekStart, CancellationToken cancellationToken = default)
     {
         string apiKey = GetApiKey();
         var plan = new HomeSync.Api.Models.MealPlan
@@ -473,7 +477,7 @@ public class GeminiService : IAiAssistantService
         {
             try
             {
-                var client = _httpClientFactory.CreateClient();
+                var client = _httpClientFactory.CreateClient("Gemini");
 
                 // Simplifica lista de receitas e despensa para economizar tokens
                 var recipeListForPrompt = availableRecipes.Select(r => new
@@ -546,7 +550,7 @@ public class GeminiService : IAiAssistantService
                 client.DefaultRequestHeaders.Remove("x-goog-api-key");
                 client.DefaultRequestHeaders.Add("x-goog-api-key", apiKey);
 
-                var geminiResponse = await PostWithRetryAsync(client, geminiUrl, jsonBody);
+                var geminiResponse = await PostWithRetryAsync(client, geminiUrl, jsonBody, cancellationToken);
 
                 if (geminiResponse.IsSuccessStatusCode)
                 {

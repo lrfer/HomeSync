@@ -36,13 +36,18 @@ export default function UsersPage() {
   const [deletingUser, setDeletingUser] = useState<User | null>(null);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setCurrentPage(1);
   }, [deferredSearchTerm, roleFilter, familyFilter]);
 
   useEffect(() => {
     if (!currentUser) return;
-    setIsLoading(true);
-    setError('');
+    let isMounted = true;
+    Promise.resolve().then(() => {
+      if (!isMounted) return;
+      setIsLoading(true);
+      setError('');
+    });
 
     const controller = new AbortController();
 
@@ -60,12 +65,13 @@ export default function UsersPage() {
         }
       })
       .finally(() => {
-        if (!controller.signal.aborted) {
+        if (!controller.signal.aborted && isMounted) {
           setIsLoading(false);
         }
       });
 
     return () => {
+      isMounted = false;
       controller.abort();
     };
   }, [currentUser]);

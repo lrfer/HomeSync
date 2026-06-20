@@ -53,7 +53,7 @@ export default function RecipeFormPage({ profileId }: RecipeFormPageProps) {
   }
 
   return (
-    <div className="u-mx-auto" style={{ maxWidth: 800 }}>
+    <div className="u-mx-auto u-max-width-800">
       <h1 className="section-title">
         <span className="text-gradient">{isEdit ? t('form.editTitle') : t('form.newTitle')}</span>
       </h1>
@@ -143,7 +143,7 @@ export default function RecipeFormPage({ profileId }: RecipeFormPageProps) {
               />
               {existingTags.length > 0 && (
                 <div className="u-flex u-flex-wrap u-gap-1 u-mt-2">
-                  <span className="u-text-sm u-text-secondary u-mr-1" style={{ alignSelf: 'center' }}>{t('form.suggestions')}</span>
+                  <span className="u-text-sm u-text-secondary u-mr-1 u-align-self-center">{t('form.suggestions')}</span>
                   {existingTags.map(tag => {
                     const currentTags = tagsInput.split(',').map(t => t.trim().toLowerCase()).filter(Boolean);
                     const isSelected = currentTags.includes(tag.toLowerCase());
@@ -226,14 +226,14 @@ export default function RecipeFormPage({ profileId }: RecipeFormPageProps) {
 
             if (totalGrams === 0) return null;
             return (
-              <div className="u-mt-md" style={{ borderTop: '1px solid var(--border-color)', paddingTop: 12 }}>
+              <div className="u-mt-md u-border-top-1px-solid-border-color u-padding-top-12">
                 <label className="form-label u-mb-2 u-font-semibold">{t('form.nutritionProportion')}</label>
-                <div className="u-flex" style={{ height: 14, borderRadius: 7, overflow: 'hidden', background: 'var(--bg-secondary)' }}>
+                <div className="u-flex u-height-14 u-border-radius-7 u-overflow-hidden u-background-bg-secondary">
                   {pCarbs > 0 && <div style={{ width: `${pCarbs}%`, background: 'var(--accent-secondary)' }} title={`Carbs: ${pCarbs.toFixed(0)}%`} />}
                   {pProt > 0 && <div style={{ width: `${pProt}%`, background: 'var(--accent-success)' }} title={`Proteins: ${pProt.toFixed(0)}%`} />}
                   {pFat > 0 && <div style={{ width: `${pFat}%`, background: 'var(--accent-primary)' }} title={`Fats: ${pFat.toFixed(0)}%`} />}
                 </div>
-                <div className="u-flex u-justify-between u-text-xs u-text-secondary" style={{ marginTop: 6 }}>
+                <div className="u-flex u-justify-between u-text-xs u-text-secondary u-margin-top-6">
                   <span>{t('form.propCarbs', { p: pCarbs.toFixed(0) })}</span>
                   <span>{t('form.propProteins', { p: pProt.toFixed(0) })}</span>
                   <span>{t('form.propFats', { p: pFat.toFixed(0) })}</span>

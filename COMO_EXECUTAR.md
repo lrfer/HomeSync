@@ -8,6 +8,7 @@
 4. [Subir via Docker (modo produção)](#4-subir-via-docker-modo-produção)
 5. [Subir em modo dev (hot-reload)](#5-subir-em-modo-dev-hot-reload)
 6. [Subir no mobile (Android + ngrok)](#6-subir-no-mobile-android--ngrok)
+7. [Escalabilidade e Alta Disponibilidade](#7--escalabilidade-e-alta-disponibilidade)
 
 ---
 
@@ -286,3 +287,21 @@ Configurações → Aplicativos → HomeSync → Armazenamento → **Limpar dado
 | Admin dev | http://localhost:5174 |
 | Admin docker | http://localhost:3001 |
 | API no celular | URL atual do ngrok + `/api/v1` |
+
+---
+
+## 7. 🚀 Escalabilidade e Alta Disponibilidade
+
+O sistema atualmente foi desenhado para rodar em uma **única instância** (monolito simples). Se houver necessidade de escalar o backend para múltiplas instâncias (ex: réplicas no Kubernetes), as seguintes adaptações na infraestrutura e no código são obrigatórias:
+
+### 7.1 Cache Distribuído (Redis)
+O backend utiliza `IMemoryCache` (cache em memória) para armazenar resultados como contagens de banco de dados (`GetDbStatsQueryHandler`) e chaves temporárias para Rate Limiting/Anti-Abuse. Em um ambiente com múltiplos nós, o cache em memória diverge entre as instâncias, causando inconsistência. 
+- **Ação:** Substituir o `IMemoryCache` por um cache distribuído (ex: Redis) via `IDistributedCache`.
+
+### 7.2 Migrations Simultâneas
+Atualmente o sistema chama `context.Database.MigrateAsync()` automaticamente na inicialização (`Program.cs`) via `ASPNETCORE_ENVIRONMENT=Development` ou lógica similar. Se múltiplas réplicas subirem ao mesmo tempo, elas podem tentar aplicar a mesma migration simultaneamente, corrompendo a estrutura ou causando deadlocks.
+- **Ação:** Desabilitar a migração automática no startup ao rodar em múltiplas instâncias. Utilizar um **Init Container** ou **Job (Kubernetes)** que rode a migration de forma isolada antes de subir os pods da API, ou implementar um sistema de **Distributed Lock**.
+
+### 7.3 Segurança: User Enumeration no Fluxo Unificado
+A funcionalidade de "Acesso Rápido" (Login e Cadastro num único formulário de e-mail e senha) permite deduzir quais contas existem no sistema através das mensagens de erro (ex: informando se a senha é incorreta, logo a conta existe).
+- **Ação:** O negócio aceitou esse risco ("User Enumeration") em troca de uma melhor experiência do usuário em um app focado no uso familiar. Caso a política de segurança mude, o fluxo deverá ser dividido em duas etapas de validação assíncrona.

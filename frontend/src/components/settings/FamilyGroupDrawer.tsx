@@ -108,12 +108,12 @@ export function FamilyGroupDrawer({
           </div>
 
           {loading ? (
-            <div className="skeleton u-w-full" style={{ height: 100 }} />
+            <div className="skeleton u-w-full u-height-100" />
           ) : currentUser.familyId ? (
             <div className="flex flex-col gap-md u-mt-sm">
               <p><strong>{t('family.accessCode')}</strong></p>
-              <div className="u-flex u-items-center" style={{ gap: '8px' }}>
-                <code className="u-font-bold u-text-accent u-w-full u-text-center" style={{ fontSize: '1.4rem', background: 'var(--bg-secondary)', padding: '6px 12px', borderRadius: 'var(--border-radius-sm)', fontFamily: 'monospace' }}>
+              <div className="u-flex u-items-center u-gap-8px">
+                <code className="u-font-bold u-text-accent u-w-full u-text-center u-font-size-1-4rem u-background-bg-secondary u-padding-6px-12px u-border-radius-border-radius-sm u-font-family-monospace">
                   {familyDisplayCode}
                 </code>
               </div>
@@ -121,14 +121,14 @@ export function FamilyGroupDrawer({
                 {t('family.copyBtn')}
               </Button>
 
-              <div className="u-flex u-items-center u-mt-md u-p-md" style={{ flexDirection: 'column', background: 'rgba(255, 255, 255, 0.02)', borderRadius: 'var(--border-radius-md)', border: '1px solid rgba(255, 255, 255, 0.05)' }}>
+              <div className="u-flex u-items-center u-mt-md u-p-md u-flex-direction-column u-background-rgba-255-255-255-0-02 u-border-radius-border-radius-md u-border-1px-solid-rgba-255-255-255-0-05">
                 <span className="u-text-sm u-mb-sm u-text-secondary">{t('family.scanQr')}</span>
-                <div style={{ background: '#FFFFFF', padding: '12px', borderRadius: '8px', display: 'inline-block' }}>
+                <div className="u-background-ffffff u-padding-12px u-border-radius-8px u-display-inline-block">
                   <QRCodeSVG value={familyDisplayCode} size={150} bgColor="#FFFFFF" fgColor="#000000" level="H" />
                 </div>
               </div>
 
-              <p className="u-text-secondary" style={{ fontSize: '0.82rem', lineHeight: '1.4' }}>
+              <p className="u-text-secondary u-font-size-0-82rem u-line-height-1-4">
                 {t('family.shareMsg')}
               </p>
 
@@ -140,18 +140,18 @@ export function FamilyGroupDrawer({
             <div className="flex flex-col gap-md u-mt-sm">
               <p className="u-text-base u-text-secondary">{t('family.noFamily')}</p>
 
-              <form onSubmit={handleCreateFamily} className="flex flex-col gap-xs" style={{ borderTop: '1px solid rgba(255,255,255,0.05)', paddingTop: '16px' }}>
+              <form onSubmit={handleCreateFamily} className="flex flex-col gap-xs u-border-top-1px-solid-rgba-255-255-255-0-05 u-padding-top-16px">
                 <label className="form-label">{t('family.createTitle')}</label>
-                <div className="u-flex" style={{ gap: '8px' }}>
-                  <input type="text" placeholder={t('family.createPlaceholder')} value={familyName} onChange={(e) => setFamilyName(e.target.value)} className="u-flex-1" style={{ padding: '8px' }} disabled={createFamilyLoading || joinFamilyLoading} required />
+                <div className="u-flex u-gap-8px">
+                  <input type="text" placeholder={t('family.createPlaceholder')} value={familyName} onChange={(e) => setFamilyName(e.target.value)} className="u-flex-1 u-padding-8px" disabled={createFamilyLoading || joinFamilyLoading} required />
                   <Button type="submit" variant="primary" disabled={createFamilyLoading || joinFamilyLoading}>{createFamilyLoading ? t('family.creatingBtn') : t('family.createBtn')}</Button>
                 </div>
               </form>
 
-              <form onSubmit={handleJoinFamily} className="flex flex-col gap-xs" style={{ borderTop: '1px solid rgba(255,255,255,0.05)', paddingTop: '16px' }}>
+              <form onSubmit={handleJoinFamily} className="flex flex-col gap-xs u-border-top-1px-solid-rgba-255-255-255-0-05 u-padding-top-16px">
                 <label className="form-label">{t('family.joinTitle')}</label>
-                <div className="u-flex" style={{ gap: '8px' }}>
-                  <input type="text" placeholder={t('family.joinPlaceholder')} value={familyCode} onChange={(e) => setFamilyCode(e.target.value)} className="u-flex-1" style={{ padding: '8px' }} disabled={createFamilyLoading || joinFamilyLoading} required />
+                <div className="u-flex u-gap-8px">
+                  <input type="text" placeholder={t('family.joinPlaceholder')} value={familyCode} onChange={(e) => setFamilyCode(e.target.value)} className="u-flex-1 u-padding-8px" disabled={createFamilyLoading || joinFamilyLoading} required />
                   <Button type="submit" variant="primary" disabled={createFamilyLoading || joinFamilyLoading}>{joinFamilyLoading ? t('family.joiningBtn') : t('family.joinBtn')}</Button>
                 </div>
               </form>
@@ -163,16 +163,16 @@ export function FamilyGroupDrawer({
       <Modal isOpen={showLeaveModal} onClose={() => setShowLeaveModal(false)} title={t('leaveModal.title')} maxWidth={400} center zIndex={9999}>
         <div className="u-text-center">
           {isOnlyFamilyAdmin && members.length > 1 && (
-            <div className="u-mb-md" style={{ background: 'rgba(245, 158, 11, 0.1)', border: '1px solid rgba(245, 158, 11, 0.4)', borderRadius: 'var(--border-radius-md)', padding: '10px 14px', textAlign: 'left' }}>
-              <p className="u-m-0" style={{ color: '#f59e0b', fontSize: '0.82rem', lineHeight: 1.5 }}>{t('leaveModal.adminWarn')}</p>
+            <div className="u-mb-md u-background-rgba-245-158-11-0-1 u-border-1px-solid-rgba-245-158-11-0-4 u-border-radius-border-radius-md u-padding-10px-14px u-text-align-left">
+              <p className="u-m-0 u-color-f59e0b u-font-size-0-82rem u-line-height-1p5">{t('leaveModal.adminWarn')}</p>
             </div>
           )}
           {isOnlyFamilyAdmin && members.length === 1 && (
-            <div className="u-mb-md" style={{ background: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239, 68, 68, 0.4)', borderRadius: 'var(--border-radius-md)', padding: '10px 14px', textAlign: 'left' }}>
-              <p className="u-m-0" style={{ color: 'var(--danger)', fontSize: '0.82rem', lineHeight: 1.5 }}>{t('leaveModal.deleteWarn')}</p>
+            <div className="u-mb-md u-background-rgba-239-68-68-0-1 u-border-1px-solid-rgba-239-68-68-0-4 u-border-radius-border-radius-md u-padding-10px-14px u-text-align-left">
+              <p className="u-m-0 u-color-danger u-font-size-0-82rem u-line-height-1p5">{t('leaveModal.deleteWarn')}</p>
             </div>
           )}
-          <p className="u-text-secondary u-mb-lg u-text-base" style={{ lineHeight: '1.5' }}>
+          <p className="u-text-secondary u-mb-lg u-text-base u-line-height-1-5">
             {t('leaveModal.desc')}
           </p>
           <div className="flex gap-md">

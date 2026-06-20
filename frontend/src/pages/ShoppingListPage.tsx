@@ -299,7 +299,7 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
 
       {activeTab === 'list' && activeListItems.length > 0 && (
         <div
-          className={`styles.finishBtnWrapper u-flex u-justify-center`} style={{ position: 'sticky', bottom: '20px', zIndex: 10 }}
+          className={`${styles.finishBtnWrapper} u-flex u-justify-center u-position-sticky u-bottom-20px u-z-index-10`}
         >
           <Button
             variant="primary"

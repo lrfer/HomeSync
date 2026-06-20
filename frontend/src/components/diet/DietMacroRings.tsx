@@ -35,21 +35,21 @@ export function DietMacroRings({ showMacros, totals, calorieGoal, log }: DietMac
         const circumference = 2 * Math.PI * radius;
         const offset = circumference - (percent / 100) * circumference;
         return (
-          <div key={idx} className="glass-card u-p-md u-flex u-items-center u-justify-center" style={{ flexDirection: 'column', minHeight: '190px' }}>
-            <h4 className="u-text-secondary" style={{ margin: '0 0 10px 0', fontSize: '0.82rem', textTransform: 'uppercase', letterSpacing: '1px' }}>{macro.label}</h4>
-            <div style={{ position: 'relative', width: '90px', height: '90px' }}>
+          <div key={idx} className="glass-card u-p-md u-flex u-items-center u-justify-center u-flex-direction-column u-min-height-190px">
+            <h4 className="u-text-secondary u-margin-0-0-10px-0 u-font-size-0-82rem u-text-transform-uppercase u-letter-spacing-1px">{macro.label}</h4>
+            <div className="u-position-relative u-width-90px u-height-90px">
               <svg viewBox="0 0 100 100" width="100%" height="100%">
                 <circle cx="50" cy="50" r={radius} fill="transparent" stroke="rgba(255,255,255,0.04)" strokeWidth="6" />
                 <circle cx="50" cy="50" r={radius} fill="transparent" stroke={macro.color} strokeWidth="6"
                   strokeDasharray={circumference} strokeDashoffset={offset} strokeLinecap="round"
-                  style={{ transition: 'stroke-dashoffset 0.8s cubic-bezier(0.4, 0, 0.2, 1)' }} transform="rotate(-90 50 50)" />
+                  className="u-transition-stroke-dashoffset-0-8s-cubic-bezier-0-4-0-0-2-1" transform="rotate(-90 50 50)" />
               </svg>
-              <div className="u-flex u-items-center u-justify-center" style={{ position: 'absolute', inset: 0, flexDirection: 'column', lineHeight: '1' }}>
-                <span className="u-text-base u-text-primary" style={{ fontWeight: '800' }}>{macro.value}</span>
-                <span className="u-text-tertiary" style={{ fontSize: '0.65rem', marginTop: '2px' }}>/ {macro.max}{macro.unit.trim()}</span>
+              <div className="u-flex u-items-center u-justify-center u-position-absolute u-inset-0 u-flex-direction-column u-line-height-1">
+                <span className="u-text-base u-text-primary u-font-weight-800">{macro.value}</span>
+                <span className="u-text-tertiary u-font-size-0-65rem u-margin-top-2px">/ {macro.max}{macro.unit.trim()}</span>
               </div>
             </div>
-            <span className="u-text-xs u-text-secondary u-font-medium" style={{ marginTop: '10px' }}>{macro.subtext}</span>
+            <span className="u-text-xs u-text-secondary u-font-medium u-margin-top-10px">{macro.subtext}</span>
           </div>
         );
       })}

@@ -29,7 +29,7 @@ export function ConfirmDialog({
       <div className="modal-content modal-content-center" onClick={e => e.stopPropagation()}>
         <div className="modal-handle" />
         <h3 className="u-mb-sm">{title}</h3>
-        <p className="u-text-secondary u-mb-lg u-text-base" style={{ lineHeight: 1.5 }}>
+        <p className="u-text-secondary u-mb-lg u-text-base u-line-height-1p5">
           {message}
         </p>
         <div className="flex gap-md">

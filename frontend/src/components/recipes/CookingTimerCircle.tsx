@@ -21,7 +21,7 @@ export function CookingTimerCircle({
 
   return (
     <div style={styles.timerCircleWrap}>
-      <svg viewBox="0 0 120 120" width="120" height="120" style={{ transform: 'rotate(-90deg)' }}>
+      <svg viewBox="0 0 120 120" width="120" height="120" className="u-transform-rotate-90deg">
         {/* Background track */}
         <circle cx="60" cy="60" r="52" fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth="6" />
         {/* Orange arc: starts full, drains down */}
@@ -35,7 +35,7 @@ export function CookingTimerCircle({
           strokeDasharray={circumference}
           strokeDashoffset={circumference * (1 - remainingRatio)}
           strokeLinecap="round"
-          style={{ transition: 'stroke-dashoffset 1s linear' }}
+          className="u-transition-stroke-dashoffset-1s-linear"
         />
       </svg>
       <div style={{ ...styles.timerCircleText, color: '#FF6B35' } as React.CSSProperties}>

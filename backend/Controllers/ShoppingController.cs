@@ -323,7 +323,7 @@ public class ShoppingController : BaseApiController
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public async Task<IActionResult> ParseReceiptOcr(IFormFile file)
+    public async Task<IActionResult> ParseReceiptOcr(IFormFile file, CancellationToken cancellationToken)
     {
         if (file == null || file.Length == 0)
         {
@@ -333,12 +333,12 @@ public class ShoppingController : BaseApiController
         byte[] fileBytes;
         using (var ms = new MemoryStream())
         {
-            await file.CopyToAsync(ms);
+            await file.CopyToAsync(ms, cancellationToken);
             fileBytes = ms.ToArray();
         }
         string base64Image = Convert.ToBase64String(fileBytes);
 
-        var parsedItems = await _iaService.ParseReceiptOcrAsync(base64Image);
+        var parsedItems = await _iaService.ParseReceiptOcrAsync(base64Image, cancellationToken);
         var sanitizedItems = new List<DTOs.Responses.NfceItem>();
         double total = 0;
 

@@ -46,7 +46,7 @@ export function RecipeStepManager({
       <div className="flex flex-col gap-sm">
         {steps.map((step, idx) => (
           <div key={idx} className="flex gap-sm items-start u-mb-xs">
-            <span className="u-font-bold" style={{ marginTop: 10 }}>{idx + 1}.</span>
+            <span className="u-font-bold u-margin-top-10">{idx + 1}.</span>
             <textarea
               rows={2}
               className="u-flex-1"
@@ -54,8 +54,8 @@ export function RecipeStepManager({
               value={step}
               onChange={(e) => handleStepChange(idx, e.target.value)}
             />
-            <div className="u-flex" style={{ width: 110, flexDirection: 'column' }}>
-              <label className="form-label u-mb-1" style={{ fontSize: '0.65rem', letterSpacing: '0.5px' }}>{t('step.timerLabel')}</label>
+            <div className="u-flex u-width-110 u-flex-direction-column">
+              <label className="form-label u-mb-1 u-font-size-0-65rem u-letter-spacing-0-5px">{t('step.timerLabel')}</label>
               <input
                 type="number"
                 placeholder={t('step.timerPlaceholder')}
@@ -64,15 +64,14 @@ export function RecipeStepManager({
                   const mins = e.target.value ? parseFloat(e.target.value) : null;
                   handleStepTimerChange(idx, mins !== null ? mins * 60 : null);
                 }}
-                className="u-text-sm u-text-primary" style={{ padding: '10px 12px', background: 'var(--bg-tertiary)', border: '1px solid rgba(255, 255, 255, 0.08)', borderRadius: 'var(--border-radius-md)', outline: 'none', transition: 'all 0.2s ease' }}
+                className="u-text-sm u-text-primary u-padding-10px-12px u-background-bg-tertiary u-border-1px-solid-rgba-255-255-255-0-08 u-border-radius-border-radius-md u-outline-none u-transition-all-0-2s-ease"
                 onFocus={(e) => e.target.style.borderColor = 'var(--accent-primary)'}
                 onBlur={(e) => e.target.style.borderColor = 'rgba(255, 255, 255, 0.08)'}
               />
             </div>
             <button
               type="button"
-              className="btn btn-danger"
-              style={{ padding: '12px 14px', marginTop: 22 }}
+              className="btn btn-danger u-padding-12px-14px u-margin-top-22"
               onClick={() => handleRemoveStep(idx)}
             >
               ✕

@@ -78,6 +78,10 @@ namespace Microsoft.Extensions.DependencyInjection
         {
             services.AddMemoryCache();
             services.AddHttpClient();
+            services.AddHttpClient("Gemini", client => 
+            {
+                client.Timeout = TimeSpan.FromSeconds(30);
+            });
 
             // Data Protection para cifrar TwoFactorSecret em repouso
             services.AddDataProtection()

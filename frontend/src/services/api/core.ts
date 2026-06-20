@@ -3,7 +3,7 @@ import { sendLog } from '../logger';
 import { isCapacitor } from '../../utils/platform';
 import i18n from '../../i18n';
 import { handleOfflineMutation, getOfflineFallback } from './offlineInterceptor';
-import { tryRefreshToken } from './authRefresh';
+import { tryRefreshToken, syncPermissionsPost403 } from './authRefresh';
 
 export function getApiBase(): string {
   const envApiBase = (typeof process !== 'undefined' && process.env ? process.env.VITE_API_BASE_URL : undefined) as string | undefined;
@@ -189,32 +189,7 @@ export async function request<T = any>(endpoint: string, options: CustomRequestI
     }
     if (response.status === 403) {
       try {
-        const u = localStorage.getItem('currentUser');
-        if (u) {
-          const currentUser = JSON.parse(u);
-          const permHeaders: Record<string, string> = { 'ngrok-skip-browser-warning': 'true' };
-          const currentToken = localStorage.getItem('jwtToken');
-          if (currentToken) permHeaders['Authorization'] = `Bearer ${currentToken}`;
-          const permUrl = `${apiBase}/auth/user/${currentUser.id}`;
-          const permConfig: RequestInit = { headers: permHeaders };
-          let updatedRes = await fetch(permUrl, permConfig);
-          if (updatedRes.status === 401) {
-            // 401 aninhado: tenta um refresh (igual ao path principal) antes de desistir
-            const refreshed = await handleAuthRefresh(apiBase, permUrl, permConfig);
-            if (refreshed && refreshed.ok) {
-              updatedRes = refreshed;
-            } else {
-              throw clearSessionAndLogout();
-            }
-          }
-          if (updatedRes.ok) {
-            const updated = await updatedRes.json();
-            if (updated && updated.allowedTabs) {
-              localStorage.setItem('currentUser', JSON.stringify(updated));
-              window.dispatchEvent(new Event('user-permissions-changed'));
-            }
-          }
-        }
+        await syncPermissionsPost403(apiBase, 'currentUser', { jwtKey: 'jwtToken', refreshKey: 'refreshToken' }, handleAuthRefresh, clearSessionAndLogout);
       } catch (err) {
         logApiError('Error', `Erro ao atualizar permissões localmente após 403: ${(err as any)?.message || err}`, '/permissions', 'GET');
       }

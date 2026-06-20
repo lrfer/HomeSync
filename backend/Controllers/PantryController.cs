@@ -214,7 +214,7 @@ public class PantryController : BaseApiController
     [ProducesResponseType(typeof(PantryOcrResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public async Task<IActionResult> ParseProductOcr(IFormFile file)
+    public async Task<IActionResult> ParseProductOcr(IFormFile file, CancellationToken cancellationToken)
     {
         if (file == null || file.Length == 0)
         {
@@ -224,11 +224,11 @@ public class PantryController : BaseApiController
         byte[] fileBytes;
         using (var ms = new MemoryStream())
         {
-            await file.CopyToAsync(ms);
+            await file.CopyToAsync(ms, cancellationToken);
             fileBytes = ms.ToArray();
         }
         string base64Image = Convert.ToBase64String(fileBytes);
-        var result = await _iaService.ParseProductOcrAsync(base64Image);
+        var result = await _iaService.ParseProductOcrAsync(base64Image, cancellationToken);
 
         return Ok(new { success = true, data = result });
     }

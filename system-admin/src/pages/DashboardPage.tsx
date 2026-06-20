@@ -9,14 +9,18 @@ export default function DashboardPage() {
   const [totalFamilies, setTotalFamilies] = useState(0);
   const [totalAdmins, setTotalAdmins] = useState(0);
   const [avgMembers, setAvgMembers] = useState('0');
-  const [dbStats, setDbStats] = useState<any>(null);
+  const [dbStats, setDbStats] = useState<Record<string, unknown> | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
 
   useEffect(() => {
     if (!currentUser) return;
-    setIsLoading(true);
-    setError('');
+    let isMounted = true;
+    Promise.resolve().then(() => {
+      if (!isMounted) return;
+      setIsLoading(true);
+      setError('');
+    });
     Promise.all([
       fetchUsers(),
       fetchFamilies(),
@@ -30,10 +34,13 @@ export default function DashboardPage() {
         setDbStats(stats);
       })
       .catch(err => setError(err.message || 'Erro ao carregar dados.'))
-      .finally(() => setIsLoading(false));
+      .finally(() => {
+        if (isMounted) setIsLoading(false);
+      });
+    return () => { isMounted = false; };
   }, [currentUser]);
 
-  if (isLoading) return <div style={{ padding: '40px', textAlign: 'center', color: 'hsl(var(--text-dim))' }}>Carregando...</div>;
+  if (isLoading) return <div className="u-padding-40px u-text-align-center u-color-text-dim">Carregando...</div>;
   if (error) return <div className="alert-error">{error}</div>;
 
   return (
@@ -69,52 +76,52 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      <div className="table-container" style={{ padding: '24px' }}>
-        <h3 style={{ marginBottom: '16px', fontSize: '18px', fontWeight: 600 }}>Status do Servidor</h3>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
+      <div className="table-container u-padding-24px">
+        <h3 className="u-margin-bottom-16px u-font-size-18px u-font-weight-600">Status do Servidor</h3>
+        <div className="u-display-grid u-grid-template-columns-auto-fit u-gap-16px">
           {[
             { label: 'API Endpoint', value: API_BASE },
             { label: 'Status da Conexão', value: '● Conectado', color: '#22c55e' },
             { label: 'Database', value: 'PostgreSQL (EF Core / Npgsql)' },
           ].map(item => (
-            <div key={item.label} style={{ backgroundColor: 'hsla(220, 20%, 98%, 0.03)', padding: '16px', borderRadius: '10px', border: '1px solid hsl(var(--border-subtle))' }}>
-              <p style={{ color: 'hsl(var(--text-muted))', fontSize: '12px' }}>{item.label}</p>
-              <p style={{ fontWeight: 600, marginTop: '4px', fontSize: '14px', color: item.color }}>{item.value}</p>
+            <div key={item.label} className="u-bg-card-subtle u-padding-16px u-border-radius-10px u-border-subtle">
+              <p className="u-color-text-muted u-font-size-12px">{item.label}</p>
+              <p className="u-font-weight-600 u-margin-top-4px u-font-size-14px" style={item.color ? { color: item.color } : {}}>{item.value}</p>
             </div>
           ))}
         </div>
       </div>
 
       {dbStats && (
-        <div className="table-container" style={{ padding: '24px', marginTop: '20px' }}>
-          <h3 style={{ marginBottom: '16px', fontSize: '18px', fontWeight: 600 }}>📦 Uso de Armazenamento — Tabelas PostgreSQL</h3>
+        <div className="table-container u-padding-24px u-margin-top-20px">
+          <h3 className="u-margin-bottom-16px u-font-size-18px u-font-weight-600">📦 Uso de Armazenamento — Tabelas PostgreSQL</h3>
 
           {dbStats.storageSizeMb / dbStats.storageLimitMb > 0.8 && (
-            <div className="alert-error" style={{ marginBottom: '20px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <div className="alert-error u-margin-bottom-20px u-display-flex u-align-items-center u-gap-8px">
               <span>⚠️</span>
               <span><strong>Atenção:</strong> O uso de armazenamento do banco de dados excedeu 80%! Limite total: {dbStats.storageLimitMb} MB.</span>
             </div>
           )}
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
+          <div className="u-display-grid u-grid-template-columns-auto-fit u-gap-16px">
             {[
-              { label: 'Espaço em Disco Utilizado', value: `${dbStats.storageSizeMb} MB`, sub: `/ ${dbStats.storageLimitMb} MB`, color: '#f97316' },
+              { label: 'Espaço em Disco Utilizado', value: `${dbStats.storageSizeMb} MB`, sub: `/ ${dbStats.storageLimitMb} MB`, colorClass: 'u-color-warning-orange' },
               { label: 'Tamanho dos Dados (Bruto)', value: `${dbStats.dataSizeMb} MB` },
               { label: 'Tamanho dos Índices', value: `${dbStats.indexSizeMb} MB` },
-              { label: 'Total de Tabelas', value: `${dbStats.tablesCount}`, color: '#22d3ee' },
+              { label: 'Total de Tabelas', value: `${dbStats.tablesCount}`, colorClass: 'u-color-cyan' },
             ].map(item => (
-              <div key={item.label} style={{ backgroundColor: 'hsla(220, 20%, 98%, 0.03)', padding: '16px', borderRadius: '10px', border: '1px solid hsl(var(--border-subtle))' }}>
-                <p style={{ color: 'hsl(var(--text-muted))', fontSize: '12px' }}>{item.label}</p>
-                <p style={{ fontWeight: 600, marginTop: '4px', fontSize: '18px', color: item.color }}>
+              <div key={item.label} className="u-bg-card-subtle u-padding-16px u-border-radius-10px u-border-subtle">
+                <p className="u-color-text-muted u-font-size-12px">{item.label}</p>
+                <p className={`u-font-weight-600 u-margin-top-4px u-font-size-18px ${item.colorClass || ''}`}>
                   {item.value}
-                  {item.sub && <span style={{ fontSize: '12px', color: 'hsl(var(--text-muted))' }}> {item.sub}</span>}
+                  {item.sub && <span className="u-font-size-12px u-color-text-muted"> {item.sub}</span>}
                 </p>
               </div>
             ))}
           </div>
 
-          <h3 style={{ margin: '24px 0 16px 0', fontSize: '18px', fontWeight: 600 }}>📊 Métricas de Dados Operacionais</h3>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
+          <h3 className="u-margin-24px-0-16px-0 u-font-size-18px u-font-weight-600">📊 Métricas de Dados Operacionais</h3>
+          <div className="u-display-grid u-grid-template-columns-auto-fit u-gap-16px">
             {[
               { label: 'Total de Receitas', value: `${dbStats.recipesCount ?? 0}`, color: '#a78bfa' },
               { label: 'Itens na Dispensa', value: `${dbStats.pantryCount ?? 0}`, color: '#34d399' },
@@ -127,15 +134,15 @@ export default function DashboardPage() {
               { label: 'Registros de Logs', value: `${dbStats.logsCount ?? 0}`, color: '#f87171' },
               { label: 'Conexões Ativas ao Banco', value: `${dbStats.activeConnectionsCount ?? 0}`, color: '#6366f1' },
             ].map(item => (
-              <div key={item.label} style={{ backgroundColor: 'hsla(220, 20%, 98%, 0.03)', padding: '16px', borderRadius: '10px', border: '1px solid hsl(var(--border-subtle))' }}>
-                <p style={{ color: 'hsl(var(--text-muted))', fontSize: '12px' }}>{item.label}</p>
-                <p style={{ fontWeight: 600, marginTop: '4px', fontSize: '20px', color: item.color }}>{item.value}</p>
+              <div key={item.label} className="u-bg-card-subtle u-padding-16px u-border-radius-10px u-border-subtle">
+                <p className="u-color-text-muted u-font-size-12px">{item.label}</p>
+                <p className="u-font-weight-600 u-margin-top-4px u-font-size-20px" style={item.color ? { color: item.color } : {}}>{item.value}</p>
               </div>
             ))}
           </div>
 
           {dbStats.isFallback && (
-            <p style={{ fontSize: '11px', color: 'hsl(var(--text-muted))', marginTop: '12px', fontStyle: 'italic' }}>
+            <p className="u-font-size-11px u-color-text-muted u-margin-top-12px u-font-style-italic">
               * Estatísticas aproximadas exibidas devido a falha de conexão com o banco.
             </p>
           )}

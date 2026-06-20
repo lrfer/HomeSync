@@ -10,13 +10,13 @@ export default function DatabasePage({ onReportBug }: Props) {
   const { currentUser } = useAuth();
   const [tables, setTables] = useState<string[]>([]);
   const [selectedTable, setSelectedTable] = useState('');
-  const [tableData, setTableData] = useState<any[]>([]);
+  const [tableData, setTableData] = useState<Record<string, unknown>[]>([]);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalItems, setTotalItems] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
-  const [selectedRecord, setSelectedRecord] = useState<any>(null);
+  const [selectedRecord, setSelectedRecord] = useState<Record<string, unknown> | null>(null);
 
   useEffect(() => {
     if (!currentUser) return;
@@ -30,8 +30,12 @@ export default function DatabasePage({ onReportBug }: Props) {
 
   useEffect(() => {
     if (!currentUser || !selectedTable) return;
-    setIsLoading(true);
-    setError('');
+    let isMounted = true;
+    Promise.resolve().then(() => {
+      if (!isMounted) return;
+      setIsLoading(true);
+      setError('');
+    });
     fetchTableRows(selectedTable, page)
       .then(data => {
         setTableData(data.items || []);
@@ -39,7 +43,10 @@ export default function DatabasePage({ onReportBug }: Props) {
         setTotalItems(data.totalItems || 0);
       })
       .catch(err => setError(err.message))
-      .finally(() => setIsLoading(false));
+      .finally(() => {
+        if (isMounted) setIsLoading(false);
+      });
+    return () => { isMounted = false; };
   }, [currentUser, selectedTable, page]);
 
   const selectTable = (name: string) => {
@@ -49,13 +56,13 @@ export default function DatabasePage({ onReportBug }: Props) {
 
   return (
     <>
-      <div className="animate-fade-in" style={{ display: 'flex', gap: '24px', minHeight: '60vh', flexWrap: 'wrap' }}>
+      <div className="animate-fade-in u-display-flex u-gap-24px" style={{ minHeight: '60vh', flexWrap: 'wrap' }}>
         {/* Tables sidebar */}
-        <div style={{ flex: '1 1 250px', backgroundColor: 'hsla(220, 20%, 98%, 0.02)', border: '1px solid hsl(var(--border-subtle))', borderRadius: '12px', padding: '16px' }}>
-          <h3 style={{ fontSize: '15px', fontWeight: 600, marginBottom: '12px', color: 'hsl(var(--text-muted))', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+        <div className="u-bg-card-subtle u-border-subtle u-padding-16px" style={{ flex: '1 1 250px', borderRadius: '12px' }}>
+          <h3 className="u-font-size-15px u-font-weight-600 u-margin-bottom-12px u-color-text-muted" style={{ textTransform: 'uppercase', letterSpacing: '0.5px' }}>
             🗄️ Tabelas PostgreSQL
           </h3>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+          <div className="u-display-flex u-gap-6px" style={{ flexDirection: 'column' }}>
             {tables.map(name => (
               <button
                 key={name}
@@ -74,18 +81,18 @@ export default function DatabasePage({ onReportBug }: Props) {
               </button>
             ))}
             {tables.length === 0 && (
-              <p style={{ fontStyle: 'italic', fontSize: '13px', color: 'hsl(var(--text-dim))' }}>Carregando tabelas...</p>
+              <p className="u-font-style-italic u-font-size-13px u-color-text-dim">Carregando tabelas...</p>
             )}
           </div>
         </div>
 
         {/* Data view */}
-        <div className="table-container" style={{ flex: '3 1 600px', display: 'flex', flexDirection: 'column' }}>
-          <div className="table-header-toolbar" style={{ backgroundColor: 'hsla(224, 18%, 15%, 0.2)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div style={{ fontWeight: 600, fontSize: '15px' }}>
-              Tabela: <code style={{ color: '#22d3ee', fontSize: '16px' }}>{selectedTable || 'Nenhuma'}</code>
+        <div className="table-container u-display-flex" style={{ flex: '3 1 600px', flexDirection: 'column' }}>
+          <div className="table-header-toolbar u-display-flex u-align-items-center" style={{ backgroundColor: 'hsla(224, 18%, 15%, 0.2)', justifyContent: 'space-between' }}>
+            <div className="u-font-weight-600" style={{ fontSize: '15px' }}>
+              Tabela: <code className="u-color-cyan" style={{ fontSize: '16px' }}>{selectedTable || 'Nenhuma'}</code>
             </div>
-            <div style={{ fontSize: '13px', color: 'hsl(var(--text-muted))' }}>
+            <div className="u-color-text-muted" style={{ fontSize: '13px' }}>
               Total de registros: <strong>{totalItems}</strong>
             </div>
           </div>
@@ -93,7 +100,7 @@ export default function DatabasePage({ onReportBug }: Props) {
           {error && <div className="alert-error">{error}</div>}
 
           {isLoading ? (
-            <div style={{ padding: '60px', textAlign: 'center', color: 'hsl(var(--text-dim))' }}>
+            <div className="u-text-align-center u-color-text-dim" style={{ padding: '60px' }}>
               <div className="spinner" style={{ border: '4px solid rgba(255,255,255,0.1)', width: '36px', height: '36px', borderRadius: '50%', borderLeftColor: '#f97316', animation: 'spin 1s linear infinite', margin: '0 auto 12px auto' }} />
               Carregando registros...
             </div>
@@ -138,7 +145,7 @@ export default function DatabasePage({ onReportBug }: Props) {
                       );
                     })}
                     {tableData.length === 0 && (
-                      <tr><td colSpan={4} style={{ textAlign: 'center', color: 'hsl(var(--text-dim))', padding: '40px' }}>Nenhum registro encontrado nesta tabela.</td></tr>
+                      <tr><td colSpan={4} className="u-text-align-center u-color-text-dim u-padding-40px">Nenhum registro encontrado nesta tabela.</td></tr>
                     )}
                   </tbody>
                 </table>

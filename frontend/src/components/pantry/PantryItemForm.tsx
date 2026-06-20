@@ -189,7 +189,7 @@ export function PantryItemForm({ onSubmit, initialValues }: PantryItemFormProps)
             <div className="u-mb-xs">
               <label className="form-label u-text-xs">
                 {t('form.portionLabel')}
-                <span className="u-text-secondary" style={{ fontWeight: 'normal', marginLeft: 4 }}>
+                <span className="u-text-secondary u-font-weight-normal u-margin-left-4">
                   {t('form.portionNote')}
                 </span>
               </label>
@@ -199,7 +199,7 @@ export function PantryItemForm({ onSubmit, initialValues }: PantryItemFormProps)
                 placeholder="100"
                 value={portionSize}
                 onChange={(e) => setPortionSize(e.target.value)}
-                style={{ maxWidth: '120px' }}
+                className="u-max-width-120px"
               />
             </div>
             <div className="grid grid-4 u-gap-xs">
@@ -221,7 +221,7 @@ export function PantryItemForm({ onSubmit, initialValues }: PantryItemFormProps)
               </div>
             </div>
             {portionSize !== '100' && portionSize !== '' && (
-              <p className="u-text-accent u-mt-1" style={{ fontSize: '0.72rem' }}>
+              <p className="u-text-accent u-mt-1 u-font-size-0-72rem">
                 {t('form.normalizeNote', { portion: portionSize, unit: unit === 'unidade' ? 'un' : unit })}
               </p>
             )}

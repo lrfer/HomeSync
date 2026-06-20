@@ -65,10 +65,10 @@ export function PrivacySection({ isOpen, onClose }: PrivacySectionProps) {
               <button className="drawer-close" onClick={onClose}>✕</button>
             </div>
             <div className="flex flex-col gap-md u-mt-sm">
-              <p className="u-text-secondary" style={{ fontSize: '0.88rem', lineHeight: '1.5' }}>
+              <p className="u-text-secondary u-font-size-0-88rem u-line-height-1-5">
                 {t('privacy.desc')}
               </p>
-              <div className="u-flex u-mt-sm" style={{ flexDirection: 'column', gap: '12px' }}>
+              <div className="u-flex u-mt-sm u-flex-direction-column u-gap-12px">
                 <Button variant="secondary" className="u-w-full" onClick={handleExportData}>
                   {t('privacy.exportBtn')}
                 </Button>
@@ -83,32 +83,32 @@ export function PrivacySection({ isOpen, onClose }: PrivacySectionProps) {
 
       {/* Delete Account Modal */}
       <Modal isOpen={showDeleteAccountModal} onClose={() => { setShowDeleteAccountModal(false); setDeletePasswordConfirm(''); }} title={t('privacy.deleteTitle')} center zIndex={9999}>
-        <p className="u-text-secondary u-mb-md u-text-base" style={{ lineHeight: '1.5', textAlign: 'left' }}>
+        <p className="u-text-secondary u-mb-md u-text-base u-line-height-1-5 u-text-align-left">
           {t('privacy.deleteAlert')}
         </p>
-        <ul className="u-text-secondary u-text-sm u-mb-md" style={{ textAlign: 'left', paddingLeft: '20px', lineHeight: '1.4' }}>
+        <ul className="u-text-secondary u-text-sm u-mb-md u-text-align-left u-padding-left-20px u-line-height-1-4">
           <li>{t('privacy.deleteItem1')}</li>
           <li>{t('privacy.deleteItem2')}</li>
           <li>{t('privacy.deleteItem3')}</li>
           {currentUser.role === 'FamilyAdmin' && <li>{t('privacy.deleteItem4')}</li>}
         </ul>
 
-        <div className="u-mb-md" style={{ textAlign: 'left' }}>
+        <div className="u-mb-md u-text-align-left">
           <label className="form-label u-text-sm">{t('privacy.confirmPassLabel')}</label>
           <input
             type="password"
             placeholder={t('privacy.confirmPassPlaceholder')}
             value={deletePasswordConfirm}
             onChange={(e) => setDeletePasswordConfirm(e.target.value)}
-            className="u-w-full u-text-primary" style={{ padding: '10px', background: 'var(--bg-primary)', border: '1px solid rgba(239, 68, 68, 0.4)', borderRadius: 'var(--border-radius-sm)', outline: 'none', boxSizing: 'border-box' }}
+            className="u-w-full u-text-primary u-padding-10px u-background-bg-primary u-border-1px-solid-rgba-239-68-68-0-4 u-border-radius-border-radius-sm u-outline-none u-box-sizing-border-box"
             autoComplete="current-password"
           />
         </div>
 
-        <div className="u-mb-lg" style={{ background: 'rgba(255, 255, 255, 0.02)', padding: '12px', borderRadius: 'var(--border-radius-md)', border: '1px solid rgba(255, 255, 255, 0.05)', textAlign: 'left' }}>
-          <label className="custom-checkbox-container u-text-sm u-flex u-items-center" style={{ gap: '8px' }}>
+        <div className="u-mb-lg u-background-rgba-255-255-255-0-02 u-padding-12px u-border-radius-border-radius-md u-border-1px-solid-rgba-255-255-255-0-05 u-text-align-left">
+          <label className="custom-checkbox-container u-text-sm u-flex u-items-center u-gap-8px">
             <input type="checkbox" checked={exportBeforeDelete} onChange={(e) => setExportBeforeDelete(e.target.checked)} />
-            <span className="custom-checkbox-indicator" style={{ width: '16px', height: '16px' }} />
+            <span className="custom-checkbox-indicator u-width-16px u-height-16px" />
             <span>{t('privacy.exportCheck')}</span>
           </label>
         </div>

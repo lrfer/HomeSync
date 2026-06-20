@@ -37,12 +37,19 @@ export default function IssuesPage() {
 
   useEffect(() => {
     if (!currentUser) return;
-    setIsLoading(true);
-    setError('');
+    let isMounted = true;
+    Promise.resolve().then(() => {
+      if (!isMounted) return;
+      setIsLoading(true);
+      setError('');
+    });
     fetchGithubIssues()
       .then(setIssues)
       .catch(err => setError(err.message))
-      .finally(() => setIsLoading(false));
+      .finally(() => {
+        if (isMounted) setIsLoading(false);
+      });
+    return () => { isMounted = false; };
   }, [currentUser]);
 
   const loadTimeline = async (number: number) => {

@@ -142,7 +142,7 @@ export default function SettingsPage() {
               <div>
                 <h3 className="u-m-0">{currentUser.name}</h3>
                 <span className="u-text-sm u-text-secondary">{currentUser.email}</span>
-                <div className="u-text-accent u-font-bold" style={{ fontSize: '0.78rem', marginTop: '4px', textTransform: 'uppercase' }}>
+                <div className="u-text-accent u-font-bold u-font-size-0-78rem u-margin-top-4px u-text-transform-uppercase">
                   {currentUser.role === 'SystemAdmin' ? t('roles.SysAdmin') : currentUser.role === 'FamilyAdmin' ? t('roles.FamilyAdmin') : t('roles.Member')}
                 </div>
               </div>
@@ -177,12 +177,12 @@ export default function SettingsPage() {
         {/* Right: SystemAdmin panel */}
         <div className="flex flex-col gap-md">
           {currentUser.role === 'SystemAdmin' && !isCapacitor() && (
-            <div className="glass-card u-p-md" style={{ border: '1px solid var(--accent-success)' }}>
+            <div className="glass-card u-p-md u-border-1px-solid-accent-success">
               <h3 className="u-text-success">{t('admin.title')}</h3>
               <p className="u-text-sm u-text-secondary">{t('admin.desc')}</p>
-              <div className="u-mt-md" style={{ maxHeight: '400px', overflowY: 'auto' }}>
+              <div className="u-mt-md u-max-height-400px u-overflow-y-auto">
                 {allUsers.map(user => (
-                  <div key={user.id} className="u-text-sm" style={{ padding: '6px 0', borderBottom: '1px solid rgba(255, 255, 255, 0.05)' }}>
+                  <div key={user.id} className="u-text-sm u-padding-6px-0 u-border-bottom-1px-solid-rgba-255-255-255-0-05">
                     <strong>{user.name}</strong> {`(${user.email}) - ${user.role}`}
                     <div className="u-text-xs u-text-secondary">{t('family.family')}: {user.familyId || t('admin.noFamily')}</div>
                   </div>

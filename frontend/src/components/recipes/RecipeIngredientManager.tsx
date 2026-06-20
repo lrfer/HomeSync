@@ -108,26 +108,26 @@ export function RecipeIngredientManager({
 
       {ingredients.length > 0 && (
         <>
-          <ul className="u-mb-md" style={{ listStyle: 'none', padding: 0 }}>
+          <ul className="u-mb-md u-list-style-none u-padding-0">
             {ingredients.map((ing, idx) => (
-              <li key={idx} className="flex justify-between items-center" style={{ padding: '8px 0', borderBottom: '1px solid var(--border-color)' }}>
+              <li key={idx} className="flex justify-between items-center u-padding-8px-0 u-border-bottom-1px-solid-border-color">
                 <div>
                   <strong>{ing.quantity} {ing.unit}</strong> {ing.name}
-                  {ing.estimatedCost! > 0 && <span className="u-text-success" style={{ marginLeft: 8 }}>{t('ingredient.costVal', { cost: formatCurrency(ing.estimatedCost!) })}</span>}
-                  {ing.substitutes && ing.substitutes.length > 0 && <span className="u-text-secondary u-text-sm" style={{ marginLeft: 8 }}>{t('ingredient.subVal', { subs: ing.substitutes.join(', ') })}</span>}
+                  {ing.estimatedCost! > 0 && <span className="u-text-success u-margin-left-8">{t('ingredient.costVal', { cost: formatCurrency(ing.estimatedCost!) })}</span>}
+                  {ing.substitutes && ing.substitutes.length > 0 && <span className="u-text-secondary u-text-sm u-margin-left-8">{t('ingredient.subVal', { subs: ing.substitutes.join(', ') })}</span>}
                 </div>
                 <Button type="button" variant="danger" size="sm" onClick={() => handleRemoveIngredient(idx)}>✕</Button>
               </li>
             ))}
           </ul>
-          <div className="flex justify-between items-center u-font-bold" style={{ margin: 'var(--space-md) 0', padding: '10px 0', borderTop: '1px dashed var(--border-color)' }}>
+          <div className="flex justify-between items-center u-font-bold u-margin-space-md-0 u-padding-10px-0 u-border-top-1px-dashed-border-color">
             <span>{t('ingredient.estimatedCost')}</span>
-            <span className="u-text-success" style={{ fontSize: '1.1rem' }}>{formatCurrency(getEstimatedRecipeCost())}</span>
+            <span className="u-text-success u-font-size-1-1rem">{formatCurrency(getEstimatedRecipeCost())}</span>
           </div>
         </>
       )}
 
-      <div className="flex flex-col gap-sm u-p-sm" style={{ background: 'var(--bg-secondary)', borderRadius: 'var(--border-radius-md)' }}>
+      <div className="flex flex-col gap-sm u-p-sm u-background-bg-secondary u-border-radius-border-radius-md">
         <div className="grid grid-3 u-gap-sm">
           <div>
             <label className="form-label">{t('ingredient.nameLabel')}</label>

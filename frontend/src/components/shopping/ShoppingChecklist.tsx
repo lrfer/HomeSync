@@ -132,7 +132,7 @@ export function ShoppingChecklist({
     <div>
       {/* Tag filter + action buttons */}
       <div className="flex justify-between items-center u-mb-md u-flex-wrap u-gap-sm">
-        <div className="flex gap-xs" style={{ overflowX: 'auto', paddingBottom: 4, maxWidth: '100%', scrollbarWidth: 'none' }}>
+        <div className="flex gap-xs u-overflow-x-auto u-padding-bottom-4 u-max-width-100 u-scrollbar-width-none">
           <Chip variant="filter" selected={!selectedTag} onClick={() => onTagChange('')}>
             {t('checklist.filterAll')}
           </Chip>
@@ -143,32 +143,32 @@ export function ShoppingChecklist({
           ))}
         </div>
 
-        <div className="flex gap-xs u-w-full u-flex u-flex-wrap" style={{ gap: '8px' }}>
-          <Button variant="secondary" className="u-flex-1" style={{ whiteSpace: 'nowrap' }} onClick={() => setIsImportModalOpen(true)}>
+        <div className="flex gap-xs u-w-full u-flex u-flex-wrap u-gap-8px">
+          <Button variant="secondary" className="u-flex-1 u-white-space-nowrap" onClick={() => setIsImportModalOpen(true)}>
             {t('checklist.importWeek')}
           </Button>
-          <Button variant="primary" className="u-flex-1" style={{ whiteSpace: 'nowrap' }} onClick={() => setIsModalOpen(true)}>
+          <Button variant="primary" className="u-flex-1 u-white-space-nowrap" onClick={() => setIsModalOpen(true)}>
             {t('checklist.newItem')}
           </Button>
-          <Button variant="success" className="u-flex-1" style={{ whiteSpace: 'nowrap' }} onClick={() => setIsShoppingMode(true)}>
+          <Button variant="success" className="u-flex-1 u-white-space-nowrap" onClick={() => setIsShoppingMode(true)}>
             🛒 {t('checklist.startShopping')}
           </Button>
         </div>
       </div>
 
       {loading ? (
-        <div className="skeleton u-w-full" style={{ height: 300 }} />
+        <div className="skeleton u-w-full u-height-300" />
       ) : filteredItems.length > 0 ? (
         <div className="flex flex-col gap-sm">
           {filteredItems.map(item => (
-            <div key={item.id} className="glass-card flex justify-between items-center" style={{ padding: 'var(--space-sm) var(--space-md)', borderLeft: '4px solid var(--accent-primary)', transition: 'all 0.2s ease' }}>
+            <div key={item.id} className="glass-card flex justify-between items-center u-padding-space-sm-space-md u-border-left-4px-solid-accent-primary u-transition-all-0-2s-ease">
               <div className="flex items-center gap-md u-flex-1">
-                <input type="checkbox" checked={item.isChecked} onChange={() => onToggleCheck(item)} style={{ transform: 'scale(1.2)', cursor: 'pointer' }} />
+                <input type="checkbox" checked={item.isChecked} onChange={() => onToggleCheck(item)} className="u-transform-scale-1-2 u-cursor-pointer" />
                 <div>
-                  <span className="u-font-semibold" style={{ textTransform: 'capitalize' }}>{item.name}</span>
-                  <span className="u-text-secondary u-text-base" style={{ marginLeft: 8 }}>({item.quantity} {item.unit})</span>
+                  <span className="u-font-semibold u-text-transform-capitalize">{item.name}</span>
+                  <span className="u-text-secondary u-text-base u-margin-left-8">({item.quantity} {item.unit})</span>
                   {item.tags?.length > 0 && (
-                    <div className="u-flex u-mt-1" style={{ gap: 4 }}>
+                    <div className="u-flex u-mt-1 u-gap-4">
                       {item.tags.map(t => (
                         <span key={t} className="tag"># {t}</span>
                       ))}
@@ -178,11 +178,11 @@ export function ShoppingChecklist({
               </div>
               <div className="flex items-center gap-md">
                 {item.price != null ? (
-                  <span className="u-font-bold" style={{ color: 'var(--success)' }}>{formatCurrency(item.price)}</span>
+                  <span className="u-font-bold u-color-success">{formatCurrency(item.price)}</span>
                 ) : (
-                  <span className="u-text-sm u-text-secondary" style={{ fontStyle: 'italic' }}>{t('checklist.payLater')}</span>
+                  <span className="u-text-sm u-text-secondary u-font-style-italic">{t('checklist.payLater')}</span>
                 )}
-                <Button variant="danger" size="sm" style={{ minWidth: 0 }} onClick={() => onDeleteItem(item.id!)}>✕</Button>
+                <Button variant="danger" size="sm" className="u-min-width-0" onClick={() => onDeleteItem(item.id!)}>✕</Button>
               </div>
             </div>
           ))}
@@ -203,12 +203,12 @@ export function ShoppingChecklist({
             placeholder={t('newItemModal.placeholder')} context="shopping" required
           />
           {lastPriceHint !== null && (
-            <span className="u-text-xs" style={{ color: 'var(--success)', marginTop: -4, display: 'block' }}>
+            <span className="u-text-xs u-color-success u-margin-top--4 u-display-block">
               {t('newItemModal.lastPrice', { price: lastPriceHint.toFixed(2).replace('.', ',') })}
             </span>
           )}
           <div className="u-flex u-gap-2 u-items-center">
-            <input type="text" inputMode="decimal" value={quantity} onChange={e => setQuantity(e.target.value)} required style={{ width: 64 }} />
+            <input type="text" inputMode="decimal" value={quantity} onChange={e => setQuantity(e.target.value)} required className="u-width-64" />
             <select value={unit} onChange={e => setUnit(e.target.value)} className="u-flex-1">
               <option value="un">un</option>
               <option value="g">g</option>
@@ -229,11 +229,11 @@ export function ShoppingChecklist({
             onClick={() => setShowCategory(v => !v)}
             className="btn btn-secondary u-flex u-justify-between u-items-center"
           >
-            <span>{t('newItemModal.tags')}<strong style={{ textTransform: 'capitalize' }}>{tagsInput}</strong></span>
-            <span className="u-text-secondary" style={{ fontSize: '0.7rem' }}>{showCategory ? '▲' : '▼'}</span>
+            <span>{t('newItemModal.tags')}<strong className="u-text-transform-capitalize">{tagsInput}</strong></span>
+            <span className="u-text-secondary u-font-size-0-7rem">{showCategory ? '▲' : '▼'}</span>
           </button>
           {showCategory && (
-            <div className="u-flex u-flex-wrap u-gap-1" style={{ padding: '4px 0' }}>
+            <div className="u-flex u-flex-wrap u-gap-1 u-padding-4px-0">
               {['Hortifruti', 'Açougue', 'Laticínios', 'Limpeza', 'Mercearia', 'Padaria', 'Outros'].map(c => (
                 <Chip
                   key={c}
@@ -251,7 +251,7 @@ export function ShoppingChecklist({
             type="button"
             variant="ghost"
             onClick={() => setShowFinancialDetails(v => !v)}
-            className="u-font-semibold" style={{ padding: '2px 0', textAlign: 'left', justifyContent: 'flex-start' }}
+            className="u-font-semibold u-padding-2px-0 u-text-align-left u-justify-content-flex-start"
           >
             {showFinancialDetails ? t('newItemModal.hidePrice') : t('newItemModal.showPrice')}
           </Button>
