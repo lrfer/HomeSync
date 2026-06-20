@@ -5,7 +5,8 @@ using System.Threading.Tasks;
 using HomeSync.Api.Architecture.CQRS;
 using HomeSync.Api.Models;
 using HomeSync.Api.Repositories;
-using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Caching.Distributed;
+using System.Text.Json;
 
 namespace HomeSync.Api.Features.Auth.Commands;
 
@@ -14,13 +15,13 @@ public record RemoveFromFamilyCommand(string RequestingUserId, string TargetUser
 public class RemoveFromFamilyCommandHandler : ICommandHandler<RemoveFromFamilyCommand>
 {
     private readonly IRepository<User> _userRepository;
-    private readonly IMemoryCache _memoryCache;
+    private readonly IDistributedCache _distributedCache;
     private readonly IMediatorBus _mediator;
 
-    public RemoveFromFamilyCommandHandler(IRepository<User> userRepository, IMemoryCache memoryCache, IMediatorBus mediator)
+    public RemoveFromFamilyCommandHandler(IRepository<User> userRepository, IDistributedCache distributedCache, IMediatorBus mediator)
     {
         _userRepository = userRepository;
-        _memoryCache = memoryCache;
+        _distributedCache = distributedCache;
         _mediator = mediator;
     }
 
@@ -68,8 +69,8 @@ public class RemoveFromFamilyCommandHandler : ICommandHandler<RemoveFromFamilyCo
         
         await _userRepository.UpdateAsync(user.Id!, user, cancellationToken);
 
-        var cacheEntryOptions = new MemoryCacheEntryOptions()
+        var cacheEntryOptions = new DistributedCacheEntryOptions()
             .SetAbsoluteExpiration(TimeSpan.FromMinutes(30));
-        _memoryCache.Set(CacheKeys.GetUserPermissionsKey(user.Id!), new CachedUserPermissions(user.Role, user.AllowedTabs, user.FamilyId), cacheEntryOptions);
+        await _distributedCache.SetStringAsync(CacheKeys.GetUserPermissionsKey(user.Id!), JsonSerializer.Serialize(new CachedUserPermissions(user.Role, user.AllowedTabs, user.FamilyId)), cacheEntryOptions);
     }
 }

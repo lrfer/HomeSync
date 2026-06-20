@@ -9,7 +9,7 @@ interface CookingModeCarouselProps {
   timerActive: boolean;
   timerSeconds: number;
   initialTimerSeconds: number;
-  styles: Record<string, React.CSSProperties>;
+  styles: Record<string, string>;
   handleTouchStart: (e: React.TouchEvent) => void;
   handleTouchEnd: (e: React.TouchEvent) => void;
 }
@@ -29,17 +29,17 @@ export function CookingModeCarousel({
 
   return (
     <div
-      style={styles.mainContent}
+      className={styles.mainContent}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
-      <span style={styles.stepLabel}>
+      <span className={styles.stepLabel}>
         {t('cooking.stepOf', { current: currentStepIndex + 1, total: totalSteps })}
       </span>
-      <p style={styles.stepText}>{currentStepText}</p>
+      <p className={styles.stepText}>{currentStepText}</p>
 
       {/* Swipe hint */}
-      <div style={styles.swipeHint}>
+      <div className={styles.swipeHint}>
         {t('cooking.swipeHint')}
       </div>
 

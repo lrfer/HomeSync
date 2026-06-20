@@ -24,7 +24,7 @@ builder.Services
     .AddHomeSyncDatabase(builder.Configuration)
     .AddHomeSyncRepositories()
     .AddHomeSyncCqrs()
-    .AddHomeSyncServices()
+    .AddHomeSyncServices(builder.Configuration)
     .AddHomeSyncAuthentication(builder.Configuration, builder.Environment.IsDevelopment())
     .AddHomeSyncAuthorization();
 

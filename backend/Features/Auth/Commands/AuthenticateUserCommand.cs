@@ -9,7 +9,8 @@ using HomeSync.Api.Models;
 using HomeSync.Api.Repositories;
 using HomeSync.Api.DTOs.Requests;
 using HomeSync.Api.Services;
-using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Caching.Distributed;
+using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 
@@ -22,16 +23,16 @@ public record AuthenticateUserCommand(string Email, string Password) : ICommand<
 public class AuthenticateUserCommandHandler : ICommandHandler<AuthenticateUserCommand, User?>
 {
     private readonly IRepository<User> _userRepository;
-    private readonly IMemoryCache _memoryCache;
+    private readonly IDistributedCache _distributedCache;
     private readonly Microsoft.Extensions.Configuration.IConfiguration _configuration;
 
     public AuthenticateUserCommandHandler(
         IRepository<User> userRepository,
-        IMemoryCache memoryCache,
+        IDistributedCache distributedCache,
         Microsoft.Extensions.Configuration.IConfiguration configuration)
     {
         _userRepository = userRepository;
-        _memoryCache = memoryCache;
+        _distributedCache = distributedCache;
         _configuration = configuration;
     }
 
@@ -62,7 +63,7 @@ public class AuthenticateUserCommandHandler : ICommandHandler<AuthenticateUserCo
                 user.AllowedTabs.Add(AllowedTabs.RemoveMember);
             }
             await _userRepository.UpdateAsync(user.Id!, user);
-            _memoryCache.Remove(CacheKeys.GetUserPermissionsKey(user.Id!));
+            await _distributedCache.RemoveAsync(CacheKeys.GetUserPermissionsKey(user.Id!));
         }
 
         return user;

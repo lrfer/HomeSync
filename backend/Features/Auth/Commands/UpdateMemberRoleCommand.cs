@@ -9,7 +9,8 @@ using HomeSync.Api.Models;
 using HomeSync.Api.Repositories;
 using HomeSync.Api.DTOs.Requests;
 using HomeSync.Api.Services;
-using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Caching.Distributed;
+using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 
@@ -20,12 +21,12 @@ public record UpdateMemberRoleCommand(string RequestingUserId, string TargetUser
 public class UpdateMemberRoleCommandHandler : ICommandHandler<UpdateMemberRoleCommand>
 {
     private readonly IRepository<User> _userRepository;
-    private readonly IMemoryCache _memoryCache;
+    private readonly IDistributedCache _distributedCache;
 
-    public UpdateMemberRoleCommandHandler(IRepository<User> userRepository, IMemoryCache memoryCache)
+    public UpdateMemberRoleCommandHandler(IRepository<User> userRepository, IDistributedCache distributedCache)
     {
         _userRepository = userRepository;
-        _memoryCache = memoryCache;
+        _distributedCache = distributedCache;
     }
 
     public async Task HandleAsync(UpdateMemberRoleCommand command, CancellationToken cancellationToken = default)
@@ -99,8 +100,8 @@ public class UpdateMemberRoleCommandHandler : ICommandHandler<UpdateMemberRoleCo
 
         await _userRepository.UpdateAsync(command.TargetUserId, user, cancellationToken);
 
-        var cacheEntryOptions = new MemoryCacheEntryOptions()
+        var cacheEntryOptions = new DistributedCacheEntryOptions()
             .SetAbsoluteExpiration(TimeSpan.FromMinutes(30));
-        _memoryCache.Set(CacheKeys.GetUserPermissionsKey(command.TargetUserId), new CachedUserPermissions(user.Role, user.AllowedTabs, user.FamilyId), cacheEntryOptions);
+        await _distributedCache.SetStringAsync(CacheKeys.GetUserPermissionsKey(command.TargetUserId), JsonSerializer.Serialize(new CachedUserPermissions(user.Role, user.AllowedTabs, user.FamilyId)), cacheEntryOptions);
     }
 }

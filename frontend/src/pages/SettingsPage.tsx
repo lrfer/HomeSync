@@ -182,7 +182,7 @@ export default function SettingsPage() {
               <p className="u-text-sm u-text-secondary">{t('admin.desc')}</p>
               <div className="u-mt-md u-max-height-400px u-overflow-y-auto">
                 {allUsers.map(user => (
-                  <div key={user.id} className="u-text-sm u-padding-6px-0 u-border-bottom-1px-solid-rgba-255-255-255-0-05">
+                  <div key={user.id} className="u-text-sm u-padding-6px-0 border-bottom-light">
                     <strong>{user.name}</strong> {`(${user.email}) - ${user.role}`}
                     <div className="u-text-xs u-text-secondary">{t('family.family')}: {user.familyId || t('admin.noFamily')}</div>
                   </div>

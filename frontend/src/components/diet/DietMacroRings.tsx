@@ -42,7 +42,7 @@ export function DietMacroRings({ showMacros, totals, calorieGoal, log }: DietMac
                 <circle cx="50" cy="50" r={radius} fill="transparent" stroke="rgba(255,255,255,0.04)" strokeWidth="6" />
                 <circle cx="50" cy="50" r={radius} fill="transparent" stroke={macro.color} strokeWidth="6"
                   strokeDasharray={circumference} strokeDashoffset={offset} strokeLinecap="round"
-                  className="u-transition-stroke-dashoffset-0-8s-cubic-bezier-0-4-0-0-2-1" transform="rotate(-90 50 50)" />
+                  className="transition-svg-stroke" transform="rotate(-90 50 50)" />
               </svg>
               <div className="u-flex u-items-center u-justify-center u-position-absolute u-inset-0 u-flex-direction-column u-line-height-1">
                 <span className="u-text-base u-text-primary u-font-weight-800">{macro.value}</span>

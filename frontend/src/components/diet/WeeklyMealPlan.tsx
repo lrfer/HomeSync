@@ -149,7 +149,7 @@ export function WeeklyMealPlan({
             variant="primary"
             onClick={onGenerateAiPlan}
             disabled={aiGenerating}
-            className="u-flex-1-1-auto u-background-linear-gradient-135deg-a78bfa-7c3aed u-border-none"
+            className="u-flex-1-1-auto bg-gradient-violet u-border-none"
           >
             {aiGenerating ? t('planner.aiGeneratingBtn') : t('planner.aiPlanBtn')}
           </Button>
@@ -209,7 +209,7 @@ export function WeeklyMealPlan({
           {plannerLoading ? (
             <div className="skeleton u-w-full u-mt-md u-height-200" />
           ) : (
-            <div className="u-gap-md u-mt-md u-display-grid u-grid-template-columns-repeat-auto-fill-minmax-280px-1fr">
+            <div className="u-gap-md u-mt-md u-display-grid grid-cards-auto">
               {DAYS_OF_WEEK.map((dayName, idx) => {
                 const dayEntries = entriesByDay[idx];
                 const dayMacros = getDayMacros(dayEntries);
@@ -246,7 +246,7 @@ export function WeeklyMealPlan({
                       </div>
                     </div>
                     {dayMacros.calories > 0 && (
-                      <div className="u-text-xs u-text-secondary u-flex u-border-top-1px-solid-rgba-255-255-255-0-05 u-padding-top-8px u-justify-content-space-around">
+                      <div className="u-text-xs u-text-secondary u-flex border-top-light u-padding-top-8px u-justify-content-space-around">
                         <span>🍞 {dayMacros.carbs}g</span>
                         <span>🥩 {dayMacros.protein}g</span>
                         <span>🥑 {dayMacros.fat}g</span>

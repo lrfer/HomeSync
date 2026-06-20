@@ -4,7 +4,7 @@ interface CookingTimerCircleProps {
   timerActive: boolean;
   timerSeconds: number;
   initialTimerSeconds: number;
-  styles: Record<string, React.CSSProperties>;
+  styles: Record<string, string>;
 }
 
 export function CookingTimerCircle({
@@ -20,7 +20,7 @@ export function CookingTimerCircle({
   const formatTime = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, '0')}`;
 
   return (
-    <div style={styles.timerCircleWrap}>
+    <div className={styles.timerCircleWrap}>
       <svg viewBox="0 0 120 120" width="120" height="120" className="u-transform-rotate-90deg">
         {/* Background track */}
         <circle cx="60" cy="60" r="52" fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth="6" />
@@ -38,7 +38,7 @@ export function CookingTimerCircle({
           className="u-transition-stroke-dashoffset-1s-linear"
         />
       </svg>
-      <div style={{ ...styles.timerCircleText, color: '#FF6B35' } as React.CSSProperties}>
+      <div className={styles.timerCircleText} style={{ color: '#FF6B35' }}>
         {formatTime(timerSeconds)}
       </div>
     </div>

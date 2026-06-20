@@ -5,7 +5,8 @@ using HomeSync.Api.DTOs.Responses;
 using HomeSync.Api.Models;
 using HomeSync.Api.Repositories;
 using HomeSync.Api.Services;
-using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Caching.Distributed;
+using System.Text.Json;
 using OtpNet;
 
 namespace HomeSync.Api.Features.Auth;
@@ -32,10 +33,10 @@ public record DisableTwoFactorCommand(string UserId) : ICommand;
 public class VerifyTotpCommandHandler : ICommandHandler<VerifyTotpCommand, User?>
 {
     private readonly IRepository<User> _userRepository;
-    private readonly IMemoryCache _cache;
+    private readonly IDistributedCache _cache;
     private readonly ITotpSecretProtector _secretProtector;
 
-    public VerifyTotpCommandHandler(IRepository<User> userRepository, IMemoryCache cache, ITotpSecretProtector secretProtector)
+    public VerifyTotpCommandHandler(IRepository<User> userRepository, IDistributedCache cache, ITotpSecretProtector secretProtector)
     {
         _userRepository = userRepository;
         _cache = cache;
@@ -45,7 +46,8 @@ public class VerifyTotpCommandHandler : ICommandHandler<VerifyTotpCommand, User?
     public async Task<User?> HandleAsync(VerifyTotpCommand command, CancellationToken cancellationToken = default)
     {
         var cacheKey = $"totp_pending:{command.PendingToken}";
-        if (!_cache.TryGetValue(cacheKey, out string? userId) || string.IsNullOrEmpty(userId))
+        var userId = await _cache.GetStringAsync(cacheKey);
+        if (string.IsNullOrEmpty(userId))
             return null;
 
         var user = await _userRepository.GetByIdAsync(userId, cancellationToken);
@@ -62,7 +64,7 @@ public class VerifyTotpCommandHandler : ICommandHandler<VerifyTotpCommand, User?
 
         if (!valid) return null;
 
-        _cache.Remove(cacheKey);
+        await _cache.RemoveAsync(cacheKey);
         return user;
     }
 }
@@ -70,9 +72,9 @@ public class VerifyTotpCommandHandler : ICommandHandler<VerifyTotpCommand, User?
 public class SetupTwoFactorCommandHandler : ICommandHandler<SetupTwoFactorCommand, TwoFactorSetupDto>
 {
     private readonly IRepository<User> _userRepository;
-    private readonly IMemoryCache _cache;
+    private readonly IDistributedCache _cache;
 
-    public SetupTwoFactorCommandHandler(IRepository<User> userRepository, IMemoryCache cache)
+    public SetupTwoFactorCommandHandler(IRepository<User> userRepository, IDistributedCache cache)
     {
         _userRepository = userRepository;
         _cache = cache;
@@ -87,7 +89,7 @@ public class SetupTwoFactorCommandHandler : ICommandHandler<SetupTwoFactorComman
         var base32Secret = Base32Encoding.ToString(secretBytes);
 
         // Armazena temporariamente até o usuário confirmar com o código
-        _cache.Set($"totp_setup:{command.UserId}", base32Secret, TimeSpan.FromMinutes(10));
+        await _cache.SetStringAsync($"totp_setup:{command.UserId}", base32Secret, new DistributedCacheEntryOptions().SetAbsoluteExpiration(TimeSpan.FromMinutes(10)));
 
         var label = Uri.EscapeDataString($"HomeSync:{user.Email}");
         var issuer = Uri.EscapeDataString("HomeSync");
@@ -100,10 +102,10 @@ public class SetupTwoFactorCommandHandler : ICommandHandler<SetupTwoFactorComman
 public class ConfirmTwoFactorCommandHandler : ICommandHandler<ConfirmTwoFactorCommand, bool>
 {
     private readonly IRepository<User> _userRepository;
-    private readonly IMemoryCache _cache;
+    private readonly IDistributedCache _cache;
     private readonly ITotpSecretProtector _secretProtector;
 
-    public ConfirmTwoFactorCommandHandler(IRepository<User> userRepository, IMemoryCache cache, ITotpSecretProtector secretProtector)
+    public ConfirmTwoFactorCommandHandler(IRepository<User> userRepository, IDistributedCache cache, ITotpSecretProtector secretProtector)
     {
         _userRepository = userRepository;
         _cache = cache;
@@ -113,7 +115,8 @@ public class ConfirmTwoFactorCommandHandler : ICommandHandler<ConfirmTwoFactorCo
     public async Task<bool> HandleAsync(ConfirmTwoFactorCommand command, CancellationToken cancellationToken = default)
     {
         var cacheKey = $"totp_setup:{command.UserId}";
-        if (!_cache.TryGetValue(cacheKey, out string? pendingSecret) || string.IsNullOrEmpty(pendingSecret))
+        var pendingSecret = await _cache.GetStringAsync(cacheKey);
+        if (string.IsNullOrEmpty(pendingSecret))
             return false;
 
         var totp = new Totp(Base32Encoding.ToBytes(pendingSecret));
@@ -127,7 +130,7 @@ public class ConfirmTwoFactorCommandHandler : ICommandHandler<ConfirmTwoFactorCo
 
         user.TwoFactorSecret = _secretProtector.Protect(pendingSecret);
         await _userRepository.UpdateAsync(user.Id!, user, cancellationToken);
-        _cache.Remove(cacheKey);
+        await _cache.RemoveAsync(cacheKey);
 
         return true;
     }

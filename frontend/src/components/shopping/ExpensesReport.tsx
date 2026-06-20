@@ -75,7 +75,7 @@ export function ExpensesReport({ profileId }: ExpensesReportProps) {
             <div className="expenses-grid">
               <div className="flex flex-col gap-md">
                 <div
-                  className="glass-card u-p-lg u-text-center u-background-linear-gradient-135deg-rgba-52-211-153-0-05-0-bg-secondary-100 u-border-1px-solid-rgba-52-211-153-0-12 u-animation-fadein-0-4s-ease"
+                  className="glass-card u-p-lg u-text-center bg-gradient-success-subtle u-border-1px-solid-rgba-52-211-153-0-12 u-animation-fadein-0-4s-ease"
                 >
                   <h4 className="u-m-0 u-text-secondary">{t('expenses.totalSpent')}</h4>
                   <h1 className="u-text-success u-text-3xl u-margin-15px-0-5px-0 u-font-family-monospace">

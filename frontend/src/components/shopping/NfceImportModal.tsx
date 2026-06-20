@@ -273,7 +273,7 @@ export function NfceImportModal({
           </div>
 
           {/* Sticky footer */}
-          <div className="u-flex-shrink-0 u-border-top-1px-solid-rgba-255-255-255-0-1 u-padding-top-space-sm">
+          <div className="u-flex-shrink-0 border-top-light-strong u-padding-top-space-sm">
             <div className="flex justify-between items-center u-mb-sm">
               <strong className="u-text-base">{t('nfce.totalSelected')}</strong>
               <strong className="u-text-success u-text-lg">{formatCurrency(nfceTotal)}</strong>

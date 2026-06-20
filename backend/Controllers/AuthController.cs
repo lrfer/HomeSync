@@ -6,7 +6,7 @@ using HomeSync.Api.Architecture.CQRS;
 using HomeSync.Api.Features.Auth;
 using HomeSync.Api.Features.Auth.Commands;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Hosting;
 using Microsoft.AspNetCore.Authorization;
@@ -26,20 +26,20 @@ namespace HomeSync.Api.Controllers;
 public class AuthController : BaseApiController
 {
     private readonly IMediatorBus _mediator;
-    private readonly IMemoryCache _memoryCache;
+    private readonly IDistributedCache _distributedCache;
     private readonly ITokenService _tokenService;
     private readonly IWebHostEnvironment _env;
     private readonly IConfiguration _configuration;
 
     public AuthController(
         IMediatorBus mediator,
-        IMemoryCache memoryCache,
+        IDistributedCache distributedCache,
         ITokenService tokenService,
         IWebHostEnvironment env,
         IConfiguration configuration)
     {
         _mediator = mediator;
-        _memoryCache = memoryCache;
+        _distributedCache = distributedCache;
         _tokenService = tokenService;
         _env = env;
         _configuration = configuration;
@@ -74,7 +74,8 @@ public class AuthController : BaseApiController
         if (user.Role == Models.Roles.SystemAdmin && !string.IsNullOrEmpty(user.TwoFactorSecret))
         {
             var pendingToken = Guid.NewGuid().ToString("N");
-            _memoryCache.Set($"totp_pending:{pendingToken}", user.Id!, TimeSpan.FromMinutes(5));
+            await _distributedCache.SetStringAsync($"totp_pending:{pendingToken}", user.Id!, 
+                new DistributedCacheEntryOptions().SetAbsoluteExpiration(TimeSpan.FromMinutes(5)));
             return Ok(new AuthResponseDto { RequiresTotp = true, PendingToken = pendingToken });
         }
 
@@ -167,7 +168,8 @@ public class AuthController : BaseApiController
             if (user.Role == Models.Roles.SystemAdmin && !string.IsNullOrEmpty(user.TwoFactorSecret))
             {
                 var pendingToken = Guid.NewGuid().ToString("N");
-                _memoryCache.Set($"totp_pending:{pendingToken}", user.Id!, TimeSpan.FromMinutes(5));
+                await _distributedCache.SetStringAsync($"totp_pending:{pendingToken}", user.Id!, 
+                    new DistributedCacheEntryOptions().SetAbsoluteExpiration(TimeSpan.FromMinutes(5)));
                 return Ok(new AuthResponseDto { RequiresTotp = true, PendingToken = pendingToken });
             }
 

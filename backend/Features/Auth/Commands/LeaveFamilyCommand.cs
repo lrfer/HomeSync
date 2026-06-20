@@ -3,7 +3,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using HomeSync.Api.Architecture.CQRS;
 using HomeSync.Api.Models;
-using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Caching.Distributed;
+using System.Text.Json;
 
 namespace HomeSync.Api.Features.Auth.Commands;
 
@@ -12,12 +13,12 @@ public record LeaveFamilyCommand(string UserId) : ICommand<User>;
 public class LeaveFamilyCommandHandler : ICommandHandler<LeaveFamilyCommand, User>
 {
     private readonly IMediatorBus _mediator;
-    private readonly IMemoryCache _memoryCache;
+    private readonly IDistributedCache _distributedCache;
 
-    public LeaveFamilyCommandHandler(IMediatorBus mediator, IMemoryCache memoryCache)
+    public LeaveFamilyCommandHandler(IMediatorBus mediator, IDistributedCache distributedCache)
     {
         _mediator = mediator;
-        _memoryCache = memoryCache;
+        _distributedCache = distributedCache;
     }
 
     public async Task<User> HandleAsync(LeaveFamilyCommand command, CancellationToken cancellationToken)
@@ -38,7 +39,7 @@ public class LeaveFamilyCommandHandler : ICommandHandler<LeaveFamilyCommand, Use
         user.AllowedTabs = new List<string> { AllowedTabs.Recipes, AllowedTabs.Shopping, AllowedTabs.Pantry, AllowedTabs.Diet, AllowedTabs.Dashboard };
 
         await _mediator.SendAsync(new UpdateUserCommand(command.UserId, user), cancellationToken);
-        _memoryCache.Remove(CacheKeys.GetUserPermissionsKey(command.UserId));
+        await _distributedCache.RemoveAsync(CacheKeys.GetUserPermissionsKey(command.UserId));
 
         return user;
     }

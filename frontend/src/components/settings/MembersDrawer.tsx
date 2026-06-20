@@ -67,7 +67,7 @@ export function MembersDrawer({
                     </div>
 
                     {isAdmin && !isSelf && (
-                      <div className="u-margin-top-10px u-padding-top-8px u-border-top-1px-solid-rgba-255-255-255-0-05">
+                      <div className="u-margin-top-10px u-padding-top-8px border-top-light">
                         <div className="flex justify-between items-center u-margin-bottom-8px">
                           <span className="u-text-sm">{t('members.roleLabel')}</span>
                           <select value={member.role} onChange={(e) => onUpdateMemberRole(member.id!, e.target.value, member.allowedTabs)} className="u-text-sm u-padding-4px">

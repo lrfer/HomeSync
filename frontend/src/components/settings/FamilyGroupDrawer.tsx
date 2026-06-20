@@ -140,7 +140,7 @@ export function FamilyGroupDrawer({
             <div className="flex flex-col gap-md u-mt-sm">
               <p className="u-text-base u-text-secondary">{t('family.noFamily')}</p>
 
-              <form onSubmit={handleCreateFamily} className="flex flex-col gap-xs u-border-top-1px-solid-rgba-255-255-255-0-05 u-padding-top-16px">
+              <form onSubmit={handleCreateFamily} className="flex flex-col gap-xs border-top-light u-padding-top-16px">
                 <label className="form-label">{t('family.createTitle')}</label>
                 <div className="u-flex u-gap-8px">
                   <input type="text" placeholder={t('family.createPlaceholder')} value={familyName} onChange={(e) => setFamilyName(e.target.value)} className="u-flex-1 u-padding-8px" disabled={createFamilyLoading || joinFamilyLoading} required />
@@ -148,7 +148,7 @@ export function FamilyGroupDrawer({
                 </div>
               </form>
 
-              <form onSubmit={handleJoinFamily} className="flex flex-col gap-xs u-border-top-1px-solid-rgba-255-255-255-0-05 u-padding-top-16px">
+              <form onSubmit={handleJoinFamily} className="flex flex-col gap-xs border-top-light u-padding-top-16px">
                 <label className="form-label">{t('family.joinTitle')}</label>
                 <div className="u-flex u-gap-8px">
                   <input type="text" placeholder={t('family.joinPlaceholder')} value={familyCode} onChange={(e) => setFamilyCode(e.target.value)} className="u-flex-1 u-padding-8px" disabled={createFamilyLoading || joinFamilyLoading} required />

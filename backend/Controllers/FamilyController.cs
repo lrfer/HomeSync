@@ -6,7 +6,8 @@ using HomeSync.Api.Architecture.CQRS;
 using HomeSync.Api.Features.Auth;
 using HomeSync.Api.Features.Auth.Commands;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Caching.Distributed;
+using System.Text.Json;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -21,13 +22,13 @@ namespace HomeSync.Api.Controllers;
 public class FamilyController : BaseApiController
 {
     private readonly IMediatorBus _mediator;
-    private readonly IMemoryCache _memoryCache;
+    private readonly IDistributedCache _distributedCache;
     private readonly IUserContext _userContext;
 
-    public FamilyController(IMediatorBus mediator, IMemoryCache memoryCache, IUserContext userContext)
+    public FamilyController(IMediatorBus mediator, IDistributedCache distributedCache, IUserContext userContext)
     {
         _mediator = mediator;
-        _memoryCache = memoryCache;
+        _distributedCache = distributedCache;
         _userContext = userContext;
     }
 
@@ -48,9 +49,10 @@ public class FamilyController : BaseApiController
         var creator = await _mediator.QueryAsync(new GetUserByIdQuery(creatorUserId));
         if (creator != null)
         {
-            var cacheEntryOptions = new MemoryCacheEntryOptions()
+            var cacheEntryOptions = new DistributedCacheEntryOptions()
                 .SetAbsoluteExpiration(TimeSpan.FromMinutes(30));
-            _memoryCache.Set(CacheKeys.GetUserPermissionsKey(creatorUserId), new CachedUserPermissions(creator.Role, creator.AllowedTabs, creator.FamilyId), cacheEntryOptions);
+            var cached = new CachedUserPermissions(creator.Role, creator.AllowedTabs, creator.FamilyId);
+            await _distributedCache.SetStringAsync(CacheKeys.GetUserPermissionsKey(creatorUserId), JsonSerializer.Serialize(cached), cacheEntryOptions);
         }
         return OkMap<FamilyDto>(family);
     }
@@ -77,9 +79,10 @@ public class FamilyController : BaseApiController
         var user = await _mediator.QueryAsync(new GetUserByIdQuery(userId));
         if (user != null)
         {
-            var cacheEntryOptions = new MemoryCacheEntryOptions()
+            var cacheEntryOptions = new DistributedCacheEntryOptions()
                 .SetAbsoluteExpiration(TimeSpan.FromMinutes(30));
-            _memoryCache.Set(CacheKeys.GetUserPermissionsKey(userId), new CachedUserPermissions(user.Role, user.AllowedTabs, user.FamilyId), cacheEntryOptions);
+            var cached = new CachedUserPermissions(user.Role, user.AllowedTabs, user.FamilyId);
+            await _distributedCache.SetStringAsync(CacheKeys.GetUserPermissionsKey(userId), JsonSerializer.Serialize(cached), cacheEntryOptions);
         }
 
         return OkMapOrNotFound<UserDto>(user, "error.userNotFound");

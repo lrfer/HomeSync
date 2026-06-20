@@ -78,14 +78,14 @@ export function PurchaseHistory({ groupedPurchases, profileId, selectedListName,
                 const dayTotal = itemsList.reduce((sum, item) => sum + ((item.price || 0) * (item.quantity || 1)), 0);
                 return (
                   <div key={dateStr} className="glass-card u-p-md">
-                    <div className="flex justify-between items-center u-mb-2 u-border-bottom-1px-solid-rgba-255-255-255-0-05 u-padding-bottom-8">
+                    <div className="flex justify-between items-center u-mb-2 border-bottom-light u-padding-bottom-8">
                       <span className="u-font-bold u-font-size-1-05rem">📅 {dateStr}</span>
                       <span className="u-text-success u-font-bold u-font-size-1-05rem">{t('history.total')} {formatCurrency(dayTotal)}</span>
                     </div>
 
                     <div className="flex flex-col gap-sm">
                       {itemsList.map(item => (
-                        <div key={item.id} className="flex justify-between items-center u-padding-6px-0 u-border-bottom-1px-solid-rgba-255-255-255-0-02">
+                        <div key={item.id} className="flex justify-between items-center u-padding-6px-0 border-bottom-light-subtle">
                           {editingHistoryItemId === item.id ? (
                             <div className="flex flex-col gap-xs u-w-full u-background-bg-secondary u-padding-8px u-border-radius-border-radius-sm">
                               <div className="grid grid-2 u-gap-6px">

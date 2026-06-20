@@ -78,9 +78,22 @@ namespace Microsoft.Extensions.DependencyInjection
             return services;
         }
 
-        public static IServiceCollection AddHomeSyncServices(this IServiceCollection services)
+        public static IServiceCollection AddHomeSyncServices(this IServiceCollection services, IConfiguration configuration)
         {
-            services.AddMemoryCache();
+            var redisConn = configuration.GetConnectionString("Redis");
+            if (!string.IsNullOrEmpty(redisConn))
+            {
+                services.AddStackExchangeRedisCache(options =>
+                {
+                    options.Configuration = redisConn;
+                    options.InstanceName = "HomeSync_";
+                });
+            }
+            else
+            {
+                services.AddDistributedMemoryCache(); // Fallback for testing
+            }
+
             services.AddHttpClient();
             services.AddHttpClient("Gemini", client => 
             {

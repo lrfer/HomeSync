@@ -78,7 +78,7 @@ export function AuthCard() {
       <div className="glass-card login-card">
         <HomeSyncIcon size={72} />
         <h2 className="u-margin-space-sm-0-space-xs-0 u-font-family-font-display">
-          Home<span className="u-background-linear-gradient-135deg-8b5cf6-06b6d4 u--webkit-background-clip-text u--webkit-text-fill-color-transparent u-background-clip-text">Sync</span>
+          Home<span className="bg-gradient-brand u--webkit-background-clip-text u--webkit-text-fill-color-transparent u-background-clip-text">Sync</span>
         </h2>
         <p className="u-text-secondary u-text-base u-mb-lg">{t('subtitle')}</p>
 

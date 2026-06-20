@@ -1,7 +1,8 @@
 using HomeSync.Api.Services;
 using HomeSync.Api.Models;
 using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Caching.Distributed;
+using System.Text.Json;
 using System.Threading.Tasks;
 using System;
 using System.Collections.Generic;
@@ -17,7 +18,7 @@ public class PermissionMiddleware
         _next = next;
     }
 
-    public async Task InvokeAsync(HttpContext context, HomeSync.Api.Architecture.CQRS.IMediatorBus mediator, IMemoryCache memoryCache, IUserContext userContext)
+    public async Task InvokeAsync(HttpContext context, HomeSync.Api.Architecture.CQRS.IMediatorBus mediator, IDistributedCache distributedCache, IUserContext userContext)
     {
         var path = context.Request.Path.Value?.ToLowerInvariant() ?? "";
 
@@ -36,17 +37,24 @@ public class PermissionMiddleware
         {
             var cacheKey = CacheKeys.GetUserPermissionsKey(userId);
 
-            // Tenta obter do cache em memória
-            if (!memoryCache.TryGetValue(cacheKey, out CachedUserPermissions? cachedPerms) || cachedPerms == null)
+            var cachedData = await distributedCache.GetStringAsync(cacheKey);
+            CachedUserPermissions? cachedPerms = null;
+            if (!string.IsNullOrEmpty(cachedData))
+            {
+                cachedPerms = JsonSerializer.Deserialize<CachedUserPermissions>(cachedData);
+            }
+
+            // Tenta obter do cache em memória (agora distribuído)
+            if (cachedPerms == null)
             {
                 // Se não estiver no cache, busca no banco e salva no cache por 30 minutos
                 var user = await mediator.QueryAsync(new HomeSync.Api.Features.Auth.GetUserByIdQuery(userId));
                 if (user != null)
                 {
                     cachedPerms = new CachedUserPermissions(user.Role, user.AllowedTabs, user.FamilyId);
-                    var cacheEntryOptions = new MemoryCacheEntryOptions()
+                    var cacheEntryOptions = new DistributedCacheEntryOptions()
                         .SetAbsoluteExpiration(TimeSpan.FromMinutes(30));
-                    memoryCache.Set(cacheKey, cachedPerms, cacheEntryOptions);
+                    await distributedCache.SetStringAsync(cacheKey, JsonSerializer.Serialize(cachedPerms), cacheEntryOptions);
                 }
                 else
                 {
@@ -65,13 +73,18 @@ public class PermissionMiddleware
                 var ownerId = userContext.FamilyId ?? userId;
                 var profileCacheKey = $"profile_owner_{requestedProfileId}";
 
-                if (!memoryCache.TryGetValue(profileCacheKey, out string? cachedOwnerId))
+                var cachedOwnerId = await distributedCache.GetStringAsync(profileCacheKey);
+
+                if (string.IsNullOrEmpty(cachedOwnerId))
                 {
                     var profile = await mediator.QueryAsync(new HomeSync.Api.Features.Auth.GetProfileByIdQuery(requestedProfileId));
                     cachedOwnerId = profile?.OwnerId;
                     // Perfis sem OwnerId são legados; aceitar (null = legado dev/teste)
-                    var opts = new MemoryCacheEntryOptions().SetAbsoluteExpiration(TimeSpan.FromMinutes(15));
-                    memoryCache.Set(profileCacheKey, cachedOwnerId, opts);
+                    if (cachedOwnerId != null)
+                    {
+                        var opts = new DistributedCacheEntryOptions().SetAbsoluteExpiration(TimeSpan.FromMinutes(15));
+                        await distributedCache.SetStringAsync(profileCacheKey, cachedOwnerId, opts);
+                    }
                 }
 
                 if (cachedOwnerId != null && cachedOwnerId != ownerId)

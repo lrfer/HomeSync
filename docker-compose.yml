@@ -20,6 +20,21 @@ services:
       timeout: 5s
       retries: 5
 
+  # === Redis Cache ===
+  redis:
+    image: redis:7-alpine
+    container_name: homesync-redis
+    ports:
+      - "127.0.0.1:6379:6379"
+    restart: unless-stopped
+    mem_limit: 128m
+    mem_reservation: 32m
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
   # === Backend C# API ===
   backend:
     build:
@@ -30,6 +45,7 @@ services:
       - "5000:8080"
     environment:
       - ConnectionStrings__DefaultConnection=Host=db;Database=HomeSyncDb;Username=postgres;Password=postgres
+      - ConnectionStrings__Redis=redis:6379
       - ASPNETCORE_URLS=http://+:8080
       - ASPNETCORE_ENVIRONMENT=Development
       - Jwt__Secret=${JWT_SECRET}
@@ -45,6 +61,8 @@ services:
       - dp-keys:/app/dp-keys
     depends_on:
       db:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     restart: unless-stopped
     mem_limit: 512m

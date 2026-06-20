@@ -9,7 +9,8 @@ using HomeSync.Api.Models;
 using HomeSync.Api.Repositories;
 using HomeSync.Api.DTOs.Requests;
 using HomeSync.Api.Services;
-using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Caching.Distributed;
+using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 
@@ -28,7 +29,7 @@ public class DeleteUserAccountCommandHandler : ICommandHandler<DeleteUserAccount
     private readonly IRepository<UserProfile> _userProfileRepository;
     private readonly IRepository<FamilyAuditLog> _auditLogRepository;
     private readonly IRepository<RefreshToken> _refreshTokenRepository;
-    private readonly IMemoryCache _memoryCache;
+    private readonly IDistributedCache _distributedCache;
     private readonly IMediatorBus _mediator;
 
     public DeleteUserAccountCommandHandler(
@@ -41,7 +42,7 @@ public class DeleteUserAccountCommandHandler : ICommandHandler<DeleteUserAccount
         IRepository<UserProfile> userProfileRepository,
         IRepository<FamilyAuditLog> auditLogRepository,
         IRepository<RefreshToken> refreshTokenRepository,
-        IMemoryCache memoryCache,
+        IDistributedCache distributedCache,
         IMediatorBus mediator)
     {
         _userRepository = userRepository;
@@ -53,7 +54,7 @@ public class DeleteUserAccountCommandHandler : ICommandHandler<DeleteUserAccount
         _userProfileRepository = userProfileRepository;
         _auditLogRepository = auditLogRepository;
         _refreshTokenRepository = refreshTokenRepository;
-        _memoryCache = memoryCache;
+        _distributedCache = distributedCache;
         _mediator = mediator;
     }
 
@@ -85,6 +86,6 @@ public class DeleteUserAccountCommandHandler : ICommandHandler<DeleteUserAccount
 
         // Deletar o usuário e limpar cache de permissões
         await _userRepository.DeleteAsync(command.UserId);
-        _memoryCache.Remove(CacheKeys.GetUserPermissionsKey(command.UserId));
+        await _distributedCache.RemoveAsync(CacheKeys.GetUserPermissionsKey(command.UserId));
     }
 }
