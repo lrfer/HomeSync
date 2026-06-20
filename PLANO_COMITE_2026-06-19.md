@@ -349,3 +349,38 @@ Diretrizes de processo extraídas desta auditoria, para acelerar e dar consistê
 
 ## 📌 Status pós-Rodada 8
 Núcleo essencialmente auditado. Restam só não-itens condicionais (**R2-D2**/**R2-S1**) e serviços utilitários de baixa prioridade nunca varridos a fundo (`MacronutrientEngine`, `UnitConverterService`, `SmtpEmailService`). Próxima rodada só com código genuinamente novo. **Lição:** evitar mensagens `feat:` genéricas para commits de refator — atrapalham auditoria.
+
+---
+
+# 🔁 Rodada 9 — Arquitetura React das telas de feature (diet/recipes) — fatia NOVA (PLANEJADA, não implementada) 2026-06-20
+
+> Frente nunca auditada pelo Comitê: hooks/estado/re-render/JSX dos componentes de feature. A migração de inline-styles (R5-F1/R6-F1) **tocou** esses arquivos mas a lógica React nunca foi revista. Varredura parcial (`WeeklyMealPlan.tsx` integral + greps direcionados); `system-admin` fora de escopo. **Achado de regressão da migração justifica revisitar esses arquivos.**
+
+## ⚛️ Arquiteto & Inspetor React
+### 🔴 R9-F1 — `className` template-literal QUEBRADO (regressão da migração de estilos — quebra de contrato)
+- [ ] 3 ocorrências escrevem o ternário **dentro** da template string sem `${...}`, virando className literal e **não aplicando** as classes de grid:
+  - [`WeeklyMealPlan.tsx:156`](frontend/src/components/diet/WeeklyMealPlan.tsx#L156) — `` `showAddPlanForm ? "grid grid-3" : "grid" u-gap-lg u-items-start` ``
+  - [`DietDiary.tsx:199`](frontend/src/components/diet/DietDiary.tsx#L199) — `` `showAddForm ? "grid grid-2" : "" u-gap-lg u-items-start` ``
+  - [`PantryPage.tsx:234`](frontend/src/pages/PantryPage.tsx#L234) — idem
+- [ ] **Fix:** `` className={`${showAddForm ? "grid grid-2" : ""} u-gap-lg u-items-start`} ``. Impacto visual real (layout em grid não ativa). **Type-check NÃO pega** (string válida) → exige teste de render (ver R9-QA).
+
+### 🟡 R9-F3 — Tipagem `any` em estado de dados
+- [ ] [`WeeklyMealPlan.tsx:42`](frontend/src/components/diet/WeeklyMealPlan.tsx#L42) `useState<any[]>([])` para a lista de compras inteligente — criar tipo (`PlannerShoppingItem`) em `types.ts` e tipar os campos consumidos (`name`/`needed`/`required`/`inStock`/`unit`/`estimatedCost`).
+
+## 🎨 Otimizador de Performance UI
+### 🟡 R9-F2 — Classes utilitárias hiper-específicas = inline-style disfarçado (smell da migração)
+- [ ] 9 classes `u-*` com >40 chars (ex.: `u-background-linear-gradient-135deg-a78bfa-7c3aed`, `u-grid-template-columns-repeat-auto-fill-minmax-280px-1fr`, `u-border-top-1px-solid-rgba-255-255-255-0-1`) são single-use e ilegíveis — derrotam o propósito de utilitárias. **Decisão:** reverter ESSAS para `style={{}}` inline (eram estilos complexos/estáticos que a migração não deveria ter convertido) OU promover a tokens semânticos reais (`.card-gradient-violet`, `.grid-cards`). Não tocar nas utilitárias genéricas legítimas (`flex`, `gap-*`, `u-text-sm`).
+### 🟡 R9-F4 — Recálculo sem memoização em render
+- [ ] [`WeeklyMealPlan.tsx`](frontend/src/components/diet/WeeklyMealPlan.tsx#L46): `getDayMacros` faz `recipes.find(...)` dentro de `reduce` dentro do `map` de 7 dias = O(7 × entries × recipes) a cada render; `entriesByDay` (l.60) e `DAYS_OF_WEEK`/`MEAL_TYPES` recriados sempre. `useMemo` p/ `entriesByDay` + um `Map<titleLower, Recipe>` p/ lookup O(1). Verificar mesmo padrão em `DietDiary.tsx`.
+
+## 🧪 Engenheiro de Qualidade QA
+### 🧪 R9-QA — Componentes de feature sem teste de render
+- [ ] `WeeklyMealPlan`/`DietDiary`/`PantryPage` não têm teste. Um simples render-test (RTL) pegaria o R9-F1 (assertar que o container tem a classe `grid`). Adicionar ao corrigir.
+
+## ⚙️🛠️ Backend / 🗄️ DB / 🛡️ Segurança
+- Nenhuma anomalia detectada nesta área (fatia puramente de apresentação React; sem backend/DB/secrets envolvidos. `any[]` é type-safety, não injeção).
+
+## 📌 Ordem recomendada (Rodada 9)
+`R9-F1 (bug visual 🔴 primeiro) → R9-QA (teste que trava o bug) → R9-F4 (perf) → R9-F3 (tipagem) → R9-F2 (decisão de smell de CSS)`.
+
+> **Nota de escopo:** revisitar `WeeklyMealPlan`/`DietDiary`/`PantryPage` é legítimo porque o achado R9-F1 é **regressão direta** da migração R5-F1/R6-F1 (critério acordado: só re-varrer área antiga se houver quebra de contrato). Demais telas de feature (recipes/settings) só entram se a mesma regressão aparecer no grep.
