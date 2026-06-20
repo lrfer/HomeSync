@@ -9,8 +9,6 @@ using HomeSync.Api.Models;
 using HomeSync.Api.Repositories;
 using HomeSync.Api.DTOs.Requests;
 using HomeSync.Api.Services;
-using Microsoft.Extensions.Caching.Distributed;
-using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 
@@ -31,18 +29,18 @@ public class HandleFamilyAdminTransferCommandHandler : ICommandHandler<HandleFam
     private readonly IRepository<User> _userRepository;
     private readonly IRepository<Family> _familyRepository;
     private readonly IRepository<FamilyAuditLog> _auditLogRepository;
-    private readonly IDistributedCache _distributedCache;
+    private readonly IUserPermissionsCache _permissionsCache;
 
     public HandleFamilyAdminTransferCommandHandler(
         IRepository<User> userRepository,
         IRepository<Family> familyRepository,
         IRepository<FamilyAuditLog> auditLogRepository,
-        IDistributedCache distributedCache)
+        IUserPermissionsCache permissionsCache)
     {
         _userRepository = userRepository;
         _familyRepository = familyRepository;
         _auditLogRepository = auditLogRepository;
-        _distributedCache = distributedCache;
+        _permissionsCache = permissionsCache;
     }
 
     public async Task HandleAsync(HandleFamilyAdminTransferCommand command, CancellationToken cancellationToken = default)
@@ -75,7 +73,7 @@ public class HandleFamilyAdminTransferCommandHandler : ICommandHandler<HandleFam
             nextAdmin.AllowedTabs.Add(AllowedTabs.RemoveMember);
         }
 
-        await _userRepository.UpdateAsync(nextAdmin.Id!, nextAdmin);
-        await _distributedCache.RemoveAsync(CacheKeys.GetUserPermissionsKey(nextAdmin.Id!));
+        await _userRepository.UpdateAsync(nextAdmin.Id!, nextAdmin, cancellationToken);
+        await _permissionsCache.InvalidateAsync(nextAdmin.Id!, cancellationToken);
     }
 }

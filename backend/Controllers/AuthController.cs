@@ -74,7 +74,7 @@ public class AuthController : BaseApiController
         if (user.Role == Models.Roles.SystemAdmin && !string.IsNullOrEmpty(user.TwoFactorSecret))
         {
             var pendingToken = Guid.NewGuid().ToString("N");
-            await _distributedCache.SetStringAsync($"totp_pending:{pendingToken}", user.Id!, 
+            await _distributedCache.SetStringAsync(CacheKeys.GetTotpPendingKey(pendingToken), user.Id!,
                 new DistributedCacheEntryOptions().SetAbsoluteExpiration(TimeSpan.FromMinutes(5)));
             return Ok(new AuthResponseDto { RequiresTotp = true, PendingToken = pendingToken });
         }
@@ -168,7 +168,7 @@ public class AuthController : BaseApiController
             if (user.Role == Models.Roles.SystemAdmin && !string.IsNullOrEmpty(user.TwoFactorSecret))
             {
                 var pendingToken = Guid.NewGuid().ToString("N");
-                await _distributedCache.SetStringAsync($"totp_pending:{pendingToken}", user.Id!, 
+                await _distributedCache.SetStringAsync(CacheKeys.GetTotpPendingKey(pendingToken), user.Id!,
                     new DistributedCacheEntryOptions().SetAbsoluteExpiration(TimeSpan.FromMinutes(5)));
                 return Ok(new AuthResponseDto { RequiresTotp = true, PendingToken = pendingToken });
             }

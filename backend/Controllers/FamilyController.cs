@@ -6,8 +6,6 @@ using HomeSync.Api.Architecture.CQRS;
 using HomeSync.Api.Features.Auth;
 using HomeSync.Api.Features.Auth.Commands;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Caching.Distributed;
-using System.Text.Json;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -22,13 +20,13 @@ namespace HomeSync.Api.Controllers;
 public class FamilyController : BaseApiController
 {
     private readonly IMediatorBus _mediator;
-    private readonly IDistributedCache _distributedCache;
+    private readonly IUserPermissionsCache _permissionsCache;
     private readonly IUserContext _userContext;
 
-    public FamilyController(IMediatorBus mediator, IDistributedCache distributedCache, IUserContext userContext)
+    public FamilyController(IMediatorBus mediator, IUserPermissionsCache permissionsCache, IUserContext userContext)
     {
         _mediator = mediator;
-        _distributedCache = distributedCache;
+        _permissionsCache = permissionsCache;
         _userContext = userContext;
     }
 
@@ -46,14 +44,8 @@ public class FamilyController : BaseApiController
         var creatorUserId = _userContext.GetRequiredUserId();
 
         var family = await _mediator.SendAsync(new CreateFamilyCommand(request.Name, creatorUserId));
-        var creator = await _mediator.QueryAsync(new GetUserByIdQuery(creatorUserId));
-        if (creator != null)
-        {
-            var cacheEntryOptions = new DistributedCacheEntryOptions()
-                .SetAbsoluteExpiration(TimeSpan.FromMinutes(30));
-            var cached = new CachedUserPermissions(creator.Role, creator.AllowedTabs, creator.FamilyId);
-            await _distributedCache.SetStringAsync(CacheKeys.GetUserPermissionsKey(creatorUserId), JsonSerializer.Serialize(cached), cacheEntryOptions);
-        }
+        // Invalida o cache: a próxima request repovoa com o novo papel (FamilyAdmin) do banco.
+        await _permissionsCache.InvalidateAsync(creatorUserId);
         return OkMap<FamilyDto>(family);
     }
 
@@ -76,15 +68,10 @@ public class FamilyController : BaseApiController
             throw new Exceptions.BadRequestException("error.invalidFamilyCodeOrUserNotFound");
         }
 
-        var user = await _mediator.QueryAsync(new GetUserByIdQuery(userId));
-        if (user != null)
-        {
-            var cacheEntryOptions = new DistributedCacheEntryOptions()
-                .SetAbsoluteExpiration(TimeSpan.FromMinutes(30));
-            var cached = new CachedUserPermissions(user.Role, user.AllowedTabs, user.FamilyId);
-            await _distributedCache.SetStringAsync(CacheKeys.GetUserPermissionsKey(userId), JsonSerializer.Serialize(cached), cacheEntryOptions);
-        }
+        // Invalida o cache: a próxima request repovoa com a nova família/papel do banco.
+        await _permissionsCache.InvalidateAsync(userId);
 
+        var user = await _mediator.QueryAsync(new GetUserByIdQuery(userId));
         return OkMapOrNotFound<UserDto>(user, "error.userNotFound");
     }
 

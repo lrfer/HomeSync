@@ -4,9 +4,12 @@ using HomeSync.Api.Features.Auth;
 using HomeSync.Api.Helpers;
 using HomeSync.Api.Models;
 using HomeSync.Api.Repositories;
+using HomeSync.Api.Services;
+using HomeSync.Api.Services.Implementations;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
 using HomeSync.Api.Architecture.Security;
@@ -57,7 +60,9 @@ public class AuthIntegrationTests
         await repo.CreateAsync(new User { Email = "auth@int.test", PasswordHash = hash, Name = "Auth User" });
         await ctx.SaveChangesAsync();
 
-        var cache = new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));
+        IUserPermissionsCache cache = new UserPermissionsCache(
+            new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions())),
+            NullLogger<UserPermissionsCache>.Instance);
         var config = new ConfigurationBuilder().Build();
         var sut = new AuthenticateUserCommandHandler(repo, cache, config);
 
@@ -78,7 +83,9 @@ public class AuthIntegrationTests
         await repo.CreateAsync(new User { Email = "wrong@int.test", PasswordHash = hash, Name = "Wrong User" });
         await ctx.SaveChangesAsync();
 
-        var cache = new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));
+        IUserPermissionsCache cache = new UserPermissionsCache(
+            new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions())),
+            NullLogger<UserPermissionsCache>.Instance);
         var config = new ConfigurationBuilder().Build();
         var sut = new AuthenticateUserCommandHandler(repo, cache, config);
 
@@ -132,7 +139,9 @@ public class AuthIntegrationTests
         createdUser.Email.Should().Be("e2e@int.test");
 
         // 2. Login
-        var cache = new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));
+        IUserPermissionsCache cache = new UserPermissionsCache(
+            new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions())),
+            NullLogger<UserPermissionsCache>.Instance);
         var config = new ConfigurationBuilder().Build();
         var authenticated = await new AuthenticateUserCommandHandler(userRepo, cache, config)
             .HandleAsync(new AuthenticateUserCommand("e2e@int.test", "senha_e2e"));

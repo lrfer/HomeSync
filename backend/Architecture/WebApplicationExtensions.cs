@@ -35,10 +35,30 @@ public static class WebApplicationExtensions
                     var redisConnString = configuration.GetConnectionString("Redis");
                     if (!string.IsNullOrEmpty(redisConnString))
                     {
-                        redis = ConnectionMultiplexer.Connect(redisConnString);
-                        while (!(acquired = await redis.GetDatabase().LockTakeAsync("homesync_migration_lock", lockToken, TimeSpan.FromSeconds(60))))
+                        // O lock distribuído serializa a migração entre réplicas (R2-D2).
+                        // Falha do Redis NÃO pode impedir a inicialização do banco (PostgreSQL é a fonte da
+                        // verdade e MigrateAsync é idempotente) → tratamos RedisException aqui e seguimos sem lock,
+                        // em vez de deixá-la consumir as tentativas do retry de DB abaixo.
+                        try
                         {
-                            await Task.Delay(2000);
+                            redis = await ConnectionMultiplexer.ConnectAsync(redisConnString);
+                            var db = redis.GetDatabase();
+                            // Espera o lock com limite finito (~60s) para não travar o boot indefinidamente.
+                            int lockAttempts = 30;
+                            while (lockAttempts-- > 0 &&
+                                   !(acquired = await db.LockTakeAsync(CacheKeys.MigrationLock, lockToken, TimeSpan.FromSeconds(60))))
+                            {
+                                await Task.Delay(2000);
+                            }
+                            if (!acquired)
+                                app.Logger.LogWarning("[PostgreSQL Startup] Lock de migração não adquirido a tempo; prosseguindo sem lock (MigrateAsync é idempotente).");
+                        }
+                        catch (RedisException ex)
+                        {
+                            app.Logger.LogWarning(ex, "[PostgreSQL Startup] Redis indisponível para o lock de migração; prosseguindo sem lock.");
+                            redis?.Dispose();
+                            redis = null;
+                            acquired = false;
                         }
                     }
 
@@ -97,9 +117,14 @@ public static class WebApplicationExtensions
                     }
                     finally
                     {
-                        if (acquired && redis != null)
+                        if (redis != null)
                         {
-                            await redis.GetDatabase().LockReleaseAsync("homesync_migration_lock", lockToken);
+                            try
+                            {
+                                if (acquired)
+                                    await redis.GetDatabase().LockReleaseAsync(CacheKeys.MigrationLock, lockToken);
+                            }
+                            catch (RedisException) { /* best-effort: lock expira sozinho pelo TTL */ }
                             redis.Dispose();
                         }
                     }

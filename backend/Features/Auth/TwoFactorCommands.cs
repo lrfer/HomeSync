@@ -45,7 +45,7 @@ public class VerifyTotpCommandHandler : ICommandHandler<VerifyTotpCommand, User?
 
     public async Task<User?> HandleAsync(VerifyTotpCommand command, CancellationToken cancellationToken = default)
     {
-        var cacheKey = $"totp_pending:{command.PendingToken}";
+        var cacheKey = Models.CacheKeys.GetTotpPendingKey(command.PendingToken);
         var userId = await _cache.GetStringAsync(cacheKey);
         if (string.IsNullOrEmpty(userId))
             return null;
@@ -89,7 +89,7 @@ public class SetupTwoFactorCommandHandler : ICommandHandler<SetupTwoFactorComman
         var base32Secret = Base32Encoding.ToString(secretBytes);
 
         // Armazena temporariamente até o usuário confirmar com o código
-        await _cache.SetStringAsync($"totp_setup:{command.UserId}", base32Secret, new DistributedCacheEntryOptions().SetAbsoluteExpiration(TimeSpan.FromMinutes(10)));
+        await _cache.SetStringAsync(Models.CacheKeys.GetTotpSetupKey(command.UserId), base32Secret, new DistributedCacheEntryOptions().SetAbsoluteExpiration(TimeSpan.FromMinutes(10)));
 
         var label = Uri.EscapeDataString($"HomeSync:{user.Email}");
         var issuer = Uri.EscapeDataString("HomeSync");
@@ -114,7 +114,7 @@ public class ConfirmTwoFactorCommandHandler : ICommandHandler<ConfirmTwoFactorCo
 
     public async Task<bool> HandleAsync(ConfirmTwoFactorCommand command, CancellationToken cancellationToken = default)
     {
-        var cacheKey = $"totp_setup:{command.UserId}";
+        var cacheKey = Models.CacheKeys.GetTotpSetupKey(command.UserId);
         var pendingSecret = await _cache.GetStringAsync(cacheKey);
         if (string.IsNullOrEmpty(pendingSecret))
             return false;

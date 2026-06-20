@@ -8,10 +8,13 @@ using HomeSync.Api.Models;
 using HomeSync.Api.Architecture.CQRS;
 using HomeSync.Api.Services;
 using Microsoft.AspNetCore.Hosting;
+using HomeSync.Api.Services;
+using HomeSync.Api.Services.Implementations;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
 
@@ -24,6 +27,7 @@ public class AuthControllerTests : ControllerTestBase
     private readonly Mock<IWebHostEnvironment> _envMock = new();
     private readonly IDistributedCache _memoryCache =
         new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));
+    private readonly IUserPermissionsCache _permsCache;
     private readonly IConfiguration _configuration;
     private readonly AuthController _sut;
     // Endpoints de família foram movidos para FamilyController (mesmo prefixo api/v1/auth).
@@ -45,9 +49,11 @@ public class AuthControllerTests : ControllerTestBase
 
         SetupControllerContext(_sut);
 
+        _permsCache = new UserPermissionsCache(_memoryCache, NullLogger<UserPermissionsCache>.Instance);
+
         _familyController = new FamilyController(
             MediatorMock.Object,
-            _memoryCache,
+            _permsCache,
             _userContextMock.Object);
 
         SetupControllerContext(_familyController);

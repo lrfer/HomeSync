@@ -2,21 +2,20 @@ using System.Security.Claims;
 using HomeSync.Api.Architecture.CQRS;
 using HomeSync.Api.Features.Auth;
 using HomeSync.Api.Models;
+using HomeSync.Api.Services;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.Extensions.Caching.Distributed;
-using System.Text.Json;
 
 namespace HomeSync.Api.Authorization;
 
 public class TabAuthorizationHandler : AuthorizationHandler<TabRequirement>
 {
     private readonly IMediatorBus _mediator;
-    private readonly IDistributedCache _distributedCache;
+    private readonly IUserPermissionsCache _permissionsCache;
 
-    public TabAuthorizationHandler(IMediatorBus mediator, IDistributedCache distributedCache)
+    public TabAuthorizationHandler(IMediatorBus mediator, IUserPermissionsCache permissionsCache)
     {
         _mediator = mediator;
-        _distributedCache = distributedCache;
+        _permissionsCache = permissionsCache;
     }
 
     protected override async Task HandleRequirementAsync(
@@ -33,14 +32,8 @@ public class TabAuthorizationHandler : AuthorizationHandler<TabRequirement>
             return;
         }
 
-        var cacheKey = CacheKeys.GetUserPermissionsKey(userId);
-        var cachedData = await _distributedCache.GetStringAsync(cacheKey);
-        CachedUserPermissions? cached = null;
-        if (!string.IsNullOrEmpty(cachedData))
-        {
-            cached = JsonSerializer.Deserialize<CachedUserPermissions>(cachedData);
-        }
-
+        // Cache resiliente (fail-open): falha de Redis devolve null → busca no banco.
+        var cached = await _permissionsCache.TryGetAsync(userId);
         if (cached == null)
         {
             var user = await _mediator.QueryAsync(new GetUserByIdQuery(userId));
@@ -48,8 +41,7 @@ public class TabAuthorizationHandler : AuthorizationHandler<TabRequirement>
                 return;
 
             cached = new CachedUserPermissions(user.Role, user.AllowedTabs, user.FamilyId);
-            await _distributedCache.SetStringAsync(cacheKey, JsonSerializer.Serialize(cached),
-                new DistributedCacheEntryOptions().SetAbsoluteExpiration(TimeSpan.FromMinutes(30)));
+            await _permissionsCache.SetAsync(userId, cached);
         }
 
         if (cached.AllowedTabs.Contains(requirement.Tab))

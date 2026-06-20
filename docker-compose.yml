@@ -24,13 +24,16 @@ services:
   redis:
     image: redis:7-alpine
     container_name: homesync-redis
+    # AUTH obrigatório: o cache guarda permissões e segredos TOTP pendentes; sem senha,
+    # qualquer container na rede poderia ler/sobrescrever (envenenamento → escalonamento).
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:-homesync_redis_dev}"]
     ports:
       - "127.0.0.1:6379:6379"
     restart: unless-stopped
     mem_limit: 128m
     mem_reservation: 32m
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "redis-cli -a ${REDIS_PASSWORD:-homesync_redis_dev} ping"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -45,7 +48,7 @@ services:
       - "5000:8080"
     environment:
       - ConnectionStrings__DefaultConnection=Host=db;Database=HomeSyncDb;Username=postgres;Password=postgres
-      - ConnectionStrings__Redis=redis:6379
+      - ConnectionStrings__Redis=redis:6379,password=${REDIS_PASSWORD:-homesync_redis_dev}
       - ASPNETCORE_URLS=http://+:8080
       - ASPNETCORE_ENVIRONMENT=Development
       - Jwt__Secret=${JWT_SECRET}

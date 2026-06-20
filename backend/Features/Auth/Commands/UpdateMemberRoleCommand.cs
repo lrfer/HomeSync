@@ -9,8 +9,6 @@ using HomeSync.Api.Models;
 using HomeSync.Api.Repositories;
 using HomeSync.Api.DTOs.Requests;
 using HomeSync.Api.Services;
-using Microsoft.Extensions.Caching.Distributed;
-using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 
@@ -21,12 +19,12 @@ public record UpdateMemberRoleCommand(string RequestingUserId, string TargetUser
 public class UpdateMemberRoleCommandHandler : ICommandHandler<UpdateMemberRoleCommand>
 {
     private readonly IRepository<User> _userRepository;
-    private readonly IDistributedCache _distributedCache;
+    private readonly IUserPermissionsCache _permissionsCache;
 
-    public UpdateMemberRoleCommandHandler(IRepository<User> userRepository, IDistributedCache distributedCache)
+    public UpdateMemberRoleCommandHandler(IRepository<User> userRepository, IUserPermissionsCache permissionsCache)
     {
         _userRepository = userRepository;
-        _distributedCache = distributedCache;
+        _permissionsCache = permissionsCache;
     }
 
     public async Task HandleAsync(UpdateMemberRoleCommand command, CancellationToken cancellationToken = default)
@@ -100,8 +98,7 @@ public class UpdateMemberRoleCommandHandler : ICommandHandler<UpdateMemberRoleCo
 
         await _userRepository.UpdateAsync(command.TargetUserId, user, cancellationToken);
 
-        var cacheEntryOptions = new DistributedCacheEntryOptions()
-            .SetAbsoluteExpiration(TimeSpan.FromMinutes(30));
-        await _distributedCache.SetStringAsync(CacheKeys.GetUserPermissionsKey(command.TargetUserId), JsonSerializer.Serialize(new CachedUserPermissions(user.Role, user.AllowedTabs, user.FamilyId)), cacheEntryOptions);
+        // Lazy reload: invalida e deixa a próxima leitura repovoar do banco (fonte da verdade).
+        await _permissionsCache.InvalidateAsync(command.TargetUserId, cancellationToken);
     }
 }

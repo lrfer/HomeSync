@@ -95,6 +95,8 @@ public class VerifyTotpCommandHandlerTests
         var result = await _sut.HandleAsync(new VerifyTotpCommand("token-x", currentCode));
 
         result.Should().Be(user);
+        // R13-QA4: o pending token deve ser consumido (proteção contra replay).
+        _cache.GetString(Models.CacheKeys.GetTotpPendingKey("token-x")).Should().BeNull();
     }
 }
 
@@ -169,5 +171,76 @@ public class ConfirmTwoFactorCommandHandlerTests
         result.Should().BeTrue();
         user.TwoFactorSecret.Should().Be("ciphertext_secret");
         _protectorMock.Verify(p => p.Protect(secret), Times.Once);
+        // R13-QA4: o segredo pendente de setup deve ser consumido após confirmar.
+        _cache.GetString(Models.CacheKeys.GetTotpSetupKey("user-1")).Should().BeNull();
+    }
+}
+
+public class SetupTwoFactorCommandHandlerTests
+{
+    private readonly Mock<IRepository<User>> _repoMock = new();
+    private readonly IDistributedCache _cache =
+        new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));
+    private readonly SetupTwoFactorCommandHandler _sut;
+
+    public SetupTwoFactorCommandHandlerTests()
+    {
+        _sut = new SetupTwoFactorCommandHandler(_repoMock.Object, _cache);
+    }
+
+    [Fact]
+    public async Task Handle_UsuarioNaoEncontrado_LancaNotFound()
+    {
+        _repoMock.Setup(r => r.GetByIdAsync("u-x", It.IsAny<CancellationToken>())).ReturnsAsync((User?)null);
+
+        await _sut.Invoking(s => s.HandleAsync(new SetupTwoFactorCommand("u-x")))
+                  .Should().ThrowAsync<HomeSync.Api.Exceptions.NotFoundException>();
+    }
+
+    [Fact]
+    public async Task Handle_UsuarioValido_GeraSegredoEGravaNoCache()
+    {
+        _repoMock.Setup(r => r.GetByIdAsync("u-1", It.IsAny<CancellationToken>()))
+                 .ReturnsAsync(new User { Id = "u-1", Email = "user@test.com" });
+
+        var dto = await _sut.HandleAsync(new SetupTwoFactorCommand("u-1"));
+
+        dto.Secret.Should().NotBeNullOrEmpty();
+        dto.QrUri.Should().StartWith("otpauth://totp/");
+        // O segredo pendente fica no cache até a confirmação.
+        _cache.GetString(Models.CacheKeys.GetTotpSetupKey("u-1")).Should().Be(dto.Secret);
+    }
+}
+
+public class DisableTwoFactorCommandHandlerTests
+{
+    private readonly Mock<IRepository<User>> _repoMock = new();
+    private readonly DisableTwoFactorCommandHandler _sut;
+
+    public DisableTwoFactorCommandHandlerTests()
+    {
+        _sut = new DisableTwoFactorCommandHandler(_repoMock.Object);
+    }
+
+    [Fact]
+    public async Task Handle_UsuarioNaoEncontrado_LancaNotFound()
+    {
+        _repoMock.Setup(r => r.GetByIdAsync("u-x", It.IsAny<CancellationToken>())).ReturnsAsync((User?)null);
+
+        await _sut.Invoking(s => s.HandleAsync(new DisableTwoFactorCommand("u-x")))
+                  .Should().ThrowAsync<HomeSync.Api.Exceptions.NotFoundException>();
+    }
+
+    [Fact]
+    public async Task Handle_UsuarioValido_ZeraSegredoEPersiste()
+    {
+        var user = new User { Id = "u-1", TwoFactorSecret = "cifrado" };
+        _repoMock.Setup(r => r.GetByIdAsync("u-1", It.IsAny<CancellationToken>())).ReturnsAsync(user);
+        _repoMock.Setup(r => r.UpdateAsync("u-1", user, It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+
+        await _sut.HandleAsync(new DisableTwoFactorCommand("u-1"));
+
+        user.TwoFactorSecret.Should().BeNull();
+        _repoMock.Verify(r => r.UpdateAsync("u-1", user, It.IsAny<CancellationToken>()), Times.Once);
     }
 }

@@ -2,10 +2,10 @@ using HomeSync.Api.Services;
 using HomeSync.Api.Models;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Caching.Distributed;
-using System.Text.Json;
 using System.Threading.Tasks;
 using System;
 using System.Collections.Generic;
+using StackExchange.Redis;
 
 namespace HomeSync.Api.Middleware;
 
@@ -18,7 +18,7 @@ public class PermissionMiddleware
         _next = next;
     }
 
-    public async Task InvokeAsync(HttpContext context, HomeSync.Api.Architecture.CQRS.IMediatorBus mediator, IDistributedCache distributedCache, IUserContext userContext)
+    public async Task InvokeAsync(HttpContext context, HomeSync.Api.Architecture.CQRS.IMediatorBus mediator, IDistributedCache distributedCache, IUserPermissionsCache permissionsCache, IUserContext userContext)
     {
         var path = context.Request.Path.Value?.ToLowerInvariant() ?? "";
 
@@ -35,26 +35,17 @@ public class PermissionMiddleware
         var userId = userContext.UserId;
         if (!string.IsNullOrEmpty(userId))
         {
-            var cacheKey = CacheKeys.GetUserPermissionsKey(userId);
+            // Cache resiliente (fail-open): se o Redis cair, TryGet devolve null e caímos no banco.
+            var cachedPerms = await permissionsCache.TryGetAsync(userId);
 
-            var cachedData = await distributedCache.GetStringAsync(cacheKey);
-            CachedUserPermissions? cachedPerms = null;
-            if (!string.IsNullOrEmpty(cachedData))
-            {
-                cachedPerms = JsonSerializer.Deserialize<CachedUserPermissions>(cachedData);
-            }
-
-            // Tenta obter do cache em memória (agora distribuído)
             if (cachedPerms == null)
             {
-                // Se não estiver no cache, busca no banco e salva no cache por 30 minutos
+                // Se não estiver no cache, busca no banco e repovoa o cache
                 var user = await mediator.QueryAsync(new HomeSync.Api.Features.Auth.GetUserByIdQuery(userId));
                 if (user != null)
                 {
                     cachedPerms = new CachedUserPermissions(user.Role, user.AllowedTabs, user.FamilyId);
-                    var cacheEntryOptions = new DistributedCacheEntryOptions()
-                        .SetAbsoluteExpiration(TimeSpan.FromMinutes(30));
-                    await distributedCache.SetStringAsync(cacheKey, JsonSerializer.Serialize(cachedPerms), cacheEntryOptions);
+                    await permissionsCache.SetAsync(userId, cachedPerms);
                 }
                 else
                 {
@@ -71,9 +62,11 @@ public class PermissionMiddleware
             if (!string.IsNullOrEmpty(requestedProfileId) && cachedPerms.Role != Roles.SystemAdmin)
             {
                 var ownerId = userContext.FamilyId ?? userId;
-                var profileCacheKey = $"profile_owner_{requestedProfileId}";
+                var profileCacheKey = CacheKeys.GetProfileOwnerKey(requestedProfileId);
 
-                var cachedOwnerId = await distributedCache.GetStringAsync(profileCacheKey);
+                string? cachedOwnerId = null;
+                try { cachedOwnerId = await distributedCache.GetStringAsync(profileCacheKey); }
+                catch (RedisException) { /* fail-open: segue para o banco */ }
 
                 if (string.IsNullOrEmpty(cachedOwnerId))
                 {
@@ -83,7 +76,8 @@ public class PermissionMiddleware
                     if (cachedOwnerId != null)
                     {
                         var opts = new DistributedCacheEntryOptions().SetAbsoluteExpiration(TimeSpan.FromMinutes(15));
-                        await distributedCache.SetStringAsync(profileCacheKey, cachedOwnerId, opts);
+                        try { await distributedCache.SetStringAsync(profileCacheKey, cachedOwnerId, opts); }
+                        catch (RedisException) { /* best-effort */ }
                     }
                 }
 

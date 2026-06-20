@@ -24,4 +24,10 @@ public static class AllowedTabs
 public static class CacheKeys
 {
     public static string GetUserPermissionsKey(string userId) => $"UserPerms_{userId}";
+    public static string GetProfileOwnerKey(string profileId) => $"profile_owner_{profileId}";
+    public static string GetTotpPendingKey(string pendingToken) => $"totp_pending:{pendingToken}";
+    public static string GetTotpSetupKey(string userId) => $"totp_setup:{userId}";
+
+    // Lock distribuído de migração (usado pelo ConnectionMultiplexer direto, fora do InstanceName "HomeSync_").
+    public const string MigrationLock = "homesync_migration_lock";
 }

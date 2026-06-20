@@ -4,11 +4,13 @@ using HomeSync.Api.Features.Auth;
 using HomeSync.Api.Middleware;
 using HomeSync.Api.Models;
 using HomeSync.Api.Services;
+using HomeSync.Api.Services;
+using HomeSync.Api.Services.Implementations;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
-using System.Text.Json;
 using Moq;
 
 namespace HomeSync.Api.Tests.Middleware;
@@ -20,6 +22,9 @@ public class PermissionMiddlewareTests
 
     private static IDistributedCache NovaCache() =>
         new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));
+
+    private static IUserPermissionsCache NovaPerms(IDistributedCache? cache = null) =>
+        new UserPermissionsCache(cache ?? NovaCache(), NullLogger<UserPermissionsCache>.Instance);
 
     private static PermissionMiddleware CriarMiddleware(RequestDelegate? next = null)
     {
@@ -49,7 +54,7 @@ public class PermissionMiddlewareTests
         var sut = CriarMiddleware(_ => { nextCalled = true; return Task.CompletedTask; });
         var ctx = CriarContexto("/swagger/index.html");
 
-        await sut.InvokeAsync(ctx, _mediatorMock.Object, NovaCache(), _userContextMock.Object);
+        await sut.InvokeAsync(ctx, _mediatorMock.Object, NovaCache(), NovaPerms(), _userContextMock.Object);
 
         nextCalled.Should().BeTrue();
         _mediatorMock.VerifyNoOtherCalls();
@@ -62,7 +67,7 @@ public class PermissionMiddlewareTests
         var sut = CriarMiddleware(_ => { nextCalled = true; return Task.CompletedTask; });
         var ctx = CriarContexto("/api/auth/login-basic");
 
-        await sut.InvokeAsync(ctx, _mediatorMock.Object, NovaCache(), _userContextMock.Object);
+        await sut.InvokeAsync(ctx, _mediatorMock.Object, NovaCache(), NovaPerms(), _userContextMock.Object);
 
         nextCalled.Should().BeTrue();
         _mediatorMock.VerifyNoOtherCalls();
@@ -75,7 +80,7 @@ public class PermissionMiddlewareTests
         var sut = CriarMiddleware(_ => { nextCalled = true; return Task.CompletedTask; });
         var ctx = CriarContexto("/api/auth/google-login");
 
-        await sut.InvokeAsync(ctx, _mediatorMock.Object, NovaCache(), _userContextMock.Object);
+        await sut.InvokeAsync(ctx, _mediatorMock.Object, NovaCache(), NovaPerms(), _userContextMock.Object);
 
         nextCalled.Should().BeTrue();
         _mediatorMock.VerifyNoOtherCalls();
@@ -91,7 +96,7 @@ public class PermissionMiddlewareTests
         var ctx = CriarContexto("/api/pantry");
         _userContextMock.Setup(u => u.UserId).Returns((string?)null);
 
-        await sut.InvokeAsync(ctx, _mediatorMock.Object, NovaCache(), _userContextMock.Object);
+        await sut.InvokeAsync(ctx, _mediatorMock.Object, NovaCache(), NovaPerms(), _userContextMock.Object);
 
         nextCalled.Should().BeTrue();
         _mediatorMock.VerifyNoOtherCalls();
@@ -109,7 +114,7 @@ public class PermissionMiddlewareTests
             .Setup(m => m.QueryAsync(It.IsAny<GetUserByIdQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((User?)null);
 
-        await sut.InvokeAsync(ctx, _mediatorMock.Object, NovaCache(), _userContextMock.Object);
+        await sut.InvokeAsync(ctx, _mediatorMock.Object, NovaCache(), NovaPerms(), _userContextMock.Object);
 
         ctx.Response.StatusCode.Should().Be(401);
     }
@@ -128,7 +133,7 @@ public class PermissionMiddlewareTests
             .Setup(m => m.QueryAsync(It.IsAny<GetUserByIdQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(user);
 
-        await sut.InvokeAsync(ctx, _mediatorMock.Object, NovaCache(), _userContextMock.Object);
+        await sut.InvokeAsync(ctx, _mediatorMock.Object, NovaCache(), NovaPerms(), _userContextMock.Object);
 
         nextCalled.Should().BeTrue();
         ctx.Response.Headers["X-User-Role"].ToString().Should().Be(Roles.Member);
@@ -145,12 +150,10 @@ public class PermissionMiddlewareTests
         var ctx = CriarContexto("/api/pantry");
         _userContextMock.Setup(u => u.UserId).Returns("user-1");
 
-        var cache = NovaCache();
-        await cache.SetStringAsync(
-            CacheKeys.GetUserPermissionsKey("user-1"),
-            JsonSerializer.Serialize(new CachedUserPermissions(Roles.Member, new List<string> { "pantry" }, "fam-1")));
+        var perms = NovaPerms();
+        await perms.SetAsync("user-1", new CachedUserPermissions(Roles.Member, new List<string> { "pantry" }, "fam-1"));
 
-        await sut.InvokeAsync(ctx, _mediatorMock.Object, cache, _userContextMock.Object);
+        await sut.InvokeAsync(ctx, _mediatorMock.Object, NovaCache(), perms, _userContextMock.Object);
 
         nextCalled.Should().BeTrue();
         _mediatorMock.Verify(
@@ -175,7 +178,7 @@ public class PermissionMiddlewareTests
             .Setup(m => m.QueryAsync(It.IsAny<GetProfileByIdQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new UserProfile { Id = "profile-alheio", OwnerId = "outro-usuario" });
 
-        await sut.InvokeAsync(ctx, _mediatorMock.Object, NovaCache(), _userContextMock.Object);
+        await sut.InvokeAsync(ctx, _mediatorMock.Object, NovaCache(), NovaPerms(), _userContextMock.Object);
 
         ctx.Response.StatusCode.Should().Be(403);
     }
@@ -196,7 +199,7 @@ public class PermissionMiddlewareTests
             .Setup(m => m.QueryAsync(It.IsAny<GetProfileByIdQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new UserProfile { Id = "profile-meu", OwnerId = "user-1" });
 
-        await sut.InvokeAsync(ctx, _mediatorMock.Object, NovaCache(), _userContextMock.Object);
+        await sut.InvokeAsync(ctx, _mediatorMock.Object, NovaCache(), NovaPerms(), _userContextMock.Object);
 
         nextCalled.Should().BeTrue();
     }
@@ -217,7 +220,7 @@ public class PermissionMiddlewareTests
             .Setup(m => m.QueryAsync(It.IsAny<GetProfileByIdQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new UserProfile { Id = "profile-familia", OwnerId = "family-1" });
 
-        await sut.InvokeAsync(ctx, _mediatorMock.Object, NovaCache(), _userContextMock.Object);
+        await sut.InvokeAsync(ctx, _mediatorMock.Object, NovaCache(), NovaPerms(), _userContextMock.Object);
 
         nextCalled.Should().BeTrue();
     }
@@ -234,7 +237,7 @@ public class PermissionMiddlewareTests
             .Setup(m => m.QueryAsync(It.IsAny<GetUserByIdQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(admin);
 
-        await sut.InvokeAsync(ctx, _mediatorMock.Object, NovaCache(), _userContextMock.Object);
+        await sut.InvokeAsync(ctx, _mediatorMock.Object, NovaCache(), NovaPerms(), _userContextMock.Object);
 
         nextCalled.Should().BeTrue();
         _mediatorMock.Verify(
@@ -258,7 +261,7 @@ public class PermissionMiddlewareTests
             .Setup(m => m.QueryAsync(It.IsAny<GetProfileByIdQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new UserProfile { Id = "profile-legado", OwnerId = null });
 
-        await sut.InvokeAsync(ctx, _mediatorMock.Object, NovaCache(), _userContextMock.Object);
+        await sut.InvokeAsync(ctx, _mediatorMock.Object, NovaCache(), NovaPerms(), _userContextMock.Object);
 
         nextCalled.Should().BeTrue();
     }

@@ -94,6 +94,9 @@ namespace Microsoft.Extensions.DependencyInjection
                 services.AddDistributedMemoryCache(); // Fallback for testing
             }
 
+            // Cache resiliente de permissões (fail-open, JSON-safe, TTL único) sobre o IDistributedCache.
+            services.AddSingleton<IUserPermissionsCache, UserPermissionsCache>();
+
             services.AddHttpClient();
             services.AddHttpClient("Gemini", client => 
             {

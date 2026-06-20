@@ -5,8 +5,7 @@ using System.Threading.Tasks;
 using HomeSync.Api.Architecture.CQRS;
 using HomeSync.Api.Models;
 using HomeSync.Api.Repositories;
-using Microsoft.Extensions.Caching.Distributed;
-using System.Text.Json;
+using HomeSync.Api.Services;
 
 namespace HomeSync.Api.Features.Auth.Commands;
 
@@ -15,13 +14,13 @@ public record RemoveFromFamilyCommand(string RequestingUserId, string TargetUser
 public class RemoveFromFamilyCommandHandler : ICommandHandler<RemoveFromFamilyCommand>
 {
     private readonly IRepository<User> _userRepository;
-    private readonly IDistributedCache _distributedCache;
+    private readonly IUserPermissionsCache _permissionsCache;
     private readonly IMediatorBus _mediator;
 
-    public RemoveFromFamilyCommandHandler(IRepository<User> userRepository, IDistributedCache distributedCache, IMediatorBus mediator)
+    public RemoveFromFamilyCommandHandler(IRepository<User> userRepository, IUserPermissionsCache permissionsCache, IMediatorBus mediator)
     {
         _userRepository = userRepository;
-        _distributedCache = distributedCache;
+        _permissionsCache = permissionsCache;
         _mediator = mediator;
     }
 
@@ -69,8 +68,7 @@ public class RemoveFromFamilyCommandHandler : ICommandHandler<RemoveFromFamilyCo
         
         await _userRepository.UpdateAsync(user.Id!, user, cancellationToken);
 
-        var cacheEntryOptions = new DistributedCacheEntryOptions()
-            .SetAbsoluteExpiration(TimeSpan.FromMinutes(30));
-        await _distributedCache.SetStringAsync(CacheKeys.GetUserPermissionsKey(user.Id!), JsonSerializer.Serialize(new CachedUserPermissions(user.Role, user.AllowedTabs, user.FamilyId)), cacheEntryOptions);
+        // Lazy reload: invalida e deixa a próxima leitura repovoar do banco (fonte da verdade).
+        await _permissionsCache.InvalidateAsync(user.Id!, cancellationToken);
     }
 }

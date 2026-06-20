@@ -6,7 +6,6 @@ using HomeSync.Api.Architecture.CQRS;
 using HomeSync.Api.Features.Auth;
 using HomeSync.Api.Features.Auth.Commands;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Caching.Distributed;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
@@ -19,13 +18,13 @@ namespace HomeSync.Api.Controllers;
 public class UsersController : BaseApiController
 {
     private readonly IMediatorBus _mediator;
-    private readonly IDistributedCache _distributedCache;
+    private readonly IUserPermissionsCache _permissionsCache;
     private readonly IUserContext _userContext;
 
-    public UsersController(IMediatorBus mediator, IDistributedCache distributedCache, IUserContext userContext)
+    public UsersController(IMediatorBus mediator, IUserPermissionsCache permissionsCache, IUserContext userContext)
     {
         _mediator = mediator;
-        _distributedCache = distributedCache;
+        _permissionsCache = permissionsCache;
         _userContext = userContext;
     }
 
@@ -116,7 +115,7 @@ public class UsersController : BaseApiController
         }
 
         await _mediator.SendAsync(new DeleteUserCommand(id));
-        await _distributedCache.RemoveAsync(CacheKeys.GetUserPermissionsKey(id));
+        await _permissionsCache.InvalidateAsync(id);
 
         return NoContent();
     }

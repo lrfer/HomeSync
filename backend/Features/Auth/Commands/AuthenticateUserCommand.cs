@@ -9,8 +9,6 @@ using HomeSync.Api.Models;
 using HomeSync.Api.Repositories;
 using HomeSync.Api.DTOs.Requests;
 using HomeSync.Api.Services;
-using Microsoft.Extensions.Caching.Distributed;
-using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 
@@ -23,16 +21,16 @@ public record AuthenticateUserCommand(string Email, string Password) : ICommand<
 public class AuthenticateUserCommandHandler : ICommandHandler<AuthenticateUserCommand, User?>
 {
     private readonly IRepository<User> _userRepository;
-    private readonly IDistributedCache _distributedCache;
+    private readonly IUserPermissionsCache _permissionsCache;
     private readonly Microsoft.Extensions.Configuration.IConfiguration _configuration;
 
     public AuthenticateUserCommandHandler(
         IRepository<User> userRepository,
-        IDistributedCache distributedCache,
+        IUserPermissionsCache permissionsCache,
         Microsoft.Extensions.Configuration.IConfiguration configuration)
     {
         _userRepository = userRepository;
-        _distributedCache = distributedCache;
+        _permissionsCache = permissionsCache;
         _configuration = configuration;
     }
 
@@ -62,8 +60,8 @@ public class AuthenticateUserCommandHandler : ICommandHandler<AuthenticateUserCo
             {
                 user.AllowedTabs.Add(AllowedTabs.RemoveMember);
             }
-            await _userRepository.UpdateAsync(user.Id!, user);
-            await _distributedCache.RemoveAsync(CacheKeys.GetUserPermissionsKey(user.Id!));
+            await _userRepository.UpdateAsync(user.Id!, user, cancellationToken);
+            await _permissionsCache.InvalidateAsync(user.Id!, cancellationToken);
         }
 
         return user;
