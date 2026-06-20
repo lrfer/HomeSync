@@ -9,8 +9,10 @@ using HomeSync.Api.Architecture.CQRS;
 using HomeSync.Api.Services;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Options;
 using Moq;
 
 namespace HomeSync.Api.Tests.Controllers;
@@ -20,7 +22,8 @@ public class AuthControllerTests : ControllerTestBase
     private readonly Mock<ITokenService> _tokenServiceMock = new();
     private readonly Mock<IUserContext> _userContextMock = new();
     private readonly Mock<IWebHostEnvironment> _envMock = new();
-    private readonly IMemoryCache _memoryCache = new MemoryCache(new MemoryCacheOptions());
+    private readonly IDistributedCache _memoryCache =
+        new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));
     private readonly IConfiguration _configuration;
     private readonly AuthController _sut;
     // Endpoints de família foram movidos para FamilyController (mesmo prefixo api/v1/auth).

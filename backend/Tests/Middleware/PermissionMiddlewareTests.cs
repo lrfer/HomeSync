@@ -5,7 +5,10 @@ using HomeSync.Api.Middleware;
 using HomeSync.Api.Models;
 using HomeSync.Api.Services;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Options;
+using System.Text.Json;
 using Moq;
 
 namespace HomeSync.Api.Tests.Middleware;
@@ -15,7 +18,8 @@ public class PermissionMiddlewareTests
     private readonly Mock<IMediatorBus> _mediatorMock = new();
     private readonly Mock<IUserContext> _userContextMock = new();
 
-    private static IMemoryCache NovaCache() => new MemoryCache(new MemoryCacheOptions());
+    private static IDistributedCache NovaCache() =>
+        new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));
 
     private static PermissionMiddleware CriarMiddleware(RequestDelegate? next = null)
     {
@@ -142,7 +146,9 @@ public class PermissionMiddlewareTests
         _userContextMock.Setup(u => u.UserId).Returns("user-1");
 
         var cache = NovaCache();
-        cache.Set(CacheKeys.GetUserPermissionsKey("user-1"), new CachedUserPermissions(Roles.Member, new List<string> { "pantry" }, "fam-1"));
+        await cache.SetStringAsync(
+            CacheKeys.GetUserPermissionsKey("user-1"),
+            JsonSerializer.Serialize(new CachedUserPermissions(Roles.Member, new List<string> { "pantry" }, "fam-1")));
 
         await sut.InvokeAsync(ctx, _mediatorMock.Object, cache, _userContextMock.Object);
 

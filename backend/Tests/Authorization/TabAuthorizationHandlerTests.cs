@@ -5,7 +5,10 @@ using HomeSync.Api.Authorization;
 using HomeSync.Api.Features.Auth;
 using HomeSync.Api.Models;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Options;
+using System.Text.Json;
 using Moq;
 
 namespace HomeSync.Api.Tests.Authorization;
@@ -14,9 +17,10 @@ public class TabAuthorizationHandlerTests
 {
     private readonly Mock<IMediatorBus> _mediatorMock = new();
 
-    private static IMemoryCache NovaCache() => new MemoryCache(new MemoryCacheOptions());
+    private static IDistributedCache NovaCache() =>
+        new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));
 
-    private TabAuthorizationHandler CriarHandler(IMemoryCache? cache = null) =>
+    private TabAuthorizationHandler CriarHandler(IDistributedCache? cache = null) =>
         new(_mediatorMock.Object, cache ?? NovaCache());
 
     private static AuthorizationHandlerContext CriarContexto(string tab, params Claim[] claims)
@@ -113,9 +117,9 @@ public class TabAuthorizationHandlerTests
     public async Task HandleRequirement_CacheHit_NaoChamaMediator()
     {
         var cache = NovaCache();
-        cache.Set(
+        await cache.SetStringAsync(
             CacheKeys.GetUserPermissionsKey("user-1"),
-            new CachedUserPermissions(Roles.Member, new List<string> { "pantry" }, "fam-1"));
+            JsonSerializer.Serialize(new CachedUserPermissions(Roles.Member, new List<string> { "pantry" }, "fam-1")));
 
         var handler = CriarHandler(cache);
         var ctx = CriarContexto("pantry",

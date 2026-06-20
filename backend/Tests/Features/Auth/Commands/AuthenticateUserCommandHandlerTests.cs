@@ -4,8 +4,10 @@ using HomeSync.Api.Features.Auth;
 using HomeSync.Api.Helpers;
 using HomeSync.Api.Models;
 using HomeSync.Api.Repositories;
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Options;
 using Moq;
 
 namespace HomeSync.Api.Tests.Features.Auth.Commands;
@@ -13,7 +15,8 @@ namespace HomeSync.Api.Tests.Features.Auth.Commands;
 public class AuthenticateUserCommandHandlerTests
 {
     private readonly Mock<IRepository<User>> _repoMock = new();
-    private readonly Mock<IMemoryCache> _cacheMock = new();
+    private readonly IDistributedCache _cache =
+        new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));
     private readonly AuthenticateUserCommandHandler _sut;
 
     public AuthenticateUserCommandHandlerTests()
@@ -25,7 +28,7 @@ public class AuthenticateUserCommandHandlerTests
             })
             .Build();
 
-        _sut = new AuthenticateUserCommandHandler(_repoMock.Object, _cacheMock.Object, config);
+        _sut = new AuthenticateUserCommandHandler(_repoMock.Object, _cache, config);
     }
 
     [Fact]

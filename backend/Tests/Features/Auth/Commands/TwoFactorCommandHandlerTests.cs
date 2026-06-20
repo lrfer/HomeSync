@@ -3,7 +3,9 @@ using HomeSync.Api.Features.Auth;
 using HomeSync.Api.Models;
 using HomeSync.Api.Repositories;
 using HomeSync.Api.Services;
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Options;
 using Moq;
 using OtpNet;
 
@@ -12,26 +14,20 @@ namespace HomeSync.Api.Tests.Features.Auth.Commands;
 public class VerifyTotpCommandHandlerTests
 {
     private readonly Mock<IRepository<User>> _repoMock = new();
-    private readonly Mock<IMemoryCache> _cacheMock = new();
+    private readonly IDistributedCache _cache =
+        new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));
     private readonly Mock<ITotpSecretProtector> _protectorMock = new();
     private readonly VerifyTotpCommandHandler _sut;
 
     public VerifyTotpCommandHandlerTests()
     {
-        _sut = new VerifyTotpCommandHandler(_repoMock.Object, _cacheMock.Object, _protectorMock.Object);
+        _sut = new VerifyTotpCommandHandler(_repoMock.Object, _cache, _protectorMock.Object);
     }
 
-    private void SetupCacheHit(string userId)
-    {
-        object? val = userId;
-        _cacheMock.Setup(c => c.TryGetValue(It.IsAny<object>(), out val)).Returns(true);
-    }
+    // Os testes usam sempre PendingToken "token-x" → semeia a chave correspondente.
+    private void SetupCacheHit(string userId) => _cache.SetString("totp_pending:token-x", userId);
 
-    private void SetupCacheMiss()
-    {
-        object? val = null;
-        _cacheMock.Setup(c => c.TryGetValue(It.IsAny<object>(), out val)).Returns(false);
-    }
+    private void SetupCacheMiss() { /* cache vazio = miss */ }
 
     [Fact]
     public async Task Handle_CacheMiss_RetornaNull()
@@ -95,7 +91,6 @@ public class VerifyTotpCommandHandlerTests
         SetupCacheHit("user-1");
         _repoMock.Setup(r => r.GetByIdAsync("user-1")).ReturnsAsync(user);
         _protectorMock.Setup(p => p.Unprotect("encrypted")).Returns(secret);
-        _cacheMock.Setup(c => c.Remove(It.IsAny<object>()));
 
         var result = await _sut.HandleAsync(new VerifyTotpCommand("token-x", currentCode));
 
@@ -106,26 +101,20 @@ public class VerifyTotpCommandHandlerTests
 public class ConfirmTwoFactorCommandHandlerTests
 {
     private readonly Mock<IRepository<User>> _repoMock = new();
-    private readonly Mock<IMemoryCache> _cacheMock = new();
+    private readonly IDistributedCache _cache =
+        new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));
     private readonly Mock<ITotpSecretProtector> _protectorMock = new();
     private readonly ConfirmTwoFactorCommandHandler _sut;
 
     public ConfirmTwoFactorCommandHandlerTests()
     {
-        _sut = new ConfirmTwoFactorCommandHandler(_repoMock.Object, _cacheMock.Object, _protectorMock.Object);
+        _sut = new ConfirmTwoFactorCommandHandler(_repoMock.Object, _cache, _protectorMock.Object);
     }
 
-    private void SetupCacheHit(string secret)
-    {
-        object? val = secret;
-        _cacheMock.Setup(c => c.TryGetValue(It.IsAny<object>(), out val)).Returns(true);
-    }
+    // Os testes usam sempre UserId "user-1" → semeia a chave de setup correspondente.
+    private void SetupCacheHit(string secret) => _cache.SetString("totp_setup:user-1", secret);
 
-    private void SetupCacheMiss()
-    {
-        object? val = null;
-        _cacheMock.Setup(c => c.TryGetValue(It.IsAny<object>(), out val)).Returns(false);
-    }
+    private void SetupCacheMiss() { /* cache vazio = miss */ }
 
     [Fact]
     public async Task Handle_CacheMiss_RetornaFalse()
@@ -173,7 +162,6 @@ public class ConfirmTwoFactorCommandHandlerTests
         SetupCacheHit(secret);
         _repoMock.Setup(r => r.GetByIdAsync("user-1")).ReturnsAsync(user);
         _repoMock.Setup(r => r.UpdateAsync("user-1", user)).Returns(Task.CompletedTask);
-        _cacheMock.Setup(c => c.Remove(It.IsAny<object>()));
         _protectorMock.Setup(p => p.Protect(secret)).Returns("ciphertext_secret");
 
         var result = await _sut.HandleAsync(new ConfirmTwoFactorCommand("user-1", code));
