@@ -520,11 +520,23 @@ Núcleo essencialmente auditado. Restam só não-itens condicionais (**R2-D2**/*
 
 ---
 
-# 🔁 Rodada 12 — Hardening final do catálogo de nutrição (resíduos da Rodada 11) — PLANEJADA (não implementada) 2026-06-20
+# 🔁 Rodada 12 — Hardening final do catálogo de nutrição (resíduos da R11) + correção de dívida das rodadas anteriores — PLANEJADA (não implementada) 2026-06-20
 
-> Fatia: os 8 resíduos da Rodada 11 que ficaram fora da implementação parcial do dono — todos na **mesma fatia de nutrição já auditada** (sem revisitar áreas antigas; é continuação direta, não nova frente). Sem 🔴 (o crítico R11-S1 já fechou). Cluster de **defesa-em-profundidade no `OpenFoodFactsProvider`/`PantryController` + refators estruturais + cobertura + doc/decisões**. `system-admin` fora de escopo.
+> Fatia: os 8 resíduos da Rodada 11 (hardening de nutrição) **+ um achado NOVO da re-auditoria por agentes** (R12-Q0 🔴). Continuação direta da fatia de nutrição (sem revisitar áreas antigas), exceto o R12-Q0 que é dívida de build legítima de trazer à tona. `system-admin` fora de escopo.
 >
-> **Pré-condição (estado pós-R11 no working tree):** validator + índice único + log/throw + doc de unidades + `OpenFoodFactsProviderTests` (3 testes) já presentes; backend **442/442** verde.
+> **Pré-condição (estado pós-R11 no working tree):** validator + índice único + log/throw + doc de unidades + `OpenFoodFactsProviderTests` (3 testes) já presentes; backend (projeto **UnitTests**) **442/442** verde.
+
+## 🔎 Re-auditoria por agentes (2026-06-20) — "auditar a auditoria"
+> A pedido do dono, 3 esquadrões (Backend/Segurança, Banco/Arquitetura, Frontend/QA) verificaram se os itens marcados ✅ nas Rodadas 2–11 estão **de fato** implementados e corretos no código atual. **Resultado: 21 de 22 claims CONFIRMADOS fiéis** (R3-B1/B2/B4, R4-S1, R5-S1/S2, R6-D1, R7-B1/B2, R10-B1/B3, R11-S1/D1/B1; R2-D1 citext, R2-Q0 ISuperAdminPolicy; R9-F1/F3/F4/QA, R2-F1, R6-F1). O grep amplo do R9-F1 **não achou irmãos** do bug de `className` em nenhuma outra tela. A migração consolidada do R11-D1 foi verificada linha-a-linha: o índice único `IX_GlobalProducts_Barcode` está **realmente** na migração (`20260620191607_InitialCreate.cs:408-412`, `unique:true`), no snapshot e no `AppDbContext` — sem bug silencioso. **Nenhum ✅ era mentiroso.** Resíduos R11 abertos (S2/S3/S4/B3/B4) confirmados honestamente marcados `[ ]`.
+> **➡️ Único achado novo:** o projeto de **testes de integração** quebrou e nunca foi pego porque o Comitê só rodava o projeto UnitTests → **R12-Q0**.
+
+## 🔴 Bloqueante — Dívida de build de rodadas anteriores (achado da re-auditoria)
+### R12-Q0 🔴 — `HomeSync.Api.IntegrationTests` NÃO COMPILA (regressão silenciosa das Rodadas 1/2)
+- [ ] **Achado:** `dotnet build backend/Tests/Integration/HomeSync.Api.IntegrationTests.csproj` **FALHA** com 4× `CS7036`. O `AuthIntegrationTests.cs` usa a **API antiga** que as Rodadas 1/2 mudaram e nunca foram propagadas a este projeto:
+  - [`AuthIntegrationTests.cs:27,122`](backend/Tests/Integration/AuthIntegrationTests.cs#L27) — `new CreateUserCommandHandler(repo)` mas o ctor agora exige `(IRepository<User>, ISuperAdminPolicy, IMediatorBus)` (**R2-Q0**).
+  - [`AuthIntegrationTests.cs:35,123`](backend/Tests/Integration/AuthIntegrationTests.cs#L35) — `new CreateUserCommand(user)` mas o command agora recebe primitivos `(string Email, string Name, string PasswordHash, string? FamilyId)` (**G1/Rodada 1**).
+- [ ] **Por que passou despercebido:** o fluxo do Comitê sempre roda **só** `Tests/HomeSync.Api.UnitTests.csproj` (442 verdes). O projeto de integração (`AuthIntegrationTests`, `PantryIntegrationTests`, `RecipeIntegrationTests`, `ShoppingIntegrationTests` — **~23 testes**) ficou fora da verificação → o build quebrado dos próprios refatores G1/R2-Q0 nunca apareceu. **Lição:** R2-Q0 foi marcado ✅ corrigindo o projeto UnitTests, mas a mesma assinatura quebrou o IntegrationTests, não auditado.
+- [ ] **Fix:** atualizar `AuthIntegrationTests.cs` para as assinaturas atuais — instanciar `CreateUserCommandHandler` com um `ISuperAdminPolicy` (real ou fake) + `IMediatorBus`, e construir `CreateUserCommand` com os primitivos `(Email, Name, PasswordHash, FamilyId)`. Conferir os demais arquivos de integração após o fix. **Verificação obrigatória:** `dotnet build` do projeto Integration **verde** e, se a infra permitir (`IntegrationTestFixture`), `dotnet test` rodando os ~23. Avaliar **incluir o projeto Integration na rotina de verificação** do Comitê daqui em diante (build, no mínimo).
 
 ## 🛡️ Especialista em Segurança
 ### R12-S1 🟡 — `OpenFoodFactsProvider`: regex de barcode só "encoda", não rejeita (resíduo R11-S2)
@@ -583,6 +595,6 @@ Núcleo essencialmente auditado. Restam só não-itens condicionais (**R2-D2**/*
 - Nenhuma anomalia detectada nesta área (fatia backend/dados).
 
 ## 📌 Ordem recomendada (Rodada 12)
-`R12-S1 (rejeitar barcode) → R12-S2 (buffer) → R12-S3 (cancel token) → R12-S4 (decisão cross-família) → R12-B1/B2 (UoW/DbContextFactory — avaliar juntos) → R12-B3 (mapper/capitalização) → R12-D1 (N+1/trigram) → R12-QA (cobertura) → R12-D2/N1 (doc/nit)`.
+`R12-Q0 (🔴 build break — PRIMEIRO) → R12-S1 (rejeitar barcode) → R12-S2 (buffer) → R12-S3 (cancel token) → R12-S4 (decisão cross-família) → R12-B1/B2 (UoW/DbContextFactory — avaliar juntos) → R12-B3 (mapper/capitalização) → R12-D1 (N+1/trigram) → R12-QA (cobertura) → R12-D2/N1 (doc/nit)`.
 
-> **Escopo:** continuação direta da fatia de nutrição (resíduos R11) — sem revisitar áreas antigas. **Após implementar+verificar verde → commit & push** (`refactor: Rodada 12 — ...`). Os itens de segurança (S1–S3) são pequenos e de alto valor → bom primeiro lote.
+> **Escopo:** R12-Q0 (dívida de build trazida pela re-auditoria) primeiro — desbloquear o projeto de integração; depois a continuação direta da fatia de nutrição (resíduos R11), sem revisitar áreas antigas. **Após implementar+verificar verde → commit & push** (`refactor: Rodada 12 — ...`). A verificação da R12 deve incluir o **build do projeto Integration** (lição do R12-Q0). Os itens de segurança (S1–S3) são pequenos e de alto valor → bom segundo lote.
