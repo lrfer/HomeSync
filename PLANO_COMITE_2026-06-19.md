@@ -398,6 +398,14 @@ Núcleo essencialmente auditado. Restam só não-itens condicionais (**R2-D2**/*
 # 🔁 Rodada 10 — `MacronutrientEngine` (lookup de nutrição) — fatia NOVA (PLANEJADA, não implementada) 2026-06-20
 
 > Fatia backend nunca auditada: [`MacronutrientEngine.cs`](backend/Services/Implementations/MacronutrientEngine.cs) (347 linhas, **zero testes**) — orquestra a cadeia de lookup de nutrição: catálogo local (EF) → catálogo global (repo) → Open Food Facts (HTTP) → ingrediente genérico → fallback zerado. Varredura: arquivo integral + checagem de índices no `AppDbContext`. Nenhum 🔴; cluster de robustez/correção.
+>
+> **✅ STATUS: IMPLEMENTADA E VERIFICADA 2026-06-20** — engine refatorado para Chain of Responsibility (`INutritionProvider`: Local→Global→OFF→Genérico, ordenados por `Order` 10/20/30/40); engine virou orquestrador fino. Backend `dotnet test` **439/439** ✅ (era 437, +2 testes do engine). Working tree NÃO commitado.
+> - **R10-B1 ✅** — `barcode` validado por regex `^\d{8,14}$` (senão `Uri.EscapeDataString`) + client nomeado `"OpenFoodFacts"` `Timeout=15s` + `User-Agent` ([OpenFoodFactsProvider.cs:43](backend/Services/Implementations/NutritionProviders/OpenFoodFactsProvider.cs#L43), [DependencyInjectionExtensions.cs:85](backend/Architecture/DependencyInjectionExtensions.cs#L85)); `CancellationToken` propagado na cadeia.
+> - **R10-B2 ✅ (parcial → ver R11-B1)** — writes de cache local (`CommercialProducts`) em `try/catch (DbUpdateException)` nos providers Global/OFF. **Resíduo:** o write do `GlobalProduct` em `CrowdsourceProductAsync` segue FORA do try/catch.
+> - **R10-B3 ✅** — buscas por nome via `EF.Functions.ILike` (case-insensitive) nos providers Local e Genérico.
+> - **R10-B4 ✅** — God service quebrado em 4 providers + `INutritionProvider`.
+> - **R10-B5 ✅ (resolvido por verificação)** — unidade canônica do sódio = **mg**; seed `BaseIngredient` em mg, OFF converte g→mg, `Macros.Sodium` documentado `// em mg`. Consistente. Doc residual → R11-D2.
+> - **R10-QA ✅ (parcial → ver R11-QA)** — `MacronutrientEngineTests` cobre ordem/fallback; **faltam** testes dos providers em si.
 
 ## 🛡️ Especialista em Segurança
 ### R10-B1 🟡 — `barcode` concatenado na URL do Open Food Facts sem validação/encode + HttpClient sem timeout
@@ -429,3 +437,70 @@ Núcleo essencialmente auditado. Restam só não-itens condicionais (**R2-D2**/*
 `R10-B1 (segurança/timeout 🛡️) → R10-B2 (CQS/race) → R10-B3 (DB/case) → R10-QA (cobertura) → R10-B5 (unidade) → R10-B4 (refator estrutural — decisão)`.
 
 > **Escopo:** fatia nova e isolada (`MacronutrientEngine`); sem revisitar áreas antigas (nenhuma quebra de contrato encontrada). `system-admin` fora de escopo. **Após implementar+verificar verde → commit & push** (regra acordada 2026-06-20).
+
+---
+
+# 🔁 Rodada 11 — Robustez do catálogo de nutrição + fechamento da padronização de unidades (PLANEJADA, não implementada) 2026-06-20
+
+> Resíduos diretos da Rodada 10 (write de cache global desprotegido, cobertura dos providers, fallback morto) + o pedido do dono de **padronizar medidas físicas em unidades base (Sólidos em G, Líquidos em ML; sódio em mg)** e orientar base/documentação. Tudo ainda no working tree (R10 não commitado). `system-admin` fora de escopo.
+
+## 🗄️ Especialista em Banco de Dados
+### R11-D1 🟡 — `GlobalProduct.Barcode` SEM índice único → duplicatas + corrida
+- [ ] [`AppDbContext.cs:65`](backend/Repositories/AppDbContext.cs#L65) só registra `.Version` para `GlobalProduct`; **não há** `HasIndex(gp => gp.Barcode).IsUnique()` (contraste com `CommercialProduct.Barcode` único em [`:45-47`](backend/Repositories/AppDbContext.cs#L45)). O catálogo global é logicamente chaveado por barcode (`FindOneAsync(gp => gp.Barcode == barcode)` em [GlobalCatalogProvider.cs:40](backend/Services/Implementations/NutritionProviders/GlobalCatalogProvider.cs#L40) e [MacronutrientEngine.cs:67](backend/Services/Implementations/MacronutrientEngine.cs#L67)) → sem unicidade, dois crowdsource concorrentes do mesmo barcode criam **linhas globais duplicadas** e o `FindOneAsync` passa a devolver uma arbitrária.
+- [ ] **Fix:** `HasIndex(gp => gp.Barcode).IsUnique()` + **nova migração incremental** (a `InitialCreate` é consolidada). Conferir ausência de duplicatas pré-existentes antes (seed não popula `GlobalProduct`).
+
+## 🛠️ Inspetor de Código C# / ⚙️ Arquiteto Backend
+### R11-B1 🟡 — `CrowdsourceProductAsync`: catch silencioso mascara falha de persistência (premissa original REFUTADA pelo agente)
+- [ ] **Correção do diagnóstico (verificada):** `SqlRepository.CreateAsync` só faz `AddAsync` (NÃO chama `SaveChanges`); engine e repo compartilham o MESMO `AppDbContext` Scoped, logo o único `SaveChangesAsync` ([`:116`](backend/Services/Implementations/MacronutrientEngine.cs#L116), dentro do try) persiste global+local **atomicamente**. NÃO há "write fora da transação" — o risco original do plano não procede.
+- [ ] **Problema real:** o `catch (DbUpdateException)` de [`:118-120`](backend/Services/Implementations/MacronutrientEngine.cs#L118) é **vazio e não loga** (diverge dos providers que fazem `LogWarning`) e o método retorna o `localProduct` em memória ([`:123`](backend/Services/Implementations/MacronutrientEngine.cs#L123)) como se tivesse persistido → **falso-sucesso silencioso**. O engine sequer injeta `ILogger`.
+- [ ] **Fix:** injetar `ILogger<MacronutrientEngine>` e logar a exceção; decidir se relança/recarrega para não devolver produto não persistido. Padronizar via `IUnitOfWork` (existe `EfUnitOfWork` registrado, mas o engine chama `SaveChangesAsync` direto).
+
+### R11-B2 🟢 — Fallback zerado do engine é código morto/duplicado (decisão)
+- [ ] [`MacronutrientEngine.cs:43-57`](backend/Services/Implementations/MacronutrientEngine.cs#L43) nunca executa em produção: o `GenericFallbackProvider` (Order 40, último) **sempre** retorna DTO não-nulo (fallback zerado em [GenericFallbackProvider.cs:56-69](backend/Services/Implementations/NutritionProviders/GenericFallbackProvider.cs#L56)). O bloco do engine duplica esse DTO.
+- [ ] **Decisão:** (a) manter como *safety-net* defensivo documentado (cobre coleção de providers vazia/mal-configurada — é o que o teste `ShouldReturnFallbackIfAllProvidersFail` exercita) **ou** (b) removê-lo confiando na cadeia. Cosmético, sem bug.
+
+## 🧪 Engenheiro de Qualidade QA
+### R11-QA 🧪 — Providers sem cobertura (resíduo do R10-QA)
+- [ ] `MacronutrientEngineTests` só cobre ordem/fallback com mocks; a lógica real migrou para os providers e está **sem teste**:
+  - **P0 `OpenFoodFactsProvider`**: parse do JSON + **conversão sódio g→mg** ([:84-88](backend/Services/Implementations/NutritionProviders/OpenFoodFactsProvider.cs#L84)) (`sodium_100g=0.5`→`Sodium=500`, cálculo load-bearing sem teste), `status != 1` → null, sem `product` → null, nutriments ausentes → zeros, HTTP 4xx/5xx → null, exceção de rede → null, cache + `DbUpdateException` engolida. Mockar `HttpMessageHandler` via `Mock<IHttpClientFactory>`; `AppDbContext` InMemory/Sqlite.
+  - **P0 `CrowdsourceProductAsync`**: barcode vazio → `ArgumentException`; cria global quando inexistente (com `CreatedByProfileId`); não recria global existente; insere/atualiza local (lower no `Name`); macros negativos hoje persistem (teste vira regressão ao criar o validador R11-S1).
+  - `GenericFallbackProvider`: match por palavra (skip <3 chars) + fallback zerado + `name` nulo.
+  - `LocalCatalogProvider`: precedência barcode>nome; `ILike` por nome; fallback p/ `BaseIngredient`.
+  - `GlobalCatalogProvider`: barcode vazio → null; achado cacheia local + `Source="GlobalPostgres"`; `DbUpdateException` degrada e ainda retorna DTO.
+
+## 🗄️🛠️ Padronização de Unidades (pedido do dono)
+### R11-D2 🟢 — Documentar/garantir unidades base (Sólidos=G, Líquidos=ML, Sódio=mg) + tabela de conversões
+- [ ] **Verificado:** base já consistente — macros por **100g/100ml**, sódio em **mg** em todas as fontes (seed, OFF g→mg, Crowdsource via `Macros`). `UnitConverterService` já normaliza `kg→g`/`l→ml` (fator 1000) e culinárias→métrico.
+- [ ] **Ação (contrato/doc):** anotar a unidade em [`ProductNutritionDto.cs:13`](backend/DTOs/Responses/ProductNutritionDto.cs#L13) (`Sodium` em mg — hoje sem comentário) + seção de referência no `README`: base canônica 100g/100ml, sódio em mg, conversões `1L=1000ml`/`1kg=1000g`, orientação para o catálogo global gravar sempre na base.
+- [ ] **Decisão (injeção do `UnitConverterService` no engine):** **NÃO pertinente.** Os providers retornam macros já por 100g/ml; conversão porção→base é responsabilidade separada do `UnitConverterService` no consumo (receita/diário). Injetar o conversor na cadeia misturaria responsabilidades sem ganho. Registrar a decisão.
+
+## 🛡️ Especialista em Segurança (achados NOVOS — verificados por agente; R10 não trouxe defesa de input no caminho de escrita)
+### R11-S1 🔴 — `Crowdsource` sem validação → envenenamento do catálogo compartilhado
+- [ ] **NÃO existe `CrowdsourceProductRequestValidator`** (confirmado — só `[Required]` no DTO). `PantryController.Crowdsource` ([:259](backend/Controllers/PantryController.cs#L259)) grava macros do usuário direto em `GlobalProduct`+`CommercialProduct`, servidos a TODA a família via cache. Aceita `Calories=-999999`, `Sodium=1e308`, etc. `GlobalProduct` (`Models/Nutrition/GlobalProduct.cs`) **não tem `[MaxLength]`** → strings ilimitadas no Postgres.
+- [ ] **Fix:** criar `CrowdsourceProductRequestValidator` (FluentValidation): `Barcode ^\d{8,14}$`, `Name`/`Brand` com `MaximumLength`, macros `>= 0` com teto razoável; adicionar `[MaxLength]` nas colunas de `GlobalProduct`.
+### R11-S2 🟡 — `OpenFoodFactsProvider`: regex de barcode só "encoda", não rejeita
+- [ ] [`OpenFoodFactsProvider.cs:43-49`](backend/Services/Implementations/NutritionProviders/OpenFoodFactsProvider.cs#L43): se o barcode NÃO casa `^\d{8,14}$`, o código **encoda e prossegue** com a chamada HTTP — qualquer string dispara request. Host fixo (sem SSRF clássico), mas a validação pretendida não é cumprida. **Fix:** retornar `null` quando não casar a regex.
+### R11-S3 🟡 — Resposta do OFF sem limite de tamanho (DoS de memória)
+- [ ] [`OpenFoodFactsProvider.cs:54`](backend/Services/Implementations/NutritionProviders/OpenFoodFactsProvider.cs#L54) faz `ReadAsStringAsync` sem `MaxResponseContentBufferSize`; timeout 15s não limita bytes. **Fix:** `client.MaxResponseContentBufferSize` (~1–2 MB) no registro do HttpClient "OpenFoodFacts".
+### R11-S4 🟡 — `CancellationToken` não propagado em `lookup-nutrition`/`crowdsource`
+- [ ] As actions [`PantryController.cs:245`](backend/Controllers/PantryController.cs#L245) e [`:259`](backend/Controllers/PantryController.cs#L259) NÃO têm o parâmetro e chamam o engine com o default ([`:247`](backend/Controllers/PantryController.cs#L247), [`:277`](backend/Controllers/PantryController.cs#L277)) → o suporte a `CancellationToken` do R10-B1 fica inerte nesses 2 endpoints (só os de OCR propagam). **Fix:** adicionar `CancellationToken` nas actions e repassar ao engine.
+### R11-S5 🟡 — Sobrescrita cross-família no crowdsource (decisão)
+- [ ] [`MacronutrientEngine.cs:101-112`](backend/Services/Implementations/MacronutrientEngine.cs#L101): qualquer usuário autenticado pode **sobrescrever** os macros de um barcode já existente (dado compartilhado entre famílias); `CreatedByProfileId` é só auditoria. **Decisão:** permitir só create (manter o 1º) / exigir privilégio p/ update / aceitar conscientemente.
+
+## 🛠️⚙️🗄️ Achados estruturais NOVOS (Backend & Banco — verificados por agente)
+### R11-B3 🟡 — `AppDbContext` Scoped compartilhado entre todos os providers + engine
+- [ ] Os 4 providers e o engine recebem o MESMO `AppDbContext` Scoped ([DependencyInjectionExtensions.cs:101-106](backend/Architecture/DependencyInjectionExtensions.cs#L101)). Um `SaveChangesAsync` de um provider faz flush de TODO o ChangeTracker (entidades de outro provider/controller). Funciona hoje por sorte (quem escreve retorna logo), mas é frágil. **Fix:** DbContext efêmero p/ cache-write (`IDbContextFactory<AppDbContext>`) ou centralizar a persistência fora dos providers.
+### R11-B4 🟡 — Mapeamento `Macros`↔`CommercialProduct`↔DTO duplicado em 4 lugares
+- [ ] Mesmo bloco de atribuição em [LocalCatalogProvider.cs:61-95](backend/Services/Implementations/NutritionProviders/LocalCatalogProvider.cs#L61), [GlobalCatalogProvider.cs:46-81](backend/Services/Implementations/NutritionProviders/GlobalCatalogProvider.cs#L46), [OpenFoodFactsProvider.cs:91-128](backend/Services/Implementations/NutritionProviders/OpenFoodFactsProvider.cs#L91) e [MacronutrientEngine.cs:87-110](backend/Services/Implementations/MacronutrientEngine.cs#L87). Divergência real: Local retorna `Name` em lowercase (gravado em `:90`) mas Global/OFF retornam o original → **capitalização inconsistente** na UX; cache de Global/OFF não seta `BaseIngredientId`. **Fix:** extrair mapper/extension compartilhado.
+### R11-D3 🟡 — Busca por nome: N+1 (loop por palavra) + `ILike '%x%'` sem índice (seq scan)
+- [ ] [`GenericFallbackProvider.cs:28-33`](backend/Services/Implementations/NutritionProviders/GenericFallbackProvider.cs#L28) faz **uma query por palavra** do nome; todos os `ILike '%termo%'` ([LocalCatalogProvider.cs:42,50](backend/Services/Implementations/NutritionProviders/LocalCatalogProvider.cs#L42), [GenericFallbackProvider.cs:33](backend/Services/Implementations/NutritionProviders/GenericFallbackProvider.cs#L33)) têm wildcard à esquerda → não usam o índice de `BaseIngredient.Name` → seq scan. **Fix:** consolidar em 1 query (`words.Any(...)`); avaliar índice trigram `pg_trgm` GIN p/ busca por substring.
+### R11-B5 🟢 — `Source` strings inconsistentes + comentários "SQLite" obsoletos
+- [ ] DTO comenta `// LocalSqlite, OpenFoodFacts, GlobalProduct, GenericFallback` ([ProductNutritionDto.cs:14](backend/DTOs/Responses/ProductNutritionDto.cs#L14)) mas os providers emitem `"LocalCatalog"`/`"GlobalPostgres"`; a docstring de `LookupNutrition` ([PantryController.cs:238](backend/Controllers/PantryController.cs#L238)) ainda diz "SQLite Local". **Fix:** padronizar `Source` em consts/enum + atualizar comentários (resíduo da migração SQLite→Postgres).
+
+## ⚛️🎨 Frontend
+- Nenhuma anomalia detectada nesta área (fatia backend/dados).
+
+## 📌 Ordem recomendada (Rodada 11)
+`R11-S1 (validação 🔴) → R11-D1 (índice único) → R11-S2/S3/S4 (hardening OFF + cancel) → R11-B1 (log/UoW) → R11-D3 (N+1/índice) → R11-B3/B4 (DbContext/mapper) → R11-QA (cobertura) → R11-D2/B5/S5/B2 (doc/decisões)`.
+
+> **Escopo:** resíduos da R10 + padronização de unidades, tudo na fatia de nutrição (sem revisitar áreas antigas). **Após implementar+verificar verde → commit & push** — R10 e R11 podem ir em commits separados (`refactor: Rodada 10 — ...` / `refactor: Rodada 11 — ...`).
