@@ -43,7 +43,7 @@ function AppContent() {
   const { showSnackbar } = useSnackbar();
   const { currentUser, activeProfile, setCurrentUser, setActiveProfile } = useAuth();
 
-  const { isOnline, showReconnected } = useOfflineSync(showSnackbar);
+  const { isOnline } = useOfflineSync(showSnackbar);
   const { backendAvailable } = useHeartbeat(isOnline);
   usePermissionWatcher(currentUser, setCurrentUser, setActiveProfile, showSnackbar);
 
@@ -100,16 +100,8 @@ function AppContent() {
   return (
     <BrowserRouter>
       <BackButtonHandler />
-      {!effectiveOnline && (
-        <div className="status-pill status-pill-offline u-position-fixed u-bottom-80px u-right-16px u-z-index-9999 u-pointer-events-none u-box-shadow-0-4px-12px-rgba-0-0-0-0-3">
-          {!isOnline ? '⚠️ Modo Offline Ativo' : '🔴 Servidor Indisponível'}
-        </div>
-      )}
-      {effectiveOnline && showReconnected && (
-        <div className="status-pill status-pill-online u-position-fixed u-bottom-80px u-right-16px u-z-index-9999 u-pointer-events-none u-box-shadow-0-4px-12px-rgba-0-0-0-0-3 u-transition-all-0-5s-ease">
-          {'✓ Sincronizado & Online'}
-        </div>
-      )}
+      {/* Status de conexão é indicado APENAS pela bolinha no header (Layout) —
+          sem banners/pills flutuantes para não poluir a interface. */}
       <Suspense fallback={<PageLoader />}>
         <Routes>
           <Route path="/" element={<Layout isOnline={effectiveOnline} />}>

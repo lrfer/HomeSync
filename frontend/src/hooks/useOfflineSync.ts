@@ -9,12 +9,12 @@ export function useOfflineSync(showSnackbar: (msg: string, type: 'success' | 'er
   useEffect(() => {
     let reconnectedTimer: ReturnType<typeof setTimeout> | null = null;
 
+    // Reconexão é silenciosa: sincroniza em segundo plano e o status fica só na bolinha do header.
     setupOnlineListener(async () => {
       setIsOnline(true);
       setShowReconnected(true);
       if (reconnectedTimer) clearTimeout(reconnectedTimer);
       reconnectedTimer = setTimeout(() => setShowReconnected(false), 3000);
-      showSnackbar('Sinal de rede recuperado! Sincronizando dados offline...', 'info');
       try {
         const success = await syncOfflineData({
           createRecipe: recipesApi.create,
@@ -28,9 +28,9 @@ export function useOfflineSync(showSnackbar: (msg: string, type: 'success' | 'er
           deleteShoppingItem: shoppingApi.delete
         });
         if (success) {
-          showSnackbar('Sincronização offline concluída com sucesso!', 'success');
           window.dispatchEvent(new Event('pantry-sync-updated'));
           window.dispatchEvent(new Event('recipes-sync-updated'));
+          window.dispatchEvent(new Event('shopping-sync-updated'));
         }
       } catch (err) {
         console.error('Falha ao sincronizar dados offline:', err);

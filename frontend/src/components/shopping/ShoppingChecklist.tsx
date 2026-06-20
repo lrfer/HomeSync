@@ -208,7 +208,7 @@ export function ShoppingChecklist({
             </span>
           )}
           <div className="u-flex u-gap-2 u-items-center">
-            <input type="text" inputMode="decimal" value={quantity} onChange={e => setQuantity(e.target.value)} required className="u-width-64" />
+            <input type="text" inputMode="decimal" placeholder={t('newItemModal.quantity', 'Qtd')} value={quantity} onChange={e => setQuantity(e.target.value)} required className="u-width-64" />
             <select value={unit} onChange={e => setUnit(e.target.value)} className="u-flex-1">
               <option value="un">un</option>
               <option value="g">g</option>
@@ -218,7 +218,9 @@ export function ShoppingChecklist({
               <option value="colher de sopa">{t('units.spoon')}</option>
               <option value="xícara">{t('units.cup')}</option>
             </select>
-            {['un', 'g', 'ml'].map(u => (
+          </div>
+          <div className="u-flex u-gap-1 u-flex-wrap">
+            {['un', 'g', 'ml', 'kg', 'L'].map(u => (
               <Chip key={u} variant="option" selected={unit === u} type="button" onClick={() => setUnit(u)}>
                 {u}
               </Chip>

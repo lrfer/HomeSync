@@ -5,6 +5,9 @@ import i18n from '../../i18n';
 import { handleOfflineMutation, getOfflineFallback } from './offlineInterceptor';
 import { tryRefreshToken, syncPermissionsPost403 } from './authRefresh';
 
+// Tempo máximo de espera por uma resposta do back-end antes de degradar para offline.
+const REQUEST_TIMEOUT_MS = 12000;
+
 export function getApiBase(): string {
   // O valor é embutido pelo Vite via `define` (vite.config.ts). Em testes (Node/jest),
   // resolve direto do process.env. No WebView do mobile não há `process` em runtime,
@@ -154,6 +157,12 @@ export async function request<T = any>(endpoint: string, options: CustomRequestI
   const config: RequestInit = {
     ...options,
     headers,
+    // Timeout para o back-end não pendurar a UI: se demorar demais (rede ruim/ngrok lento),
+    // a request aborta e caímos no fallback offline em vez de ficar em loading infinito.
+    // (jsdom/testes não têm AbortSignal.timeout — degrada para sem-timeout nesse ambiente.)
+    signal: options.signal ?? (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+      ? AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+      : undefined),
   } as RequestInit;
 
   if (config.body && typeof config.body === 'object' && !(config.body instanceof FormData)) {
@@ -164,7 +173,8 @@ export async function request<T = any>(endpoint: string, options: CustomRequestI
   try {
     response = await fetch(url, config);
   } catch (fetchErr) {
-    logApiError('Error', `Falha na conexão com o back end: ${(fetchErr as any)?.message || fetchErr || 'Erro de rede'} ao acessar ${method} ${endpoint}`, endpoint, method);
+    // AbortError (timeout) ou falha de rede: degrada para offline sem poluir o log com ruído de timeout.
+    logApiError('Warning', `Back-end indisponível/lento (${(fetchErr as any)?.name || 'erro de rede'}) em ${method} ${endpoint} — usando dados offline.`, endpoint, method);
     window.dispatchEvent(new CustomEvent('backend-status-changed', { detail: { available: false } }));
     if (isMutation) {
       return await handleOfflineMutation(endpoint, method, options.body);
