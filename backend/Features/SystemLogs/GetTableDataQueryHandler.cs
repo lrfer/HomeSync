@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using HomeSync.Api.Architecture.CQRS;
+using HomeSync.Api.Repositories;
 using Microsoft.EntityFrameworkCore;
 
 namespace HomeSync.Api.Features.SystemLogs;
