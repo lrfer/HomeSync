@@ -24,13 +24,15 @@
 
 O arquivo `A:\HomeSync\.env` já existe com as variáveis preenchidas (JWT, admin, API keys).
 
+> **Redis (novo):** o backend usa cache distribuído (Redis) via `IDistributedCache`. O `docker-compose.yml` sobe o serviço `redis` com senha. Defina `REDIS_PASSWORD` no `.env` para produção; se omitido, é usado o default de desenvolvimento `homesync_redis_dev`.
+
 ---
 
 ## 2. Rodar os testes
 
-### Backend — xUnit (386 testes)
+### Backend — xUnit (475 testes unitários)
 
-Cobre handlers CQRS, controllers, validators, services, middleware e integração com banco real via Testcontainers.
+Cobre handlers CQRS, controllers, validators, services, middleware e cache de permissões (Redis/`IDistributedCache`).
 
 ```powershell
 cd A:\HomeSync\backend\Tests
@@ -45,9 +47,9 @@ dotnet test --logger "console;verbosity=normal"
 dotnet test --collect:"XPlat Code Coverage"
 ```
 
-> Os testes de integração (`AuthIntegrationTests`, `PantryIntegrationTests`, `RecipeIntegrationTests`) sobem um PostgreSQL real via Testcontainers — o Docker precisa estar rodando.
+> **Projeto de integração separado** (`backend/Tests/Integration` — `AuthIntegrationTests`, `PantryIntegrationTests`, `RecipeIntegrationTests`, `ShoppingIntegrationTests`): sobe um PostgreSQL real via **Testcontainers**, então o **Docker precisa estar rodando**. Sem Docker, o build do projeto passa mas os ~23 testes falham com `DockerUnavailableException` (infra, não código). Rode com `dotnet test Tests/Integration/HomeSync.Api.IntegrationTests.csproj`.
 
-### Frontend — Jest (99 testes)
+### Frontend — Jest (113 testes)
 
 Cobre utilitários (`macroCalculator`, `platform`, `showMessage`, `mealTypes`), serviços (`conversions`, `logger`), contextos React (`AuthContext`, `SnackbarContext`) e os primeiros testes de componente (`DietDiary` — regressão de renderização).
 
@@ -84,12 +86,13 @@ npm run typecheck   # tsc -p tsconfig.build.json (exclui os arquivos de teste)
 | `ASPNETCORE_ENVIRONMENT=Development` | Habilitado no `docker-compose.yml` para auto-migração. **Nunca exponha esse container publicamente** — o endpoint `POST /auth/google-login` aceita qualquer e-mail sem senha em modo Development. |
 | Chaves de Data Protection | Armazenadas no volume Docker `dp-keys` (`/app/dp-keys`). Se o volume for apagado (`docker volume rm homesync_dp-keys`), os `TwoFactorSecret` no banco ficam ilegíveis e os SystemAdmins precisam reconfigurar o 2FA. |
 | `Jwt:Secret` | Nunca commitar o valor real. Use sempre a variável `JWT_SECRET` no arquivo `.env`. |
+| Senha do Redis | O cache guarda permissões e segredos TOTP pendentes. O Redis sobe com `--requirepass`. Defina `REDIS_PASSWORD` no `.env` em produção (o default `homesync_redis_dev` é só para dev local). Sem senha, qualquer processo na rede do Docker poderia ler/sobrescrever o cache (envenenamento → escalonamento de privilégio). |
 
 ---
 
 ## 4. Subir via Docker (modo produção)
 
-Sobe todos os 4 serviços de uma vez: PostgreSQL, Backend, Frontend e Admin.
+Sobe os 5 serviços de uma vez: PostgreSQL, Redis, Backend, Frontend e Admin.
 
 ```powershell
 cd A:\HomeSync
@@ -113,6 +116,7 @@ docker compose down
 | Admin | http://localhost:3001 |
 | API | http://localhost:5000/api/v1 |
 | PostgreSQL | localhost:5432 |
+| Redis | localhost:6379 (requer senha) |
 
 ---
 
@@ -120,12 +124,14 @@ docker compose down
 
 Abrir **terminais separados** para cada serviço.
 
-**Terminal 1 — PostgreSQL (só o banco via Docker)**
+**Terminal 1 — PostgreSQL + Redis (infra via Docker)**
 
 ```powershell
 cd A:\HomeSync
-docker compose up db -d
+docker compose up db redis -d
 ```
+
+> Em dev, o Redis é **opcional**: se o backend não tiver a connection string `ConnectionStrings:Redis`, ele cai automaticamente para um cache em memória (`AddDistributedMemoryCache`). Suba o `redis` só se quiser espelhar produção.
 
 **Terminal 2 — Backend .NET**
 
@@ -177,12 +183,16 @@ Se o dispositivo não aparecer: troque o cabo (use um que suporte dados) ou rein
 
 O backend para mobile sempre usa a versão Docker (porta 5000). Nunca suba uma instância separada com `dotnet run`.
 
+> ⚡ **Economize RAM:** para testar no celular você só precisa de **backend + banco + Redis**. Os contêineres `frontend` e `admin` (Nginx) servem a versão web e **não são usados pelo app no celular** — deixá-los rodando só consome memória. Suba apenas o necessário:
+
 ```powershell
 cd A:\HomeSync
-docker compose up -d
+docker compose up -d db redis backend
 # Confirmar que o backend está Up:
 docker ps
 ```
+
+> Se quiser também a versão web no navegador, aí sim use `docker compose up -d` (todos os 5 serviços).
 
 ### Passo 3 — Abrir o túnel ngrok
 
@@ -239,6 +249,27 @@ cd A:\HomeSync\frontend
 npx cap open android
 ```
 
+### ⚙️ Reduzir a carga da máquina no build mobile (Gradle daemon)
+
+Sintoma comum: a cada build o Gradle **abre um processo novo** e a máquina fica pesada. Isso acontece porque o Gradle mantém um **daemon** (uma JVM de ~1.5 GB) vivo por padrão **3 horas**, e sobe um daemon **novo** sempre que os parâmetros da JVM divergem entre invocações — tipicamente quando você **builda pelo CLI (`gradlew.bat`) e abre o Android Studio ao mesmo tempo** (cada um sobe o seu). Os daemons ociosos se acumulam e seguram RAM.
+
+Mitigações (o `frontend/android/gradle.properties` já foi ajustado para `daemon=true`, `caching=true`, `parallel=true` e idle de 30 min):
+
+```powershell
+# Ver os daemons Gradle vivos e seu consumo
+cd A:\HomeSync\frontend\android
+.\gradlew.bat --status
+
+# Matar TODOS os daemons (libera a RAM na hora)
+.\gradlew.bat --stop
+```
+
+Boas práticas:
+- **Escolha um caminho por vez:** ou builda pelo CLI (`gradlew.bat assembleDebug`), ou pelo Android Studio — evite os dois simultâneos (dobra os daemons).
+- Rode `.\gradlew.bat --stop` quando terminar a sessão de build mobile.
+- Use o mesmo JDK no CLI e no Studio (mesmo `JAVA_HOME`) para o daemon ser **reutilizado** em vez de recriado.
+- Para builds de CI/uma vez só (sem deixar daemon vivo): `.\gradlew.bat assembleDebug --no-daemon`.
+
 ### Passo 7 — Reverter o .env após os testes
 
 ```env
@@ -294,13 +325,14 @@ Configurações → Aplicativos → HomeSync → Armazenamento → **Limpar dado
 
 O sistema atualmente foi desenhado para rodar em uma **única instância** (monolito simples). Se houver necessidade de escalar o backend para múltiplas instâncias (ex: réplicas no Kubernetes), as seguintes adaptações na infraestrutura e no código são obrigatórias:
 
-### 7.1 Cache Distribuído (Redis)
-O backend utiliza `IMemoryCache` (cache em memória) para armazenar resultados como contagens de banco de dados (`GetDbStatsQueryHandler`) e chaves temporárias para Rate Limiting/Anti-Abuse. Em um ambiente com múltiplos nós, o cache em memória diverge entre as instâncias, causando inconsistência. 
-- **Ação:** Substituir o `IMemoryCache` por um cache distribuído (ex: Redis) via `IDistributedCache`.
+### 7.1 Cache Distribuído (Redis) — ✅ IMPLEMENTADO
+O backend usa **`IDistributedCache` com Redis** (`AddStackExchangeRedisCache`), então o cache de permissões (`UserPerms_*`), os tokens TOTP pendentes e as validações de perfil são compartilhados entre instâncias. O acesso é encapsulado em `IUserPermissionsCache`, que é **fail-open**: se o Redis cair, o backend degrada para consultar o banco em vez de derrubar a request.
+- **Fallback:** sem a connection string `ConnectionStrings:Redis`, o registro cai para `AddDistributedMemoryCache` (cache em memória, só para dev/teste — **não** use em produção multi-instância).
+- **Pendente:** habilitar `requirepass` forte (`REDIS_PASSWORD`) e, idealmente, TLS no Redis em produção.
 
-### 7.2 Migrations Simultâneas
-Atualmente o sistema chama `context.Database.MigrateAsync()` automaticamente na inicialização (`Program.cs`) via `ASPNETCORE_ENVIRONMENT=Development` ou lógica similar. Se múltiplas réplicas subirem ao mesmo tempo, elas podem tentar aplicar a mesma migration simultaneamente, corrompendo a estrutura ou causando deadlocks.
-- **Ação:** Desabilitar a migração automática no startup ao rodar em múltiplas instâncias. Utilizar um **Init Container** ou **Job (Kubernetes)** que rode a migration de forma isolada antes de subir os pods da API, ou implementar um sistema de **Distributed Lock**.
+### 7.2 Migrations Simultâneas — ✅ MITIGADO (lock distribuído)
+A inicialização (`WebApplicationExtensions.InitializeDatabaseAsync`) chama `MigrateAsync()` no startup, mas agora protegido por um **lock distribuído no Redis** (`homesync_migration_lock`) que serializa a migração entre réplicas. Se o Redis estiver indisponível, o boot **segue sem o lock** (o `MigrateAsync` do EF Core é idempotente — checa `__EFMigrationsHistory`), em vez de travar a inicialização.
+- **Recomendado para produção em larga escala:** ainda assim, preferir rodar as migrations via **Init Container/Job (Kubernetes)** isolado antes de subir os pods, desabilitando o auto-migrate com `RUN_EF_MIGRATIONS=false`.
 
 ### 7.3 Segurança: User Enumeration no Fluxo Unificado
 A funcionalidade de "Acesso Rápido" (Login e Cadastro num único formulário de e-mail e senha) permite deduzir quais contas existem no sistema através das mensagens de erro (ex: informando se a senha é incorreta, logo a conta existe).

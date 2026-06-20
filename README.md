@@ -15,11 +15,12 @@ graph TD
     A[Frontend Web/Mobile - Capacitor/React] -->|API REST & SignalR| B[Backend API - C# .NET 10]
     C[Painel System Admin - React] -->|API REST| B
     B -->|Persistência de Dados| D[(PostgreSQL + EF Core)]
+    B -->|Cache Distribuído| G[(Redis)]
     B -->|Integração de Issues| E[GitHub API]
     B -->|OCR & IA| F[Gemini API]
 ```
 
-1. **`backend/`**: API REST desenvolvida em C# .NET 10 com arquitetura CQRS caseiro (MediatorBus). Utiliza **PostgreSQL** com Entity Framework Core para persistência relacional, SignalR para sincronização em tempo real, FluentValidation para validação de requisições, policies de rate limiting para segurança, e integração com GitHub API e Gemini (OCR, geração de planos de refeição com IA).
+1. **`backend/`**: API REST desenvolvida em C# .NET 10 com arquitetura CQRS caseiro (MediatorBus). Utiliza **PostgreSQL** com Entity Framework Core para persistência relacional, **Redis** (`IDistributedCache`) para cache distribuído de permissões/sessão (resiliente — degrada para o banco se o Redis cair), SignalR para sincronização em tempo real, FluentValidation para validação de requisições, policies de rate limiting para segurança, e integração com GitHub API e Gemini (OCR, geração de planos de refeição com IA).
 
 2. **`frontend/`**: Aplicativo móvel e web desenvolvido em React, TypeScript e TailwindCSS. Utiliza Capacitor para empacotamento nativo em dispositivos móveis (Android/iOS). Suporta sincronização offline via IndexedDB.
 
@@ -44,8 +45,12 @@ docker compose up -d --build
 
 Isso iniciará:
 - Um contêiner **PostgreSQL** exposto na porta `5432`.
+- Um contêiner **Redis** (cache distribuído) exposto na porta `6379`, protegido por senha.
 - A API do **Backend** exposta na porta `5000` (mapeada internamente para a porta 8080 do contêiner).
 - O **Frontend** principal rodando sob um servidor Nginx exposto na porta `3000`.
+- O **Painel System Admin** (Nginx) exposto na porta `3001`.
+
+> Para testar apenas o app mobile (sem a versão web), suba só o essencial e economize RAM: `docker compose up -d db redis backend`.
 
 ---
 
@@ -60,6 +65,8 @@ As configurações principais da API do backend podem ser definidas via arquivo 
 | Variável (appsettings.json) | Variável de Ambiente | Descrição | Obrigatório |
 | :--- | :--- | :--- | :--- |
 | `ConnectionStrings:DefaultConnection` | `ConnectionStrings__DefaultConnection` | Connection string do PostgreSQL | ✅ Sim |
+| `ConnectionStrings:Redis` | `ConnectionStrings__Redis` | Connection string do Redis (`host:porta,password=...`). Sem ela, o cache cai para memória (só dev) | ❌ Opcional (recomendado em prod multi-instância) |
+| `REDIS_PASSWORD` (.env) | — | Senha do Redis usada pelo `docker-compose.yml` (default dev: `homesync_redis_dev`) | ❌ Opcional (defina em prod) |
 | `Jwt:Secret` | `Jwt__Secret` | Chave secreta (mín. 32 caracteres) para assinatura de Tokens JWT | ✅ Sim |
 | `Google:ApiKey` | `Google__ApiKey` | Chave de API do Google Gemini para OCR de recibos e nutrição | ❌ Opcional (nécessária para OCR) |
 | `GitHub:Token` | `GitHub__Token` | Personal Access Token (PAT) com escopo `repo` para criar issues | ❌ Opcional (necessária para "Reportar Bug") |
@@ -112,6 +119,7 @@ Copie `appsettings.example.json` e preencha com suas credenciais:
 - ✅ **Push notifications** de validade da dispensa (Capacitor + Web Notification API).
 - ✅ **AuthContext** no frontend (eliminado prop-drilling de auth).
 - ✅ **SignalR** via `accessTokenFactory` (token não exposto em query string).
+- ✅ **Cache distribuído (Redis)** com `requirepass`; cache de permissões resiliente (fail-open) e invalidado em toda mutação de papel/família.
 
 ---
 
