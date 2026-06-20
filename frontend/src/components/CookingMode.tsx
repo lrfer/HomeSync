@@ -9,7 +9,7 @@ import { useSwipeGesture } from '../hooks/useSwipeGesture';
 import { useSpeechCommands } from '../hooks/useSpeechCommands';
 import { CookingModeCarousel } from './recipes/CookingModeCarousel';
 import { CookingTimerControls } from './recipes/CookingTimerControls';
-import styles from './CookingMode.module.css';
+import styles from './recipes/CookingMode.module.css';
 import { useTranslation } from 'react-i18next';
 
 export default function CookingMode() {
