@@ -229,8 +229,7 @@ public class GeminiService : IAiAssistantService
                                            "  - 'calories': calorias em kcal para a porção declarada (double).\n" +
                                            "  - 'carbs': carboidratos em gramas para a porção declarada (double).\n" +
                                            "  - 'protein': proteínas em gramas para a porção declarada (double).\n" +
-                                           "  - 'fat': gorduras em gramas para a porção declarada (double).\n\n" +
-                                           "Retorne APENAS o JSON puro, sem formatação markdown ou blocos de código extra."
+                                           "  - 'fat': gorduras em gramas para a porção declarada (double)."
                                 },
                                 new
                                 {
@@ -365,8 +364,7 @@ public class GeminiService : IAiAssistantService
                                            "  - 'calories': calorias em kcal para a porção declarada (double).\n" +
                                            "  - 'carbs': carboidratos em gramas para a porção declarada (double).\n" +
                                            "  - 'proteins': proteínas em gramas para a porção declarada (double).\n" +
-                                           "  - 'fats': gorduras totais em gramas para a porção declarada (double).\n\n" +
-                                           "Retorne APENAS o JSON puro, sem formatação markdown ou blocos de código extra."
+                                           "  - 'fats': gorduras totais em gramas para a porção declarada (double)."
                                 },
                                 new
                                 {

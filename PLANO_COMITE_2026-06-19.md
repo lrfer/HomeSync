@@ -323,3 +323,29 @@ Diretrizes de processo extraídas desta auditoria, para acelerar e dar consistê
 ## 📌 Ordem recomendada (Rodada 7)
 
 `R7-B1 (robustez de rede, maior risco) → R7-F1 (frente cega) → R7-B2 (split/legibilidade) → R7-X1 (nit) → R7-OPS (condicional)`.
+
+### ✅ Rodada 7 — IMPLEMENTADA (manual pelo usuário) E VERIFICADA pelo Comitê 2026-06-20
+- **R7-B1 ✅** — HttpClient "Gemini" com `Timeout = 30s` ([DependencyInjectionExtensions.cs:81](backend/Architecture/DependencyInjectionExtensions.cs#L81)); `PostWithRetryAsync` retry/backoff p/ 429/5xx + rede ([GeminiService.cs:41](backend/Services/Implementations/GeminiService.cs#L41)); `CancellationToken` propagado nos 4 métodos; saída da IA sanitizada via `IOcrSanitizerService` ([ShoppingController.cs:349](backend/Controllers/ShoppingController.cs#L349)).
+- **R7-B2 ✅** — `SystemLogsQueries.cs` 614→381 linhas; handlers extraídos + `SystemLogsHelpers.MaskSensitiveFields` (6 chaves, RefreshToken preservado).
+- **R7-X1 ✅** — refresh pós-403 extraído p/ `syncPermissionsPost403` em `authRefresh.ts`.
+- **R7-F1 🚫 FORA DE ESCOPO** — app `system-admin` não será mexido (decisão do usuário 2026-06-20).
+- **🔴 R7-FIX (bug corrigido pelo Comitê):** o split deixou [GetTableDataQueryHandler.cs](backend/Features/SystemLogs/GetTableDataQueryHandler.cs) sem `using HomeSync.Api.Repositories;` → build quebrado (CS0246 `AppDbContext`). Corrigido no working tree.
+- **Verificado:** backend build 0 warnings + `dotnet test` **437/437** ✅; frontend `tsc` exit 0 + jest **111/111** ✅.
+
+---
+
+# 🔁 Rodada 8 — "Auditoria de features novas" → na verdade refator já auditado + limpeza Gemini (2026-06-20)
+
+> O usuário pediu para auditar as "features novas" dos commits `9d75252`/`6c27be6`.
+
+## 🔍 Veredito do Comitê
+- **Os commits `9d75252`/`6c27be6` estão MAL ROTULADOS como `feat:`** — o diff mostra que contêm apenas a refatoração R5/R6/R7 (inline-styles em ~30 arquivos, remoção `refactor.cjs`, split `SystemLogsQueries`, `syncPermissionsPost403`, robustez Gemini). `IAiAssistantService` só ganhou `CancellationToken`. `OcrSanitizerService` é antigo (`18465f4`). **Não há feature nova para auditar** — tudo já verificado nas rodadas anteriores. → "Nenhuma anomalia detectada nesta área."
+
+## ⚙️ R8-B1 ✅ — Limpeza de prompts Gemini (fecha resíduo R5-B1)
+- [x] Removidas as 2 instruções redundantes "Retorne APENAS o JSON puro..." de `ParseProductOcrAsync`/`ParseNutritionOcrAsync` ([GeminiService.cs](backend/Services/Implementations/GeminiService.cs)) — `responseSchema` já garante o formato. Backend build 0 erros + `dotnet test` **437/437** ✅.
+
+## 🧾 Working tree (NÃO commitado — usuário commita manualmente)
+- `GetTableDataQueryHandler.cs` (R7-FIX) + `GeminiService.cs` (R8-B1).
+
+## 📌 Status pós-Rodada 8
+Núcleo essencialmente auditado. Restam só não-itens condicionais (**R2-D2**/**R2-S1**) e serviços utilitários de baixa prioridade nunca varridos a fundo (`MacronutrientEngine`, `UnitConverterService`, `SmtpEmailService`). Próxima rodada só com código genuinamente novo. **Lição:** evitar mensagens `feat:` genéricas para commits de refator — atrapalham auditoria.
