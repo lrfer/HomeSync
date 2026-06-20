@@ -9,6 +9,7 @@ using HomeSync.Api.Models;
 using HomeSync.Api.Models.Nutrition;
 using HomeSync.Api.Repositories;
 using HomeSync.Api.Services.NutritionProviders;
+using Microsoft.Extensions.Logging;
 
 namespace HomeSync.Api.Services;
 
@@ -17,16 +18,19 @@ public class MacronutrientEngine : IMacronutrientEngine
     private readonly IEnumerable<INutritionProvider> _providers;
     private readonly AppDbContext _dbContext;
     private readonly IRepository<GlobalProduct> _globalProductRepo;
+    private readonly ILogger<MacronutrientEngine> _logger;
 
     public MacronutrientEngine(
         IEnumerable<INutritionProvider> providers,
         AppDbContext dbContext,
-        IRepository<GlobalProduct> globalProductRepo)
+        IRepository<GlobalProduct> globalProductRepo,
+        ILogger<MacronutrientEngine> logger)
     {
         // Garante que os provedores sejam executados na ordem correta (Local -> Global -> OFF -> Genérico)
         _providers = providers.OrderBy(p => p.Order);
         _dbContext = dbContext;
         _globalProductRepo = globalProductRepo;
+        _logger = logger;
     }
 
     public async Task<ProductNutritionDto> LookupNutritionAsync(string? barcode, string? name, CancellationToken cancellationToken = default)
@@ -40,12 +44,13 @@ public class MacronutrientEngine : IMacronutrientEngine
             }
         }
 
-        // Final generic zeroed fallback (safety net)
+        // Se chegou aqui é porque o GenericFallbackProvider falhou ou não estava registrado
+        // Para não quebrar o contrato do DTO, garantimos pelo menos um retorno vazio base
         return new ProductNutritionDto
         {
-            Name = name ?? "Produto Desconhecido",
-            Brand = "Desconhecido",
-            Barcode = barcode,
+            Barcode = barcode ?? string.Empty,
+            Name = name ?? "Desconhecido",
+            Brand = "",
             Calories = 0,
             Carbs = 0,
             Proteins = 0,
@@ -115,9 +120,10 @@ public class MacronutrientEngine : IMacronutrientEngine
         {
             await _dbContext.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException ex)
         {
-            // Ignorar erro de concorrência se outra thread inseriu simultaneamente
+            _logger.LogError(ex, "Erro de concorrência ou persistência ao gravar Crowdsourcing para o barcode {Barcode}.", barcode);
+            throw; // R11-B1: Propagamos a exceção ao invés de falso-positivo, pois o produto não foi de fato gravado.
         }
 
         return localProduct;

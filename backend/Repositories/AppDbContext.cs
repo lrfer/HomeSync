@@ -63,6 +63,7 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<UserProfile>().Property(x => x.Version).IsConcurrencyToken();
         modelBuilder.Entity<SystemLog>().Property(x => x.Version).IsConcurrencyToken();
         modelBuilder.Entity<GlobalProduct>().Property(x => x.Version).IsConcurrencyToken();
+        modelBuilder.Entity<GlobalProduct>().HasIndex(gp => gp.Barcode).IsUnique();
         modelBuilder.Entity<PurchaseHistory>().Property(x => x.Version).IsConcurrencyToken();
         modelBuilder.Entity<RefreshToken>().Property(x => x.Version).IsConcurrencyToken();
         modelBuilder.Entity<RefreshToken>().HasIndex(rt => rt.Token).IsUnique();

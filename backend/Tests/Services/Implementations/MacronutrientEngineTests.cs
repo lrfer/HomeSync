@@ -10,6 +10,7 @@ using HomeSync.Api.Models.Nutrition;
 using HomeSync.Api.Repositories;
 using HomeSync.Api.Services;
 using HomeSync.Api.Services.NutritionProviders;
+using Microsoft.EntityFrameworkCore;
 
 namespace HomeSync.Api.Tests.Services.Implementations
 {
@@ -38,10 +39,13 @@ namespace HomeSync.Api.Tests.Services.Implementations
             
             // Note: DbContext mocking for EF Core is complex without a real builder, 
             // but we can pass null for AppDbContext here if we only test the engine logic itself
+            var mockLogger = new Mock<Microsoft.Extensions.Logging.ILogger<MacronutrientEngine>>();
+
             var engine = new MacronutrientEngine(
                 new List<INutritionProvider> { provider3.Object, provider1.Object, provider2.Object },
                 null!,
-                mockGlobalRepo.Object);
+                mockGlobalRepo.Object,
+                mockLogger.Object);
 
             // Act
             var result = await engine.LookupNutritionAsync(barcode, null);
@@ -69,10 +73,13 @@ namespace HomeSync.Api.Tests.Services.Implementations
 
             var mockGlobalRepo = new Mock<IRepository<GlobalProduct>>();
             
+            var mockLogger = new Mock<Microsoft.Extensions.Logging.ILogger<MacronutrientEngine>>();
+
             var engine = new MacronutrientEngine(
                 new List<INutritionProvider> { provider1.Object },
                 null!,
-                mockGlobalRepo.Object);
+                mockGlobalRepo.Object,
+                mockLogger.Object);
 
             // Act
             var result = await engine.LookupNutritionAsync(barcode, null);

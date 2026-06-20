@@ -96,9 +96,9 @@ namespace HomeSync.Api.Migrations
                 {
                     Id = table.Column<string>(type: "text", nullable: false),
                     Version = table.Column<int>(type: "integer", nullable: false),
-                    Barcode = table.Column<string>(type: "text", nullable: false),
-                    Brand = table.Column<string>(type: "text", nullable: false),
-                    Name = table.Column<string>(type: "text", nullable: false),
+                    Barcode = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
+                    Brand = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                    Name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
                     MacrosPer100 = table.Column<string>(type: "text", nullable: false),
                     CreatedByProfileId = table.Column<string>(type: "text", nullable: true),
                     CreatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
@@ -404,6 +404,12 @@ namespace HomeSync.Api.Migrations
                 name: "IX_CommercialProducts_BaseIngredientId",
                 table: "CommercialProducts",
                 column: "BaseIngredientId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_GlobalProducts_Barcode",
+                table: "GlobalProducts",
+                column: "Barcode",
+                unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_PasswordResetTokens_TokenHash",
