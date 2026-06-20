@@ -1,3 +1,4 @@
+using HomeSync.Api.Architecture;
 using HomeSync.Api.Middleware;
 using HomeSync.Api.Services;
 using HomeSync.Api.Services.Implementations;
@@ -115,83 +116,7 @@ builder.Services.AddCors(options =>
 var app = builder.Build();
 
 // === Inicializar PostgreSQL ===
-// NOTA PARA BANCOS EXISTENTES (criados com EnsureCreated):
-// Execute este SQL antes de implantar para marcar a migration como já aplicada:
-// INSERT INTO "__EFMigrationsHistory" ("MigrationId","ProductVersion") VALUES ('20260617185743_InitialCreate','10.0.9');
-int retries = 15;
-while (retries > 0)
-{
-    try
-    {
-        using (var scope = app.Services.CreateScope())
-        {
-            var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            if (builder.Configuration.GetValue<bool>("RUN_EF_MIGRATIONS", true))
-            {
-                await dbContext.Database.MigrateAsync();
-            }
-
-            // Migrar TwoFactorSecret de texto claro para cifrado (one-time, idempotente)
-            var totpProtector = scope.ServiceProvider.GetRequiredService<ITotpSecretProtector>();
-            var usersWithTotp = await dbContext.Users
-                .Where(u => u.TwoFactorSecret != null)
-                .ToListAsync();
-            bool anyMigrated = false;
-            foreach (var u in usersWithTotp)
-            {
-                try { totpProtector.Unprotect(u.TwoFactorSecret!); }
-                catch
-                {
-                    // segredo em texto claro → cifrar agora
-                    u.TwoFactorSecret = totpProtector.Protect(u.TwoFactorSecret!);
-                    anyMigrated = true;
-                }
-            }
-            if (anyMigrated)
-                await dbContext.SaveChangesAsync();
-
-            // Auto-seed do superadmin se ele não existir no PostgreSQL
-            var adminSeedEmail = builder.Configuration["AdminSeed:Email"];
-            var adminSeedPassword = builder.Configuration["AdminSeed:Password"];
-            if (!string.IsNullOrEmpty(adminSeedEmail) && !string.IsNullOrEmpty(adminSeedPassword))
-            {
-                var cleanEmail = adminSeedEmail.ToLowerInvariant().Trim();
-                var adminUser = await dbContext.Users.FirstOrDefaultAsync(u => u.Email == cleanEmail);
-                if (adminUser == null)
-                {
-                    adminUser = new User
-                    {
-                        Id = Guid.NewGuid().ToString(),
-                        Email = cleanEmail,
-                        Name = "Admin",
-                        Role = Roles.SystemAdmin,
-                        PasswordHash = HomeSync.Api.Helpers.PasswordHasher.HashPassword(adminSeedPassword),
-                        AllowedTabs = new List<string> { AllowedTabs.Recipes, AllowedTabs.Shopping, AllowedTabs.Pantry, AllowedTabs.Diet, AllowedTabs.Dashboard, AllowedTabs.RemoveMember }
-                    };
-                    dbContext.Users.Add(adminUser);
-                    await dbContext.SaveChangesAsync();
-                    app.Logger.LogInformation("[PostgreSQL Startup] Superadmin '{Email}' criado com sucesso.", cleanEmail);
-                }
-                else
-                {
-                    app.Logger.LogInformation("[PostgreSQL Startup] Banco de dados PostgreSQL inicializado e populado com sucesso.");
-                }
-            }
-        }
-        break;
-    }
-    catch (Exception ex)
-    {
-        retries--;
-        app.Logger.LogWarning(ex, "[PostgreSQL Startup] Erro ao configurar banco de dados PostgreSQL (tentativas restantes: {Retries}).", retries);
-        if (retries == 0)
-        {
-            app.Logger.LogCritical("[PostgreSQL Startup] Falha crítica: não foi possível inicializar o banco de dados após todas as tentativas.");
-            throw;
-        }
-        await Task.Delay(2000);
-    }
-}
+await app.InitializeDatabaseAsync();
 
 // === Middleware de Erros Global ===
 app.UseMiddleware<GlobalExceptionMiddleware>();
