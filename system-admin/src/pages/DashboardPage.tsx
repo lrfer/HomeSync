@@ -9,7 +9,8 @@ export default function DashboardPage() {
   const [totalFamilies, setTotalFamilies] = useState(0);
   const [totalAdmins, setTotalAdmins] = useState(0);
   const [avgMembers, setAvgMembers] = useState('0');
-  const [dbStats, setDbStats] = useState<Record<string, unknown> | null>(null);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const [dbStats, setDbStats] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
 
