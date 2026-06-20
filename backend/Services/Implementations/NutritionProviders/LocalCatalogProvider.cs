@@ -29,7 +29,7 @@ public class LocalCatalogProvider : INutritionProvider
 
             if (localProduct != null)
             {
-                return MapToDto(localProduct, "LocalCatalog", false);
+                return localProduct.ToDto(NutritionSources.LocalCatalog, false);
             }
         }
 
@@ -43,7 +43,7 @@ public class LocalCatalogProvider : INutritionProvider
 
             if (localProductByName != null)
             {
-                return MapToDto(localProductByName, "LocalCatalog", false);
+                return localProductByName.ToDto(NutritionSources.LocalCatalog, false);
             }
 
             var baseIngredient = await _dbContext.BaseIngredients
@@ -51,46 +51,11 @@ public class LocalCatalogProvider : INutritionProvider
 
             if (baseIngredient != null)
             {
-                return MapToDto(baseIngredient, "LocalCatalog", false);
+                return baseIngredient.ToDto(NutritionSources.LocalCatalog, true);
             }
         }
 
         return null;
     }
 
-    private ProductNutritionDto MapToDto(CommercialProduct product, string source, bool isGeneric)
-    {
-        return new ProductNutritionDto
-        {
-            Name = product.Name,
-            Brand = product.Brand,
-            Barcode = product.Barcode,
-            Calories = product.Calories,
-            Carbs = product.Carbs,
-            Proteins = product.Proteins,
-            Fats = product.Fats,
-            Fiber = product.Fiber,
-            Sodium = product.Sodium,
-            Source = source,
-            IsGeneric = isGeneric
-        };
-    }
-
-    private ProductNutritionDto MapToDto(BaseIngredient ingredient, string source, bool isGeneric)
-    {
-        return new ProductNutritionDto
-        {
-            Name = ingredient.Name,
-            Brand = "Genérico",
-            Barcode = null,
-            Calories = ingredient.Calories,
-            Carbs = ingredient.Carbs,
-            Proteins = ingredient.Proteins,
-            Fats = ingredient.Fats,
-            Fiber = ingredient.Fiber,
-            Sodium = ingredient.Sodium,
-            Source = source,
-            IsGeneric = isGeneric
-        };
-    }
 }

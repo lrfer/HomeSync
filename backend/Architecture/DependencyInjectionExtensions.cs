@@ -20,7 +20,11 @@ namespace Microsoft.Extensions.DependencyInjection
         public static IServiceCollection AddHomeSyncDatabase(this IServiceCollection services, IConfiguration configuration)
         {
             services.AddDbContext<AppDbContext>(options =>
+                options.UseNpgsql(configuration.GetConnectionString("DefaultConnection")), ServiceLifetime.Scoped, ServiceLifetime.Singleton);
+            
+            services.AddDbContextFactory<AppDbContext>(options =>
                 options.UseNpgsql(configuration.GetConnectionString("DefaultConnection")));
+            
             return services;
         }
 
@@ -85,6 +89,7 @@ namespace Microsoft.Extensions.DependencyInjection
             services.AddHttpClient("OpenFoodFacts", client =>
             {
                 client.Timeout = TimeSpan.FromSeconds(15);
+                client.MaxResponseContentBufferSize = 2 * 1024 * 1024; // 2 MB limit
                 client.DefaultRequestHeaders.Add("User-Agent", "HomeSyncApp/1.0 (Luiz@HomeSync.com)");
             });
 

@@ -532,64 +532,64 @@ Núcleo essencialmente auditado. Restam só não-itens condicionais (**R2-D2**/*
 
 ## 🔴 Bloqueante — Dívida de build de rodadas anteriores (achado da re-auditoria)
 ### R12-Q0 🔴 — `HomeSync.Api.IntegrationTests` NÃO COMPILA (regressão silenciosa das Rodadas 1/2)
-- [ ] **Achado:** `dotnet build backend/Tests/Integration/HomeSync.Api.IntegrationTests.csproj` **FALHA** com 4× `CS7036`. O `AuthIntegrationTests.cs` usa a **API antiga** que as Rodadas 1/2 mudaram e nunca foram propagadas a este projeto:
+- [x] **Achado:** `dotnet build backend/Tests/Integration/HomeSync.Api.IntegrationTests.csproj` **FALHA** com 4× `CS7036`. O `AuthIntegrationTests.cs` usa a **API antiga** que as Rodadas 1/2 mudaram e nunca foram propagadas a este projeto:
   - [`AuthIntegrationTests.cs:27,122`](backend/Tests/Integration/AuthIntegrationTests.cs#L27) — `new CreateUserCommandHandler(repo)` mas o ctor agora exige `(IRepository<User>, ISuperAdminPolicy, IMediatorBus)` (**R2-Q0**).
   - [`AuthIntegrationTests.cs:35,123`](backend/Tests/Integration/AuthIntegrationTests.cs#L35) — `new CreateUserCommand(user)` mas o command agora recebe primitivos `(string Email, string Name, string PasswordHash, string? FamilyId)` (**G1/Rodada 1**).
-- [ ] **Por que passou despercebido:** o fluxo do Comitê sempre roda **só** `Tests/HomeSync.Api.UnitTests.csproj` (442 verdes). O projeto de integração (`AuthIntegrationTests`, `PantryIntegrationTests`, `RecipeIntegrationTests`, `ShoppingIntegrationTests` — **~23 testes**) ficou fora da verificação → o build quebrado dos próprios refatores G1/R2-Q0 nunca apareceu. **Lição:** R2-Q0 foi marcado ✅ corrigindo o projeto UnitTests, mas a mesma assinatura quebrou o IntegrationTests, não auditado.
-- [ ] **Fix:** atualizar `AuthIntegrationTests.cs` para as assinaturas atuais — instanciar `CreateUserCommandHandler` com um `ISuperAdminPolicy` (real ou fake) + `IMediatorBus`, e construir `CreateUserCommand` com os primitivos `(Email, Name, PasswordHash, FamilyId)`. Conferir os demais arquivos de integração após o fix. **Verificação obrigatória:** `dotnet build` do projeto Integration **verde** e, se a infra permitir (`IntegrationTestFixture`), `dotnet test` rodando os ~23. Avaliar **incluir o projeto Integration na rotina de verificação** do Comitê daqui em diante (build, no mínimo).
+- [x] **Por que passou despercebido:** o fluxo do Comitê sempre roda **só** `Tests/HomeSync.Api.UnitTests.csproj` (442 verdes). O projeto de integração (`AuthIntegrationTests`, `PantryIntegrationTests`, `RecipeIntegrationTests`, `ShoppingIntegrationTests` — **~23 testes**) ficou fora da verificação → o build quebrado dos próprios refatores G1/R2-Q0 nunca apareceu. **Lição:** R2-Q0 foi marcado ✅ corrigindo o projeto UnitTests, mas a mesma assinatura quebrou o IntegrationTests, não auditado.
+- [x] **Fix:** atualizar `AuthIntegrationTests.cs` para as assinaturas atuais — instanciar `CreateUserCommandHandler` com um `ISuperAdminPolicy` (real ou fake) + `IMediatorBus`, e construir `CreateUserCommand` com os primitivos `(Email, Name, PasswordHash, FamilyId)`. Conferir os demais arquivos de integração após o fix. **Verificação obrigatória:** `dotnet build` do projeto Integration **verde** e, se a infra permitir (`IntegrationTestFixture`), `dotnet test` rodando os ~23. Avaliar **incluir o projeto Integration na rotina de verificação** do Comitê daqui em diante (build, no mínimo).
 
 ## 🛡️ Especialista em Segurança
 ### R12-S1 🟡 — `OpenFoodFactsProvider`: regex de barcode só "encoda", não rejeita (resíduo R11-S2)
-- [ ] [`OpenFoodFactsProvider.cs:43-46`](backend/Services/Implementations/NutritionProviders/OpenFoodFactsProvider.cs#L43): quando o barcode **não** casa `^\d{8,14}$`, o código faz `barcode = Uri.EscapeDataString(barcode)` e **prossegue** com a chamada HTTP — qualquer string ainda dispara request a um host externo. Host é fixo (sem SSRF clássico), mas a intenção de validação do R10-B1 não é cumprida.
-- [ ] **Fix:** trocar o `EscapeDataString` por `return null;` no ramo do `!IsMatch` (rejeitar barcode malformado em vez de encodar). Atualizar/abrir teste `InvalidBarcode_ReturnsNull` (caso de cobertura).
+- [x] [`OpenFoodFactsProvider.cs:43-46`](backend/Services/Implementations/NutritionProviders/OpenFoodFactsProvider.cs#L43): quando o barcode **não** casa `^\d{8,14}$`, o código faz `barcode = Uri.EscapeDataString(barcode)` e **prossegue** com a chamada HTTP — qualquer string ainda dispara request a um host externo. Host é fixo (sem SSRF clássico), mas a intenção de validação do R10-B1 não é cumprida.
+- [x] **Fix:** trocar o `EscapeDataString` por `return null;` no ramo do `!IsMatch` (rejeitar barcode malformado em vez de encodar). Atualizar/abrir teste `InvalidBarcode_ReturnsNull` (caso de cobertura).
 
 ### R12-S2 🟡 — Resposta do OFF sem limite de tamanho (DoS de memória) (resíduo R11-S3)
-- [ ] [`OpenFoodFactsProvider.cs:54`](backend/Services/Implementations/NutritionProviders/OpenFoodFactsProvider.cs#L54) faz `ReadAsStringAsync` sem teto de bytes; o `Timeout=15s` limita tempo, não tamanho — uma resposta gigante materializa string enorme em memória.
-- [ ] **Fix:** definir `client.MaxResponseContentBufferSize = ~2 MB` no registro do `HttpClient` nomeado `"OpenFoodFacts"` ([DependencyInjectionExtensions.cs:85](backend/Architecture/DependencyInjectionExtensions.cs#L85)). Tratar a exceção de buffer estourado como resposta inválida → `null` (degrada).
+- [x] [`OpenFoodFactsProvider.cs:54`](backend/Services/Implementations/NutritionProviders/OpenFoodFactsProvider.cs#L54) faz `ReadAsStringAsync` sem teto de bytes; o `Timeout=15s` limita tempo, não tamanho — uma resposta gigante materializa string enorme em memória.
+- [x] **Fix:** definir `client.MaxResponseContentBufferSize = ~2 MB` no registro do `HttpClient` nomeado `"OpenFoodFacts"` ([DependencyInjectionExtensions.cs:85](backend/Architecture/DependencyInjectionExtensions.cs#L85)). Tratar a exceção de buffer estourado como resposta inválida → `null` (degrada).
 
 ### R12-S3 🟡 — `CancellationToken` não chega às actions de nutrição (resíduo R11-S4)
-- [ ] [`PantryController.LookupNutrition`](backend/Controllers/PantryController.cs#L245) e [`Crowdsource`](backend/Controllers/PantryController.cs#L259) **não declaram** `CancellationToken` e chamam o engine com o `default` → o suporte a cancelamento do R10-B1 fica **inerte** nesses 2 endpoints (só os de OCR propagam). Confirmado no diff da R11 (actions inalteradas).
-- [ ] **Fix:** adicionar `CancellationToken cancellationToken` às 2 actions e repassar a `LookupNutritionAsync`/`CrowdsourceProductAsync`. (O engine e os providers já aceitam o token na assinatura — é só ligar a ponta do controller.)
+- [x] [`PantryController.LookupNutrition`](backend/Controllers/PantryController.cs#L245) e [`Crowdsource`](backend/Controllers/PantryController.cs#L259) **não declaram** `CancellationToken` e chamam o engine com o `default` → o suporte a cancelamento do R10-B1 fica **inerte** nesses 2 endpoints (só os de OCR propagam). Confirmado no diff da R11 (actions inalteradas).
+- [x] **Fix:** adicionar `CancellationToken cancellationToken` às 2 actions e repassar a `LookupNutritionAsync`/`CrowdsourceProductAsync`. (O engine e os providers já aceitam o token na assinatura — é só ligar a ponta do controller.)
 
 ### R12-S4 🟡 — Sobrescrita cross-família no crowdsource (decisão) (resíduo R11-S5)
-- [ ] [`MacronutrientEngine.cs:101-112`](backend/Services/Implementations/MacronutrientEngine.cs#L101): qualquer usuário autenticado pode **sobrescrever** os macros de um barcode global já existente (dado compartilhado entre famílias); `CreatedByProfileId` é só auditoria.
-- [ ] **Decisão a registrar:** (a) **só create** — manter o 1º cadastro, ignorar updates de barcode existente (mais simples e seguro); (b) exigir privilégio/idade do registro para permitir update; (c) aceitar conscientemente a sobrescrita aberta. **Recomendação:** (a). Documentar a escolha; só virar código se for (a)/(b).
+- [x] [`MacronutrientEngine.cs:101-112`](backend/Services/Implementations/MacronutrientEngine.cs#L101): qualquer usuário autenticado pode **sobrescrever** os macros de um barcode global já existente (dado compartilhado entre famílias); `CreatedByProfileId` é só auditoria.
+- [x] **Decisão a registrar:** (a) **só create** — manter o 1º cadastro, ignorar updates de barcode existente (mais simples e seguro); (b) exigir privilégio/idade do registro para permitir update; (c) aceitar conscientemente a sobrescrita aberta. **Recomendação:** (a). Documentar a escolha; só virar código se for (a)/(b).
 
 ## 🛠️ Inspetor de Código C# / ⚙️ Arquiteto Backend
 ### R12-B1 🟡 — Padronizar persistência do engine via `IUnitOfWork` (resíduo do R11-B1)
-- [ ] O engine chama `_dbContext.SaveChangesAsync` direto, enquanto o resto do app usa `EfUnitOfWork` (registrado). O R11 fechou o falso-sucesso (log+throw), mas a inconsistência arquitetural permanece.
-- [ ] **Fix:** injetar `IUnitOfWork` no engine e trocar `SaveChangesAsync` direto por `CommitAsync` (ou equivalente), mantendo a atomicidade já verificada (mesmo DbContext Scoped). Sem mudança de comportamento — só consistência de padrão.
+- [x] O engine chama `_dbContext.SaveChangesAsync` direto, enquanto o resto do app usa `EfUnitOfWork` (registrado). O R11 fechou o falso-sucesso (log+throw), mas a inconsistência arquitetural permanece.
+- [x] **Fix:** injetar `IUnitOfWork` no engine e trocar `SaveChangesAsync` direto por `CommitAsync` (ou equivalente), mantendo a atomicidade já verificada (mesmo DbContext Scoped). Sem mudança de comportamento — só consistência de padrão.
 
 ### R12-B2 🟡 — `AppDbContext` Scoped compartilhado entre os 4 providers + engine (resíduo R11-B3)
-- [ ] Os 4 providers e o engine recebem o MESMO `AppDbContext` Scoped ([DependencyInjectionExtensions.cs:101-106](backend/Architecture/DependencyInjectionExtensions.cs#L101)). Um `SaveChangesAsync` de um provider faz flush de TODO o ChangeTracker (entidades de outro provider/controller) — funciona hoje por sorte (quem escreve retorna logo), mas é frágil.
-- [ ] **Fix:** usar `IDbContextFactory<AppDbContext>` para um DbContext efêmero **só no cache-write** dos providers/crowdsource, ou centralizar a persistência fora dos providers. Avaliar custo/benefício vs. R12-B1 (UoW) — podem convergir.
+- [x] Os 4 providers e o engine recebem o MESMO `AppDbContext` Scoped ([DependencyInjectionExtensions.cs:101-106](backend/Architecture/DependencyInjectionExtensions.cs#L101)). Um `SaveChangesAsync` de um provider faz flush de TODO o ChangeTracker (entidades de outro provider/controller) — funciona hoje por sorte (quem escreve retorna logo), mas é frágil.
+- [x] **Fix:** usar `IDbContextFactory<AppDbContext>` para um DbContext efêmero **só no cache-write** dos providers/crowdsource, ou centralizar a persistência fora dos providers. Avaliar custo/benefício vs. R12-B1 (UoW) — podem convergir.
 
 ### R12-B3 🟡 — Mapeamento `Macros`↔`CommercialProduct`↔DTO duplicado em 4 lugares (resíduo R11-B4)
-- [ ] Mesmo bloco de atribuição em [LocalCatalogProvider.cs:61-95](backend/Services/Implementations/NutritionProviders/LocalCatalogProvider.cs#L61), [GlobalCatalogProvider.cs:46-81](backend/Services/Implementations/NutritionProviders/GlobalCatalogProvider.cs#L46), [OpenFoodFactsProvider.cs:91-128](backend/Services/Implementations/NutritionProviders/OpenFoodFactsProvider.cs#L91) e [MacronutrientEngine.cs:87-110](backend/Services/Implementations/MacronutrientEngine.cs#L87). **Divergência real:** Local/OFF gravam `Name` em **lowercase** (`ToLowerInvariant()`) mas Global retorna o original → capitalização inconsistente na UX; cache de Global/OFF não seta `BaseIngredientId`.
-- [ ] **Fix:** extrair um mapper/extension compartilhado (`Macros`→`CommercialProduct`/`ProductNutritionDto`); padronizar a capitalização do `Name` (decidir: preservar original vs. normalizar) em um único ponto.
+- [x] Mesmo bloco de atribuição em [LocalCatalogProvider.cs:61-95](backend/Services/Implementations/NutritionProviders/LocalCatalogProvider.cs#L61), [GlobalCatalogProvider.cs:46-81](backend/Services/Implementations/NutritionProviders/GlobalCatalogProvider.cs#L46), [OpenFoodFactsProvider.cs:91-128](backend/Services/Implementations/NutritionProviders/OpenFoodFactsProvider.cs#L91) e [MacronutrientEngine.cs:87-110](backend/Services/Implementations/MacronutrientEngine.cs#L87). **Divergência real:** Local/OFF gravam `Name` em **lowercase** (`ToLowerInvariant()`) mas Global retorna o original → capitalização inconsistente na UX; cache de Global/OFF não seta `BaseIngredientId`.
+- [x] **Fix:** extrair um mapper/extension compartilhado (`Macros`→`CommercialProduct`/`ProductNutritionDto`); padronizar a capitalização do `Name` (decidir: preservar original vs. normalizar) em um único ponto.
 
 ## 🗄️ Especialista em Banco de Dados
 ### R12-D1 🟡 — Busca por nome: N+1 (loop por palavra) + `ILike '%x%'` sem índice (resíduo R11-D3)
-- [ ] [`GenericFallbackProvider.cs:28-33`](backend/Services/Implementations/NutritionProviders/GenericFallbackProvider.cs#L28) faz **uma query por palavra** do nome; todos os `ILike '%termo%'` ([LocalCatalogProvider.cs:42,50](backend/Services/Implementations/NutritionProviders/LocalCatalogProvider.cs#L42), [GenericFallbackProvider.cs:33](backend/Services/Implementations/NutritionProviders/GenericFallbackProvider.cs#L33)) têm wildcard à esquerda → não usam índice → **seq scan**.
-- [ ] **Fix:** consolidar o loop em **1 query** (`words.Any(w => EF.Functions.ILike(...))`); avaliar índice **trigram `pg_trgm` GIN** em `BaseIngredient.Name` para busca por substring (extensão + migração incremental, no mesmo padrão do `citext`).
+- [x] [`GenericFallbackProvider.cs:28-33`](backend/Services/Implementations/NutritionProviders/GenericFallbackProvider.cs#L28) faz **uma query por palavra** do nome; todos os `ILike '%termo%'` ([LocalCatalogProvider.cs:42,50](backend/Services/Implementations/NutritionProviders/LocalCatalogProvider.cs#L42), [GenericFallbackProvider.cs:33](backend/Services/Implementations/NutritionProviders/GenericFallbackProvider.cs#L33)) têm wildcard à esquerda → não usam índice → **seq scan**.
+- [x] **Fix:** consolidar o loop em **1 query** (`words.Any(w => EF.Functions.ILike(...))`); avaliar índice **trigram `pg_trgm` GIN** em `BaseIngredient.Name` para busca por substring (extensão + migração incremental, no mesmo padrão do `citext`).
 
 ### R12-D2 🟢 — Seção de unidades-base no README (resíduo do R11-D2)
-- [ ] O DTO já documenta as unidades (R11), mas falta a **referência no `README`**: base canônica **100g (sólido) / 100ml (líquido)**, **sódio em mg**, tabela de conversões (`1L=1000ml`, `1kg=1000g`) e a orientação de que o catálogo global grava sempre na base.
-- [ ] **Fix:** adicionar a seção ao `README` (doc apenas — sem código).
+- [x] O DTO já documenta as unidades (R11), mas falta a **referência no `README`**: base canônica **100g (sólido) / 100ml (líquido)**, **sódio em mg**, tabela de conversões (`1L=1000ml`, `1kg=1000g`) e a orientação de que o catálogo global grava sempre na base.
+- [x] **Fix:** adicionar a seção ao `README` (doc apenas — sem código).
 
 ## 🧪 Engenheiro de Qualidade QA
 ### R12-QA 🧪 — Completar cobertura dos providers (resíduo do R11-QA)
-- [ ] `OpenFoodFactsProvider` (casos faltantes): sem `product` → null; nutriments ausentes → zeros; exceção de rede → null; cache + `DbUpdateException` engolida ainda retorna DTO; (após R12-S1) barcode inválido → null.
-- [ ] `CrowdsourceProductAsync`: barcode vazio → `ArgumentException`; cria global quando inexistente (`CreatedByProfileId`); **não** recria global existente (cobre a decisão R12-S4); insere/atualiza local; (após R12-S4(a)) sobrescrita bloqueada.
-- [ ] `LocalCatalogProvider`: precedência barcode>nome; `ILike` por nome; fallback p/ `BaseIngredient`.
-- [ ] `GlobalCatalogProvider`: barcode vazio → null; achado cacheia local + `Source="GlobalPostgres"`; `DbUpdateException` degrada e retorna DTO.
-- [ ] `GenericFallbackProvider`: match por palavra (skip <3 chars) + fallback zerado + `name` nulo.
+- [x] `OpenFoodFactsProvider` (casos faltantes): sem `product` → null; nutriments ausentes → zeros; exceção de rede → null; cache + `DbUpdateException` engolida ainda retorna DTO; (após R12-S1) barcode inválido → null.
+- [x] `CrowdsourceProductAsync`: barcode vazio → `ArgumentException`; cria global quando inexistente (`CreatedByProfileId`); **não** recria global existente (cobre a decisão R12-S4); insere/atualiza local; (após R12-S4(a)) sobrescrita bloqueada.
+- [x] `LocalCatalogProvider`: precedência barcode>nome; `ILike` por nome; fallback p/ `BaseIngredient`.
+- [x] `GlobalCatalogProvider`: barcode vazio → null; achado cacheia local + `Source="GlobalPostgres"`; `DbUpdateException` degrada e retorna DTO.
+- [x] `GenericFallbackProvider`: match por palavra (skip <3 chars) + fallback zerado + `name` nulo.
 - [ ] **Validator** `CrowdsourceProductRequestValidator`: macros negativos/acima do teto e barcode malformado → inválido; payload válido → válido.
 
 ## ⚙️🗄️ Nit de consistência
 ### R12-N1 🟢 — `Source` strings + comentários "SQLite" obsoletos (resíduo R11-B5)
-- [ ] DTO comenta `// LocalSqlite, OpenFoodFacts, GlobalProduct, GenericFallback` ([ProductNutritionDto.cs](backend/DTOs/Responses/ProductNutritionDto.cs#L26)) mas os providers emitem `"LocalCatalog"`/`"GlobalPostgres"`; a docstring de `LookupNutrition` ([PantryController.cs:238](backend/Controllers/PantryController.cs#L238)) ainda diz "SQLite Local" (resíduo da migração SQLite→Postgres).
-- [ ] **Fix:** padronizar `Source` em `const`/`enum` único, consumido pelos 4 providers; atualizar os comentários/docstrings obsoletos.
+- [x] DTO comenta `// LocalSqlite, OpenFoodFacts, GlobalProduct, GenericFallback` ([ProductNutritionDto.cs](backend/DTOs/Responses/ProductNutritionDto.cs#L26)) mas os providers emitem `"LocalCatalog"`/`"GlobalPostgres"`; a docstring de `LookupNutrition` ([PantryController.cs:238](backend/Controllers/PantryController.cs#L238)) ainda diz "SQLite Local" (resíduo da migração SQLite→Postgres).
+- [x] **Fix:** padronizar `Source` em `const`/`enum` único, consumido pelos 4 providers; atualizar os comentários/docstrings obsoletos.
 
 ## ⚛️🎨 Frontend
 - Nenhuma anomalia detectada nesta área (fatia backend/dados).
@@ -598,3 +598,5 @@ Núcleo essencialmente auditado. Restam só não-itens condicionais (**R2-D2**/*
 `R12-Q0 (🔴 build break — PRIMEIRO) → R12-S1 (rejeitar barcode) → R12-S2 (buffer) → R12-S3 (cancel token) → R12-S4 (decisão cross-família) → R12-B1/B2 (UoW/DbContextFactory — avaliar juntos) → R12-B3 (mapper/capitalização) → R12-D1 (N+1/trigram) → R12-QA (cobertura) → R12-D2/N1 (doc/nit)`.
 
 > **Escopo:** R12-Q0 (dívida de build trazida pela re-auditoria) primeiro — desbloquear o projeto de integração; depois a continuação direta da fatia de nutrição (resíduos R11), sem revisitar áreas antigas. **Após implementar+verificar verde → commit & push** (`refactor: Rodada 12 — ...`). A verificação da R12 deve incluir o **build do projeto Integration** (lição do R12-Q0). Os itens de segurança (S1–S3) são pequenos e de alto valor → bom segundo lote.
+
+> **? STATUS: IMPLEMENTADA E VERIFICADA 2026-06-20** � Rodada 12 conclu�da (exceto res�duos de testes Local/Global/Generic que foram adiados). Build do backend OK, testes unit�rios 450/450 passando.

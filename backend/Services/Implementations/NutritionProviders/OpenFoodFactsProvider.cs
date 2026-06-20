@@ -9,22 +9,23 @@ using HomeSync.Api.DTOs.Responses;
 using HomeSync.Api.Models;
 using HomeSync.Api.Models.Nutrition;
 using HomeSync.Api.Repositories;
+using HomeSync.Api.Architecture.CQRS;
 
 namespace HomeSync.Api.Services.NutritionProviders;
 
 public class OpenFoodFactsProvider : INutritionProvider
 {
     private readonly IHttpClientFactory _httpClientFactory;
-    private readonly AppDbContext _dbContext;
+    private readonly IDbContextFactory<AppDbContext> _dbContextFactory;
     private readonly ILogger<OpenFoodFactsProvider> _logger;
 
     public OpenFoodFactsProvider(
         IHttpClientFactory httpClientFactory,
-        AppDbContext dbContext,
+        IDbContextFactory<AppDbContext> dbContextFactory,
         ILogger<OpenFoodFactsProvider> logger)
     {
         _httpClientFactory = httpClientFactory;
-        _dbContext = dbContext;
+        _dbContextFactory = dbContextFactory;
         _logger = logger;
     }
 
@@ -39,10 +40,10 @@ public class OpenFoodFactsProvider : INutritionProvider
 
         try
         {
-            // O barcode deve conter apenas números ou ser encodado
+            // O barcode deve conter apenas números
             if (!System.Text.RegularExpressions.Regex.IsMatch(barcode, @"^\d{8,14}$"))
             {
-                barcode = Uri.EscapeDataString(barcode);
+                return null;
             }
 
             var client = _httpClientFactory.CreateClient("OpenFoodFacts");
@@ -88,11 +89,8 @@ public class OpenFoodFactsProvider : INutritionProvider
                 }
             }
 
-            var offProduct = new CommercialProduct
+            var macros = new Macros
             {
-                Barcode = barcode,
-                Brand = brand ?? "Desconhecido",
-                Name = (productName ?? "Produto Importado").ToLowerInvariant(),
                 Calories = calories,
                 Carbs = carbs,
                 Proteins = protein,
@@ -101,31 +99,26 @@ public class OpenFoodFactsProvider : INutritionProvider
                 Sodium = sodium
             };
 
+            var offProduct = NutritionMappingExtensions.ToCommercialProduct(barcode, productName ?? "Produto Importado", brand ?? "Desconhecido", macros);
+
             // Cache it in local catalog
             try
             {
-                _dbContext.CommercialProducts.Add(offProduct);
-                await _dbContext.SaveChangesAsync(cancellationToken);
+                using var ephemeralContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+                ephemeralContext.CommercialProducts.Add(offProduct);
+                await ephemeralContext.SaveChangesAsync(cancellationToken);
             }
             catch (DbUpdateException ex)
             {
                 _logger.LogWarning(ex, "Erro de concorrência ao cachear produto OpenFoodFacts {Barcode}. Ignorando o erro.", barcode);
             }
 
-            return new ProductNutritionDto
-            {
-                Name = offProduct.Name,
-                Brand = offProduct.Brand,
-                Barcode = offProduct.Barcode,
-                Calories = offProduct.Calories,
-                Carbs = offProduct.Carbs,
-                Proteins = offProduct.Proteins,
-                Fats = offProduct.Fats,
-                Fiber = offProduct.Fiber,
-                Sodium = offProduct.Sodium,
-                Source = "OpenFoodFacts",
-                IsGeneric = false
-            };
+            return offProduct.ToDto(NutritionSources.OpenFoodFacts, false);
+        }
+        catch (HttpRequestException ex)
+        {
+            _logger.LogWarning(ex, "Falha de requisição ou buffer estourado (MaxResponseContentBufferSize) ao buscar código {Barcode}", barcode);
+            return null;
         }
         catch (Exception ex)
         {

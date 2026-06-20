@@ -6,6 +6,9 @@ using HomeSync.Api.Models;
 using HomeSync.Api.Repositories;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
+using Moq;
+using HomeSync.Api.Architecture.Security;
+using HomeSync.Api.Architecture.CQRS;
 
 namespace HomeSync.Api.Tests.Integration;
 
@@ -24,15 +27,13 @@ public class AuthIntegrationTests
     {
         await using var ctx = _fixture.CreateDbContext();
         var repo = new SqlRepository<User>(ctx);
-        var sut = new CreateUserCommandHandler(repo);
+        var mockSuperAdminPolicy = new Mock<ISuperAdminPolicy>();
+        mockSuperAdminPolicy.Setup(x => x.IsSuperAdmin(It.IsAny<string>())).Returns(false);
+        var mockMediator = new Mock<IMediatorBus>();
 
-        var user = new User
-        {
-            Email = "  Test@Example.COM  ",
-            PasswordHash = PasswordHasher.HashPassword("senha123"),
-            Name = "Teste"
-        };
-        var result = await sut.HandleAsync(new CreateUserCommand(user));
+        var sut = new CreateUserCommandHandler(repo, mockSuperAdminPolicy.Object, mockMediator.Object);
+
+        var result = await sut.HandleAsync(new CreateUserCommand("  Test@Example.COM  ", "Teste", "senha123", null));
         await ctx.SaveChangesAsync();
 
         result.Email.Should().Be("test@example.com");
@@ -117,10 +118,12 @@ public class AuthIntegrationTests
         var familyRepo = new SqlRepository<Family>(ctx);
 
         // 1. Register
-        var hash = PasswordHasher.HashPassword("senha_e2e");
-        var user = new User { Email = "e2e@int.test", PasswordHash = hash, Name = "E2E User" };
-        var createdUser = await new CreateUserCommandHandler(userRepo)
-            .HandleAsync(new CreateUserCommand(user));
+        var mockSuperAdminPolicy = new Mock<ISuperAdminPolicy>();
+        mockSuperAdminPolicy.Setup(x => x.IsSuperAdmin(It.IsAny<string>())).Returns(false);
+        var mockMediator = new Mock<IMediatorBus>();
+
+        var createdUser = await new CreateUserCommandHandler(userRepo, mockSuperAdminPolicy.Object, mockMediator.Object)
+            .HandleAsync(new CreateUserCommand("e2e@int.test", "E2E User", "senha_e2e", null));
         await ctx.SaveChangesAsync();
 
         createdUser.Id.Should().NotBeNullOrEmpty();

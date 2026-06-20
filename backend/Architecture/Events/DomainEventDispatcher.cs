@@ -65,6 +65,7 @@ public class DomainEventDispatcher : BackgroundService, IDomainEventDispatcher
         var handlerType = typeof(IDomainEventHandler<>).MakeGenericType(eventType);
         var handlers = scope.ServiceProvider.GetServices(handlerType);
 
+        bool executedAny = false;
         foreach (var handler in handlers)
         {
             if (handler == null) continue;
@@ -75,11 +76,25 @@ public class DomainEventDispatcher : BackgroundService, IDomainEventDispatcher
                 {
                     var task = (Task)method.Invoke(handler, new object[] { @event, cancellationToken })!;
                     await task;
+                    executedAny = true;
                 }
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Erro executando handler {HandlerName} para evento {EventName}", handler.GetType().Name, eventType.Name);
+            }
+        }
+
+        if (executedAny)
+        {
+            try
+            {
+                var unitOfWork = scope.ServiceProvider.GetRequiredService<HomeSync.Api.Architecture.CQRS.IUnitOfWork>();
+                await unitOfWork.CommitAsync(cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Erro ao realizar commit no UnitOfWork após despachar o evento {EventName}", eventType.Name);
             }
         }
     }

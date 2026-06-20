@@ -21,6 +21,7 @@ namespace HomeSync.Api.Migrations
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "citext");
+            NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "pg_trgm");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
             modelBuilder.Entity("HomeSync.Api.Models.DietLog", b =>
@@ -233,6 +234,11 @@ namespace HomeSync.Api.Migrations
 
                     b.HasIndex("Name")
                         .IsUnique();
+
+                    b.HasIndex(new[] { "Name" }, "IX_BaseIngredients_Name_Trigram");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex(new[] { "Name" }, "IX_BaseIngredients_Name_Trigram"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex(new[] { "Name" }, "IX_BaseIngredients_Name_Trigram"), new[] { "gin_trgm_ops" });
 
                     b.ToTable("BaseIngredients");
 

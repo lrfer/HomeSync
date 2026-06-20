@@ -232,6 +232,25 @@ Abaixo estão listados todos os endpoints da API estruturados por componente:
 
 ---
 
+## ⚖️ Padrão de Unidades e Nutrição
+
+Todo o ecossistema HomeSync segue um padrão rigoroso e unificado para o armazenamento e cálculo de macronutrientes, a fim de garantir consistência entre receitas, listas de compras e metas dietéticas.
+
+### Base Canônica
+- **Sólidos**: O sistema armazena macronutrientes e calorias **sempre em base de 100g**.
+- **Líquidos**: O sistema armazena macronutrientes e calorias **sempre em base de 100ml**.
+- **Sódio**: Armazenado e trafegado sempre em **miligramas (mg)**.
+
+> **Importante:** O **Catálogo Global** e o repositório nutricional centralizado (incluindo o crowdsourcing) gravam as proporções estritamente nessas bases canônicas. É responsabilidade do Frontend apresentar conversores baseados nas porções (ex: "Fatia de 30g") para consumo humano.
+
+### Tabela de Conversões Suportada
+O `UnitConverterService` implementa as seguintes regras matemáticas seguras:
+- **Líquidos:** `1 L = 1000 ml`
+- **Sólidos (Massa):** `1 kg = 1000 g`
+- As conversões cruzadas só são autorizadas em densidades conhecidas (ex: `1 copo` -> ml -> peso específico do ingrediente).
+
+---
+
 ## 🏛️ Padrões de Arquitetura
 
 ### CQRS (Command Query Responsibility Segregation)

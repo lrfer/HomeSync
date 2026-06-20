@@ -235,28 +235,28 @@ public class PantryController : BaseApiController
     }
 
     /// <summary>
-    /// Consulta os macronutrientes de um produto buscando na hierarquia: SQLite Local -> Open Food Facts -> Fallback Genérico.
+    /// Consulta os macronutrientes de um produto buscando na hierarquia: Catálogo Local -> Catálogo Global -> Open Food Facts -> Fallback Genérico.
     /// </summary>
     /// <param name="barcode">O código de barras do produto (opcional).</param>
     /// <param name="name">O nome do produto (opcional).</param>
     [HttpGet("lookup-nutrition")]
     [ProducesResponseType(typeof(ProductNutritionDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public async Task<ActionResult<ProductNutritionDto>> LookupNutrition([FromQuery] string? barcode, [FromQuery] string? name)
+    public async Task<ActionResult<ProductNutritionDto>> LookupNutrition([FromQuery] string? barcode, [FromQuery] string? name, CancellationToken cancellationToken)
     {
-        var result = await _macronutrientEngine.LookupNutritionAsync(barcode, name);
+        var result = await _macronutrientEngine.LookupNutritionAsync(barcode, name, cancellationToken);
         return Ok(result);
     }
 
     /// <summary>
-    /// Envia e salva a tabela nutricional do produto via Crowdsourcing (PostgreSQL e SQLite).
+    /// Envia e salva a tabela nutricional do produto via Crowdsourcing (Catálogo Global e Catálogo Local).
     /// </summary>
     /// <param name="request">Dados do produto e macros.</param>
     [HttpPost("crowdsource")]
     [ProducesResponseType(typeof(CommercialProduct), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public async Task<IActionResult> Crowdsource(CrowdsourceProductRequest request)
+    public async Task<IActionResult> Crowdsource(CrowdsourceProductRequest request, CancellationToken cancellationToken)
     {
         var profileId = _userContext.ActiveProfileId;
         if (string.IsNullOrEmpty(profileId))
@@ -275,7 +275,7 @@ public class PantryController : BaseApiController
         };
 
         var product = await _macronutrientEngine.CrowdsourceProductAsync(
-            request.Barcode, request.Name, request.Brand, macros, profileId);
+            request.Barcode, request.Name, request.Brand, macros, profileId, cancellationToken);
 
         await BroadcastChangeAsync();
 

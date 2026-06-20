@@ -36,11 +36,17 @@ public class AppDbContext : DbContext
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.HasPostgresExtension("citext");
+        modelBuilder.HasPostgresExtension("pg_trgm");
 
         // --- Catálogo local de referência nutricional ---
         modelBuilder.Entity<BaseIngredient>()
             .HasIndex(i => i.Name)
             .IsUnique();
+
+        modelBuilder.Entity<BaseIngredient>()
+            .HasIndex(i => i.Name, "IX_BaseIngredients_Name_Trigram")
+            .HasMethod("gin")
+            .HasOperators("gin_trgm_ops");
 
         modelBuilder.Entity<CommercialProduct>()
             .HasIndex(p => p.Barcode)

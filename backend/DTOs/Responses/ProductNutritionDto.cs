@@ -24,6 +24,6 @@ public class ProductNutritionDto
     /// <summary> Sódio reportado **puramente em miligramas (mg)** por base de 100g ou 100ml </summary>
     public double Sodium { get; set; }
     
-    public string Source { get; set; } = string.Empty; // LocalSqlite, OpenFoodFacts, GlobalProduct, GenericFallback
+    public string Source { get; set; } = string.Empty; // LocalCatalog, OpenFoodFacts, GlobalPostgres, GenericFallback
     public bool IsGeneric { get; set; }
 }

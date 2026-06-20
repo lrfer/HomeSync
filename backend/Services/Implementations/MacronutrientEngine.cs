@@ -8,6 +8,7 @@ using HomeSync.Api.DTOs.Responses;
 using HomeSync.Api.Models;
 using HomeSync.Api.Models.Nutrition;
 using HomeSync.Api.Repositories;
+using HomeSync.Api.Architecture.CQRS;
 using HomeSync.Api.Services.NutritionProviders;
 using Microsoft.Extensions.Logging;
 
@@ -16,20 +17,17 @@ namespace HomeSync.Api.Services;
 public class MacronutrientEngine : IMacronutrientEngine
 {
     private readonly IEnumerable<INutritionProvider> _providers;
-    private readonly AppDbContext _dbContext;
-    private readonly IRepository<GlobalProduct> _globalProductRepo;
+    private readonly IDbContextFactory<AppDbContext> _dbContextFactory;
     private readonly ILogger<MacronutrientEngine> _logger;
 
     public MacronutrientEngine(
         IEnumerable<INutritionProvider> providers,
-        AppDbContext dbContext,
-        IRepository<GlobalProduct> globalProductRepo,
+        IDbContextFactory<AppDbContext> dbContextFactory,
         ILogger<MacronutrientEngine> logger)
     {
         // Garante que os provedores sejam executados na ordem correta (Local -> Global -> OFF -> Genérico)
         _providers = providers.OrderBy(p => p.Order);
-        _dbContext = dbContext;
-        _globalProductRepo = globalProductRepo;
+        _dbContextFactory = dbContextFactory;
         _logger = logger;
     }
 
@@ -69,61 +67,51 @@ public class MacronutrientEngine : IMacronutrientEngine
             throw new ArgumentException("Código de barras é obrigatório para cadastrar um produto global.");
         }
 
-        var existingGlobal = await _globalProductRepo.FindOneAsync(gp => gp.Barcode == barcode);
+        using var ephemeralContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        var existingGlobal = await ephemeralContext.Set<GlobalProduct>().FirstOrDefaultAsync(gp => gp.Barcode == barcode, cancellationToken);
         if (existingGlobal == null)
         {
-            var newGlobal = new GlobalProduct
-            {
-                Barcode = barcode,
-                Name = name,
-                Brand = brand,
-                MacrosPer100 = macros,
-                CreatedByProfileId = profileId
-            };
-            await _globalProductRepo.CreateAsync(newGlobal);
+            var newGlobal = NutritionMappingExtensions.ToGlobalProduct(barcode, name, brand, macros, profileId);
+            ephemeralContext.Set<GlobalProduct>().Add(newGlobal);
         }
 
         // Persiste ou atualiza no catálogo local
-        var localProduct = await _dbContext.CommercialProducts
+        var localProduct = await ephemeralContext.CommercialProducts
             .FirstOrDefaultAsync(p => p.Barcode == barcode, cancellationToken);
 
         if (localProduct == null)
         {
-            localProduct = new CommercialProduct
+            localProduct = NutritionMappingExtensions.ToCommercialProduct(barcode, name, brand, macros);
+            ephemeralContext.CommercialProducts.Add(localProduct);
+
+            try
             {
-                Barcode = barcode,
-                Name = name.ToLowerInvariant(),
-                Brand = brand,
-                Calories = macros.Calories,
-                Carbs = macros.Carbs,
-                Proteins = macros.Proteins,
-                Fats = macros.Fats,
-                Fiber = macros.Fiber,
-                Sodium = macros.Sodium
-            };
-            _dbContext.CommercialProducts.Add(localProduct);
+                await ephemeralContext.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException ex)
+            {
+                _logger.LogError(ex, "Erro de concorrência ou persistência ao gravar Crowdsourcing para o barcode {Barcode}.", barcode);
+                throw; // R11-B1: Propagamos a exceção ao invés de falso-positivo, pois o produto não foi de fato gravado.
+            }
         }
         else
         {
-            localProduct.Name = name.ToLowerInvariant();
-            localProduct.Brand = brand;
-            localProduct.Calories = macros.Calories;
-            localProduct.Carbs = macros.Carbs;
-            localProduct.Proteins = macros.Proteins;
-            localProduct.Fats = macros.Fats;
-            localProduct.Fiber = macros.Fiber;
-            localProduct.Sodium = macros.Sodium;
-            _dbContext.CommercialProducts.Update(localProduct);
-        }
-
-        try
-        {
-            await _dbContext.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateException ex)
-        {
-            _logger.LogError(ex, "Erro de concorrência ou persistência ao gravar Crowdsourcing para o barcode {Barcode}.", barcode);
-            throw; // R11-B1: Propagamos a exceção ao invés de falso-positivo, pois o produto não foi de fato gravado.
+            if (existingGlobal == null)
+            {
+                try
+                {
+                    await ephemeralContext.SaveChangesAsync(cancellationToken);
+                }
+                catch (DbUpdateException ex)
+                {
+                    _logger.LogError(ex, "Erro ao gravar produto global para o barcode {Barcode}.", barcode);
+                    throw;
+                }
+            }
+            // Decisão R11-S5 (Opção A): só create — manter o 1º cadastro, ignorar updates de barcode existente.
+            // É mais simples e seguro para evitar sobrescrita indevida cross-família.
+            _logger.LogInformation("Produto {Barcode} já existe no catálogo local. Ignorando sobrescrita (política 'apenas criação').", barcode);
         }
 
         return localProduct;

@@ -24,48 +24,30 @@ public class GenericFallbackProvider : INutritionProvider
     {
         if (!string.IsNullOrWhiteSpace(name))
         {
-            var words = name.ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            foreach (var word in words)
+            var words = name.ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                .Where(w => w.Length >= 3)
+                .ToList();
+
+            if (words.Any())
             {
-                if (word.Length < 3) continue;
-                
                 var baseIngredient = await _dbContext.BaseIngredients
-                    .FirstOrDefaultAsync(i => EF.Functions.ILike(i.Name, $"%{word}%"), cancellationToken);
+                    .FirstOrDefaultAsync(i => words.Any(w => EF.Functions.ILike(i.Name, $"%{w}%")), cancellationToken);
 
                 if (baseIngredient != null)
                 {
-                    return new ProductNutritionDto
-                    {
-                        Name = $"{name} (Estimativa Genérica)",
-                        Brand = "Genérico",
-                        Barcode = barcode,
-                        Calories = baseIngredient.Calories,
-                        Carbs = baseIngredient.Carbs,
-                        Proteins = baseIngredient.Proteins,
-                        Fats = baseIngredient.Fats,
-                        Fiber = baseIngredient.Fiber,
-                        Sodium = baseIngredient.Sodium,
-                        Source = "GenericFallback",
-                        IsGeneric = true
-                    };
+                    var dto = baseIngredient.ToDto(NutritionSources.GenericFallback, true);
+                    // Adicionar sufixo informativo
+                    dto.Name = $"{dto.Name} (Estimativa Genérica)";
+                    dto.Barcode = barcode;
+                    return dto;
                 }
             }
         }
 
         // Final generic zeroed fallback
-        return new ProductNutritionDto
-        {
-            Name = name ?? "Produto Desconhecido",
-            Brand = "Desconhecido",
-            Barcode = barcode,
-            Calories = 0,
-            Carbs = 0,
-            Proteins = 0,
-            Fats = 0,
-            Fiber = 0,
-            Sodium = 0,
-            Source = "GenericFallback",
-            IsGeneric = true
-        };
+        var fallbackDto = NutritionMappingExtensions.ToCommercialProduct(barcode, name ?? "Produto Desconhecido", "Desconhecido", new Macros())
+            .ToDto(NutritionSources.GenericFallback, true);
+        
+        return fallbackDto;
     }
 }

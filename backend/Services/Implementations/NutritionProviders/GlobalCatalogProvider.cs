@@ -7,22 +7,23 @@ using HomeSync.Api.DTOs.Responses;
 using HomeSync.Api.Models;
 using HomeSync.Api.Models.Nutrition;
 using HomeSync.Api.Repositories;
+using HomeSync.Api.Architecture.CQRS;
 
 namespace HomeSync.Api.Services.NutritionProviders;
 
 public class GlobalCatalogProvider : INutritionProvider
 {
     private readonly IRepository<GlobalProduct> _globalProductRepo;
-    private readonly AppDbContext _dbContext;
+    private readonly IDbContextFactory<AppDbContext> _dbContextFactory;
     private readonly ILogger<GlobalCatalogProvider> _logger;
 
     public GlobalCatalogProvider(
         IRepository<GlobalProduct> globalProductRepo,
-        AppDbContext dbContext,
+        IDbContextFactory<AppDbContext> dbContextFactory,
         ILogger<GlobalCatalogProvider> logger)
     {
         _globalProductRepo = globalProductRepo;
-        _dbContext = dbContext;
+        _dbContextFactory = dbContextFactory;
         _logger = logger;
     }
 
@@ -43,21 +44,11 @@ public class GlobalCatalogProvider : INutritionProvider
                 // Persiste no catálogo local
                 try
                 {
-                    var cachedProduct = new CommercialProduct
-                    {
-                        Barcode = globalProduct.Barcode,
-                        Brand = globalProduct.Brand,
-                        Name = globalProduct.Name.ToLowerInvariant(),
-                        Calories = globalProduct.MacrosPer100.Calories,
-                        Carbs = globalProduct.MacrosPer100.Carbs,
-                        Proteins = globalProduct.MacrosPer100.Proteins,
-                        Fats = globalProduct.MacrosPer100.Fats,
-                        Fiber = globalProduct.MacrosPer100.Fiber,
-                        Sodium = globalProduct.MacrosPer100.Sodium
-                    };
+                    var cachedProduct = globalProduct.ToCommercialProduct();
 
-                    _dbContext.CommercialProducts.Add(cachedProduct);
-                    await _dbContext.SaveChangesAsync(cancellationToken);
+                    using var ephemeralContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+                    ephemeralContext.CommercialProducts.Add(cachedProduct);
+                    await ephemeralContext.SaveChangesAsync(cancellationToken);
                 }
                 catch (DbUpdateException ex)
                 {
@@ -65,25 +56,12 @@ public class GlobalCatalogProvider : INutritionProvider
                     _logger.LogWarning(ex, "Erro de concorrência ao cachear produto global {Barcode}. Ignorando o erro.", barcode);
                 }
 
-                return new ProductNutritionDto
-                {
-                    Name = globalProduct.Name,
-                    Brand = globalProduct.Brand,
-                    Barcode = globalProduct.Barcode,
-                    Calories = globalProduct.MacrosPer100.Calories,
-                    Carbs = globalProduct.MacrosPer100.Carbs,
-                    Proteins = globalProduct.MacrosPer100.Proteins,
-                    Fats = globalProduct.MacrosPer100.Fats,
-                    Fiber = globalProduct.MacrosPer100.Fiber,
-                    Sodium = globalProduct.MacrosPer100.Sodium,
-                    Source = "GlobalPostgres",
-                    IsGeneric = false
-                };
+                return globalProduct.ToDto(NutritionSources.GlobalPostgres, false);
             }
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Erro ao consultar produto global no PostgreSQL.");
+            _logger.LogError(ex, "Erro ao consultar produto global no {Source}.", NutritionSources.GlobalPostgres);
         }
 
         return null;
