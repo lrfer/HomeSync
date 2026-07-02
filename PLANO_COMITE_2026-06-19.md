@@ -716,3 +716,28 @@ Núcleo essencialmente auditado. Restam só não-itens condicionais (**R2-D2**/*
 - **🟢 R14-N1 ✅ (consistência)** — [`useHeartbeat.ts`](frontend/src/hooks/useHeartbeat.ts) passou a reusar `makeTimeoutSignal(4000)` (antes chamava `AbortSignal.timeout` sem guard). Exportado via `services/api/index.ts`.
 - **🟢 R14-S1 ✅ (verificado)** — `vite.config` embute via `define` **apenas** `process.env.VITE_API_BASE_URL` (URL, não segredo). Grep confirmou que é a única referência a `process.env.` no cliente → nada mais vaza no bundle. Sem mudança de código.
 - **🟢 R14-N2 ⏸️ (deferido)** — inline styles do `CookingMode` são majoritariamente dinâmicos (cor/opacidade por estado) → legítimos pela política R6-F1; só o step-indicator tem estáticos misturados. Cosmético, não re-tocar sem quebra de contrato.
+
+---
+
+## 🧩 Rodada 15 — 4 fatias (dono pediu "Todos"): bootstrap testável + serviços utilitários + queries + CSS
+
+> Escolha do dono = **todas** as 4 candidatas. Tratadas como sub-fases independentes, cada uma auditada no código real. `system-admin/` fora de escopo.
+
+### ✅ Rodada 15 — IMPLEMENTADA E VERIFICADA 2026-07-02
+> Backend UnitTests **482/482** (era 475, +7); IntegrationTests **build 0 erros** (runtime exige Docker). Frontend `tsc` exit 0 + Jest **120/120** (inalterado; R15-D é só CSS).
+
+**R15-A — Bootstrap testável (backend):**
+- **🟡 R15-A ✅** — [`WebApplicationExtensions.cs`](backend/Architecture/WebApplicationExtensions.cs) tinha `InitializeDatabaseAsync` como método-monstro misturando retry+lock+migração TOTP (ramo silencioso de re-cifragem)+seed do superadmin, **intestável**. Extraídos 2 métodos `public static` puros: `MigrateTotpSecretsAsync(db, protector, ct)` (retorna `anyMigrated`) e `EnsureAdminSeedAsync(db, config, logger, ct)` (retorna `created`). `InitializeDatabaseAsync` agora só os chama.
+- **🧪 R15-A-QA ✅** — novo [`Tests/Architecture/WebApplicationBootstrapTests.cs`](backend/Tests/Architecture/WebApplicationBootstrapTests.cs) (+6, EF InMemory + protector fake): TOTP texto claro→re-cifra+true, já cifrado→intacto+false, sem segredo→false; seed sem config→false/0 users, ausente→cria SystemAdmin (email normalizado, hash≠claro)+true, existente→não duplica+false.
+
+**R15-B — Serviços utilitários (backend):**
+- **🟢 R15-B1 ✅ (nit)** — [`UnitConverterService`](backend/Services/Implementations/UnitConverterService.cs) usava `Console.WriteLine` para erro de I/O em código de servidor → trocado por `ILogger<UnitConverterService>?` opcional (`_logger?.LogWarning`). DI injeta automaticamente; ctor mantém compat (param default null → teste existente intacto).
+- **🧪 R15-B2 ✅** — novo [`Tests/Services/SmtpEmailServiceTests.cs`](backend/Tests/Services/SmtpEmailServiceTests.cs) (+1): sem `Email:SmtpHost` (dev), `SendPasswordResetEmailAsync` loga (Warning) e retorna **sem lançar** (não tenta SMTP inexistente). `UnitConverterService` já tinha 10 testes sólidos — não foi necessário ampliar.
+- **🟢 R15-B3 (verificado, sem ação)** — o `ForgotPasswordCommandHandler` já envolve o envio em try/catch (anti-enumeration preservado); o log do link em dev (com token) é intencional e só ocorre sem SMTP configurado.
+
+**R15-C — Queries grandes (backend): 🟢 VEREDITO = SEM SPLIT.**
+- [`RecipeQueries.cs`](backend/Features/Recipes/RecipeQueries.cs) (209 linhas, 7 query/handler coesos) e [`MealPlanQueries.cs`](backend/Features/MealPlan/MealPlanQueries.cs) (140) são **saudáveis** — bem abaixo do gatilho que motivou o split do `SystemLogsQueries` (614→381 no R7). N+1 confirmado ausente: `GenerateMealPlanShoppingListQueryHandler` usa batch `GetRecipesByIdsQuery` (comentário explícito). Split aqui seria over-engineering. **Nenhuma anomalia detectada nesta área.**
+
+**R15-D — Débito cosmético CSS (frontend):**
+- **🟢 R15-D ✅ (fecha R14-N2)** — step-indicator do [`CookingMode.tsx`](frontend/src/components/CookingMode.tsx): props estáticas (`height/borderRadius/transition`) movidas p/ `.stepDot` no [`CookingMode.module.css`](frontend/src/components/recipes/CookingMode.module.css); só `width`/`background` (dinâmicos) seguem inline.
+- **🟢 R15-D2 (R9-F2) ⏸️ DEFERIDO — decisão do dono pendente:** as ~9 classes `u-*` single-use espalhadas por settings/recipes/shopping/diet NÃO foram tocadas — é **decisão** (reverter p/ inline vs tokens semânticos vs aceitar), não defeito, e mexer re-tocaria muitos arquivos já auditados sem quebra de contrato. Aguarda direção do dono numa rodada dedicada de CSS.

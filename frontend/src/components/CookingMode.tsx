@@ -144,12 +144,10 @@ export default function CookingMode() {
           {recipe.steps.map((_, i) => (
             <div
               key={i}
+              className={styles.stepDot}
               style={{
-                height: 6,
                 width: i === currentStepIndex ? 20 : 6,
-                borderRadius: 3,
                 background: i === currentStepIndex ? '#FF6B35' : i < currentStepIndex ? '#22c55e' : 'rgba(255,255,255,0.2)',
-                transition: 'all 0.3s ease'
               }}
             />
           ))}
