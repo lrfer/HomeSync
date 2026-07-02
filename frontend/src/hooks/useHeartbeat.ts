@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { getApiBase } from '../services/api';
+import { getApiBase, makeTimeoutSignal } from '../services/api';
 
 export function useHeartbeat(isOnline: boolean) {
   const [backendAvailable, setBackendAvailable] = useState(true);
@@ -16,7 +16,7 @@ export function useHeartbeat(isOnline: boolean) {
       try {
         const res = await fetch(`${getApiBase()}/health`, {
           headers: { 'ngrok-skip-browser-warning': 'true' },
-          signal: AbortSignal.timeout(4000)
+          signal: makeTimeoutSignal(4000)
         });
         setBackendAvailable(res.ok || res.status < 500);
       } catch {

@@ -699,3 +699,20 @@ Núcleo essencialmente auditado. Restam só não-itens condicionais (**R2-D2**/*
 - **R13-S1 ✅** — Redis com `--requirepass ${REDIS_PASSWORD:-homesync_redis_dev}` no `docker-compose.yml` + senha na connection string do backend + healthcheck com `-a`. **R13-S2 ✅ (mitigado)** — fechado via S1 (cache não-gravável por terceiros); decisão de manter cache registrada. **R13-S3 ⏸️** — TOTP pendente em claro no Redis: TTL 10min + S1 mitigam; cifrar fica como resíduo (baixa prioridade).
 - **R13-QA ✅** — +11 testes: `UserPermissionsCacheTests` (roundtrip/invalidate/JSON corrompido/miss), `UserPermissionsInvalidationTests` (QA1: UpdateMemberRole/LeaveFamily/RemoveFromFamily invalidam), QA2 (promoção SuperAdmin assere invalidação), QA3 (`SetupTwoFactor`/`DisableTwoFactor`), QA4 (consumo de chave TOTP em Verify/Confirm).
 - **Resíduos ⏸️:** R13-D1 (TTL do lock p/ migração longa — baixo risco, EF idempotente), R13-QA5 (extrair `MigrateTotpSecrets`/`EnsureAdminSeed` testáveis de `WebApplicationExtensions`), R13-QA6/7/8 (teste de resiliência via fake que lança, TTL, smoke de DI), R13-S3 (cifrar TOTP pendente). Frontend `CookingMode` (empacotado no commit Redis) → candidato a R14.
+
+---
+
+## ⚛️🎨 Rodada 14 — Resiliência de rede + UX offline + `CookingMode` (frontend)
+
+> Fatia nova: os 4 commits só-frontend pós-R13 (`9112e6b` timeout/offline/limpeza de banners, `b684ac7` embedding `VITE_API_BASE_URL`, `32834e4` fix CSS do CookingMode) + o `CookingMode` nunca auditado. **100% frontend** — backend/DB/segurança de servidor intactos. `system-admin/` fora de escopo.
+
+### ✅ Rodada 14 — IMPLEMENTADA E VERIFICADA 2026-07-02
+> Frontend `tsc -p tsconfig.json` exit 0 + Jest **120/120** (era 113; +7: 3 degradação offline + 1 contrato `makeTimeoutSignal` + 3 `CookingMode`). 13 suites (era 12). Nenhum arquivo backend tocado.
+- **🟡 R14-F1 ✅ (correção)** — retry pós-401 reusava o mesmo `AbortSignal.timeout` já em contagem/abortado ([`core.ts`](frontend/src/services/api/core.ts) `handleAuthRefresh` espalhava `config.signal`). Extraído helper `makeTimeoutSignal(ms)` (com guard de ambiente) e o retry agora recebe um `signal` **fresco**; evita abortar o retry na hora sob rede lenta + refresh.
+- **🟡 R14-F3 ✅ (correção, CookingMode)** — `currentStepIndex` não resetava ao trocar `id` sem desmontar ([`CookingMode.tsx`](frontend/src/components/CookingMode.tsx)); receita com menos passos → índice fora de range. Fix: `setCurrentStepIndex(0)` + `setLoading(true)` no effect de fetch.
+- **🟡 R14-F2 ✅ (código morto)** — `showReconnected` (state + timer de 3 s) órfão em [`useOfflineSync.ts`](frontend/src/hooks/useOfflineSync.ts) desde que o `App.tsx` removeu o banner "✓ Sincronizado". Removido; hook simplificado (retorna só `isOnline`/`setIsOnline`).
+- **🧪 R14-QA2 ✅ (P1)** — [`core.test.ts`](frontend/src/services/api/__tests__/core.test.ts): +3 casos de degradação (GET `fetch` rejeita → `getOfflineFallback` + evento `backend-status-changed{available:false}`; mutação rejeita → `handleOfflineMutation`; GET 503 → cache offline) + 1 de contrato do `makeTimeoutSignal`.
+- **🧪 R14-QA1 ✅ (P1)** — novo [`CookingMode.test.tsx`](frontend/src/components/__tests__/CookingMode.test.tsx): loading→título/passo, next/prev navegam, último passo→`recipesApi.cook`+navigate. Hooks pesados (wake-lock/timer/swipe/voz) e carrossel mockados.
+- **🟢 R14-N1 ✅ (consistência)** — [`useHeartbeat.ts`](frontend/src/hooks/useHeartbeat.ts) passou a reusar `makeTimeoutSignal(4000)` (antes chamava `AbortSignal.timeout` sem guard). Exportado via `services/api/index.ts`.
+- **🟢 R14-S1 ✅ (verificado)** — `vite.config` embute via `define` **apenas** `process.env.VITE_API_BASE_URL` (URL, não segredo). Grep confirmou que é a única referência a `process.env.` no cliente → nada mais vaza no bundle. Sem mudança de código.
+- **🟢 R14-N2 ⏸️ (deferido)** — inline styles do `CookingMode` são majoritariamente dinâmicos (cor/opacidade por estado) → legítimos pela política R6-F1; só o step-indicator tem estáticos misturados. Cosmético, não re-tocar sem quebra de contrato.

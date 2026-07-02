@@ -8,6 +8,15 @@ import { tryRefreshToken, syncPermissionsPost403 } from './authRefresh';
 // Tempo máximo de espera por uma resposta do back-end antes de degradar para offline.
 const REQUEST_TIMEOUT_MS = 12000;
 
+// Gera um AbortSignal que aborta após `ms`. Cada chamada retorna um signal NOVO
+// (o timer conta a partir daqui) — importante para não reusar em retries um signal
+// que já está em contagem/abortado. jsdom/testes não têm AbortSignal.timeout → undefined.
+export function makeTimeoutSignal(ms: number = REQUEST_TIMEOUT_MS): AbortSignal | undefined {
+  return typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+    ? AbortSignal.timeout(ms)
+    : undefined;
+}
+
 export function getApiBase(): string {
   // O valor é embutido pelo Vite via `define` (vite.config.ts). Em testes (Node/jest),
   // resolve direto do process.env. No WebView do mobile não há `process` em runtime,
@@ -131,7 +140,9 @@ export async function handleAuthRefresh(apiBase: string, url: string, config: Re
   if (newToken) {
     const retryHeaders = new Headers(config.headers);
     retryHeaders.set('Authorization', `Bearer ${newToken}`);
-    return fetch(url, { ...config, headers: retryHeaders });
+    // Signal FRESCO: o `config.signal` original já pode ter esgotado/abortado seu timeout
+    // (request lenta + round-trip de refresh) → reusá-lo abortaria o retry na hora.
+    return fetch(url, { ...config, headers: retryHeaders, signal: makeTimeoutSignal() });
   }
   return null;
 }
@@ -160,9 +171,7 @@ export async function request<T = any>(endpoint: string, options: CustomRequestI
     // Timeout para o back-end não pendurar a UI: se demorar demais (rede ruim/ngrok lento),
     // a request aborta e caímos no fallback offline em vez de ficar em loading infinito.
     // (jsdom/testes não têm AbortSignal.timeout — degrada para sem-timeout nesse ambiente.)
-    signal: options.signal ?? (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
-      ? AbortSignal.timeout(REQUEST_TIMEOUT_MS)
-      : undefined),
+    signal: options.signal ?? makeTimeoutSignal(),
   } as RequestInit;
 
   if (config.body && typeof config.body === 'object' && !(config.body instanceof FormData)) {

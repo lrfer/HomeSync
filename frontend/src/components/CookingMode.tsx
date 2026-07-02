@@ -35,6 +35,10 @@ export default function CookingMode() {
 
   useEffect(() => {
     if (!id) return;
+    // Ao trocar de receita sem desmontar, zera o passo — evita índice fora de range
+    // se a nova receita tiver menos passos que a posição atual.
+    setCurrentStepIndex(0);
+    setLoading(true);
     recipesApi.getById(id)
       .then(data => setRecipe(data))
       .catch(err => console.error(err))

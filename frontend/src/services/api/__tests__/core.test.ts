@@ -1,10 +1,15 @@
-import { request, mapErrorResponse, buildHeaders, cacheGetResult, logApiError, getApiBase } from '../core';
+import { request, mapErrorResponse, buildHeaders, cacheGetResult, logApiError, getApiBase, makeTimeoutSignal } from '../core';
 import { tryRefreshToken } from '../authRefresh';
 import { isOnline } from '../../offlineSync';
+import { getOfflineFallback, handleOfflineMutation } from '../offlineInterceptor';
 
 // Mock dependencies
 jest.mock('../authRefresh', () => ({
   tryRefreshToken: jest.fn(),
+}));
+jest.mock('../offlineInterceptor', () => ({
+  getOfflineFallback: jest.fn(),
+  handleOfflineMutation: jest.fn(),
 }));
 jest.mock('../../offlineSync', () => ({
   isOnline: jest.fn(() => true),
@@ -119,6 +124,56 @@ describe('core.ts unit tests', () => {
       await expect(request('/bad-endpoint')).rejects.toThrow('Bad request from server');
     });
 
+    it('should degrade a GET to the offline cache when fetch rejects (network error)', async () => {
+      const cached = [{ id: '1', title: 'Cached' }];
+      (getOfflineFallback as jest.Mock).mockResolvedValueOnce(cached);
+      (global.fetch as jest.Mock).mockRejectedValueOnce(new Error('Failed to fetch'));
+      const dispatchSpy = jest.spyOn(window, 'dispatchEvent');
+
+      const result = await request('/recipes');
+
+      expect(result).toEqual(cached);
+      expect(getOfflineFallback).toHaveBeenCalledWith('/recipes');
+      const evt = dispatchSpy.mock.calls
+        .map(c => c[0] as Event)
+        .find(e => e.type === 'backend-status-changed') as CustomEvent;
+      expect(evt?.detail).toEqual({ available: false });
+      dispatchSpy.mockRestore();
+    });
+
+    it('should degrade a mutation to the offline queue when fetch rejects', async () => {
+      const queued = { id: 'temp_1', name: 'Leite' };
+      (handleOfflineMutation as jest.Mock).mockResolvedValueOnce(queued);
+      (global.fetch as jest.Mock).mockRejectedValueOnce(new Error('Failed to fetch'));
+
+      const result = await request('/pantry', { method: 'POST', body: { name: 'Leite' } });
+
+      expect(result).toEqual(queued);
+      expect(handleOfflineMutation).toHaveBeenCalledWith('/pantry', 'POST', { name: 'Leite' });
+    });
+
+    it('should degrade a GET to the offline cache on 503 from server', async () => {
+      const cached = [{ id: '2' }];
+      (getOfflineFallback as jest.Mock).mockResolvedValueOnce(cached);
+      (global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: false,
+        status: 503,
+        headers: new Headers(),
+        clone: function () { return this; },
+      });
+      const dispatchSpy = jest.spyOn(window, 'dispatchEvent');
+
+      const result = await request('/shopping');
+
+      expect(result).toEqual(cached);
+      expect(getOfflineFallback).toHaveBeenCalledWith('/shopping');
+      const evt = dispatchSpy.mock.calls
+        .map(c => c[0] as Event)
+        .find(e => e.type === 'backend-status-changed') as CustomEvent;
+      expect(evt?.detail).toEqual({ available: false });
+      dispatchSpy.mockRestore();
+    });
+
     it('should update permissions from headers on success', async () => {
       localStorage.setItem('currentUser', JSON.stringify({ role: 'User', allowedTabs: ['Dashboard'] }));
 
@@ -163,6 +218,14 @@ describe('core.ts unit tests', () => {
 
       const error = await mapErrorResponse(response, '/test', 'GET');
       expect(error.message).toBe('O servidor retornou uma resposta inválida (HTML). Verifique se o ngrok está ativo e se a URL da API está correta.');
+    });
+  });
+
+  describe('makeTimeoutSignal', () => {
+    it('returns undefined or an AbortSignal without throwing (degrada sem AbortSignal.timeout)', () => {
+      let signal: AbortSignal | undefined;
+      expect(() => { signal = makeTimeoutSignal(1000); }).not.toThrow();
+      expect(signal === undefined || signal instanceof AbortSignal).toBe(true);
     });
   });
 });

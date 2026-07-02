@@ -1,4 +1,4 @@
-export { getApiBase, logApiError, request } from './core';
+export { getApiBase, logApiError, request, makeTimeoutSignal } from './core';
 export { tryRefreshToken } from './authRefresh';
 export { recipesApi } from './recipesApi';
 export { pantryApi } from './pantryApi';

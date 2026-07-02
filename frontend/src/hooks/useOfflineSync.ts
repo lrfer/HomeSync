@@ -4,17 +4,11 @@ import { recipesApi, pantryApi, shoppingApi } from '../services/api';
 
 export function useOfflineSync(showSnackbar: (msg: string, type: 'success' | 'error' | 'info' | 'warning') => void) {
   const [isOnline, setIsOnline] = useState(navigator.onLine);
-  const [showReconnected, setShowReconnected] = useState(false);
 
   useEffect(() => {
-    let reconnectedTimer: ReturnType<typeof setTimeout> | null = null;
-
     // Reconexão é silenciosa: sincroniza em segundo plano e o status fica só na bolinha do header.
     setupOnlineListener(async () => {
       setIsOnline(true);
-      setShowReconnected(true);
-      if (reconnectedTimer) clearTimeout(reconnectedTimer);
-      reconnectedTimer = setTimeout(() => setShowReconnected(false), 3000);
       try {
         const success = await syncOfflineData({
           createRecipe: recipesApi.create,
@@ -77,18 +71,14 @@ export function useOfflineSync(showSnackbar: (msg: string, type: 'success' | 'er
 
     window.addEventListener('trigger-manual-sync', handleManualSync);
 
-    const handleOffline = () => {
-      setIsOnline(false);
-      setShowReconnected(false);
-    };
+    const handleOffline = () => setIsOnline(false);
     window.addEventListener('offline', handleOffline);
 
     return () => {
       window.removeEventListener('trigger-manual-sync', handleManualSync);
       window.removeEventListener('offline', handleOffline);
-      if (reconnectedTimer) clearTimeout(reconnectedTimer);
     };
   }, [showSnackbar]);
 
-  return { isOnline, setIsOnline, showReconnected };
+  return { isOnline, setIsOnline };
 }
