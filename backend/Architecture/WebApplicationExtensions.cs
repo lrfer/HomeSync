@@ -2,6 +2,7 @@ using HomeSync.Api.Repositories;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
@@ -69,51 +70,12 @@ public static class WebApplicationExtensions
                             await dbContext.Database.MigrateAsync();
                         }
 
-                        // Migrar TwoFactorSecret de texto claro para cifrado
+                        // Migrar TwoFactorSecret de texto claro para cifrado (idempotente).
                         var totpProtector = scope.ServiceProvider.GetRequiredService<ITotpSecretProtector>();
-                        var usersWithTotp = await dbContext.Users
-                            .Where(u => u.TwoFactorSecret != null)
-                            .ToListAsync();
-                        bool anyMigrated = false;
-                        foreach (var u in usersWithTotp)
-                        {
-                            try { totpProtector.Unprotect(u.TwoFactorSecret!); }
-                            catch
-                            {
-                                u.TwoFactorSecret = totpProtector.Protect(u.TwoFactorSecret!);
-                                anyMigrated = true;
-                            }
-                        }
-                        if (anyMigrated)
-                            await dbContext.SaveChangesAsync();
+                        await MigrateTotpSecretsAsync(dbContext, totpProtector);
 
-                        // Auto-seed do superadmin se ele não existir no PostgreSQL
-                        var adminSeedEmail = configuration["AdminSeed:Email"];
-                        var adminSeedPassword = configuration["AdminSeed:Password"];
-                        if (!string.IsNullOrEmpty(adminSeedEmail) && !string.IsNullOrEmpty(adminSeedPassword))
-                        {
-                            var cleanEmail = adminSeedEmail.ToLowerInvariant().Trim();
-                            var adminUser = await dbContext.Users.FirstOrDefaultAsync(u => u.Email == cleanEmail);
-                            if (adminUser == null)
-                            {
-                                adminUser = new User
-                                {
-                                    Id = Guid.NewGuid().ToString(),
-                                    Email = cleanEmail,
-                                    Name = "Admin",
-                                    Role = Roles.SystemAdmin,
-                                    PasswordHash = HomeSync.Api.Helpers.PasswordHasher.HashPassword(adminSeedPassword),
-                                    AllowedTabs = new List<string> { AllowedTabs.Recipes, AllowedTabs.Shopping, AllowedTabs.Pantry, AllowedTabs.Diet, AllowedTabs.Dashboard, AllowedTabs.RemoveMember }
-                                };
-                                dbContext.Users.Add(adminUser);
-                                await dbContext.SaveChangesAsync();
-                                app.Logger.LogInformation("[PostgreSQL Startup] Superadmin '{Email}' criado com sucesso.", cleanEmail);
-                            }
-                            else
-                            {
-                                app.Logger.LogInformation("[PostgreSQL Startup] Banco de dados PostgreSQL inicializado e populado com sucesso.");
-                            }
-                        }
+                        // Auto-seed do superadmin se ele não existir no PostgreSQL.
+                        await EnsureAdminSeedAsync(dbContext, configuration, app.Logger);
                     }
                     finally
                     {
@@ -143,5 +105,70 @@ public static class WebApplicationExtensions
                 await Task.Delay(2000);
             }
         }
+    }
+
+    /// <summary>
+    /// Migração one-time idempotente: re-cifra segredos TOTP que ainda estejam em texto claro.
+    /// Um segredo já cifrado passa por <c>Unprotect</c> sem exceção → é deixado intacto; um texto
+    /// claro lança na descriptografia → é cifrado. Retorna <c>true</c> se algo foi migrado.
+    /// </summary>
+    public static async Task<bool> MigrateTotpSecretsAsync(
+        AppDbContext dbContext, ITotpSecretProtector protector, CancellationToken cancellationToken = default)
+    {
+        var usersWithTotp = await dbContext.Users
+            .Where(u => u.TwoFactorSecret != null)
+            .ToListAsync(cancellationToken);
+
+        bool anyMigrated = false;
+        foreach (var u in usersWithTotp)
+        {
+            try { protector.Unprotect(u.TwoFactorSecret!); }
+            catch
+            {
+                u.TwoFactorSecret = protector.Protect(u.TwoFactorSecret!);
+                anyMigrated = true;
+            }
+        }
+
+        if (anyMigrated)
+            await dbContext.SaveChangesAsync(cancellationToken);
+
+        return anyMigrated;
+    }
+
+    /// <summary>
+    /// Cria o superadmin a partir de <c>AdminSeed:Email</c>/<c>AdminSeed:Password</c> se ainda não
+    /// existir. Idempotente: se o e-mail já existe (ou o seed não está configurado), não faz nada.
+    /// Retorna <c>true</c> apenas quando um novo usuário é criado.
+    /// </summary>
+    public static async Task<bool> EnsureAdminSeedAsync(
+        AppDbContext dbContext, IConfiguration configuration, ILogger logger, CancellationToken cancellationToken = default)
+    {
+        var adminSeedEmail = configuration["AdminSeed:Email"];
+        var adminSeedPassword = configuration["AdminSeed:Password"];
+        if (string.IsNullOrEmpty(adminSeedEmail) || string.IsNullOrEmpty(adminSeedPassword))
+            return false;
+
+        var cleanEmail = adminSeedEmail.ToLowerInvariant().Trim();
+        var adminUser = await dbContext.Users.FirstOrDefaultAsync(u => u.Email == cleanEmail, cancellationToken);
+        if (adminUser != null)
+        {
+            logger.LogInformation("[PostgreSQL Startup] Banco de dados PostgreSQL inicializado e populado com sucesso.");
+            return false;
+        }
+
+        adminUser = new User
+        {
+            Id = Guid.NewGuid().ToString(),
+            Email = cleanEmail,
+            Name = "Admin",
+            Role = Roles.SystemAdmin,
+            PasswordHash = HomeSync.Api.Helpers.PasswordHasher.HashPassword(adminSeedPassword),
+            AllowedTabs = new List<string> { AllowedTabs.Recipes, AllowedTabs.Shopping, AllowedTabs.Pantry, AllowedTabs.Diet, AllowedTabs.Dashboard, AllowedTabs.RemoveMember }
+        };
+        dbContext.Users.Add(adminUser);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        logger.LogInformation("[PostgreSQL Startup] Superadmin '{Email}' criado com sucesso.", cleanEmail);
+        return true;
     }
 }

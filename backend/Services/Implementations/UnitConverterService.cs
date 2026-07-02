@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Logging;
 
 namespace HomeSync.Api.Services;
 
@@ -10,6 +11,7 @@ public class UnitConverterService
 {
     private readonly Dictionary<string, double> _standardFactors = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, (double CupGrams, double TbspGrams)> _densityMap = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ILogger<UnitConverterService>? _logger;
 
     public class DensityConfig
     {
@@ -74,8 +76,9 @@ public class UnitConverterService
         { "fermento", (150, 10) }
     };
 
-    public UnitConverterService(IWebHostEnvironment env)
+    public UnitConverterService(IWebHostEnvironment env, ILogger<UnitConverterService>? logger = null)
     {
+        _logger = logger;
         // Carrega os fallbacks estáticos primeiro
         foreach (var kv in DefaultStandardFactors)
         {
@@ -131,7 +134,7 @@ public class UnitConverterService
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"[UnitConverterService] Erro ao carregar density_mappings.json, mantendo defaults: {ex.Message}");
+            _logger?.LogWarning(ex, "[UnitConverterService] Erro ao carregar density_mappings.json, mantendo defaults.");
         }
     }
 
