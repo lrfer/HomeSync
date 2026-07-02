@@ -73,11 +73,13 @@ public class SetupTwoFactorCommandHandler : ICommandHandler<SetupTwoFactorComman
 {
     private readonly IRepository<User> _userRepository;
     private readonly IDistributedCache _cache;
+    private readonly ITotpSecretProtector _secretProtector;
 
-    public SetupTwoFactorCommandHandler(IRepository<User> userRepository, IDistributedCache cache)
+    public SetupTwoFactorCommandHandler(IRepository<User> userRepository, IDistributedCache cache, ITotpSecretProtector secretProtector)
     {
         _userRepository = userRepository;
         _cache = cache;
+        _secretProtector = secretProtector;
     }
 
     public async Task<TwoFactorSetupDto> HandleAsync(SetupTwoFactorCommand command, CancellationToken cancellationToken = default)
@@ -88,8 +90,10 @@ public class SetupTwoFactorCommandHandler : ICommandHandler<SetupTwoFactorComman
         var secretBytes = KeyGeneration.GenerateRandomKey(20);
         var base32Secret = Base32Encoding.ToString(secretBytes);
 
-        // Armazena temporariamente até o usuário confirmar com o código
-        await _cache.SetStringAsync(Models.CacheKeys.GetTotpSetupKey(command.UserId), base32Secret, new DistributedCacheEntryOptions().SetAbsoluteExpiration(TimeSpan.FromMinutes(10)));
+        // Armazena temporariamente até o usuário confirmar. Cifrado em repouso (R16-S3):
+        // o segredo pendente no Redis não deve ficar em texto claro durante a janela de 10 min.
+        // O valor em claro só volta ao cliente (DTO/QR) para configurar o autenticador.
+        await _cache.SetStringAsync(Models.CacheKeys.GetTotpSetupKey(command.UserId), _secretProtector.Protect(base32Secret), new DistributedCacheEntryOptions().SetAbsoluteExpiration(TimeSpan.FromMinutes(10)));
 
         var label = Uri.EscapeDataString($"HomeSync:{user.Email}");
         var issuer = Uri.EscapeDataString("HomeSync");
@@ -115,9 +119,14 @@ public class ConfirmTwoFactorCommandHandler : ICommandHandler<ConfirmTwoFactorCo
     public async Task<bool> HandleAsync(ConfirmTwoFactorCommand command, CancellationToken cancellationToken = default)
     {
         var cacheKey = Models.CacheKeys.GetTotpSetupKey(command.UserId);
-        var pendingSecret = await _cache.GetStringAsync(cacheKey);
-        if (string.IsNullOrEmpty(pendingSecret))
+        var pendingProtected = await _cache.GetStringAsync(cacheKey);
+        if (string.IsNullOrEmpty(pendingProtected))
             return false;
+
+        // O segredo pendente é gravado cifrado (R16-S3) → descriptografa para verificar o código.
+        string pendingSecret;
+        try { pendingSecret = _secretProtector.Unprotect(pendingProtected); }
+        catch { return false; } // pendente corrompido/incompatível
 
         var totp = new Totp(Base32Encoding.ToBytes(pendingSecret));
         bool valid = totp.VerifyTotp(DateTime.UtcNow, command.TotpCode, out _,

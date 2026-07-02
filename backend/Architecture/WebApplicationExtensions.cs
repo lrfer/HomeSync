@@ -44,10 +44,14 @@ public static class WebApplicationExtensions
                         {
                             redis = await ConnectionMultiplexer.ConnectAsync(redisConnString);
                             var db = redis.GetDatabase();
+                            // TTL do lock (R16-D1): 5 min cobre uma migração realista sem expirar no meio
+                            // (o que permitiria outra réplica migrar em paralelo); ainda auto-libera em
+                            // caso de crash da réplica que o detém. MigrateAsync é idempotente como rede de segurança.
+                            var lockTtl = TimeSpan.FromMinutes(5);
                             // Espera o lock com limite finito (~60s) para não travar o boot indefinidamente.
                             int lockAttempts = 30;
                             while (lockAttempts-- > 0 &&
-                                   !(acquired = await db.LockTakeAsync(CacheKeys.MigrationLock, lockToken, TimeSpan.FromSeconds(60))))
+                                   !(acquired = await db.LockTakeAsync(CacheKeys.MigrationLock, lockToken, lockTtl)))
                             {
                                 await Task.Delay(2000);
                             }

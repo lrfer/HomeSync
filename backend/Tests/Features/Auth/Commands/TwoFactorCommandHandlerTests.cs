@@ -110,6 +110,9 @@ public class ConfirmTwoFactorCommandHandlerTests
 
     public ConfirmTwoFactorCommandHandlerTests()
     {
+        // R16-S3: o pendente é gravado cifrado. Nos testes, o valor semeado é o próprio
+        // segredo em claro → Unprotect identidade simula a descriptografia bem-sucedida.
+        _protectorMock.Setup(p => p.Unprotect(It.IsAny<string>())).Returns<string>(s => s);
         _sut = new ConfirmTwoFactorCommandHandler(_repoMock.Object, _cache, _protectorMock.Object);
     }
 
@@ -122,6 +125,19 @@ public class ConfirmTwoFactorCommandHandlerTests
     public async Task Handle_CacheMiss_RetornaFalse()
     {
         SetupCacheMiss();
+
+        var result = await _sut.HandleAsync(new ConfirmTwoFactorCommand("user-1", "123456"));
+
+        result.Should().BeFalse();
+        _protectorMock.Verify(p => p.Protect(It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_PendenteCorrompido_RetornaFalse()
+    {
+        // R16-S3: se o pendente cifrado não descriptografa, nega sem verificar/persistir.
+        SetupCacheHit("cifra_invalida");
+        _protectorMock.Setup(p => p.Unprotect("cifra_invalida")).Throws<FormatException>();
 
         var result = await _sut.HandleAsync(new ConfirmTwoFactorCommand("user-1", "123456"));
 
@@ -181,11 +197,14 @@ public class SetupTwoFactorCommandHandlerTests
     private readonly Mock<IRepository<User>> _repoMock = new();
     private readonly IDistributedCache _cache =
         new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));
+    private readonly Mock<ITotpSecretProtector> _protectorMock = new();
     private readonly SetupTwoFactorCommandHandler _sut;
 
     public SetupTwoFactorCommandHandlerTests()
     {
-        _sut = new SetupTwoFactorCommandHandler(_repoMock.Object, _cache);
+        // Protector fake: prefixa "enc:" para simular cifragem em repouso.
+        _protectorMock.Setup(p => p.Protect(It.IsAny<string>())).Returns<string>(s => "enc:" + s);
+        _sut = new SetupTwoFactorCommandHandler(_repoMock.Object, _cache, _protectorMock.Object);
     }
 
     [Fact]
@@ -207,8 +226,11 @@ public class SetupTwoFactorCommandHandlerTests
 
         dto.Secret.Should().NotBeNullOrEmpty();
         dto.QrUri.Should().StartWith("otpauth://totp/");
-        // O segredo pendente fica no cache até a confirmação.
-        _cache.GetString(Models.CacheKeys.GetTotpSetupKey("u-1")).Should().Be(dto.Secret);
+        // R16-S3: o segredo pendente fica no cache CIFRADO (não em texto claro),
+        // enquanto o DTO devolve o segredo em claro para o cliente configurar o autenticador.
+        var cached = _cache.GetString(Models.CacheKeys.GetTotpSetupKey("u-1"));
+        cached.Should().Be("enc:" + dto.Secret);
+        cached.Should().NotBe(dto.Secret);
     }
 }
 
