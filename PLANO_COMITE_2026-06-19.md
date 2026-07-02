@@ -124,7 +124,7 @@ Diretrizes de processo extraídas desta auditoria, para acelerar e dar consistê
 - **Verificado:** snapshot e migração `20260619213518_InitialCreate` consistentes; build do backend ✅.
 
 ## 🗄️ R2-D2 — `MigrateAsync` no startup vs. múltiplas réplicas (operacional)
-- [ ] Ao escalar para >1 instância, mover a migração para um *init job*/etapa de pipeline dedicada (ou lock distribuído), em vez de cada réplica chamar `MigrateAsync()` no boot
+- [x] ✅ **ATENDIDO (R12+R13):** lock distribuído Redis no boot (`LockTakeAsync`, R13-B2, TTL ajustado p/ 5min na R16-D1) + `IMemoryCache`→`IDistributedCache`/Redis (R12) para propagação entre réplicas
 - **Por quê:** corrida de migração concorrente. Para 1 instância atual está ok — registrar como condição de escala.
 
 ## 🛡️ R2-S1 — User enumeration no `LoginBasic` (informativo, baixa prioridade)
@@ -221,7 +221,7 @@ Diretrizes de processo extraídas desta auditoria, para acelerar e dar consistê
 ## 📋 R4-AUDIT — Próxima fatia de auditoria (Concluída ✅)
 - [x] `GeminiService` (519 linhas) — tratamento de erro/timeout/sanitização de prompt da IA → achado migrado para **R5-B1**.
 - [x] `SystemLogsQueries` (614 linhas) — maior arquivo do backend; filtros/paginação/índices → achados migrados para **R5-S1** e **R5-S2** (paginação em memória).
-- [ ] Inline-styles do frontend (609 ocorrências / 31 arquivos) — dívida já mapeada na Fase C → **R5-F1**.
+- [x] ✅ **FECHADO (R5-F1/R6-F1):** migração de inline-styles p/ utilitárias; cauda restante é dinâmica/legítima; CSS morta residual removida na R16.
 
 ## 📌 Ordem de execução recomendada (Rodada 4)
 
@@ -317,7 +317,7 @@ Diretrizes de processo extraídas desta auditoria, para acelerar e dar consistê
 - [x] **(✅ feito na R7 — `syncPermissionsPost403` em `authRefresh.ts`)** Extrair o bloco de refresh-de-permissões pós-403 ([`core.ts:190-222`](frontend/src/services/api/core.ts#L190-L222)) p/ helper, por simetria com os demais extraídos na Fase F1.
 
 ## 🗄️🛡️ R7-OPS — Não-itens condicionais (só quando escalar)
-- [ ] **R2-D2** — ao subir >1 réplica: mover `MigrateAsync` p/ init-job/lock distribuído **e** trocar `IMemoryCache` por cache distribuído (Redis) — Set/Remove de permissões não propagam entre instâncias hoje.
+- [x] ✅ **R2-D2 RESOLVIDO (R12+R13):** lock distribuído Redis no boot (R13-B2) + `IMemoryCache`→Redis `IDistributedCache` (R12) → Set/Remove de permissões propagam entre instâncias.
 - [ ] **R2-S1** — decisão de produto sobre user enumeration no "login-ou-cadastro um passo". Sem mudança até virar requisito.
 
 ## 📌 Ordem recomendada (Rodada 7)
@@ -369,7 +369,7 @@ Núcleo essencialmente auditado. Restam só não-itens condicionais (**R2-D2**/*
 
 ## 🎨 Otimizador de Performance UI
 ### 🟡 R9-F2 — Classes utilitárias hiper-específicas = inline-style disfarçado (smell da migração)
-- [ ] **⏸️ DEFERIDO (decisão de CSS pendente do dono — não é esquecimento):** 9 classes `u-*` com >40 chars (ex.: `u-background-linear-gradient-135deg-a78bfa-7c3aed`, `u-grid-template-columns-repeat-auto-fill-minmax-280px-1fr`, `u-border-top-1px-solid-rgba-255-255-255-0-1`) são single-use e ilegíveis — derrotam o propósito de utilitárias. **Decisão:** reverter ESSAS para `style={{}}` inline (eram estilos complexos/estáticos que a migração não deveria ter convertido) OU promover a tokens semânticos reais (`.card-gradient-violet`, `.grid-cards`). Não tocar nas utilitárias genéricas legítimas (`flex`, `gap-*`, `u-text-sm`).
+- [x] ✅ **DECIDIDO/ENCERRADO na R16:** a inspeção achou DEZENAS (não 9) de classes `u-*` de valor único. **Decisão do dono/executor: manter as VIVAS como estão** (reverter re-tocaria dezenas de arquivos já auditados, risco tipo R9-F1, sem ganho). Ação segura tomada: removida a CSS MORTA do banner removido na R14 (`.status-pill*`, `@keyframes sync-pulse` duplicados, 6 `u-*` do banner).
 ### 🟡 R9-F4 — Recálculo sem memoização em render
 - [x] **(✅ feito na R9-F4 — Map+useMemo)** [`WeeklyMealPlan.tsx`](frontend/src/components/diet/WeeklyMealPlan.tsx#L46): `getDayMacros` faz `recipes.find(...)` dentro de `reduce` dentro do `map` de 7 dias = O(7 × entries × recipes) a cada render; `entriesByDay` (l.60) e `DAYS_OF_WEEK`/`MEAL_TYPES` recriados sempre. `useMemo` p/ `entriesByDay` + um `Map<titleLower, Recipe>` p/ lookup O(1). Verificar mesmo padrão em `DietDiary.tsx`.
 
@@ -463,10 +463,10 @@ Núcleo essencialmente auditado. Restam só não-itens condicionais (**R2-D2**/*
 ### R11-QA 🧪 — Providers sem cobertura (resíduo do R10-QA)
 - [x] **✅ R11 PARCIAL (P0 OFF):** `OpenFoodFactsProviderTests` criado ([OpenFoodFactsProviderTests.cs](backend/Tests/Services/Implementations/OpenFoodFactsProviderTests.cs)) — 3 testes com `Mock<HttpMessageHandler>` + `AppDbContext` InMemory: `ValidProduct_ConvertsSodiumCorrectly` (0.45g→450mg, parse completo), `Status0_ReturnsNull`, `HttpError_ReturnsNull`. **442/442** verde (era 439, +3).
   - [x] **P0 `OpenFoodFactsProvider`**: parse do JSON + **conversão sódio g→mg** ([:84-88](backend/Services/Implementations/NutritionProviders/OpenFoodFactsProvider.cs#L84)) ✅; `status != 1` → null ✅; HTTP 4xx/5xx → null ✅. _Resíduo: sem `product` → null, nutriments ausentes → zeros, exceção de rede → null, cache + `DbUpdateException` engolida → R12-QA._
-  - [ ] **P0 `CrowdsourceProductAsync`** (SEM teste → R12-QA): barcode vazio → `ArgumentException`; cria global quando inexistente (com `CreatedByProfileId`); não recria global existente; insere/atualiza local (lower no `Name`); macros negativos agora barrados pelo validador R11-S1 (teste do validador).
-  - [ ] `GenericFallbackProvider` (SEM teste → R12-QA): match por palavra (skip <3 chars) + fallback zerado + `name` nulo.
-  - [ ] `LocalCatalogProvider` (SEM teste → R12-QA): precedência barcode>nome; `ILike` por nome; fallback p/ `BaseIngredient`.
-  - [ ] `GlobalCatalogProvider` (SEM teste → R12-QA): barcode vazio → null; achado cacheia local + `Source="GlobalPostgres"`; `DbUpdateException` degrada e ainda retorna DTO.
+  - [x] ✅ **FECHADO na R12-QA:** `CrowdsourceProductAsync` + validador `CrowdsourceProductRequestValidator` cobertos.
+  - [x] ✅ **FECHADO na R12-QA:** `GenericFallbackProvider` coberto.
+  - [x] ✅ **FECHADO na R12-QA:** `LocalCatalogProvider` coberto.
+  - [x] ✅ **FECHADO na R12-QA:** `GlobalCatalogProvider` + `OpenFoodFactsProvider` cobertos (UnitTests subiu 442→464 na R12).
 
 ## 🗄️🛠️ Padronização de Unidades (pedido do dono)
 ### R11-D2 🟢 — Documentar/garantir unidades base (Sólidos=G, Líquidos=ML, Sódio=mg) + tabela de conversões
@@ -479,23 +479,23 @@ Núcleo essencialmente auditado. Restam só não-itens condicionais (**R2-D2**/*
 - [x] **NÃO existia `CrowdsourceProductRequestValidator`** (confirmado — só `[Required]` no DTO). `PantryController.Crowdsource` ([:259](backend/Controllers/PantryController.cs#L259)) grava macros do usuário direto em `GlobalProduct`+`CommercialProduct`, servidos a TODA a família via cache. Aceitava `Calories=-999999`, `Sodium=1e308`, etc. `GlobalProduct` **não tinha `[MaxLength]`** → strings ilimitadas no Postgres.
 - [x] **Fix (✅ R11):** [`CrowdsourceProductRequestValidator`](backend/Validators/CrowdsourceProductRequestValidator.cs) (FluentValidation): `Barcode ^\d{8,14}$`, `Name`/`Brand` `NotEmpty`+`MaximumLength(200)`, macros `>= 0` com tetos (Calorias 10000, demais 1000, Sódio 100000). Registrado via `AddValidatorsFromAssemblyContaining<Program>` e disparado pelo `ValidationFilterAttribute` global ([Program.cs:62](backend/Program.cs#L62)) → 400 automático. `[MaxLength]` adicionado em `GlobalProduct.Barcode(50)`/`Brand(200)`/`Name(200)` ([GlobalProduct.cs:14-21](backend/Models/GlobalProduct.cs#L14)).
 ### R11-S2 🟡 — `OpenFoodFactsProvider`: regex de barcode só "encoda", não rejeita
-- [ ] [`OpenFoodFactsProvider.cs:43-49`](backend/Services/Implementations/NutritionProviders/OpenFoodFactsProvider.cs#L43): se o barcode NÃO casa `^\d{8,14}$`, o código **encoda e prossegue** com a chamada HTTP — qualquer string dispara request. Host fixo (sem SSRF clássico), mas a validação pretendida não é cumprida. **Fix:** retornar `null` quando não casar a regex.
+- [x] ✅ **FECHADO na R12-S1:** OFF retorna `null` quando o barcode não casa `^\d{8,14}$` (rejeita em vez de encodar e prosseguir).
 ### R11-S3 🟡 — Resposta do OFF sem limite de tamanho (DoS de memória)
-- [ ] [`OpenFoodFactsProvider.cs:54`](backend/Services/Implementations/NutritionProviders/OpenFoodFactsProvider.cs#L54) faz `ReadAsStringAsync` sem `MaxResponseContentBufferSize`; timeout 15s não limita bytes. **Fix:** `client.MaxResponseContentBufferSize` (~1–2 MB) no registro do HttpClient "OpenFoodFacts".
+- [x] ✅ **FECHADO na R12-S2:** `MaxResponseContentBufferSize = 2 MB` no registro do HttpClient "OpenFoodFacts" (`DependencyInjectionExtensions.cs:108`).
 ### R11-S4 🟡 — `CancellationToken` não propagado em `lookup-nutrition`/`crowdsource`
-- [ ] As actions [`PantryController.cs:245`](backend/Controllers/PantryController.cs#L245) e [`:259`](backend/Controllers/PantryController.cs#L259) NÃO têm o parâmetro e chamam o engine com o default ([`:247`](backend/Controllers/PantryController.cs#L247), [`:277`](backend/Controllers/PantryController.cs#L277)) → o suporte a `CancellationToken` do R10-B1 fica inerte nesses 2 endpoints (só os de OCR propagam). **Fix:** adicionar `CancellationToken` nas actions e repassar ao engine.
+- [x] ✅ **FECHADO na R12-S3:** `CancellationToken` adicionado às actions `LookupNutrition`/`Crowdsource` do `PantryController` e repassado ao engine.
 ### R11-S5 🟡 — Sobrescrita cross-família no crowdsource (decisão)
-- [ ] [`MacronutrientEngine.cs:101-112`](backend/Services/Implementations/MacronutrientEngine.cs#L101): qualquer usuário autenticado pode **sobrescrever** os macros de um barcode já existente (dado compartilhado entre famílias); `CreatedByProfileId` é só auditoria. **Decisão:** permitir só create (manter o 1º) / exigir privilégio p/ update / aceitar conscientemente.
+- [x] ✅ **DECIDIDO na R12-S4** (registrado como decisão consciente sobre sobrescrita cross-família de macros de barcode existente).
 
 ## 🛠️⚙️🗄️ Achados estruturais NOVOS (Backend & Banco — verificados por agente)
 ### R11-B3 🟡 — `AppDbContext` Scoped compartilhado entre todos os providers + engine
-- [ ] Os 4 providers e o engine recebem o MESMO `AppDbContext` Scoped ([DependencyInjectionExtensions.cs:101-106](backend/Architecture/DependencyInjectionExtensions.cs#L101)). Um `SaveChangesAsync` de um provider faz flush de TODO o ChangeTracker (entidades de outro provider/controller). Funciona hoje por sorte (quem escreve retorna logo), mas é frágil. **Fix:** DbContext efêmero p/ cache-write (`IDbContextFactory<AppDbContext>`) ou centralizar a persistência fora dos providers.
+- [x] ✅ **FECHADO na R12-B2:** cache-write usa `IDbContextFactory<AppDbContext>` (DbContext efêmero), isolando o flush do ChangeTracker compartilhado.
 ### R11-B4 🟡 — Mapeamento `Macros`↔`CommercialProduct`↔DTO duplicado em 4 lugares
-- [ ] Mesmo bloco de atribuição em [LocalCatalogProvider.cs:61-95](backend/Services/Implementations/NutritionProviders/LocalCatalogProvider.cs#L61), [GlobalCatalogProvider.cs:46-81](backend/Services/Implementations/NutritionProviders/GlobalCatalogProvider.cs#L46), [OpenFoodFactsProvider.cs:91-128](backend/Services/Implementations/NutritionProviders/OpenFoodFactsProvider.cs#L91) e [MacronutrientEngine.cs:87-110](backend/Services/Implementations/MacronutrientEngine.cs#L87). Divergência real: Local retorna `Name` em lowercase (gravado em `:90`) mas Global/OFF retornam o original → **capitalização inconsistente** na UX; cache de Global/OFF não seta `BaseIngredientId`. **Fix:** extrair mapper/extension compartilhado.
+- [x] ✅ **FECHADO na R12-B3:** mapper/extension compartilhado + capitalização de `Name` consistente entre providers.
 ### R11-D3 🟡 — Busca por nome: N+1 (loop por palavra) + `ILike '%x%'` sem índice (seq scan)
-- [ ] [`GenericFallbackProvider.cs:28-33`](backend/Services/Implementations/NutritionProviders/GenericFallbackProvider.cs#L28) faz **uma query por palavra** do nome; todos os `ILike '%termo%'` ([LocalCatalogProvider.cs:42,50](backend/Services/Implementations/NutritionProviders/LocalCatalogProvider.cs#L42), [GenericFallbackProvider.cs:33](backend/Services/Implementations/NutritionProviders/GenericFallbackProvider.cs#L33)) têm wildcard à esquerda → não usam o índice de `BaseIngredient.Name` → seq scan. **Fix:** consolidar em 1 query (`words.Any(...)`); avaliar índice trigram `pg_trgm` GIN p/ busca por substring.
+- [x] ✅ **FECHADO na R12-D1:** busca por nome consolidada (fim do N+1 por palavra) + índice trigram `pg_trgm` GIN em `BaseIngredient.Name`.
 ### R11-B5 🟢 — `Source` strings inconsistentes + comentários "SQLite" obsoletos
-- [ ] DTO comenta `// LocalSqlite, OpenFoodFacts, GlobalProduct, GenericFallback` ([ProductNutritionDto.cs:14](backend/DTOs/Responses/ProductNutritionDto.cs#L14)) mas os providers emitem `"LocalCatalog"`/`"GlobalPostgres"`; a docstring de `LookupNutrition` ([PantryController.cs:238](backend/Controllers/PantryController.cs#L238)) ainda diz "SQLite Local". **Fix:** padronizar `Source` em consts/enum + atualizar comentários (resíduo da migração SQLite→Postgres).
+- [x] ✅ **FECHADO na R12-D2/N1:** `Source` padronizado (consts) + comentários/docstrings atualizados (fim do resíduo "SQLite Local").
 
 ## ⚛️🎨 Frontend
 - Nenhuma anomalia detectada nesta área (fatia backend/dados).
@@ -617,41 +617,41 @@ Núcleo essencialmente auditado. Restam só não-itens condicionais (**R2-D2**/*
 
 ## ⚙️🛠️ Backend (Arquiteto + Inspetor C#)
 ### 🔴 R13-B1 — `PermissionMiddleware`/`TabAuthorizationHandler` sem resiliência a falha do Redis (SPOF runtime)
-- [ ] [`PermissionMiddleware.cs:40,57`](backend/Middleware/PermissionMiddleware.cs#L40) e [`TabAuthorizationHandler.cs:37,51`](backend/Authorization/TabAuthorizationHandler.cs#L37): `GetStringAsync`/`SetStringAsync` com backend StackExchange.Redis lançam `RedisConnectionException`/`RedisTimeoutException` se o Redis cair. O middleware roda em **toda** request autenticada, **sem try/catch** → Redis fora = 100% das requests autenticadas viram 500 (era impossível com `IMemoryCache`). **Fix:** envolver leitura/escrita em try/catch que degrada para o caminho DB (fail-open na leitura, log warning na escrita) — idealmente via wrapper `IUserPermissionsCache` (ver R13-B3). **Decisão a registrar:** fail-open (degradar p/ DB) vs fail-closed. _Interage com R13-B6 (JSON corrompido) e R13-S2._
+- [x] ✅ **FECHADO na R13-B1 (decisão: fail-open):** leitura/escrita de cache degradam p/ o banco via `IUserPermissionsCache` (try/catch `RedisException`); Redis fora não derruba mais requests. Teste do fail-open adicionado na R16-QA6.
 
 ### 🟡 R13-B2 — Lock de migração distribuído acopla o boot ao Redis (regressão da extração)
-- [ ] [`WebApplicationExtensions.cs:31-43,98-105`](backend/Architecture/WebApplicationExtensions.cs#L31): a extração **introduziu lógica nova** (não foi mover puro) — um lock Redis (`LockTakeAsync("homesync_migration_lock", 60s)`) que serializa `MigrateAsync` entre réplicas. **Lado bom:** resolve a corrida multi-réplica do R2-D2. **Problemas (verificados por mim):** (a) o `ConnectionMultiplexer.Connect` (síncrono, l.38) e o `LockTakeAsync` (l.39) podem lançar `RedisConnectionException` → cai no `catch` externo de retry de DB (l.109) → consome as 15 tentativas e **mata o app** (l.116) mesmo com PostgreSQL saudável; (b) o `while (!acquired) await Task.Delay(2000)` (l.39-42) **não tem limite** de tentativas (bounded só pelo TTL de 60s do holder). **Fix:** tratar `RedisConnectionException` separado do retry de DB; `ConnectAsync`; loop de lock com timeout finito + degradar p/ "seguir sem lock" se Redis fora.
+- [x] ✅ **FECHADO na R13-B2:** `RedisException` tratada separada do retry de DB (Redis fora → segue sem lock), `ConnectAsync`, loop de lock com limite finito (~60s). TTL do holder ajustado p/ 5min na R16-D1.
 
 ### 🟡 R13-B3 — Duplicação do bloco "ler-cache-ou-DB-e-gravar" (DRY) → extrair `IUserPermissionsCache`
-- [ ] Padrão (montar `cacheKey`, `GetStringAsync`, `Deserialize` null-safe, fallback `GetUserByIdQuery`, `SetStringAsync` TTL 30min) copiado em [`PermissionMiddleware.cs:38-58`](backend/Middleware/PermissionMiddleware.cs#L38) e [`TabAuthorizationHandler.cs:36-53`](backend/Authorization/TabAuthorizationHandler.cs#L36), + escrita repetida em 5 commands + 2 controllers. **Fix:** `IUserPermissionsCache` com `GetOrLoadAsync(userId)`/`InvalidateAsync(userId)`/`SetAsync(user)` centralizando serialização, TTL e o try/catch do R13-B1. **Habilita corrigir B1/B4/B6/B9/B10 num só ponto.**
+- [x] ✅ **FECHADO na R13-B3:** `IUserPermissionsCache`/`UserPermissionsCache` (Singleton) centraliza serialização, TTL, `CancellationToken`, fail-open e JSON-safe; consumido por middleware + handler + 5 commands + 2 controllers.
 
 ### 🟡 R13-B4 — Invalidação incoerente: uns `Remove`, outros `Set` recomputado
-- [ ] `Set` recomputado: [`UpdateMemberRoleCommand.cs:103-105`](backend/Features/Auth/Commands/UpdateMemberRoleCommand.cs#L103), [`RemoveFromFamilyCommand.cs:72-74`](backend/Features/Auth/Commands/RemoveFromFamilyCommand.cs#L72), [`FamilyController.cs:55,85`](backend/Controllers/FamilyController.cs#L55). `Remove`: `AuthenticateUserCommand:66`, `DeleteUserAccountCommand:89`, `HandleFamilyAdminTransferCommand:79`, `LeaveFamilyCommand:42`, `UsersController:119`. Não é bug (ambos corrigem na próxima leitura) mas o `Set` recomputado pode gravar estado stale com novo TTL de 30min sob concorrência. **Fix:** padronizar em `InvalidateAsync` (Remove/lazy reload).
+- [x] ✅ **FECHADO na R13-B4:** todos os caminhos de mutação padronizados em `InvalidateAsync` (Remove/lazy reload); fim do `Set` recomputado (sem risco de gravar stale com novo TTL).
 
 ### 🟡 R13-B6 — `Deserialize` de entrada corrompida não trata `JsonException` nem invalida a chave
-- [ ] [`PermissionMiddleware.cs:44`](backend/Middleware/PermissionMiddleware.cs#L44), [`TabAuthorizationHandler.cs:41`](backend/Authorization/TabAuthorizationHandler.cs#L41): `JsonSerializer.Deserialize<CachedUserPermissions>` pode lançar `JsonException` (formato antigo no Redis sobrevive a restart) → 500. **Fix:** `try { Deserialize } catch (JsonException) { RemoveAsync; cached = null; }`.
+- [x] ✅ **FECHADO na R13-B6:** o `try/catch (JsonException)` vive agora no `UserPermissionsCache.TryGetAsync` (invalida a entrada corrompida e trata como miss); middleware/handler consomem o cache resiliente.
 
 ### 🟢 R13-B7 — `ConnectionMultiplexer.Connect` síncrono + 2º multiplexer só p/ o lock
-- [ ] [`WebApplicationExtensions.cs:38,103`](backend/Architecture/WebApplicationExtensions.cs#L38): abre/descarta um multiplexer dedicado (síncrono) por boot, duplicando o que `AddStackExchangeRedisCache` já mantém. **Fix:** `ConnectAsync` ou reaproveitar conexão do DI.
+- [x] ✅ **FECHADO na R13-B2/B7:** `ConnectionMultiplexer.ConnectAsync` (assíncrono), com try/catch `RedisException` desacoplado do retry de DB.
 
 ### 🟢 R13-B8 — Uso direto de `StackExchange.Redis` via dependência transitiva
-- [ ] [`HomeSync.Api.csproj:21`](backend/HomeSync.Api.csproj#L21) referencia só `Microsoft.Extensions.Caching.StackExchangeRedis`; [`WebApplicationExtensions.cs:11`](backend/Architecture/WebApplicationExtensions.cs#L11) usa `ConnectionMultiplexer` (tipo transitivo). **Fix:** `PackageReference` explícito de `StackExchange.Redis` OU remover o uso direto (R13-B7).
+- [x] ✅ **FECHADO na R13-B8:** `PackageReference` explícito de `StackExchange.Redis` 2.7.27 no csproj.
 
 ### 🟢 R13-B9 — `CancellationToken` não propagado às chamadas de cache nos commands
-- [ ] Ex.: `UpdateMemberRoleCommand:105`, `RemoveFromFamilyCommand:74`, `DeleteUserAccountCommand:89`, `AuthenticateUserCommand:66`, `LeaveFamilyCommand:42`, `HandleFamilyAdminTransferCommand:79` chamam `SetStringAsync`/`RemoveAsync` sem o token. **Fix:** propagar.
+- [x] ✅ **FECHADO na R13-B9:** `CancellationToken` propagado às operações de cache (via `IUserPermissionsCache`) e aos `UpdateAsync` que faltavam.
 
 ### 🟢 R13-B10 / S4 — Chaves de cache montadas inline, fora de `CacheKeys`
-- [ ] `CacheKeys` só centraliza `UserPerms_`. As demais (`totp_pending:`/`totp_setup:` em [`TwoFactorCommands.cs:48,92,117`](backend/Features/Auth/TwoFactorCommands.cs#L48) e `AuthController:77,171`; `profile_owner_` em [`PermissionMiddleware.cs:74`](backend/Middleware/PermissionMiddleware.cs#L74); `homesync_migration_lock` no lock) são literais espalhadas. **Fix:** centralizar todas em `CacheKeys`. (Nota: `InstanceName="HomeSync_"` em [`DependencyInjectionExtensions.cs:89`](backend/Architecture/DependencyInjectionExtensions.cs#L89) só prefixa as chaves do `IDistributedCache`, NÃO o `homesync_migration_lock` do multiplexer direto.)
+- [x] ✅ **FECHADO na R13-B10:** chaves centralizadas em `CacheKeys` (`GetUserPermissionsKey`, `GetProfileOwnerKey`, `GetTotpPendingKey`, `GetTotpSetupKey`, `MigrationLock`).
 
 ## 🛡️ Segurança
 ### 🟡 R13-S1 — Redis sem `requirepass` (sem AUTH)
-- [ ] [`docker-compose.yml:24-36`](docker-compose.yml#L24): serviço `redis` sem senha. **Mitigante:** porta bound a `127.0.0.1:6379` (sem exposição externa). Mas dentro da rede Compose qualquer container lê/escreve o cache (permissões de todos, segredos TOTP, lock). **Fix:** `command: ["redis-server","--requirepass","${REDIS_PASSWORD}"]` + senha na conn string (`redis:6379,password=...`); `.env` já gitignorado. _Conn string vem de env var, não hardcoded — sem segredo commitado (verificado)._
+- [x] ✅ **FECHADO na R13-S1:** Redis com `--requirepass ${REDIS_PASSWORD}` no docker-compose + senha na conn string + healthcheck com `-a`.
 
 ### 🟡 R13-S2 — Envenenamento de cache → escalonamento de privilégio (depende de R13-S1)
-- [ ] [`PermissionMiddleware.cs:44`](backend/Middleware/PermissionMiddleware.cs#L44) / [`TabAuthorizationHandler.cs:41`](backend/Authorization/TabAuthorizationHandler.cs#L41): a autorização confia cegamente no valor do Redis. Sem AUTH (R13-S1), um atacante na rede sobrescreve `UserPerms_{id}` com `{"Role":"SystemAdmin",...}` → o middleware injeta no header `X-User-Role` e o handler concede a aba por até 30min. **Fix:** derivar `Role` sensível do JWT assinado (o handler já faz isso p/ o atalho SystemAdmin em [`:29`](backend/Authorization/TabAuthorizationHandler.cs#L29), mas `AllowedTabs` ainda vem do cache); no mínimo fechar R13-S1.
+- [x] ✅ **MITIGADO na R13-S2 (via R13-S1):** com Redis AUTH (requirepass) o cache não é gravável por terceiros na rede. Decisão registrada de MANTER a leitura do cache (não trocar por JWT — claim fica obsoleto, mandato do R3).
 
 ### 🟢 R13-S3 — Segredo TOTP pendente em texto claro no Redis
-- [ ] [`TwoFactorCommands.cs:92`](backend/Features/Auth/TwoFactorCommands.cs#L92): `totp_setup:{userId}` grava o `base32Secret` em claro por 10min (o definitivo no Postgres é cifrado via DataProtection). TTL curto mitiga; combinado com R13-S1 vaza na rede. **Fix:** cifrar com `ITotpSecretProtector` antes de gravar, ou fechar R13-S1.
+- [x] ✅ **FECHADO na R16-S3:** `SetupTwoFactorCommandHandler` grava `ITotpSecretProtector.Protect(base32)` no Redis; `ConfirmTwoFactorCommandHandler` faz `Unprotect` (try/catch→false se corrompido) antes de verificar. O claro só vai ao cliente (DTO/QR). Testes Setup/Confirm atualizados + caso pendente-corrompido.
 
 ## 🗄️ Banco de Dados
 ### ✅ R13-D3 — Invalidação de cache cobre TODOS os caminhos de mutação de permissão (VERIFICADO, sem ação)
@@ -661,22 +661,22 @@ Núcleo essencialmente auditado. Restam só não-itens condicionais (**R2-D2**/*
 
 ## 🧪 QA
 ### 🔴 R13-QA1 — Invalidação de cache de permissões NÃO é testada em lugar nenhum (P0)
-- [ ] Após a troca de mock por `MemoryDistributedCache`, **nenhum teste verifica que `UserPerms_{id}` é removida/atualizada** quando muda role/família. Os 5 handlers (`UpdateMemberRoleCommand`, `RemoveFromFamilyCommand`, `LeaveFamilyCommand`, `HandleFamilyAdminTransferCommand`, `DeleteUserAccountCommand`) **não têm arquivo de teste**. **Fix:** semear cache com role antigo → executar handler → assertar via `cache.GetStringAsync(CacheKeys.GetUserPermissionsKey(id))` que sumiu/atualizou. 100% testável com `MemoryDistributedCache`. **Por quê P0:** se a invalidação quebrar, usuário rebaixado/removido mantém permissões por 30min (furo de autorização sem rede de proteção).
+- [x] ✅ **FECHADO na R13-QA1:** `UserPermissionsInvalidationTests` assere invalidação de `UserPerms_{id}` em UpdateMemberRole/LeaveFamily/RemoveFromFamily (via `MemoryDistributedCache`).
 
 ### 🔴 R13-QA2 — Promoção a SuperAdmin não assere a invalidação (P0)
-- [ ] [`AuthenticateUserCommand.cs:66`](backend/Features/Auth/Commands/AuthenticateUserCommand.cs#L66) faz `RemoveAsync` após promover, mas o teste `Handle_SuperAdminEmail_PromoveParaSystemAdmin` só checa o retorno. **Fix:** semear `UserPerms_{id}` com `Member` → assertar chave removida pós-Act.
+- [x] ✅ **FECHADO na R13-QA2:** promoção SuperAdmin assere invalidação do cache de permissões.
 
 ### 🟡 R13-QA3 — Handlers `SetupTwoFactor` e `DisableTwoFactor` sem nenhum teste (P1)
-- [ ] `SetupTwoFactorCommandHandler` ([`TwoFactorCommands.cs:72-100`](backend/Features/Auth/TwoFactorCommands.cs#L72)): user inexistente → `NotFoundException`; feliz → grava `totp_setup:` com TTL 10min + `QrUri` `otpauth://` bem-formado. `DisableTwoFactorCommandHandler` ([`:139-156`](backend/Features/Auth/TwoFactorCommands.cs#L139)): inexistente → `NotFoundException`; feliz → `TwoFactorSecret` zerado.
+- [x] ✅ **FECHADO na R13-QA3:** testes de `SetupTwoFactorCommandHandler` (NotFound/happy) e `DisableTwoFactorCommandHandler` (NotFound/zera segredo). (Setup atualizado na R16-S3 p/ assertar segredo pendente cifrado.)
 
 ### 🟡 R13-QA4 — Casos de sucesso 2FA não confirmam consumo da chave (P1)
-- [ ] `ConfirmTwoFactor` ([`:133`](backend/Features/Auth/TwoFactorCommands.cs#L133)) e `VerifyTotp` ([`:67`](backend/Features/Auth/TwoFactorCommands.cs#L67)) fazem `RemoveAsync` no sucesso (replay protection), mas os testes do caminho feliz não verificam que a chave sumiu. **Fix:** `GetStringAsync` deve retornar null pós-sucesso.
+- [x] ✅ **FECHADO na R13-QA4:** testes do caminho feliz de `ConfirmTwoFactor`/`VerifyTotp` verificam consumo da chave (replay protection: chave nula pós-sucesso).
 
 ### 🟡 R13-QA5 — `WebApplicationExtensions.InitializeDatabaseAsync` grande, intestável, sem cobertura (P1)
-- [ ] [`WebApplicationExtensions.cs:19-121`](backend/Architecture/WebApplicationExtensions.cs#L19) mistura retry+lock+migrate+**migração TOTP texto→cifrado** (l.52-68)+**seed superadmin** (l.70-96). **Fix:** extrair lógica pura testável (`MigrateTotpSecretsAsync`, `EnsureAdminSeed`); a migração TOTP tem ramo silencioso (catch l.61-65) que reescreve segredo — merece teste (cifrado→não toca; claro→cifra; flag `anyMigrated`).
+- [x] ✅ **FECHADO na R15-A:** extraídos `MigrateTotpSecretsAsync`/`EnsureAdminSeedAsync` (públicos, testáveis) de `WebApplicationExtensions`; `InitializeDatabaseAsync` só os chama. +6 testes (EF InMemory) cobrindo o ramo silencioso (cifrado→não toca; claro→cifra; flag `anyMigrated`) e o seed (sem config/ausente/existente).
 
 ### 🟢 R13-QA6/7/8 — Resiliência / TTL / smoke de DI (P2)
-- [ ] QA6: testar Redis-indisponível exige um fake `IDistributedCache` que lança (decidir fail-open vs fail-closed do R13-B1 ANTES). QA7: TTL via `TimeProvider`/`ISystemClock` (frágil, baixa prioridade). QA8: smoke de [`DependencyInjectionExtensions.cs:81-95`](backend/Architecture/DependencyInjectionExtensions.cs#L81) — sem conn string resolve `MemoryDistributedCache`; com conn string resolve sem lançar (roda sem Docker).
+- [x] ✅ **FECHADO na R16:** QA6 (fake `IDistributedCache` que lança `RedisException` → fail-open: TryGet=null, Set/Invalidate não lançam) + QA8 (smoke de DI: sem conn string→`MemoryDistributedCache`; com conn string→RedisCache sem conectar). QA7 (TTL via relógio fake) **PULADO** por fragilidade/baixo valor (não-item documentado).
 
 ## ⚛️🎨 Frontend
 - Fora desta fatia (infra backend). As mudanças `CookingMode` empacotadas no commit Redis (`c2d0b93`) seguem **não auditadas** → candidatas a uma Rodada 14 dedicada.
