@@ -91,13 +91,31 @@ public class MealPlanCommandHandlerTests
     // ──── DeleteMealPlanCommandHandler ────
 
     [Fact]
-    public async Task Delete_ChamaDeleteAsyncComIdCorreto()
+    public async Task Delete_DoProprioPerfil_ChamaDeleteAsyncComIdCorreto()
     {
-        var sut = new DeleteMealPlanCommandHandler(_repoMock.Object);
+        _contextMock.Setup(c => c.ActiveProfileId).Returns("profile-1");
+        _repoMock.Setup(r => r.GetByIdAsync("plan-xyz", It.IsAny<CancellationToken>()))
+                 .ReturnsAsync(new MealPlanModel { Id = "plan-xyz", ProfileId = "profile-1" });
+        var sut = new DeleteMealPlanCommandHandler(_repoMock.Object, _contextMock.Object);
 
         await sut.HandleAsync(new DeleteMealPlanCommand("plan-xyz"));
 
-        _repoMock.Verify(r => r.DeleteAsync("plan-xyz"), Times.Once);
+        _repoMock.Verify(r => r.DeleteAsync("plan-xyz", It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Delete_DeOutroPerfil_LancaForbidden_NaoDeleta()
+    {
+        // R17-S3: não pode excluir o plano de outro perfil (IDOR).
+        _contextMock.Setup(c => c.ActiveProfileId).Returns("profile-1");
+        _repoMock.Setup(r => r.GetByIdAsync("plan-alheio", It.IsAny<CancellationToken>()))
+                 .ReturnsAsync(new MealPlanModel { Id = "plan-alheio", ProfileId = "outro-perfil" });
+        var sut = new DeleteMealPlanCommandHandler(_repoMock.Object, _contextMock.Object);
+
+        var act = async () => await sut.HandleAsync(new DeleteMealPlanCommand("plan-alheio"));
+
+        await act.Should().ThrowAsync<ForbiddenException>();
+        _repoMock.Verify(r => r.DeleteAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 }
 

@@ -1,4 +1,12 @@
-import { getLocalRecipes, setLocalRecipes, getLocalPantry, setLocalPantry, getLocalShopping, setLocalShopping, addToSyncQueue } from '../offlineSync';
+import { getLocalRecipes, setLocalRecipes, getLocalPantry, setLocalPantry, getLocalShopping, setLocalShopping, addToSyncQueue, removeQueuedActionsByTempId } from '../offlineSync';
+
+// DELETE offline de um item temporário (nunca sincronizado): remove do cache e cancela o CREATE
+// pendente, em vez de enfileirar um DELETE que o servidor não conhece (evita órfão no sync — R17-F3).
+async function isTempId(id: string): Promise<boolean> {
+  if (!id.startsWith('temp_')) return false;
+  await removeQueuedActionsByTempId(id);
+  return true;
+}
 
 export function extractId(endpoint: string): string {
   const cleanEndpoint = endpoint.split('?')[0];
@@ -34,7 +42,7 @@ export async function handleOfflineMutation(endpoint: string, method: string, bo
     } else if (cleanMethod === 'DELETE') {
       const filtered = cache.filter(r => r.id !== id);
       await setLocalRecipes(filtered);
-      await addToSyncQueue({ type, id });
+      if (!(await isTempId(id))) await addToSyncQueue({ type, id });
       return null;
     }
   }
@@ -73,7 +81,7 @@ export async function handleOfflineMutation(endpoint: string, method: string, bo
     } else if (cleanMethod === 'DELETE') {
       const filtered = cache.filter(p => p.id !== id);
       await setLocalPantry(filtered);
-      await addToSyncQueue({ type, id });
+      if (!(await isTempId(id))) await addToSyncQueue({ type, id });
       return null;
     }
   }
@@ -122,7 +130,7 @@ export async function handleOfflineMutation(endpoint: string, method: string, bo
       } else {
         const filtered = cache.filter(s => s.id !== id);
         await setLocalShopping(filtered);
-        await addToSyncQueue({ type, id });
+        if (!(await isTempId(id))) await addToSyncQueue({ type, id });
         return null;
       }
     }

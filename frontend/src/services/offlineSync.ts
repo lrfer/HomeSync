@@ -19,6 +19,20 @@ export async function clearSyncQueue(): Promise<void> {
   window.dispatchEvent(new Event('offline-queue-changed'));
 }
 
+// Cancela da fila as ações pendentes de um item temporário (id `temp_...`) — usado quando o
+// item é criado E deletado ainda offline: em vez de enfileirar um DELETE que o servidor não
+// conhece (404 → órfão no sync), removemos o CREATE pendente. (R17-F3)
+export async function removeQueuedActionsByTempId(tempId: string): Promise<void> {
+  const queue = await dbQueue.getSyncQueue();
+  const toRemove = queue.filter(a => a.dbId != null && (a.id === tempId || a.data?.id === tempId));
+  for (const action of toRemove) {
+    await dbQueue.deleteFromSyncQueue(action.dbId!);
+  }
+  if (toRemove.length > 0) {
+    window.dispatchEvent(new Event('offline-queue-changed'));
+  }
+}
+
 // === Cache Local de Dados ===
 
 export async function getLocalRecipes(): Promise<any[]> {
@@ -157,6 +171,8 @@ export async function syncOfflineData(apiCallbacks: ApiCallbacks, force: boolean
 
 // === Listener Global de Conexão ===
 
-export function setupOnlineListener(callback: () => void): void {
+// Retorna uma função de cleanup para remover o listener (evita vazamento ao remontar — R17-F2).
+export function setupOnlineListener(callback: () => void): () => void {
   window.addEventListener('online', callback);
+  return () => window.removeEventListener('online', callback);
 }

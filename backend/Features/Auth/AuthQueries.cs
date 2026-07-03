@@ -30,6 +30,11 @@ public record GetAllProfilesQuery : IQuery<List<UserProfile>>;
 
 public record GetProfileByIdQuery(string Id) : IQuery<UserProfile?>;
 
+// Leitura de perfil ESCOPADA por dono (usada pelos endpoints do ProfilesController).
+// A GetProfileByIdQuery "crua" acima é mantida sem escopo porque o PermissionMiddleware
+// precisa do OwnerId real para a própria validação — não pode ser filtrada pelo chamador.
+public record GetOwnedProfileByIdQuery(string Id) : IQuery<UserProfile?>;
+
 public record ExportUserDataQuery(string UserId) : IQuery<object>;
 
 // --- Handlers ---
@@ -171,6 +176,37 @@ public class GetProfileByIdQueryHandler : IQueryHandler<GetProfileByIdQuery, Use
     public async Task<UserProfile?> HandleAsync(GetProfileByIdQuery query, CancellationToken cancellationToken = default)
     {
         return await _profileRepository.GetByIdAsync(query.Id, cancellationToken);
+    }
+}
+
+/// <summary>
+/// Regra única de propriedade de perfil (R17-S1): um perfil pertence ao chamador se for
+/// legado (<c>OwnerId == null</c>) ou do mesmo dono (<c>FamilyId ?? UserId</c>). Espelha o
+/// escopo de <see cref="GetAllProfilesQuery"/> e é reusada por query e commands, mantendo a
+/// autorização no domínio (fora do controller).
+/// </summary>
+public static class ProfileOwnership
+{
+    public static bool IsOwnedBy(UserProfile profile, IUserContext userContext)
+        => profile.OwnerId == null || profile.OwnerId == (userContext.FamilyId ?? userContext.UserId);
+}
+
+public class GetOwnedProfileByIdQueryHandler : IQueryHandler<GetOwnedProfileByIdQuery, UserProfile?>
+{
+    private readonly IRepository<UserProfile> _profileRepository;
+    private readonly IUserContext _userContext;
+
+    public GetOwnedProfileByIdQueryHandler(IRepository<UserProfile> profileRepository, IUserContext userContext)
+    {
+        _profileRepository = profileRepository;
+        _userContext = userContext;
+    }
+
+    public async Task<UserProfile?> HandleAsync(GetOwnedProfileByIdQuery query, CancellationToken cancellationToken = default)
+    {
+        var profile = await _profileRepository.GetByIdAsync(query.Id, cancellationToken);
+        // Perfil de outra família → null (tratado como inexistente: evita IDOR e enumeração).
+        return profile != null && ProfileOwnership.IsOwnedBy(profile, _userContext) ? profile : null;
     }
 }
 

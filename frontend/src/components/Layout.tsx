@@ -54,7 +54,7 @@ export default function Layout({ isOnline }: LayoutProps) {
     for (const tab of priority) {
       if (hasAccess(tab)) {
         if (tab === "dashboard") return "/dashboard";
-        if (tab === "recipes") return isNative ? "/" : "/recipes";
+        if (tab === "recipes") return isNativeApp ? "/" : "/recipes";
         if (tab === "pantry") return "/pantry";
         if (tab === "diet") return "/diet";
         if (tab === "shopping") return "/shoppinglist";
@@ -75,7 +75,7 @@ export default function Layout({ isOnline }: LayoutProps) {
     else if (path.startsWith('/dashboard') && !hasAccess('dashboard')) isPathBlocked = true;
     else if (path === '/') {
       // Se estiver na Home ("/"), verifica se tem acesso à visualização padrão
-      const defaultTab = isNative ? 'recipes' : 'dashboard';
+      const defaultTab = isNativeApp ? 'recipes' : 'dashboard';
       if (!hasAccess(defaultTab)) {
         isPathBlocked = true;
       }
@@ -87,7 +87,7 @@ export default function Layout({ isOnline }: LayoutProps) {
     }
   }, [location.pathname, hasAccess, getFallbackRoute, navigate]);
 
-  const showRecipeFab = hasAccess("recipes") && (isNative ? location.pathname === '/' : location.pathname === '/recipes');
+  const showRecipeFab = hasAccess("recipes") && (isNativeApp ? location.pathname === '/' : location.pathname === '/recipes');
 
   return (
     <div className="app-layout">
@@ -157,7 +157,7 @@ export default function Layout({ isOnline }: LayoutProps) {
 
       {/* Navegação Inferior (Mobile) / Lateral (Desktop) */}
       <nav className="bottom-nav">
-        {!isNative ? (
+        {!isNativeApp ? (
           <>
             {hasAccess("dashboard") && (
               <NavLink to="/" end className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>

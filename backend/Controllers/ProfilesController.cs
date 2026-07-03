@@ -53,7 +53,8 @@ public class ProfilesController : BaseApiController
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<UserProfileDto>> GetById(string id)
     {
-        var profile = await _mediator.QueryAsync(new GetProfileByIdQuery(id));
+        // Query escopada por dono (fecha o IDOR de leitura cross-família — R17-S1).
+        var profile = await _mediator.QueryAsync(new GetOwnedProfileByIdQuery(id));
         return OkMapOrNotFound<UserProfileDto>(profile, $"Perfil com ID '{id}' não foi encontrado.");
     }
 
@@ -89,12 +90,7 @@ public class ProfilesController : BaseApiController
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Update(string id, UserProfileDto profileDto)
     {
-        var existing = await _mediator.QueryAsync(new GetProfileByIdQuery(id));
-        if (existing is null)
-        {
-            throw new Exceptions.NotFoundException("error.profileNotFound");
-        }
-
+        // Existência + propriedade validadas no handler (NotFound se não for do dono) — controller só orquestra.
         var profile = Mapper.Map<UserProfile>(profileDto);
         profile.Id = id;
         await _mediator.SendAsync(new UpdateProfileCommand(id, profile));
@@ -114,11 +110,7 @@ public class ProfilesController : BaseApiController
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(string id)
     {
-        var existing = await _mediator.QueryAsync(new GetProfileByIdQuery(id));
-        if (existing is null)
-        {
-            throw new Exceptions.NotFoundException("error.profileNotFound");
-        }
+        // Existência + propriedade validadas no handler (NotFound se não for do dono) — controller só orquestra.
         await _mediator.SendAsync(new DeleteProfileCommand(id));
         return NoContent();
     }

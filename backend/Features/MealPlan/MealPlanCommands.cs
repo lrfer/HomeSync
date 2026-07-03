@@ -60,15 +60,27 @@ public class UpsertMealPlanCommandHandler : ICommandHandler<UpsertMealPlanComman
 public class DeleteMealPlanCommandHandler : ICommandHandler<DeleteMealPlanCommand>
 {
     private readonly IRepository<Models.MealPlan> _mealPlanRepository;
+    private readonly IUserContext _userContext;
 
-    public DeleteMealPlanCommandHandler(IRepository<Models.MealPlan> mealPlanRepository)
+    public DeleteMealPlanCommandHandler(IRepository<Models.MealPlan> mealPlanRepository, IUserContext userContext)
     {
         _mealPlanRepository = mealPlanRepository;
+        _userContext = userContext;
     }
 
     public async Task HandleAsync(DeleteMealPlanCommand command, CancellationToken cancellationToken = default)
     {
-        await _mealPlanRepository.DeleteAsync(command.Id);
+        var plan = await _mealPlanRepository.GetByIdAsync(command.Id, cancellationToken);
+        if (plan == null) return; // idempotente
+
+        // R17-S3: só exclui plano do perfil ativo do chamador (fecha IDOR de escrita entre perfis).
+        var profileId = _userContext.ActiveProfileId;
+        if (!string.IsNullOrEmpty(profileId) && plan.ProfileId != profileId)
+        {
+            throw new Exceptions.ForbiddenException("error.accessDeniedNotYourProfile");
+        }
+
+        await _mealPlanRepository.DeleteAsync(command.Id, cancellationToken);
     }
 }
 

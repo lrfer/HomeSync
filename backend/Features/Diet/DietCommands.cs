@@ -84,14 +84,26 @@ public class AddDietLogEntryCommandHandler : ICommandHandler<AddDietLogEntryComm
 public class DeleteDietLogCommandHandler : ICommandHandler<DeleteDietLogCommand>
 {
     private readonly IDietLogRepository _dietLogRepository;
+    private readonly IUserContext _userContext;
 
-    public DeleteDietLogCommandHandler(IDietLogRepository dietLogRepository)
+    public DeleteDietLogCommandHandler(IDietLogRepository dietLogRepository, IUserContext userContext)
     {
         _dietLogRepository = dietLogRepository;
+        _userContext = userContext;
     }
 
     public async Task HandleAsync(DeleteDietLogCommand command, CancellationToken cancellationToken = default)
     {
-        await _dietLogRepository.DeleteAsync(command.Id);
+        var log = await _dietLogRepository.GetByIdAsync(command.Id, cancellationToken);
+        if (log == null) return; // idempotente
+
+        // R17-S2: só exclui diário do perfil ativo do chamador (fecha IDOR de escrita entre perfis).
+        var profileId = _userContext.ActiveProfileId;
+        if (!string.IsNullOrEmpty(profileId) && log.ProfileId != profileId)
+        {
+            throw new Exceptions.ForbiddenException("error.accessDeniedNotYourProfile");
+        }
+
+        await _dietLogRepository.DeleteAsync(command.Id, cancellationToken);
     }
 }

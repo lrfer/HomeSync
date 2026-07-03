@@ -1,0 +1,357 @@
+// Testes do núcleo do offline sync (QA P0 — R17): fila, cancelamento por temp-id (R17-F3),
+// backoff/descartes do syncOfflineData e cleanup do listener de reconexão (R17-F2).
+// O IndexedDB é substituído por uma fila em memória que imita o autoincrement de `dbId`.
+
+jest.mock('../indexedDbQueue', () => {
+  let queue: any[] = [];
+  let nextDbId = 1000;
+  return {
+    __esModule: true,
+    // Helpers exclusivos de teste (não existem no módulo real)
+    __resetQueue: (items: any[] = []) => {
+      queue = items.map(i => ({ ...i }));
+      nextDbId = 1000;
+    },
+    __getQueue: () => [...queue],
+    getSyncQueue: jest.fn(async () => [...queue]),
+    addToSyncQueue: jest.fn(async (action: any) => {
+      queue.push({ ...action, dbId: nextDbId++, timestamp: Date.now() });
+    }),
+    deleteFromSyncQueue: jest.fn(async (dbId: number) => {
+      const idx = queue.findIndex(a => a.dbId === dbId);
+      if (idx !== -1) queue.splice(idx, 1);
+    }),
+    clearSyncQueue: jest.fn(async () => {
+      queue = [];
+    }),
+    getCacheData: jest.fn(async () => []),
+    setCacheData: jest.fn(async () => {}),
+  };
+});
+
+import {
+  addToSyncQueue,
+  clearSyncQueue,
+  getSyncQueue,
+  removeQueuedActionsByTempId,
+  syncOfflineData,
+  setupOnlineListener,
+  isOnline,
+  setLocalRecipes,
+  setLocalPantry,
+  setLocalShopping,
+  getLocalRecipes,
+  ApiCallbacks,
+} from '../offlineSync';
+
+const dbMock = jest.requireMock('../indexedDbQueue') as {
+  __resetQueue: (items?: any[]) => void;
+  __getQueue: () => any[];
+  getSyncQueue: jest.Mock;
+  addToSyncQueue: jest.Mock;
+  deleteFromSyncQueue: jest.Mock;
+  clearSyncQueue: jest.Mock;
+  getCacheData: jest.Mock;
+  setCacheData: jest.Mock;
+};
+
+// Listener real no window para verificar o evento que atualiza o badge do Layout
+const queueChangedListener = jest.fn();
+
+function setNavigatorOnLine(value: boolean) {
+  Object.defineProperty(window.navigator, 'onLine', { value, configurable: true });
+}
+
+function makeCallbacks(overrides: Partial<ApiCallbacks> = {}): ApiCallbacks {
+  return {
+    createRecipe: jest.fn().mockResolvedValue({}),
+    updateRecipe: jest.fn().mockResolvedValue({}),
+    deleteRecipe: jest.fn().mockResolvedValue({}),
+    createPantryItem: jest.fn().mockResolvedValue({}),
+    updatePantryItem: jest.fn().mockResolvedValue({}),
+    deletePantryItem: jest.fn().mockResolvedValue({}),
+    createShoppingItem: jest.fn().mockResolvedValue({}),
+    updateShoppingItem: jest.fn().mockResolvedValue({}),
+    deleteShoppingItem: jest.fn().mockResolvedValue({}),
+    ...overrides,
+  };
+}
+
+describe('offlineSync', () => {
+  let consoleErrorSpy: jest.SpyInstance;
+  let consoleWarnSpy: jest.SpyInstance;
+  let dateNowSpy: jest.SpyInstance | null = null;
+
+  beforeAll(() => {
+    window.addEventListener('offline-queue-changed', queueChangedListener);
+  });
+
+  afterAll(() => {
+    window.removeEventListener('offline-queue-changed', queueChangedListener);
+  });
+
+  beforeEach(() => {
+    dbMock.__resetQueue([]);
+    setNavigatorOnLine(true);
+    consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    consoleErrorSpy.mockRestore();
+    consoleWarnSpy.mockRestore();
+    if (dateNowSpy) {
+      dateNowSpy.mockRestore();
+      dateNowSpy = null;
+    }
+  });
+
+  describe('fila de sincronização', () => {
+    it('addToSyncQueue persiste a ação e dispara offline-queue-changed', async () => {
+      await addToSyncQueue({ type: 'CREATE_RECIPE', data: { id: 'temp_1', title: 'Bolo' } });
+
+      expect(dbMock.addToSyncQueue).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'CREATE_RECIPE', data: { id: 'temp_1', title: 'Bolo' } }),
+      );
+      expect(await getSyncQueue()).toHaveLength(1);
+      expect(queueChangedListener).toHaveBeenCalledTimes(1);
+    });
+
+    it('clearSyncQueue esvazia a fila e dispara offline-queue-changed', async () => {
+      dbMock.__resetQueue([{ dbId: 1, type: 'CREATE_PANTRY', data: { id: 'temp_2' } }]);
+
+      await clearSyncQueue();
+
+      expect(dbMock.clearSyncQueue).toHaveBeenCalledTimes(1);
+      expect(await getSyncQueue()).toHaveLength(0);
+      expect(queueChangedListener).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('removeQueuedActionsByTempId (R17-F3)', () => {
+    it('remove ações cujo id OU data.id é o temp id e dispara o evento uma única vez', async () => {
+      dbMock.__resetQueue([
+        { dbId: 1, type: 'CREATE_SHOPPING', data: { id: 'temp_x', name: 'Leite' } }, // casa por data.id
+        { dbId: 2, type: 'UPDATE_SHOPPING', id: 'temp_x', data: { name: 'Leite B' } }, // casa por id
+        { dbId: 3, type: 'CREATE_SHOPPING', data: { id: 'temp_outro', name: 'Pão' } }, // não casa
+      ]);
+
+      await removeQueuedActionsByTempId('temp_x');
+
+      expect(dbMock.deleteFromSyncQueue).toHaveBeenCalledTimes(2);
+      expect(dbMock.deleteFromSyncQueue).toHaveBeenCalledWith(1);
+      expect(dbMock.deleteFromSyncQueue).toHaveBeenCalledWith(2);
+      const restante = dbMock.__getQueue();
+      expect(restante).toHaveLength(1);
+      expect(restante[0].dbId).toBe(3);
+      expect(queueChangedListener).toHaveBeenCalledTimes(1);
+    });
+
+    it('não dispara offline-queue-changed quando nada é removido', async () => {
+      dbMock.__resetQueue([{ dbId: 1, type: 'CREATE_SHOPPING', data: { id: 'temp_outro' } }]);
+
+      await removeQueuedActionsByTempId('temp_inexistente');
+
+      expect(dbMock.deleteFromSyncQueue).not.toHaveBeenCalled();
+      expect(queueChangedListener).not.toHaveBeenCalled();
+    });
+
+    it('ignora ações sem dbId (não tenta deletar chave inexistente no IndexedDB)', async () => {
+      dbMock.__resetQueue([{ type: 'CREATE_SHOPPING', data: { id: 'temp_x' } }]); // sem dbId
+
+      await removeQueuedActionsByTempId('temp_x');
+
+      expect(dbMock.deleteFromSyncQueue).not.toHaveBeenCalled();
+      expect(queueChangedListener).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('syncOfflineData', () => {
+    beforeEach(async () => {
+      // Zera o estado de backoff do módulo (fila vazia + force ⇒ syncRetryCount = 0)
+      await syncOfflineData(makeCallbacks(), true);
+      queueChangedListener.mockClear();
+      dbMock.getSyncQueue.mockClear();
+      dbMock.deleteFromSyncQueue.mockClear();
+    });
+
+    it('retorna false sem tocar na fila quando está offline', async () => {
+      setNavigatorOnLine(false);
+
+      await expect(syncOfflineData(makeCallbacks())).resolves.toBe(false);
+      expect(dbMock.getSyncQueue).not.toHaveBeenCalled();
+    });
+
+    it('retorna true imediatamente com fila vazia', async () => {
+      await expect(syncOfflineData(makeCallbacks())).resolves.toBe(true);
+    });
+
+    it('sucesso: despacha cada tipo de ação para o callback certo, limpa a fila e notifica', async () => {
+      dbMock.__resetQueue([
+        { dbId: 1, type: 'CREATE_RECIPE', data: { title: 'r' } },
+        { dbId: 2, type: 'UPDATE_RECIPE', id: 'r1', data: { title: 'r2' } },
+        { dbId: 3, type: 'DELETE_RECIPE', id: 'r1' },
+        { dbId: 4, type: 'CREATE_PANTRY', data: { name: 'p' } },
+        { dbId: 5, type: 'UPDATE_PANTRY', id: 'p1', data: { name: 'p2' } },
+        { dbId: 6, type: 'DELETE_PANTRY', id: 'p1' },
+        { dbId: 7, type: 'CREATE_SHOPPING', data: { name: 's' } },
+        { dbId: 8, type: 'UPDATE_SHOPPING', id: 's1', data: { name: 's2' } },
+        { dbId: 9, type: 'DELETE_SHOPPING', id: 's1' },
+      ]);
+      const cbs = makeCallbacks();
+
+      await expect(syncOfflineData(cbs)).resolves.toBe(true);
+
+      expect(cbs.createRecipe).toHaveBeenCalledWith({ title: 'r' });
+      expect(cbs.updateRecipe).toHaveBeenCalledWith('r1', { title: 'r2' });
+      expect(cbs.deleteRecipe).toHaveBeenCalledWith('r1');
+      expect(cbs.createPantryItem).toHaveBeenCalledWith({ name: 'p' });
+      expect(cbs.updatePantryItem).toHaveBeenCalledWith('p1', { name: 'p2' });
+      expect(cbs.deletePantryItem).toHaveBeenCalledWith('p1');
+      expect(cbs.createShoppingItem).toHaveBeenCalledWith({ name: 's' });
+      expect(cbs.updateShoppingItem).toHaveBeenCalledWith('s1', { name: 's2' });
+      expect(cbs.deleteShoppingItem).toHaveBeenCalledWith('s1');
+      expect(dbMock.__getQueue()).toHaveLength(0);
+      expect(queueChangedListener).toHaveBeenCalledTimes(1);
+    });
+
+    it('falha transitória mantém a ação na fila e retorna false', async () => {
+      dbMock.__resetQueue([{ dbId: 1, type: 'CREATE_RECIPE', data: { title: 'X' } }]);
+      const cbs = makeCallbacks({
+        createRecipe: jest.fn().mockRejectedValue(new Error('Failed to fetch')),
+      });
+
+      await expect(syncOfflineData(cbs)).resolves.toBe(false);
+
+      expect(dbMock.deleteFromSyncQueue).not.toHaveBeenCalled();
+      expect(dbMock.__getQueue()).toHaveLength(1);
+      expect(queueChangedListener).toHaveBeenCalledTimes(1); // notifica mesmo em falha
+    });
+
+    it('backoff exponencial: bloqueia retentativa dentro da janela e volta a tentar depois dela', async () => {
+      const t0 = 1_000_000;
+      dateNowSpy = jest.spyOn(Date, 'now').mockReturnValue(t0);
+      dbMock.__resetQueue([{ dbId: 1, type: 'CREATE_RECIPE', data: { title: 'X' } }]);
+      const createRecipe = jest.fn().mockRejectedValue(new Error('Failed to fetch'));
+      const cbs = makeCallbacks({ createRecipe });
+
+      // 1ª falha ⇒ syncRetryCount = 1 ⇒ janela de 1000 * 2^1 = 2s
+      await expect(syncOfflineData(cbs)).resolves.toBe(false);
+
+      createRecipe.mockClear();
+      dateNowSpy.mockReturnValue(t0 + 1_999); // ainda dentro da janela
+      await expect(syncOfflineData(cbs)).resolves.toBe(false);
+      expect(createRecipe).not.toHaveBeenCalled(); // bloqueado pelo backoff, nem tenta
+
+      dateNowSpy.mockReturnValue(t0 + 2_001); // janela expirada
+      createRecipe.mockResolvedValue({});
+      await expect(syncOfflineData(cbs)).resolves.toBe(true);
+      expect(createRecipe).toHaveBeenCalledTimes(1);
+      expect(dbMock.__getQueue()).toHaveLength(0);
+    });
+
+    it('force=true ignora o backoff e sincroniza imediatamente', async () => {
+      const t0 = 2_000_000;
+      dateNowSpy = jest.spyOn(Date, 'now').mockReturnValue(t0);
+      dbMock.__resetQueue([{ dbId: 1, type: 'CREATE_PANTRY', data: { name: 'Arroz' } }]);
+      const createPantryItem = jest.fn().mockRejectedValueOnce(new Error('Failed to fetch'));
+      const cbs = makeCallbacks({ createPantryItem });
+
+      await expect(syncOfflineData(cbs)).resolves.toBe(false); // entra em backoff
+
+      createPantryItem.mockResolvedValue({});
+      // Mesmo instante (janela de backoff ativa), mas com force ⇒ tenta assim mesmo
+      await expect(syncOfflineData(cbs, true)).resolves.toBe(true);
+      expect(dbMock.__getQueue()).toHaveLength(0);
+    });
+
+    it('erro permanente (HTTP 4xx) descarta a ação da fila para não travar o sync', async () => {
+      dbMock.__resetQueue([{ dbId: 7, type: 'DELETE_PANTRY', id: 'p1' }]);
+      const cbs = makeCallbacks({
+        deletePantryItem: jest.fn().mockRejectedValue(new Error('HTTP 404: Not Found')),
+      });
+
+      // Descartada não conta como falha ⇒ retorna true e zera o backoff
+      await expect(syncOfflineData(cbs)).resolves.toBe(true);
+      expect(dbMock.deleteFromSyncQueue).toHaveBeenCalledWith(7);
+      expect(dbMock.__getQueue()).toHaveLength(0);
+    });
+
+    it('erro permanente ("Acesso negado") também descarta a ação', async () => {
+      dbMock.__resetQueue([{ dbId: 8, type: 'DELETE_RECIPE', id: 'r1' }]);
+      const cbs = makeCallbacks({
+        deleteRecipe: jest.fn().mockRejectedValue(new Error('Acesso negado')),
+      });
+
+      await expect(syncOfflineData(cbs)).resolves.toBe(true);
+      expect(dbMock.__getQueue()).toHaveLength(0);
+    });
+
+    it('lote misto: remove as que sincronizaram, mantém só a que falhou transitoriamente', async () => {
+      dbMock.__resetQueue([
+        { dbId: 1, type: 'CREATE_RECIPE', data: { title: 'ok' } },
+        { dbId: 2, type: 'CREATE_PANTRY', data: { name: 'falha' } },
+      ]);
+      const cbs = makeCallbacks({
+        createPantryItem: jest.fn().mockRejectedValue(new Error('Failed to fetch')),
+      });
+
+      await expect(syncOfflineData(cbs)).resolves.toBe(false);
+
+      const restante = dbMock.__getQueue();
+      expect(restante).toHaveLength(1);
+      expect(restante[0].dbId).toBe(2);
+    });
+
+    it('ação de tipo desconhecido é removida da fila com aviso (comportamento atual)', async () => {
+      dbMock.__resetQueue([{ dbId: 1, type: 'TIPO_INEXISTENTE', data: {} }]);
+
+      await expect(syncOfflineData(makeCallbacks())).resolves.toBe(true);
+
+      expect(consoleWarnSpy).toHaveBeenCalledWith('Ação offline desconhecida:', 'TIPO_INEXISTENTE');
+      expect(dbMock.__getQueue()).toHaveLength(0);
+    });
+  });
+
+  describe('setupOnlineListener (R17-F2)', () => {
+    it('registra o callback no evento online e o cleanup retornado remove o listener', () => {
+      const callback = jest.fn();
+      const cleanup = setupOnlineListener(callback);
+
+      window.dispatchEvent(new Event('online'));
+      expect(callback).toHaveBeenCalledTimes(1);
+
+      cleanup();
+      window.dispatchEvent(new Event('online'));
+      expect(callback).toHaveBeenCalledTimes(1); // não dispara de novo após o cleanup
+    });
+  });
+
+  describe('isOnline', () => {
+    it('reflete navigator.onLine', () => {
+      setNavigatorOnLine(true);
+      expect(isOnline()).toBe(true);
+      setNavigatorOnLine(false);
+      expect(isOnline()).toBe(false);
+    });
+  });
+
+  describe('cache local (delegação ao IndexedDB)', () => {
+    it('setLocalRecipes/Pantry/Shopping gravam no store correspondente', async () => {
+      await setLocalRecipes([{ id: 'r1' }]);
+      await setLocalPantry([{ id: 'p1' }]);
+      await setLocalShopping([{ id: 's1' }]);
+
+      expect(dbMock.setCacheData).toHaveBeenCalledWith('recipes', [{ id: 'r1' }]);
+      expect(dbMock.setCacheData).toHaveBeenCalledWith('pantry', [{ id: 'p1' }]);
+      expect(dbMock.setCacheData).toHaveBeenCalledWith('shopping', [{ id: 's1' }]);
+    });
+
+    it('getLocalRecipes lê do store recipes', async () => {
+      dbMock.getCacheData.mockResolvedValueOnce([{ id: 'r1' }]);
+
+      await expect(getLocalRecipes()).resolves.toEqual([{ id: 'r1' }]);
+      expect(dbMock.getCacheData).toHaveBeenCalledWith('recipes');
+    });
+  });
+});

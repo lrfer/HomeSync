@@ -15,6 +15,8 @@ public class ProfilesControllerTests : ControllerTestBase
 
     public ProfilesControllerTests()
     {
+        // Controller fino: só orquestra. A autorização (dono do perfil) vive nos handlers
+        // (ver GetOwnedProfileByIdQueryHandlerTests / Update/DeleteProfileCommandHandlerTests).
         _sut = new ProfilesController(MediatorMock.Object);
         SetupControllerContext(_sut);
     }
@@ -40,13 +42,13 @@ public class ProfilesControllerTests : ControllerTestBase
         dtos[0].Name.Should().Be("João");
     }
 
-    // ──── GetById ────
+    // ──── GetById (via query escopada por dono) ────
 
     [Fact]
     public async Task GetById_PerfilEncontrado_Retorna200()
     {
         var profile = new UserProfile { Id = "pf1", Name = "João", OwnerId = "u1" };
-        MediatorMock.Setup(m => m.QueryAsync(It.IsAny<GetProfileByIdQuery>(), It.IsAny<CancellationToken>()))
+        MediatorMock.Setup(m => m.QueryAsync(It.IsAny<GetOwnedProfileByIdQuery>(), It.IsAny<CancellationToken>()))
                     .ReturnsAsync(profile);
 
         var result = await _sut.GetById("pf1");
@@ -56,12 +58,13 @@ public class ProfilesControllerTests : ControllerTestBase
     }
 
     [Fact]
-    public async Task GetById_PerfilNaoEncontrado_LancaNotFoundException()
+    public async Task GetById_QueryRetornaNull_LancaNotFoundException()
     {
-        MediatorMock.Setup(m => m.QueryAsync(It.IsAny<GetProfileByIdQuery>(), It.IsAny<CancellationToken>()))
+        // A query escopada devolve null tanto p/ inexistente quanto p/ perfil de outra família.
+        MediatorMock.Setup(m => m.QueryAsync(It.IsAny<GetOwnedProfileByIdQuery>(), It.IsAny<CancellationToken>()))
                     .ReturnsAsync((UserProfile?)null);
 
-        var act = async () => await _sut.GetById("nao-existe");
+        var act = async () => await _sut.GetById("nao-existe-ou-alheio");
 
         await act.Should().ThrowAsync<Exceptions.NotFoundException>();
     }
@@ -82,57 +85,31 @@ public class ProfilesControllerTests : ControllerTestBase
         createdAt.Value.Should().BeOfType<UserProfileDto>().Which.Name.Should().Be("Pedro");
     }
 
-    // ──── Update ────
+    // ──── Update (só despacha; propriedade validada no handler) ────
 
     [Fact]
-    public async Task Update_PerfilEncontrado_Retorna204()
+    public async Task Update_Despacha_UpdateProfileCommand_Retorna204()
     {
-        var existing = new UserProfile { Id = "pf1", Name = "João", OwnerId = "u1" };
-        MediatorMock.Setup(m => m.QueryAsync(It.IsAny<GetProfileByIdQuery>(), It.IsAny<CancellationToken>()))
-                    .ReturnsAsync(existing);
         MediatorMock.Setup(m => m.SendAsync(It.IsAny<UpdateProfileCommand>(), It.IsAny<CancellationToken>()))
                     .Returns(Task.CompletedTask);
 
         var result = await _sut.Update("pf1", new UserProfileDto { Name = "João Atualizado" });
 
         result.Should().BeOfType<NoContentResult>();
+        MediatorMock.Verify(m => m.SendAsync(It.IsAny<UpdateProfileCommand>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
-    [Fact]
-    public async Task Update_PerfilNaoEncontrado_LancaNotFoundException()
-    {
-        MediatorMock.Setup(m => m.QueryAsync(It.IsAny<GetProfileByIdQuery>(), It.IsAny<CancellationToken>()))
-                    .ReturnsAsync((UserProfile?)null);
-
-        var act = async () => await _sut.Update("nao-existe", new UserProfileDto());
-
-        await act.Should().ThrowAsync<Exceptions.NotFoundException>();
-    }
-
-    // ──── Delete ────
+    // ──── Delete (só despacha; propriedade validada no handler) ────
 
     [Fact]
-    public async Task Delete_PerfilEncontrado_Retorna204()
+    public async Task Delete_Despacha_DeleteProfileCommand_Retorna204()
     {
-        var existing = new UserProfile { Id = "pf1", Name = "João", OwnerId = "u1" };
-        MediatorMock.Setup(m => m.QueryAsync(It.IsAny<GetProfileByIdQuery>(), It.IsAny<CancellationToken>()))
-                    .ReturnsAsync(existing);
         MediatorMock.Setup(m => m.SendAsync(It.IsAny<DeleteProfileCommand>(), It.IsAny<CancellationToken>()))
                     .Returns(Task.CompletedTask);
 
         var result = await _sut.Delete("pf1");
 
         result.Should().BeOfType<NoContentResult>();
-    }
-
-    [Fact]
-    public async Task Delete_PerfilNaoEncontrado_LancaNotFoundException()
-    {
-        MediatorMock.Setup(m => m.QueryAsync(It.IsAny<GetProfileByIdQuery>(), It.IsAny<CancellationToken>()))
-                    .ReturnsAsync((UserProfile?)null);
-
-        var act = async () => await _sut.Delete("nao-existe");
-
-        await act.Should().ThrowAsync<Exceptions.NotFoundException>();
+        MediatorMock.Verify(m => m.SendAsync(It.IsAny<DeleteProfileCommand>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 }

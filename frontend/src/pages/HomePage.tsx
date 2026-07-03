@@ -1,5 +1,6 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, memo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import type { TFunction } from 'i18next';
 import { recipesApi } from '../services/api';
 import { getLocalRecipes, setLocalRecipes, isOnline } from '../services/offlineSync';
 import { Recipe } from '../types';
@@ -10,6 +11,71 @@ interface HomePageProps {
 }
 
 type Tab = 'todas' | 'sugestoes';
+
+// Extraído do corpo de HomePage (R17-F4): definido inline, era recriado a cada render e
+// remontava toda a grade de cards a cada tecla da busca. Agora é um componente estável e memoizado.
+interface RecipeCardProps {
+  recipe: Recipe;
+  showScores?: boolean;
+  t: TFunction;
+  onOpen: (id?: string) => void;
+}
+
+const RecipeCard = memo(function RecipeCard({ recipe, showScores, t, onOpen }: RecipeCardProps) {
+  const match = recipe.matchPercentage ?? 0;
+  const urgency = recipe.urgencyScore ?? 0;
+  return (
+    <div
+      className="glass-card recipe-card u-cursor-pointer u-position-relative"
+      onClick={() => onOpen(recipe.id)}
+    >
+      {showScores && urgency > 0 && (
+        <div className="u-position-absolute u-top-8 u-right-8 u-z-index-1 u-background-warning u-color-000 u-border-radius-20px u-padding-2px-10px u-font-size-0-72rem u-font-weight-700">
+          {t('home.warningCloseToExpire')}
+        </div>
+      )}
+      {recipe.imageUrl ? (
+        <img src={recipe.imageUrl} alt={recipe.title} className="recipe-card-image" />
+      ) : (
+        <div className="recipe-card-image u-flex u-items-center u-justify-center u-text-3xl u-background-bg-tertiary">
+          🍽️
+        </div>
+      )}
+      <div className="recipe-card-body">
+        <h3 className="recipe-card-title">{recipe.title}</h3>
+        <div className="recipe-card-meta">
+          {recipe.prepTime > 0 && <span>{t('home.prepTime', { time: recipe.prepTime })}</span>}
+          {recipe.servings > 0 && <span>{t('home.servings', { count: recipe.servings })}</span>}
+          {recipe.category && <span className="tag tag-category">{recipe.category}</span>}
+        </div>
+        {showScores && (
+          <div className="u-margin-top-6">
+            <div className="u-flex u-items-center u-gap-1">
+              <div className="u-flex-1 u-height-6 u-background-rgba-255-255-255-0-1 u-border-radius-3 u-overflow-hidden">
+                <div style={{
+                  width: `${match}%`, height: '100%',
+                  background: match === 100 ? 'var(--success)' : match >= 50 ? 'var(--accent-primary)' : 'var(--warning)',
+                  borderRadius: 3, transition: 'width 0.4s'
+                }} />
+              </div>
+              <span className="u-text-xs u-text-secondary u-white-space-nowrap">
+                {t('home.availableMatch', { match })}
+              </span>
+            </div>
+          </div>
+        )}
+        {recipe.tags?.length > 0 && (
+          <div className="recipe-card-tags">
+            {recipe.tags.slice(0, 3).map(tag => (
+              <span key={tag} className="tag">{tag}</span>
+            ))}
+            {recipe.tags.length > 3 && <span className="tag">+{recipe.tags.length - 3}</span>}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+});
 
 export default function HomePage({ profileId }: HomePageProps) {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
@@ -65,61 +131,7 @@ export default function HomePage({ profileId }: HomePageProps) {
     return matchSearch && matchCategory;
   });
 
-  function RecipeCard({ recipe, showScores }: { recipe: Recipe; showScores?: boolean }) {
-    const match = recipe.matchPercentage ?? 0;
-    const urgency = recipe.urgencyScore ?? 0;
-    return (
-      <div
-        className="glass-card recipe-card u-cursor-pointer u-position-relative"
-        onClick={() => navigate(`/recipe/${recipe.id}`)}
-      >
-        {showScores && urgency > 0 && (
-          <div className="u-position-absolute u-top-8 u-right-8 u-z-index-1 u-background-warning u-color-000 u-border-radius-20px u-padding-2px-10px u-font-size-0-72rem u-font-weight-700">
-            {t('home.warningCloseToExpire')}
-          </div>
-        )}
-        {recipe.imageUrl ? (
-          <img src={recipe.imageUrl} alt={recipe.title} className="recipe-card-image" />
-        ) : (
-          <div className="recipe-card-image u-flex u-items-center u-justify-center u-text-3xl u-background-bg-tertiary">
-            🍽️
-          </div>
-        )}
-        <div className="recipe-card-body">
-          <h3 className="recipe-card-title">{recipe.title}</h3>
-          <div className="recipe-card-meta">
-            {recipe.prepTime > 0 && <span>{t('home.prepTime', { time: recipe.prepTime })}</span>}
-            {recipe.servings > 0 && <span>{t('home.servings', { count: recipe.servings })}</span>}
-            {recipe.category && <span className="tag tag-category">{recipe.category}</span>}
-          </div>
-          {showScores && (
-            <div className="u-margin-top-6">
-              <div className="u-flex u-items-center u-gap-1">
-                <div className="u-flex-1 u-height-6 u-background-rgba-255-255-255-0-1 u-border-radius-3 u-overflow-hidden">
-                  <div style={{
-                    width: `${match}%`, height: '100%',
-                    background: match === 100 ? 'var(--success)' : match >= 50 ? 'var(--accent-primary)' : 'var(--warning)',
-                    borderRadius: 3, transition: 'width 0.4s'
-                  }} />
-                </div>
-                <span className="u-text-xs u-text-secondary u-white-space-nowrap">
-                  {t('home.availableMatch', { match })}
-                </span>
-              </div>
-            </div>
-          )}
-          {recipe.tags?.length > 0 && (
-            <div className="recipe-card-tags">
-              {recipe.tags.slice(0, 3).map(tag => (
-                <span key={tag} className="tag">{tag}</span>
-              ))}
-              {recipe.tags.length > 3 && <span className="tag">+{recipe.tags.length - 3}</span>}
-            </div>
-          )}
-        </div>
-      </div>
-    );
-  }
+  const openRecipe = useCallback((id?: string) => navigate(`/recipe/${id}`), [navigate]);
 
   return (
     <div>
@@ -190,7 +202,7 @@ export default function HomePage({ profileId }: HomePageProps) {
           ) : filteredRecipes.length > 0 ? (
             <div className="recipe-grid">
               {filteredRecipes.map(recipe => (
-                <RecipeCard key={recipe.id} recipe={recipe} />
+                <RecipeCard key={recipe.id} recipe={recipe} t={t} onOpen={openRecipe} />
               ))}
             </div>
           ) : (
@@ -228,7 +240,7 @@ export default function HomePage({ profileId }: HomePageProps) {
           ) : suggestions.length > 0 ? (
             <div className="recipe-grid">
               {suggestions.map(recipe => (
-                <RecipeCard key={recipe.id} recipe={recipe} showScores />
+                <RecipeCard key={recipe.id} recipe={recipe} showScores t={t} onOpen={openRecipe} />
               ))}
             </div>
           ) : (

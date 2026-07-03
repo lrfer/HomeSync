@@ -20,14 +20,22 @@ public record UpdateProfileCommand(string Id, UserProfile Profile) : ICommand;
 public class UpdateProfileCommandHandler : ICommandHandler<UpdateProfileCommand>
 {
     private readonly IRepository<UserProfile> _profileRepository;
+    private readonly IUserContext _userContext;
 
-    public UpdateProfileCommandHandler(IRepository<UserProfile> profileRepository)
+    public UpdateProfileCommandHandler(IRepository<UserProfile> profileRepository, IUserContext userContext)
     {
         _profileRepository = profileRepository;
+        _userContext = userContext;
     }
 
     public async Task HandleAsync(UpdateProfileCommand command, CancellationToken cancellationToken = default)
     {
-        await _profileRepository.UpdateAsync(command.Id, command.Profile);
+        // Autorização no domínio (R17-S1): só atualiza perfil do próprio dono; senão NotFound (sem enumeração).
+        var existing = await _profileRepository.GetByIdAsync(command.Id, cancellationToken);
+        if (existing == null || !ProfileOwnership.IsOwnedBy(existing, _userContext))
+        {
+            throw new Exceptions.NotFoundException("error.profileNotFound");
+        }
+        await _profileRepository.UpdateAsync(command.Id, command.Profile, cancellationToken);
     }
 }

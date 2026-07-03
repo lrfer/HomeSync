@@ -7,7 +7,7 @@ export function useOfflineSync(showSnackbar: (msg: string, type: 'success' | 'er
 
   useEffect(() => {
     // Reconexão é silenciosa: sincroniza em segundo plano e o status fica só na bolinha do header.
-    setupOnlineListener(async () => {
+    const removeOnlineListener = setupOnlineListener(async () => {
       setIsOnline(true);
       try {
         const success = await syncOfflineData({
@@ -75,6 +75,7 @@ export function useOfflineSync(showSnackbar: (msg: string, type: 'success' | 'er
     window.addEventListener('offline', handleOffline);
 
     return () => {
+      removeOnlineListener();
       window.removeEventListener('trigger-manual-sync', handleManualSync);
       window.removeEventListener('offline', handleOffline);
     };
