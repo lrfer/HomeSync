@@ -239,6 +239,7 @@ public class PantryController : BaseApiController
     /// </summary>
     /// <param name="barcode">O código de barras do produto (opcional).</param>
     /// <param name="name">O nome do produto (opcional).</param>
+    /// <param name="cancellationToken">Token de cancelamento.</param>
     [HttpGet("lookup-nutrition")]
     [ProducesResponseType(typeof(ProductNutritionDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -252,6 +253,7 @@ public class PantryController : BaseApiController
     /// Envia e salva a tabela nutricional do produto via Crowdsourcing (Catálogo Global e Catálogo Local).
     /// </summary>
     /// <param name="request">Dados do produto e macros.</param>
+    /// <param name="cancellationToken">Token de cancelamento.</param>
     [HttpPost("crowdsource")]
     [ProducesResponseType(typeof(CommercialProduct), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]

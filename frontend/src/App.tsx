@@ -89,6 +89,16 @@ function AppContent() {
     return () => { appStateHandler?.remove(); };
   }, [currentUser]);
 
+  useEffect(() => {
+    const handleConcurrency = () => {
+      showSnackbar('Conflito de edição. Recarregando dados mais recentes...', 'warning');
+      window.dispatchEvent(new Event('shopping-sync-updated'));
+      window.dispatchEvent(new Event('pantry-sync-updated'));
+    };
+    window.addEventListener('concurrency-conflict', handleConcurrency);
+    return () => window.removeEventListener('concurrency-conflict', handleConcurrency);
+  }, [showSnackbar]);
+
   if (!currentUser) {
     return <AuthCard />;
   }

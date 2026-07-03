@@ -42,6 +42,7 @@ export function ShoppingChecklist({
   const alert = (msg: string) => showMessage(showSnackbar, msg);
 
   const [isShoppingMode, setIsShoppingMode] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Add item form state
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -66,7 +67,8 @@ export function ShoppingChecklist({
 
   async function handleAddItem(e: React.FormEvent) {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (!name.trim() || isSubmitting) return;
+    setIsSubmitting(true);
     const payload: ShoppingItem = {
       name: name.trim().toLowerCase(),
       quantity: parseFloat(String(quantity).replace(',', '.')) || 1,
@@ -85,6 +87,8 @@ export function ShoppingChecklist({
       onReload();
     } catch (err: any) {
       alert(t('list.addItemError') + err.message);
+    } finally {
+      setIsSubmitting(false);
     }
   }
 
@@ -261,8 +265,10 @@ export function ShoppingChecklist({
             <input type="text" inputMode="decimal" placeholder={t('newItemModal.pricePlaceholder')} value={price} onChange={e => setPrice(e.target.value)} />
           )}
           <div className="flex gap-md u-mt-1">
-            <Button type="button" variant="secondary" className="u-flex-1" onClick={() => setIsModalOpen(false)}>{t('common:action.close')}</Button>
-            <Button type="submit" variant="primary" className="u-flex-1">{t('common:action.add')}</Button>
+            <Button type="button" variant="secondary" className="u-flex-1" onClick={() => setIsModalOpen(false)} disabled={isSubmitting}>{t('common:action.close')}</Button>
+            <Button type="submit" variant="primary" className="u-flex-1" disabled={isSubmitting}>
+              {isSubmitting ? 'Salvando...' : t('common:action.add')}
+            </Button>
           </div>
         </form>
       </Modal>

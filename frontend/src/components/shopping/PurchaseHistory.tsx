@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
+import { GroupedVirtuoso } from 'react-virtuoso';
 import { shoppingApi } from '../../services/api';
 import { ShoppingItem } from '../../types';
 import { useSnackbar } from '../../context/SnackbarContext';
@@ -73,19 +74,33 @@ export function PurchaseHistory({ groupedPurchases, profileId, selectedListName,
       {showHistory && (
         <>
           {Object.keys(groupedPurchases).length > 0 ? (
-            <div className="flex flex-col gap-md">
-              {Object.entries(groupedPurchases).map(([dateStr, itemsList]) => {
-                const dayTotal = itemsList.reduce((sum, item) => sum + ((item.price || 0) * (item.quantity || 1)), 0);
-                return (
-                  <div key={dateStr} className="glass-card u-p-md">
-                    <div className="flex justify-between items-center u-mb-2 border-bottom-light u-padding-bottom-8">
-                      <span className="u-font-bold u-font-size-1-05rem">📅 {dateStr}</span>
-                      <span className="u-text-success u-font-bold u-font-size-1-05rem">{t('history.total')} {formatCurrency(dayTotal)}</span>
+            <div className="flex flex-col gap-md" style={{ height: '600px', backgroundColor: 'var(--bg-card)' }}>
+              <GroupedVirtuoso
+                groupCounts={Object.values(groupedPurchases).map(list => list.length)}
+                groupContent={(index) => {
+                  const dateStr = Object.keys(groupedPurchases)[index];
+                  const itemsList = groupedPurchases[dateStr];
+                  const dayTotal = itemsList.reduce((sum, item) => sum + ((item.price || 0) * (item.quantity || 1)), 0);
+                  return (
+                    <div className="flex justify-between items-center u-mb-2 border-bottom-light u-padding-bottom-8 u-padding-top-8 u-background-bg-secondary">
+                      <span className="u-font-bold u-font-size-1-05rem u-margin-left-8">📅 {dateStr}</span>
+                      <span className="u-text-success u-font-bold u-font-size-1-05rem u-margin-right-8">{t('history.total')} {formatCurrency(dayTotal)}</span>
                     </div>
+                  );
+                }}
+                itemContent={(index, groupIndex) => {
+                  const dateStr = Object.keys(groupedPurchases)[groupIndex];
+                  const itemsList = groupedPurchases[dateStr];
+                  let localIndex = index;
+                  for (let i = 0; i < groupIndex; i++) {
+                     localIndex -= Object.values(groupedPurchases)[i].length;
+                  }
+                  const item = itemsList[localIndex];
+                  if (!item) return <div />;
 
-                    <div className="flex flex-col gap-sm">
-                      {itemsList.map(item => (
-                        <div key={item.id} className="flex justify-between items-center u-padding-6px-0 border-bottom-light-subtle">
+                  return (
+                    <div className="glass-card u-p-md u-mb-2">
+                        <div className="flex justify-between items-center u-padding-6px-0 border-bottom-light-subtle">
                           {editingHistoryItemId === item.id ? (
                             <div className="flex flex-col gap-xs u-w-full u-background-bg-secondary u-padding-8px u-border-radius-border-radius-sm">
                               <div className="grid grid-2 u-gap-6px">
@@ -132,11 +147,10 @@ export function PurchaseHistory({ groupedPurchases, profileId, selectedListName,
                             </>
                           )}
                         </div>
-                      ))}
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                }}
+              />
             </div>
           ) : (
             <div className="empty-state">

@@ -57,7 +57,7 @@ public class GenericFallbackProvider : INutritionProvider
         }
 
         // Final generic zeroed fallback
-        var fallbackDto = NutritionMappingExtensions.ToCommercialProduct(barcode, name ?? "Produto Desconhecido", "Desconhecido", new Macros())
+        var fallbackDto = NutritionMappingExtensions.ToCommercialProduct(barcode ?? string.Empty, name ?? "Produto Desconhecido", "Desconhecido", new Macros())
             .ToDto(NutritionSources.GenericFallback, true);
         
         return fallbackDto;

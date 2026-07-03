@@ -93,6 +93,12 @@ export function syncPermissionsFromHeaders(allowedTabsHeader: string | null, rol
 export async function mapErrorResponse(response: Response, endpoint: string, method: string): Promise<Error> {
   let errorMsg = `Erro no servidor (HTTP ${response.status})`;
   const responseClone = response.clone();
+  
+  if (response.status === 409) {
+    window.dispatchEvent(new CustomEvent('concurrency-conflict'));
+    return new Error('Base de dados atualizada por outro dispositivo. Recarregando dados...');
+  }
+
   try {
     const errorData = await response.json();
     errorMsg = errorData.message || errorData.detail || errorData.title || errorMsg;
@@ -147,6 +153,9 @@ export async function handleAuthRefresh(apiBase: string, url: string, config: Re
   return null;
 }
 
+const etagCache = new Map<string, string>();
+const memoryCache = new Map<string, any>();
+
 export async function request<T = any>(endpoint: string, options: CustomRequestInit = {}): Promise<T> {
   const method = options.method || 'GET';
   const isMutation = method !== 'GET';
@@ -164,6 +173,10 @@ export async function request<T = any>(endpoint: string, options: CustomRequestI
   
   const token = localStorage.getItem('jwtToken');
   const headers = buildHeaders(options, token);
+
+  if (method === 'GET' && etagCache.has(endpoint)) {
+    headers['If-None-Match'] = etagCache.get(endpoint)!;
+  }
 
   const config: RequestInit = {
     ...options,
@@ -193,6 +206,10 @@ export async function request<T = any>(endpoint: string, options: CustomRequestI
   }
 
   syncPermissionsFromHeaders(response.headers.get('X-User-Allowed-Tabs'), response.headers.get('X-User-Role'));
+
+  if (response.status === 304 && method === 'GET') {
+    return memoryCache.get(endpoint) as T;
+  }
 
   if (!response.ok) {
     if (response.status === 401) {
@@ -239,6 +256,11 @@ export async function request<T = any>(endpoint: string, options: CustomRequestI
   }
 
   if (method === 'GET') {
+    const etag = response.headers.get('ETag');
+    if (etag) {
+      etagCache.set(endpoint, etag);
+      memoryCache.set(endpoint, result);
+    }
     await cacheGetResult(endpoint, result);
   }
 
