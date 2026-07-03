@@ -117,6 +117,35 @@ public class MealPlanCommandHandlerTests
         await act.Should().ThrowAsync<ForbiddenException>();
         _repoMock.Verify(r => r.DeleteAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
+
+    [Fact]
+    public async Task Delete_ChamadorSemPerfilAtivo_PlanoComDono_LancaForbidden()
+    {
+        // Edge R17-S3 (fail-closed): ActiveProfileId vazio não vira bypass da checagem de dono.
+        _contextMock.Setup(c => c.ActiveProfileId).Returns(string.Empty);
+        _repoMock.Setup(r => r.GetByIdAsync("plan-dono", It.IsAny<CancellationToken>()))
+                 .ReturnsAsync(new MealPlanModel { Id = "plan-dono", ProfileId = "dono-real" });
+        var sut = new DeleteMealPlanCommandHandler(_repoMock.Object, _contextMock.Object);
+
+        var act = async () => await sut.HandleAsync(new DeleteMealPlanCommand("plan-dono"));
+
+        await act.Should().ThrowAsync<ForbiddenException>();
+        _repoMock.Verify(r => r.DeleteAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Delete_PlanoLegadoSemDono_Deleta()
+    {
+        // Plano legado (ProfileId vazio) permanece excluível.
+        _contextMock.Setup(c => c.ActiveProfileId).Returns("profile-1");
+        _repoMock.Setup(r => r.GetByIdAsync("plan-legado", It.IsAny<CancellationToken>()))
+                 .ReturnsAsync(new MealPlanModel { Id = "plan-legado", ProfileId = "" });
+        var sut = new DeleteMealPlanCommandHandler(_repoMock.Object, _contextMock.Object);
+
+        await sut.HandleAsync(new DeleteMealPlanCommand("plan-legado"));
+
+        _repoMock.Verify(r => r.DeleteAsync("plan-legado", It.IsAny<CancellationToken>()), Times.Once);
+    }
 }
 
 public class MealPlanQueryHandlerTests

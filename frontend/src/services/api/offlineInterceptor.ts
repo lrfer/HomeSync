@@ -14,6 +14,14 @@ export function extractId(endpoint: string): string {
   return parts[parts.length - 1];
 }
 
+// Para endpoints de ação com sufixo (ex.: `/pantry/{id}/deduct`), o id do recurso é o
+// penúltimo segmento — extractId devolveria o sufixo ("deduct") em vez do id (R17-B2/deduct).
+export function extractResourceIdBeforeAction(endpoint: string): string {
+  const cleanEndpoint = endpoint.split('?')[0];
+  const parts = cleanEndpoint.split('/').filter(Boolean);
+  return parts.length >= 2 ? parts[parts.length - 2] : '';
+}
+
 export async function handleOfflineMutation(endpoint: string, method: string, body: any): Promise<any> {
   const cleanMethod = method.toUpperCase();
   let type: string;
@@ -68,14 +76,16 @@ export async function handleOfflineMutation(endpoint: string, method: string, bo
       await addToSyncQueue({ type, id, data: body });
       return body;
     } else if (cleanMethod === 'PATCH' && endpoint.includes('/deduct')) {
+      // O endpoint real é `/pantry/{id}/deduct?quantity=N`: o id do item é o segmento ANTES de "deduct".
+      const deductId = extractResourceIdBeforeAction(endpoint);
       const urlParams = new URLSearchParams(endpoint.split('?')[1]);
       const qtyStr = urlParams.get('quantity') || '0';
       const qty = parseFloat(qtyStr);
-      const idx = cache.findIndex(p => p.id === id);
+      const idx = cache.findIndex(p => p.id === deductId);
       if (idx !== -1) {
         cache[idx].quantity = Math.max(0, cache[idx].quantity - qty);
         await setLocalPantry(cache);
-        await addToSyncQueue({ type: 'UPDATE_PANTRY', id, data: cache[idx] });
+        await addToSyncQueue({ type: 'UPDATE_PANTRY', id: deductId, data: cache[idx] });
       }
       return null;
     } else if (cleanMethod === 'DELETE') {

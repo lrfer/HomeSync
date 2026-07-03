@@ -73,29 +73,18 @@ public class DeductPantryItemQuantityCommandHandler : ICommandHandler<DeductPant
 
     public async Task HandleAsync(DeductPantryItemQuantityCommand command, CancellationToken cancellationToken = default)
     {
-        const int maxAttempts = 5;
-        for (int attempt = 1; attempt <= maxAttempts; attempt++)
+        // R17-B2: o retry por concorrência antigo era código morto — UpdateAsync só marca a entidade;
+        // o SaveChanges (e portanto o DbUpdateConcurrencyException) só acontece no MediatorBus/UoW,
+        // DEPOIS deste handler retornar, fora deste try. A concorrência otimista agora é real
+        // (Version é incrementado em AppDbContext.SaveChanges) e o conflito vira ConflictException (409)
+        // no EfUnitOfWork — retryável pelo cliente/fila offline.
+        var item = await _pantryRepository.GetByIdAsync(command.Id, cancellationToken);
+        if (item == null || item.DeductQuantity(command.QuantityUsed) <= 0)
         {
-            var item = await _pantryRepository.GetByIdAsync(command.Id, cancellationToken);
-            if (item == null || item.DeductQuantity(command.QuantityUsed) <= 0)
-            {
-                return;
-            }
-
-            try
-            {
-                await _pantryRepository.UpdateAsync(command.Id, item, cancellationToken);
-                return;
-            }
-            catch (InvalidOperationException) when (attempt < maxAttempts)
-            {
-                // Retry concurrency
-            }
-            catch (InvalidOperationException)
-            {
-                throw new Exceptions.ConflictException("error.pantryItemConcurrencyConflict");
-            }
+            return;
         }
+
+        await _pantryRepository.UpdateAsync(command.Id, item, cancellationToken);
     }
 }
 

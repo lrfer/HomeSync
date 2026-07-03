@@ -54,4 +54,32 @@ public class DeleteDietLogCommandHandlerTests
 
         _repoMock.Verify(r => r.DeleteAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
+
+    [Fact]
+    public async Task Handle_ChamadorSemPerfilAtivo_LogComDono_LancaForbidden()
+    {
+        // Edge R17-S2 (fail-closed): ActiveProfileId vazio não pode virar bypass da checagem de dono.
+        var contextSemPerfil = new Mock<IUserContext>();
+        contextSemPerfil.Setup(c => c.ActiveProfileId).Returns(string.Empty);
+        var sut = new DeleteDietLogCommandHandler(_repoMock.Object, contextSemPerfil.Object);
+        _repoMock.Setup(r => r.GetByIdAsync("log-xyz", It.IsAny<CancellationToken>()))
+                 .ReturnsAsync(new DietLog { Id = "log-xyz", ProfileId = "dono-real" });
+
+        var act = async () => await sut.HandleAsync(new DeleteDietLogCommand("log-xyz"));
+
+        await act.Should().ThrowAsync<Exceptions.ForbiddenException>();
+        _repoMock.Verify(r => r.DeleteAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_LogLegadoSemDono_Deleta()
+    {
+        // Log legado (pré-perfis, ProfileId vazio) permanece excluível por qualquer perfil.
+        _repoMock.Setup(r => r.GetByIdAsync("log-legado", It.IsAny<CancellationToken>()))
+                 .ReturnsAsync(new DietLog { Id = "log-legado", ProfileId = "" });
+
+        await _sut.HandleAsync(new DeleteDietLogCommand("log-legado"));
+
+        _repoMock.Verify(r => r.DeleteAsync("log-legado", It.IsAny<CancellationToken>()), Times.Once);
+    }
 }

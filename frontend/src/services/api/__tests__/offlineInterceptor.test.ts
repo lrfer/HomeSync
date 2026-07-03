@@ -166,33 +166,44 @@ describe('offlineInterceptor', () => {
   });
 
   describe('branch /deduct da dispensa (PATCH)', () => {
-    // DEFEITO PRÉ-EXISTENTE (fora do escopo R17-F2/F3 — apenas reportado, não corrigido aqui):
-    // para o endpoint real `/pantry/{id}/deduct?quantity=N` (pantryApi.deduct), extractId devolve
-    // o último segmento "deduct" em vez do id do item, então o findIndex nunca acha o item e a
-    // baixa offline vira um no-op silencioso (sem atualizar cache e sem enfileirar UPDATE_PANTRY).
-    it('endpoint real /pantry/{id}/deduct: comportamento atual é no-op (id extraído é "deduct")', async () => {
+    // R17-B2 (fix): o endpoint real é `/pantry/{id}/deduct?quantity=N`; o id do item é o segmento
+    // ANTES de "deduct". Antes, extractId devolvia "deduct" e a baixa offline virava no-op silencioso.
+    it('endpoint real /pantry/{id}/deduct: deduz o item correto e enfileira UPDATE_PANTRY', async () => {
       getLocalPantry.mockResolvedValueOnce([{ id: 'abc-1', name: 'Arroz', quantity: 5 }]);
+
+      const result = await handleOfflineMutation('/pantry/abc-1/deduct?quantity=2', 'PATCH', undefined);
+
+      expect(result).toBeNull();
+      expect(setLocalPantry).toHaveBeenCalledWith([expect.objectContaining({ id: 'abc-1', quantity: 3 })]); // 5 - 2
+      expect(addToSyncQueue).toHaveBeenCalledWith({
+        type: 'UPDATE_PANTRY',
+        id: 'abc-1',
+        data: expect.objectContaining({ id: 'abc-1', quantity: 3 }),
+      });
+    });
+
+    it('deduz com piso em zero quando a quantidade excede o disponível', async () => {
+      getLocalPantry.mockResolvedValueOnce([{ id: 'abc-1', name: 'Arroz', quantity: 5 }]);
+
+      const result = await handleOfflineMutation('/pantry/abc-1/deduct?quantity=7', 'PATCH', undefined);
+
+      expect(result).toBeNull();
+      expect(setLocalPantry).toHaveBeenCalledWith([expect.objectContaining({ id: 'abc-1', quantity: 0 })]); // 5 - 7 → piso 0
+      expect(addToSyncQueue).toHaveBeenCalledWith({
+        type: 'UPDATE_PANTRY',
+        id: 'abc-1',
+        data: expect.objectContaining({ quantity: 0 }),
+      });
+    });
+
+    it('item inexistente no cache: no-op (sem atualizar cache nem enfileirar)', async () => {
+      getLocalPantry.mockResolvedValueOnce([{ id: 'outro', name: 'Feijão', quantity: 9 }]);
 
       const result = await handleOfflineMutation('/pantry/abc-1/deduct?quantity=2', 'PATCH', undefined);
 
       expect(result).toBeNull();
       expect(setLocalPantry).not.toHaveBeenCalled();
       expect(addToSyncQueue).not.toHaveBeenCalled();
-    });
-
-    it('quando o item é encontrado, a lógica do branch deduz com piso em zero e enfileira UPDATE_PANTRY', async () => {
-      // Exercita a lógica interna do branch: item cujo id coincide com o segmento extraído.
-      getLocalPantry.mockResolvedValueOnce([{ id: 'deduct', name: 'Arroz', quantity: 5 }]);
-
-      const result = await handleOfflineMutation('/pantry/deduct?quantity=7', 'PATCH', undefined);
-
-      expect(result).toBeNull();
-      expect(setLocalPantry).toHaveBeenCalledWith([expect.objectContaining({ quantity: 0 })]); // 5 - 7 → piso 0
-      expect(addToSyncQueue).toHaveBeenCalledWith({
-        type: 'UPDATE_PANTRY',
-        id: 'deduct',
-        data: expect.objectContaining({ quantity: 0 }),
-      });
     });
   });
 });

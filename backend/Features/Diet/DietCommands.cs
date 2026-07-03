@@ -98,8 +98,11 @@ public class DeleteDietLogCommandHandler : ICommandHandler<DeleteDietLogCommand>
         if (log == null) return; // idempotente
 
         // R17-S2: só exclui diário do perfil ativo do chamador (fecha IDOR de escrita entre perfis).
+        // Fail-closed: o guard é a favor do DONO do registro, não do chamador. Um log SEM ProfileId
+        // é legado (pré-perfis) e permanece excluível; um log COM dono exige match — se o chamador
+        // não tem ActiveProfileId (nunca acontece p/ request autenticado, cai em UserId), nega.
         var profileId = _userContext.ActiveProfileId;
-        if (!string.IsNullOrEmpty(profileId) && log.ProfileId != profileId)
+        if (!string.IsNullOrEmpty(log.ProfileId) && log.ProfileId != profileId)
         {
             throw new Exceptions.ForbiddenException("error.accessDeniedNotYourProfile");
         }

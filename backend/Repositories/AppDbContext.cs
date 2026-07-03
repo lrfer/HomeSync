@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
 using HomeSync.Api.Models;
 using HomeSync.Api.Models.Nutrition;
 
@@ -210,5 +212,35 @@ public class AppDbContext : DbContext
                 BaseIngredientId = null
             }
         );
+    }
+
+    // R17-B2: incrementa Version em toda entidade MODIFICADA antes de persistir.
+    // As entidades já declaram Version como IsConcurrencyToken() (ver OnModelCreating), porém
+    // ninguém incrementava o valor → o "WHERE Version = @old" gerado pelo EF sempre casava e
+    // dois UPDATEs concorrentes se sobrescreviam silenciosamente (lost update — ex.: duas baixas
+    // simultâneas do mesmo item de dispensa). Mexendo só no CurrentValue, o EF mantém o valor
+    // ORIGINAL (lido do banco) na cláusula WHERE e grava o novo no SET, fazendo a concorrência
+    // otimista realmente detectar conflitos (DbUpdateConcurrencyException → ConflictException no UoW).
+    private void BumpVersions()
+    {
+        foreach (var entry in ChangeTracker.Entries<IEntity>())
+        {
+            if (entry.State == EntityState.Modified)
+            {
+                entry.Entity.Version++;
+            }
+        }
+    }
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        BumpVersions();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        BumpVersions();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 }

@@ -759,9 +759,10 @@ Núcleo essencialmente auditado. Restam só não-itens condicionais (**R2-D2**/*
 
 ---
 
-## 🔎 Rodada 17 — PLANEJADA (varredura FRESCA por 3 esquadrões reais, 2026-07-02)
+## ✅ Rodada 17 — IMPLEMENTADA E VERIFICADA (varredura FRESCA por 3 esquadrões reais, 2026-07-02 / fechada 2026-07-03)
 
-> Primeira varredura ampla nova desde a R13 (as R14–R16 foram guiadas por resíduos). 3 agentes general-purpose (Backend/Seg, Banco/Arq, Front/QA). **Achados 🔴 abaixo VERIFICADOS por mim no código atual** (1 falso-positivo do esquadrão foi barrado). **STATUS: só reportado — dono pediu para NÃO implementar ainda.** `system-admin` fora de escopo.
+> Primeira varredura ampla nova desde a R13 (as R14–R16 foram guiadas por resíduos). 3 agentes general-purpose (Backend/Seg, Banco/Arq, Front/QA). **Achados 🔴 abaixo VERIFICADOS no código** (1 falso-positivo do esquadrão foi barrado). `system-admin` fora de escopo.
+> **STATUS FINAL (2026-07-03): TODOS os 🔴 e 🟡 acionáveis implementados.** Backend UnitTests **508/508**, IntegrationTests build 0 erros, frontend Jest **154/154 (15 suítes)**. Ver "Fechamento R17" ao fim da seção.
 
 ### 🔴 Confirmados (verificados)
 - **R17-S1 🔴 IDOR de Perfis (BOLA):** [`ProfilesController.cs:54,90,115`](backend/Controllers/ProfilesController.cs#L54) despacham `GetProfileByIdQuery`/`UpdateProfileCommand`/`DeleteProfileCommand` com `id` cru; nenhum handler filtra `OwnerId` ([`AuthQueries.cs:171-174`](backend/Features/Auth/AuthQueries.cs#L171), [`UpdateProfileCommand.cs:31`](backend/Features/Auth/Commands/UpdateProfileCommand.cs#L31), [`DeleteProfileCommand.cs:31`](backend/Features/Auth/Commands/DeleteProfileCommand.cs#L31)). Qualquer autenticado lê/edita/apaga perfil de outra família (inclui `ReadOnlyPin` em claro). Contraste: `GetAllProfilesQueryHandler` escopa por `OwnerId`. **Fix:** carregar o perfil e exigir `OwnerId == (FamilyId ?? UserId)` nas 3 ops, tratando `OwnerId == null` como legado (igual ao `GetAll`).
@@ -787,3 +788,18 @@ Núcleo essencialmente auditado. Restam só não-itens condicionais (**R2-D2**/*
 
 ### Ordem sugerida (quando o dono liberar)
 `R17-S1/S2/S3 (IDOR 🔴) → R17-F1 (nav web) → R17-B1 (dedução atômica) → R17-B2/B3 (concorrência/refresh) → R17-F2/F3/F4 (front) → QA offlineSync/offlineInterceptor`. IDOR exige tratar `OwnerId == null` legado. Verificar UnitTests **E** IntegrationTests após mexer em autorização.
+
+### ✅ Fechamento R17 (2026-07-03)
+Sessão colaborativa (dono editando no IDE + assistente em paralelo). Estado final verde: Backend UnitTests **508/508**, IntegrationTests build **0 erros**, frontend Jest **154/154 (15 suítes)**.
+
+- **S1 IDOR Perfis ✅** — `GetOwnedProfileByIdQuery` + `ProfileOwnership.IsOwnedBy` (legado `OwnerId==null` OU `OwnerId==(FamilyId??UserId)`); `Update/DeleteProfileCommandHandler` com `IUserContext` lançam NotFound se não-dono (anti-enumeração); `ProfilesController` fino. (commitado em `403786f`)
+- **S2/S3 IDOR delete DietLog/MealPlan ✅** — `Delete{DietLog,MealPlan}CommandHandler` carregam a entidade (null→idempotente) e negam se dono ≠ chamador. **Edge do ActiveProfileId (Tarefa 3) RESOLVIDO**: guard reescrito como fail-closed a favor do DONO — `!string.IsNullOrEmpty(log.ProfileId) && log.ProfileId != profileId`. Registro SEM ProfileId é legado (excluível); registro COM dono exige match, negando inclusive quando o chamador não tem `ActiveProfileId` (que nunca ocorre autenticado — cai em `UserId`).
+- **F1 nav web ✅** — `Layout.tsx` usa `isNativeApp` (chamada) nas 4 ocorrências. (commitado em `403786f`)
+- **B1 dedução atômica ✅** — `RecipeCookedEventHandler` deduz via `_pantryRepository` no mesmo escopo (commit único do `DomainEventDispatcher`), sem `SendAsync` por ingrediente. (commitado em `403786f`)
+- **B2 concorrência otimista ✅** — **decisão: bump manual de `Version`, NÃO xmin** (xmin exige migração e não funciona no EF InMemory dos UnitTests). `AppDbContext.SaveChanges/SaveChangesAsync` incrementa `Version` de toda entidade `Modified` (mexe só no CurrentValue → EF mantém o original no WHERE) → a OCC, já configurada em 15 entidades, passa a detectar conflito de verdade. `EfUnitOfWork` traduz `DbUpdateConcurrencyException`→`ConflictException` (409, retryável). Retry morto do `DeductPantryItemQuantityCommandHandler` removido (o SaveChanges ocorre no MediatorBus, fora do handler). +testes de versionamento.
+- **B3 reuso de refresh token ✅** — `RotateRefreshTokenCommandHandler` busca o token sem filtrar `IsRevoked`; se já revogado (replay), revoga TODA a cadeia ativa do usuário. **Fix crítico:** injeta `IUnitOfWork` e **commita a revogação ANTES de lançar** — sem isso, o `throw` impediria o commit do MediatorBus e a revogação se perderia (bug detectado na verificação). +teste que assere o commit.
+- **F2/F3/F4 ✅** — leak do listener `online` corrigido; DELETE offline de `temp_` cancela o CREATE (`removeQueuedActionsByTempId` + `isTempId`); `RecipeCard` extraído de `HomePage` com `memo`. (commitado em `403786f`)
+- **/deduct offline ✅ (achado novo do QA, agora corrigido)** — `extractResourceIdBeforeAction` extrai o id ANTES do sufixo `/deduct` (`extractId` devolvia "deduct" → no-op silencioso). Teste atualizado do comportamento bugado→corrigido.
+- **QA P0 ✅** — `offlineSync.test.ts` (19) + `offlineInterceptor.test.ts` ampliado cobrem fila/backoff/temp-id/deduct. (commitado em `403786f`)
+- **Ainda ABERTO (fora do fechamento, dívida conhecida):** R17-B4 (transações compostas do MediatorBus — dívida arquitetural já registrada) e os nits 🟢 (SignalR por profile, `GetShoppingSuggestions` pesado, `AsNoTracking` global, `double` em Price/macros, debounce do AutocompleteInput) → candidatos a R18.
+- **LIÇÃO:** a verificação PEGOU o bug de persistência do B3 (revogação sem commit antes do throw) que o teste original não pegava (só inspecionava objetos em memória). Reforça: teste de handler que muta+lança precisa verificar a persistência (mock `IUnitOfWork.CommitAsync`).

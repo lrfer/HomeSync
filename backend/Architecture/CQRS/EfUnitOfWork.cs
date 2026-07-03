@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using HomeSync.Api.Exceptions;
 using HomeSync.Api.Repositories;
 
 namespace HomeSync.Api.Architecture.CQRS;
@@ -18,10 +19,12 @@ public class EfUnitOfWork : IUnitOfWork
         {
             return await _context.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateConcurrencyException ex)
+        catch (DbUpdateConcurrencyException)
         {
-            throw new InvalidOperationException(
-                "Erro de concorrência: O registro foi modificado ou excluído por outro usuário.", ex);
+            // R17-B2: com o bump de Version (AppDbContext.BumpVersions) a OCC passou a detectar
+            // conflitos de verdade. Traduz para ConflictException (HTTP 409) — retryável pelo
+            // cliente/fila offline — em vez de um InvalidOperationException genérico (que virava 500).
+            throw new ConflictException("error.concurrencyConflict");
         }
     }
 }

@@ -73,8 +73,11 @@ public class DeductPantryItemQuantityCommandHandlerTests
         item.Quantity.Should().Be(350);
     }
 
+    // R17-B2: o handler NÃO tem mais retry próprio (era código morto — SaveChanges só ocorre no
+    // MediatorBus/UoW após o handler). A concorrência é resolvida pela OCC real (Version bump) que
+    // vira ConflictException no EfUnitOfWork. Aqui só garantimos que o handler chama UpdateAsync 1x.
     [Fact]
-    public async Task Handle_UpdateLancaExcecao5Vezes_LancaConflictException()
+    public async Task Handle_DeducaoValida_ChamaUpdateAsyncUmaUnicaVez_SemRetry()
     {
         var item = new PantryItem { Id = "item-1", Name = "Feijão", Quantity = 5000, Unit = "g" };
         _repoMock
@@ -82,11 +85,10 @@ public class DeductPantryItemQuantityCommandHandlerTests
             .ReturnsAsync(item);
         _repoMock
             .Setup(r => r.UpdateAsync(It.IsAny<string>(), It.IsAny<PantryItem>()))
-            .ThrowsAsync(new InvalidOperationException("Conflito simulado"));
+            .Returns(Task.CompletedTask);
 
-        await Assert.ThrowsAsync<ConflictException>(() =>
-            _sut.HandleAsync(new DeductPantryItemQuantityCommand("item-1", 100)));
+        await _sut.HandleAsync(new DeductPantryItemQuantityCommand("item-1", 100));
 
-        _repoMock.Verify(r => r.UpdateAsync(It.IsAny<string>(), It.IsAny<PantryItem>()), Times.Exactly(5));
+        _repoMock.Verify(r => r.UpdateAsync(It.IsAny<string>(), It.IsAny<PantryItem>()), Times.Once);
     }
 }
