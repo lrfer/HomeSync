@@ -34,7 +34,7 @@ public class UpsertDietLogCommandHandlerTests
         await _sut.HandleAsync(new UpsertDietLogCommand(log));
 
         _repoMock.Verify(r => r.CreateAsync(It.IsAny<DietLog>(), It.IsAny<CancellationToken>()), Times.Once);
-        _repoMock.Verify(r => r.UpdateAsync(It.IsAny<string>(), It.IsAny<DietLog>(), It.IsAny<CancellationToken>()), Times.Never);
+        _repoMock.Verify(r => r.Update(It.IsAny<string>(), It.IsAny<DietLog>()), Times.Never);
     }
 
     [Fact]
@@ -45,13 +45,12 @@ public class UpsertDietLogCommandHandlerTests
             .Setup(r => r.FindOneAsync(It.IsAny<Expression<Func<DietLog, bool>>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(existing);
         _repoMock
-            .Setup(r => r.UpdateAsync(It.IsAny<string>(), It.IsAny<DietLog>(), It.IsAny<CancellationToken>()))
-            .Returns(Task.CompletedTask);
+            .Setup(r => r.Update(It.IsAny<string>(), It.IsAny<DietLog>()));
 
         var log = new DietLog { Date = new DateTime(2026, 6, 18) };
         var result = await _sut.HandleAsync(new UpsertDietLogCommand(log));
 
-        _repoMock.Verify(r => r.UpdateAsync("log-existing", log, It.IsAny<CancellationToken>()), Times.Once);
+        _repoMock.Verify(r => r.Update("log-existing", log), Times.Once);
         result.Id.Should().Be("log-existing");
     }
 

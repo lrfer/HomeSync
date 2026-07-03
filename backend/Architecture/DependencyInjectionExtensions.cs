@@ -38,10 +38,11 @@ namespace Microsoft.Extensions.DependencyInjection
 
         public static IServiceCollection AddHomeSyncCqrs(this IServiceCollection services)
         {
-            services.AddSingleton<DomainEventDispatcher>();
-            services.AddSingleton<IDomainEventDispatcher>(sp => sp.GetRequiredService<DomainEventDispatcher>());
-            services.AddHostedService(sp => sp.GetRequiredService<DomainEventDispatcher>());
-            services.AddSingleton<IMediatorBus, MediatorBus>();
+            services.AddScoped<ScopedDomainEventDispatcher>();
+            services.AddScoped<IDomainEventDispatcher>(sp => sp.GetRequiredService<ScopedDomainEventDispatcher>());
+            services.AddSingleton<IBackgroundEventChannel, BackgroundEventChannel>();
+            services.AddHostedService<BackgroundEventProcessor>();
+            services.AddScoped<IMediatorBus, MediatorBus>();
             services.AddScoped<IUnitOfWork, EfUnitOfWork>();
 
             // Handlers

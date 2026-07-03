@@ -49,7 +49,7 @@ public class GetAllRecipesQueryHandler : IQueryHandler<GetAllRecipesQuery, HomeS
         if (query.Page == null && query.PageSize == null)
         {
             var specAll = new Repositories.Specifications.RecipesByProfileSpec(profileId);
-            var itemsAll = await _recipeRepository.FindAsync(specAll, cancellationToken);
+            var itemsAll = await _recipeRepository.FindReadOnlyAsync(specAll, cancellationToken);
             return new HomeSync.Api.DTOs.Responses.PagedResult<Recipe>
             {
                 Items = itemsAll,
@@ -67,7 +67,7 @@ public class GetAllRecipesQueryHandler : IQueryHandler<GetAllRecipesQuery, HomeS
         var totalItems = await _recipeRepository.CountAsync(countSpec, cancellationToken);
 
         var spec = new Repositories.Specifications.RecipesByProfileSpec(profileId, page, pageSize);
-        var items = await _recipeRepository.FindAsync(spec, cancellationToken);
+        var items = await _recipeRepository.FindReadOnlyAsync(spec, cancellationToken);
 
         var totalPages = (int)Math.Ceiling((double)totalItems / pageSize);
 
@@ -125,7 +125,7 @@ public class GetRecipesByIdsQueryHandler : IQueryHandler<GetRecipesByIdsQuery, L
         if (ids.Count == 0) return new List<Recipe>();
 
         var profileId = _userContext.ActiveProfileId;
-        return await _recipeRepository.FindAsync(r =>
+        return await _recipeRepository.FindReadOnlyAsync(r =>
             ids.Contains(r.Id!) &&
             (string.IsNullOrEmpty(profileId) || r.ProfileId == profileId), cancellationToken);
     }

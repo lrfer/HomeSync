@@ -52,7 +52,7 @@ public class ForgotPasswordCommandHandler : ICommandHandler<ForgotPasswordComman
         foreach (var old in existing)
         {
             old.Used = true;
-            await _resetTokenRepository.UpdateAsync(old.Id!, old);
+            _resetTokenRepository.Update(old.Id!, old);
         }
 
         // Gerar token opaco (32 bytes = 256 bits de entropia)

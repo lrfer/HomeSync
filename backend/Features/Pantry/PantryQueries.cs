@@ -35,7 +35,7 @@ public class GetPantryItemsQueryHandler : IQueryHandler<GetPantryItemsQuery, Lis
     {
         var profileId = _userContext.ActiveProfileId;
         var spec = new Repositories.Specifications.PantryItemsByProfileSpec(profileId);
-        return await _pantryRepository.FindAsync(spec, cancellationToken);
+        return await _pantryRepository.FindReadOnlyAsync(spec, cancellationToken);
     }
 }
 
@@ -80,6 +80,6 @@ public class GetExpiringPantryItemsQueryHandler : IQueryHandler<GetExpiringPantr
     {
         var profileId = _userContext.ActiveProfileId;
         var spec = new Repositories.Specifications.PantryItemsExpiringSpec(query.Days, profileId);
-        return await _pantryRepository.FindAsync(spec, cancellationToken);
+        return await _pantryRepository.FindReadOnlyAsync(spec, cancellationToken);
     }
 }

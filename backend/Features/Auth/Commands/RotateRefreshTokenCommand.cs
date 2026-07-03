@@ -57,7 +57,7 @@ public class RotateRefreshTokenCommandHandler : ICommandHandler<RotateRefreshTok
             throw new Exceptions.UnauthorizedException("error.userNotFound");
 
         stored.IsRevoked = true;
-        await _refreshTokenRepository.UpdateAsync(stored.Id!, stored, cancellationToken);
+        _refreshTokenRepository.Update(stored.Id!, stored);
 
         var newTokenString = _tokenService.GenerateRefreshToken();
         await _refreshTokenRepository.CreateAsync(new RefreshToken
@@ -78,7 +78,7 @@ public class RotateRefreshTokenCommandHandler : ICommandHandler<RotateRefreshTok
         foreach (var token in active)
         {
             token.IsRevoked = true;
-            await _refreshTokenRepository.UpdateAsync(token.Id!, token, cancellationToken);
+            _refreshTokenRepository.Update(token.Id!, token);
         }
     }
 }

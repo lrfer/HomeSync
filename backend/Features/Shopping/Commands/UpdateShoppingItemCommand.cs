@@ -52,6 +52,6 @@ public class UpdateShoppingItemCommandHandler : ICommandHandler<UpdateShoppingIt
                 _domainEventDispatcher.Publish(new ShoppingItemEditedEvent(item.Name, fId, userId, userName));
             }
         }
-        await _shoppingItemRepository.UpdateAsync(command.Id, item);
+        _shoppingItemRepository.Update(command.Id, item);
     }
 }

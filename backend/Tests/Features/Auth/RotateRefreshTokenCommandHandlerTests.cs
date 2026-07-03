@@ -52,7 +52,7 @@ public class RotateRefreshTokenCommandHandlerTests
 
         result.NewRefreshToken.Should().Be("novo-token");
         result.User.Id.Should().Be("u1");
-        _refreshRepo.Verify(r => r.UpdateAsync("rt-1", It.Is<RefreshToken>(t => t.IsRevoked), It.IsAny<CancellationToken>()), Times.Once);
+        _refreshRepo.Verify(r => r.Update("rt-1", It.Is<RefreshToken>(t => t.IsRevoked)), Times.Once);
         _refreshRepo.Verify(r => r.CreateAsync(It.Is<RefreshToken>(t => t.Token == "novo-token"), It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -110,7 +110,7 @@ public class RotateRefreshTokenCommandHandlerTests
 
         await act.Should().ThrowAsync<Exceptions.UnauthorizedException>();
         // Cada token ativo da cadeia foi revogado.
-        _refreshRepo.Verify(r => r.UpdateAsync(It.IsAny<string>(), It.Is<RefreshToken>(t => t.IsRevoked), It.IsAny<CancellationToken>()), Times.Exactly(2));
+        _refreshRepo.Verify(r => r.Update(It.IsAny<string>(), It.Is<RefreshToken>(t => t.IsRevoked)), Times.Exactly(2));
         ativos.Should().OnlyContain(t => t.IsRevoked);
         // A revogação é PERSISTIDA antes do throw (o MediatorBus não commitaria após a exceção).
         _unitOfWork.Verify(u => u.CommitAsync(It.IsAny<CancellationToken>()), Times.Once);

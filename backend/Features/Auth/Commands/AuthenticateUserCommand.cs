@@ -60,7 +60,7 @@ public class AuthenticateUserCommandHandler : ICommandHandler<AuthenticateUserCo
             {
                 user.AllowedTabs.Add(AllowedTabs.RemoveMember);
             }
-            await _userRepository.UpdateAsync(user.Id!, user, cancellationToken);
+            _userRepository.Update(user.Id!, user);
             await _permissionsCache.InvalidateAsync(user.Id!, cancellationToken);
         }
 

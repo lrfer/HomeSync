@@ -10,10 +10,10 @@ public class SystemLog : IEntity
     /// </summary>
     public string? Id { get; set; }
 
-    /// <summary>
+    public uint Version { get; set; }    /// <summary>
     /// Versão do documento para concorrência (OCC).
     /// </summary>
-    public int Version { get; set; }
+
 
 
     /// <summary>

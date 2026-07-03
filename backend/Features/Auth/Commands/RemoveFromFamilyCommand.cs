@@ -66,7 +66,7 @@ public class RemoveFromFamilyCommandHandler : ICommandHandler<RemoveFromFamilyCo
         user.Role = Roles.Member;
         user.AllowedTabs = new List<string> { AllowedTabs.Recipes, AllowedTabs.Shopping, AllowedTabs.Pantry, AllowedTabs.Diet, AllowedTabs.Dashboard };
         
-        await _userRepository.UpdateAsync(user.Id!, user, cancellationToken);
+        _userRepository.Update(user.Id!, user);
 
         // Lazy reload: invalida e deixa a próxima leitura repovoar do banco (fonte da verdade).
         await _permissionsCache.InvalidateAsync(user.Id!, cancellationToken);

@@ -58,7 +58,7 @@ public class CreateFamilyCommandHandler : ICommandHandler<CreateFamilyCommand, F
             {
                 creator.AllowedTabs.Add(AllowedTabs.RemoveMember);
             }
-            await _userRepository.UpdateAsync(command.CreatorUserId, creator);
+            _userRepository.Update(command.CreatorUserId, creator);
         }
 
         return family;

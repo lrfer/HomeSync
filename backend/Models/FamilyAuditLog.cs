@@ -6,7 +6,7 @@ public class FamilyAuditLog : IEntity
 {
     public string? Id { get; set; }
 
-    public int Version { get; set; }
+    public uint Version { get; set; }
 
 
     public string FamilyId { get; set; } = string.Empty;

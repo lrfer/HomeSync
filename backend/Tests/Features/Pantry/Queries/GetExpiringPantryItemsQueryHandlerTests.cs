@@ -26,7 +26,7 @@ public class GetExpiringPantryItemsQueryHandlerTests
         var soon    = new PantryItem { Name = "Em breve", ExpirationDate = DateTime.UtcNow.AddDays(1) };
         var later   = new PantryItem { Name = "Mais tarde", ExpirationDate = DateTime.UtcNow.AddDays(5) };
         _repoMock
-            .Setup(r => r.FindAsync(It.IsAny<ISpecification<PantryItem>>()))
+            .Setup(r => r.FindReadOnlyAsync(It.IsAny<ISpecification<PantryItem>>()))
             .ReturnsAsync(new List<PantryItem> { soon, later });
 
         var result = await _sut.HandleAsync(new GetExpiringPantryItemsQuery(7));
@@ -39,7 +39,7 @@ public class GetExpiringPantryItemsQueryHandlerTests
     public async Task Handle_SemItensExpirados_RetornaListaVazia()
     {
         _repoMock
-            .Setup(r => r.FindAsync(It.IsAny<ISpecification<PantryItem>>()))
+            .Setup(r => r.FindReadOnlyAsync(It.IsAny<ISpecification<PantryItem>>()))
             .ReturnsAsync(new List<PantryItem>());
 
         var result = await _sut.HandleAsync(new GetExpiringPantryItemsQuery(7));
@@ -51,12 +51,12 @@ public class GetExpiringPantryItemsQueryHandlerTests
     public async Task Handle_UsaSpecification_ChamaFindAsyncUmaVez()
     {
         _repoMock
-            .Setup(r => r.FindAsync(It.IsAny<ISpecification<PantryItem>>()))
+            .Setup(r => r.FindReadOnlyAsync(It.IsAny<ISpecification<PantryItem>>()))
             .ReturnsAsync(new List<PantryItem>());
 
         await _sut.HandleAsync(new GetExpiringPantryItemsQuery(3));
 
-        _repoMock.Verify(r => r.FindAsync(It.IsAny<ISpecification<PantryItem>>()), Times.Once);
+        _repoMock.Verify(r => r.FindReadOnlyAsync(It.IsAny<ISpecification<PantryItem>>()), Times.Once);
     }
 
     [Fact]
@@ -64,7 +64,7 @@ public class GetExpiringPantryItemsQueryHandlerTests
     {
         var item = new PantryItem { Name = "Iogurte", ExpirationDate = DateTime.UtcNow.AddDays(2) };
         _repoMock
-            .Setup(r => r.FindAsync(It.IsAny<ISpecification<PantryItem>>()))
+            .Setup(r => r.FindReadOnlyAsync(It.IsAny<ISpecification<PantryItem>>()))
             .ReturnsAsync(new List<PantryItem> { item });
 
         var result = await _sut.HandleAsync(new GetExpiringPantryItemsQuery(7));

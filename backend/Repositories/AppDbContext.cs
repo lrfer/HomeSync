@@ -58,26 +58,26 @@ public class AppDbContext : DbContext
             .HasIndex(s => s.Term);
 
         // --- Concurrency Checks (OCC) for SQL ---
-        modelBuilder.Entity<User>().Property(x => x.Version).IsConcurrencyToken();
+        modelBuilder.Entity<User>().Property(x => x.Version).IsRowVersion();
         modelBuilder.Entity<User>().Property(u => u.Email).HasColumnType("citext");
         modelBuilder.Entity<User>().HasIndex(u => u.Email).IsUnique();
-        modelBuilder.Entity<Family>().Property(x => x.Version).IsConcurrencyToken();
-        modelBuilder.Entity<FamilyAuditLog>().Property(x => x.Version).IsConcurrencyToken();
-        modelBuilder.Entity<PantryItem>().Property(x => x.Version).IsConcurrencyToken();
-        modelBuilder.Entity<Recipe>().Property(x => x.Version).IsConcurrencyToken();
-        modelBuilder.Entity<ShoppingItem>().Property(x => x.Version).IsConcurrencyToken();
-        modelBuilder.Entity<DietLog>().Property(x => x.Version).IsConcurrencyToken();
-        modelBuilder.Entity<MealPlan>().Property(x => x.Version).IsConcurrencyToken();
-        modelBuilder.Entity<UserProfile>().Property(x => x.Version).IsConcurrencyToken();
-        modelBuilder.Entity<SystemLog>().Property(x => x.Version).IsConcurrencyToken();
-        modelBuilder.Entity<GlobalProduct>().Property(x => x.Version).IsConcurrencyToken();
+        modelBuilder.Entity<Family>().Property(x => x.Version).IsRowVersion();
+        modelBuilder.Entity<FamilyAuditLog>().Property(x => x.Version).IsRowVersion();
+        modelBuilder.Entity<PantryItem>().Property(x => x.Version).IsRowVersion();
+        modelBuilder.Entity<Recipe>().Property(x => x.Version).IsRowVersion();
+        modelBuilder.Entity<ShoppingItem>().Property(x => x.Version).IsRowVersion();
+        modelBuilder.Entity<DietLog>().Property(x => x.Version).IsRowVersion();
+        modelBuilder.Entity<MealPlan>().Property(x => x.Version).IsRowVersion();
+        modelBuilder.Entity<UserProfile>().Property(x => x.Version).IsRowVersion();
+        modelBuilder.Entity<SystemLog>().Property(x => x.Version).IsRowVersion();
+        modelBuilder.Entity<GlobalProduct>().Property(x => x.Version).IsRowVersion();
         modelBuilder.Entity<GlobalProduct>().HasIndex(gp => gp.Barcode).IsUnique();
-        modelBuilder.Entity<PurchaseHistory>().Property(x => x.Version).IsConcurrencyToken();
-        modelBuilder.Entity<RefreshToken>().Property(x => x.Version).IsConcurrencyToken();
+        modelBuilder.Entity<PurchaseHistory>().Property(x => x.Version).IsRowVersion();
+        modelBuilder.Entity<RefreshToken>().Property(x => x.Version).IsRowVersion();
         modelBuilder.Entity<RefreshToken>().HasIndex(rt => rt.Token).IsUnique();
         modelBuilder.Entity<RefreshToken>().HasIndex(rt => rt.UserId);
 
-        modelBuilder.Entity<PasswordResetToken>().Property(x => x.Version).IsConcurrencyToken();
+        modelBuilder.Entity<PasswordResetToken>().Property(x => x.Version).IsRowVersion();
         modelBuilder.Entity<PasswordResetToken>().HasIndex(t => t.TokenHash).IsUnique();
         modelBuilder.Entity<PasswordResetToken>().HasIndex(t => t.UserId);
 
@@ -212,35 +212,5 @@ public class AppDbContext : DbContext
                 BaseIngredientId = null
             }
         );
-    }
-
-    // R17-B2: incrementa Version em toda entidade MODIFICADA antes de persistir.
-    // As entidades já declaram Version como IsConcurrencyToken() (ver OnModelCreating), porém
-    // ninguém incrementava o valor → o "WHERE Version = @old" gerado pelo EF sempre casava e
-    // dois UPDATEs concorrentes se sobrescreviam silenciosamente (lost update — ex.: duas baixas
-    // simultâneas do mesmo item de dispensa). Mexendo só no CurrentValue, o EF mantém o valor
-    // ORIGINAL (lido do banco) na cláusula WHERE e grava o novo no SET, fazendo a concorrência
-    // otimista realmente detectar conflitos (DbUpdateConcurrencyException → ConflictException no UoW).
-    private void BumpVersions()
-    {
-        foreach (var entry in ChangeTracker.Entries<IEntity>())
-        {
-            if (entry.State == EntityState.Modified)
-            {
-                entry.Entity.Version++;
-            }
-        }
-    }
-
-    public override int SaveChanges(bool acceptAllChangesOnSuccess)
-    {
-        BumpVersions();
-        return base.SaveChanges(acceptAllChangesOnSuccess);
-    }
-
-    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
-    {
-        BumpVersions();
-        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 }

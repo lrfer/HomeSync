@@ -36,6 +36,6 @@ public class UpdateProfileCommandHandler : ICommandHandler<UpdateProfileCommand>
         {
             throw new Exceptions.NotFoundException("error.profileNotFound");
         }
-        await _profileRepository.UpdateAsync(command.Id, command.Profile, cancellationToken);
+        _profileRepository.Update(command.Id, command.Profile);
     }
 }

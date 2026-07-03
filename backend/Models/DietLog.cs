@@ -34,7 +34,7 @@ public class DietLog : IEntity
 {
     public string? Id { get; set; }
 
-    public int Version { get; set; }
+    public uint Version { get; set; }
 
 
     /// <summary>Data do registro (apenas data, sem hora).</summary>

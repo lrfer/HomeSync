@@ -3,7 +3,7 @@ namespace HomeSync.Api.Models;
 public class RefreshToken : IEntity
 {
     public string? Id { get; set; }
-    public int Version { get; set; }
+    public uint Version { get; set; }
     public string UserId { get; set; } = string.Empty;
     public string Token { get; set; } = string.Empty;
     public DateTime ExpiresAt { get; set; }

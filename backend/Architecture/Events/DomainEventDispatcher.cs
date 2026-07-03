@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Channels;
 using System.Threading.Tasks;
@@ -18,34 +19,80 @@ public interface IDomainEventHandler<in TEvent> where TEvent : IDomainEvent
     Task HandleAsync(TEvent domainEvent, CancellationToken cancellationToken = default);
 }
 
-public class DomainEventDispatcher : BackgroundService, IDomainEventDispatcher
+public interface IBackgroundEventChannel
 {
-    private readonly Channel<IDomainEvent> _eventChannel;
-    private readonly IServiceProvider _serviceProvider;
-    private readonly ILogger<DomainEventDispatcher> _logger;
+    void TryWrite(IDomainEvent domainEvent);
+    IAsyncEnumerable<IDomainEvent> ReadAllAsync(CancellationToken cancellationToken);
+}
 
-    public DomainEventDispatcher(IServiceProvider serviceProvider, ILogger<DomainEventDispatcher> logger)
+public class BackgroundEventChannel : IBackgroundEventChannel
+{
+    private readonly Channel<IDomainEvent> _channel;
+
+    public BackgroundEventChannel()
     {
-        _serviceProvider = serviceProvider;
-        _logger = logger;
-        _eventChannel = Channel.CreateUnbounded<IDomainEvent>(new UnboundedChannelOptions
+        _channel = Channel.CreateUnbounded<IDomainEvent>(new UnboundedChannelOptions
         {
             SingleReader = true,
             SingleWriter = false
         });
     }
 
+    public void TryWrite(IDomainEvent domainEvent)
+    {
+        if (domainEvent != null)
+        {
+            _channel.Writer.TryWrite(domainEvent);
+        }
+    }
+
+    public IAsyncEnumerable<IDomainEvent> ReadAllAsync(CancellationToken cancellationToken)
+    {
+        return _channel.Reader.ReadAllAsync(cancellationToken);
+    }
+}
+
+public class ScopedDomainEventDispatcher : IDomainEventDispatcher
+{
+    private readonly List<IDomainEvent> _events = new();
+
     public void Publish(IDomainEvent domainEvent)
     {
         if (domainEvent == null) return;
-        _eventChannel.Writer.TryWrite(domainEvent);
+        _events.Add(domainEvent);
+    }
+
+    public void Clear()
+    {
+        _events.Clear();
+    }
+
+    public IReadOnlyList<IDomainEvent> Flush()
+    {
+        var copy = _events.ToArray();
+        _events.Clear();
+        return copy;
+    }
+}
+
+public class BackgroundEventProcessor : BackgroundService
+{
+    private readonly IBackgroundEventChannel _eventChannel;
+    private readonly IServiceProvider _serviceProvider;
+    private readonly ILogger<BackgroundEventProcessor> _logger;
+
+    public BackgroundEventProcessor(IBackgroundEventChannel eventChannel, IServiceProvider serviceProvider, ILogger<BackgroundEventProcessor> logger)
+    {
+        _eventChannel = eventChannel;
+        _serviceProvider = serviceProvider;
+        _logger = logger;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         _logger.LogInformation("Iniciando despachador de eventos de domínio em background...");
 
-        await foreach (var @event in _eventChannel.Reader.ReadAllAsync(stoppingToken))
+        await foreach (var @event in _eventChannel.ReadAllAsync(stoppingToken))
         {
             try
             {

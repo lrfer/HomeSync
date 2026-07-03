@@ -53,7 +53,7 @@ public class GetShoppingItemsQueryHandler : IQueryHandler<GetShoppingItemsQuery,
     public async Task<List<ShoppingItem>> HandleAsync(GetShoppingItemsQuery query, CancellationToken cancellationToken = default)
     {
         var profileId = _userContext.ActiveProfileId;
-        var items = await _shoppingItemRepository.FindAsync(s => 
+        var items = await _shoppingItemRepository.FindReadOnlyAsync(s => 
             string.IsNullOrEmpty(profileId) || s.ProfileId == profileId, cancellationToken);
         return items.OrderBy(s => s.IsChecked).ThenByDescending(s => s.CreatedAt).ToList();
     }
@@ -106,7 +106,7 @@ public class GetLastShoppingItemPriceQueryHandler : IQueryHandler<GetLastShoppin
         var profileId = _userContext.ActiveProfileId;
         var cleanName = query.Name.ToLowerInvariant().Trim();
 
-        var shoppingItems = await _shoppingItemRepository.FindAsync(s => 
+        var shoppingItems = await _shoppingItemRepository.FindReadOnlyAsync(s => 
             s.Name.ToLower() == cleanName && 
             s.Price != null && 
             s.IsChecked == true && 
@@ -115,7 +115,7 @@ public class GetLastShoppingItemPriceQueryHandler : IQueryHandler<GetLastShoppin
         var lastShopping = shoppingItems.OrderByDescending(s => s.CheckedAt).FirstOrDefault();
         if (lastShopping != null) return lastShopping.Price;
 
-        var pantryItems = await _pantryItemRepository.FindAsync(p => 
+        var pantryItems = await _pantryItemRepository.FindReadOnlyAsync(p => 
             p.Name.ToLower() == cleanName && 
             p.Price != null && 
             (string.IsNullOrEmpty(profileId) || p.ProfileId == profileId), cancellationToken);
@@ -142,7 +142,7 @@ public class GetShoppingExpensesQueryHandler : IQueryHandler<GetShoppingExpenses
         var start = DateTime.SpecifyKind(query.From.Date, DateTimeKind.Utc);
         var end = DateTime.SpecifyKind(query.To.Date.AddDays(1).AddTicks(-1), DateTimeKind.Utc);
 
-        var items = await _shoppingItemRepository.FindAsync(s => 
+        var items = await _shoppingItemRepository.FindReadOnlyAsync(s => 
             s.CheckedAt >= start && 
             s.CheckedAt <= end && 
             s.IsChecked == true && 
@@ -166,7 +166,7 @@ public class GetFamilyAuditLogsQueryHandler : IQueryHandler<GetFamilyAuditLogsQu
 
     public async Task<List<FamilyAuditLog>> HandleAsync(GetFamilyAuditLogsQuery query, CancellationToken cancellationToken = default)
     {
-        return await _auditLogRepository.FindAsync(l => l.FamilyId == query.FamilyId, cancellationToken);
+        return await _auditLogRepository.FindReadOnlyAsync(l => l.FamilyId == query.FamilyId, cancellationToken);
     }
 }
 
@@ -447,7 +447,7 @@ public class GetMonthlyExpensesQueryHandler
         var cutoff = DateTime.UtcNow.AddMonths(-months + 1);
         var startOfCutoff = new DateTime(cutoff.Year, cutoff.Month, 1, 0, 0, 0, DateTimeKind.Utc);
 
-        var items = await _shoppingRepo.FindAsync(s =>
+        var items = await _shoppingRepo.FindReadOnlyAsync(s =>
             s.IsChecked &&
             s.CheckedAt >= startOfCutoff &&
             (string.IsNullOrEmpty(profileId) || s.ProfileId == profileId), cancellationToken);

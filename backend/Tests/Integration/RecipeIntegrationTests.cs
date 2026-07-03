@@ -72,7 +72,7 @@ public class RecipeIntegrationTests
         await ctx.SaveChangesAsync();
 
         recipe.RecalculateMacrosFromIngredients();
-        await repo.UpdateAsync(recipe.Id!, recipe);
+        repo.Update(recipe.Id!, recipe);
         await ctx.SaveChangesAsync();
 
         var saved = await repo.GetByIdAsync(recipe.Id!);
@@ -121,7 +121,7 @@ public class RecipeIntegrationTests
 
         recipe.Title = "Título Novo";
         recipe.UpdatedAt = DateTime.UtcNow;
-        await repo.UpdateAsync(recipe.Id!, recipe);
+        repo.Update(recipe.Id!, recipe);
         await ctx.SaveChangesAsync();
 
         var updated = await repo.GetByIdAsync(recipe.Id!);

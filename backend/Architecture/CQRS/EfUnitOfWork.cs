@@ -15,16 +15,50 @@ public class EfUnitOfWork : IUnitOfWork
 
     public async Task<int> CommitAsync(CancellationToken cancellationToken = default)
     {
+        if (_context.Database.CurrentTransaction != null)
+        {
+            // If already inside an explicit transaction (from ExecuteInTransactionAsync),
+            // we just flush the changes to the DB but don't commit the transaction yet.
+            // The outer ExecuteInTransactionAsync will commit it.
+            return await _context.SaveChangesAsync(cancellationToken);
+        }
+
         try
         {
             return await _context.SaveChangesAsync(cancellationToken);
         }
         catch (DbUpdateConcurrencyException)
         {
-            // R17-B2: com o bump de Version (AppDbContext.BumpVersions) a OCC passou a detectar
-            // conflitos de verdade. Traduz para ConflictException (HTTP 409) — retryável pelo
-            // cliente/fila offline — em vez de um InvalidOperationException genérico (que virava 500).
             throw new ConflictException("error.concurrencyConflict");
         }
+    }
+
+    public async Task ExecuteInTransactionAsync(Func<Task> action, CancellationToken cancellationToken = default)
+    {
+        await ExecuteInTransactionAsync(async () => { await action(); return true; }, cancellationToken);
+    }
+
+    public async Task<T> ExecuteInTransactionAsync<T>(Func<Task<T>> action, CancellationToken cancellationToken = default)
+    {
+        if (_context.Database.CurrentTransaction != null)
+        {
+            return await action();
+        }
+
+        var strategy = _context.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(async () =>
+        {
+            await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+            try
+            {
+                var result = await action();
+                await transaction.CommitAsync(cancellationToken);
+                return result;
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                throw new ConflictException("error.concurrencyConflict");
+            }
+        });
     }
 }

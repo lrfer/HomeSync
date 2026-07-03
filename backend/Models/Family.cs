@@ -4,7 +4,7 @@ public class Family : IEntity
 {
     public string? Id { get; set; }
 
-    public int Version { get; set; }
+    public uint Version { get; set; }
 
 
     public string Name { get; set; } = string.Empty;

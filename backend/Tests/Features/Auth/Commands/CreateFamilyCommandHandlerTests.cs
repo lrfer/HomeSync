@@ -26,8 +26,7 @@ public class CreateFamilyCommandHandlerTests
             .ReturnsAsync((Family f, CancellationToken ct) => f);
 
         _userRepoMock
-            .Setup(r => r.UpdateAsync(It.IsAny<string>(), It.IsAny<User>(), It.IsAny<CancellationToken>()))
-            .Returns(Task.CompletedTask);
+            .Setup(r => r.Update(It.IsAny<string>(), It.IsAny<User>()));
 
         _sut = new CreateFamilyCommandHandler(_familyRepoMock.Object, _userRepoMock.Object);
     }

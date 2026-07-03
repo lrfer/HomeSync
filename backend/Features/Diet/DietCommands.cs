@@ -46,7 +46,7 @@ public class UpsertDietLogCommandHandler : ICommandHandler<UpsertDietLogCommand,
         if (existing != null)
         {
             dietLog.Id = existing.Id;
-            await _dietLogRepository.UpdateAsync(existing.Id!, dietLog);
+            _dietLogRepository.Update(existing.Id!, dietLog);
         }
         else
         {

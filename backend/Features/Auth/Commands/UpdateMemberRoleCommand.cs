@@ -96,7 +96,7 @@ public class UpdateMemberRoleCommandHandler : ICommandHandler<UpdateMemberRoleCo
             throw new Exceptions.ForbiddenException("error.noPermissionToModifyRoles");
         }
 
-        await _userRepository.UpdateAsync(command.TargetUserId, user, cancellationToken);
+        _userRepository.Update(command.TargetUserId, user);
 
         // Lazy reload: invalida e deixa a próxima leitura repovoar do banco (fonte da verdade).
         await _permissionsCache.InvalidateAsync(command.TargetUserId, cancellationToken);

@@ -55,7 +55,7 @@ public class UpdateRecipeCommandHandler : ICommandHandler<UpdateRecipeCommand>
         var recipe = command.Recipe;
         recipe.ProfileId = _userContext.ActiveProfileId;
         recipe.RecalculateMacrosFromIngredients();
-        await _recipeRepository.UpdateAsync(command.Id, recipe);
+        _recipeRepository.Update(command.Id, recipe);
     }
 }
 

@@ -61,10 +61,11 @@ public class PantryIntegrationTests
         await repo.CreateAsync(item);
         await ctx.SaveChangesAsync();
 
-        item.Quantity = 300;
-        item.Unit = "kg";
-        item.UpdatedAt = DateTime.UtcNow;
-        await repo.UpdateAsync(item.Id!, item);
+        var existing = await repo.GetByIdAsync(item.Id!);
+        existing!.Quantity = 300;
+        existing.Unit = "kg";
+        existing.UpdatedAt = DateTime.UtcNow;
+        repo.Update(existing.Id!, existing);
         await ctx.SaveChangesAsync();
 
         var updated = await repo.GetByIdAsync(item.Id!);
@@ -102,7 +103,7 @@ public class PantryIntegrationTests
             ProfileId = "profile-pantry-conflict",
         };
 
-        var act = async () => await repo.UpdateAsync(dtoMapped.Id!, dtoMapped);
+        var act = () => { repo.Update(dtoMapped.Id!, dtoMapped); return Task.CompletedTask; };
         await act.Should().NotThrowAsync();
         await ctx.SaveChangesAsync();
 

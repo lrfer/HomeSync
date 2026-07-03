@@ -25,7 +25,7 @@ public class GetFamilyMembersQueryHandlerTests
             new() { Id = "user-2", Name = "Carlos", FamilyId = "family-1" }
         };
         _repoMock
-            .Setup(r => r.FindAsync(It.IsAny<System.Linq.Expressions.Expression<Func<User, bool>>>()))
+            .Setup(r => r.FindReadOnlyAsync(It.IsAny<System.Linq.Expressions.Expression<Func<User, bool>>>()))
             .ReturnsAsync(members);
 
         var result = await _sut.HandleAsync(new GetFamilyMembersQuery("family-1"));
@@ -39,7 +39,7 @@ public class GetFamilyMembersQueryHandlerTests
     public async Task Handle_FamiliaSemMembros_RetornaListaVazia()
     {
         _repoMock
-            .Setup(r => r.FindAsync(It.IsAny<System.Linq.Expressions.Expression<Func<User, bool>>>()))
+            .Setup(r => r.FindReadOnlyAsync(It.IsAny<System.Linq.Expressions.Expression<Func<User, bool>>>()))
             .ReturnsAsync(new List<User>());
 
         var result = await _sut.HandleAsync(new GetFamilyMembersQuery("family-vazia"));
@@ -51,13 +51,13 @@ public class GetFamilyMembersQueryHandlerTests
     public async Task Handle_ChamaFindAsyncUmaVez()
     {
         _repoMock
-            .Setup(r => r.FindAsync(It.IsAny<System.Linq.Expressions.Expression<Func<User, bool>>>()))
+            .Setup(r => r.FindReadOnlyAsync(It.IsAny<System.Linq.Expressions.Expression<Func<User, bool>>>()))
             .ReturnsAsync(new List<User>());
 
         await _sut.HandleAsync(new GetFamilyMembersQuery("family-1"));
 
         _repoMock.Verify(
-            r => r.FindAsync(It.IsAny<System.Linq.Expressions.Expression<Func<User, bool>>>()),
+            r => r.FindReadOnlyAsync(It.IsAny<System.Linq.Expressions.Expression<Func<User, bool>>>()),
             Times.Once);
     }
 }

@@ -39,7 +39,7 @@ public class JoinFamilyCommandHandler : ICommandHandler<JoinFamilyCommand, bool>
 
         user.FamilyId = family.Id;
         user.Role = Roles.Member;
-        await _userRepository.UpdateAsync(command.UserId, user);
+        _userRepository.Update(command.UserId, user);
         return true;
     }
 }

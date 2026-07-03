@@ -7,7 +7,7 @@ public class PantryItem : IEntity
 {
     public string? Id { get; set; }
 
-    public int Version { get; set; }
+    public uint Version { get; set; }
 
 
     /// <summary>Nome padronizado do ingrediente (ex: "leite condensado").</summary>

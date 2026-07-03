@@ -73,7 +73,7 @@ public class HandleFamilyAdminTransferCommandHandler : ICommandHandler<HandleFam
             nextAdmin.AllowedTabs.Add(AllowedTabs.RemoveMember);
         }
 
-        await _userRepository.UpdateAsync(nextAdmin.Id!, nextAdmin, cancellationToken);
+        _userRepository.Update(nextAdmin.Id!, nextAdmin);
         await _permissionsCache.InvalidateAsync(nextAdmin.Id!, cancellationToken);
     }
 }

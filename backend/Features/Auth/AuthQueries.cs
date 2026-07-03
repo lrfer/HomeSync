@@ -81,7 +81,7 @@ public class GetFamilyMembersQueryHandler : IQueryHandler<GetFamilyMembersQuery,
 
     public async Task<List<User>> HandleAsync(GetFamilyMembersQuery query, CancellationToken cancellationToken = default)
     {
-        return await _userRepository.FindAsync(u => u.FamilyId == query.FamilyId, cancellationToken);
+        return await _userRepository.FindReadOnlyAsync(u => u.FamilyId == query.FamilyId, cancellationToken);
     }
 }
 
@@ -127,7 +127,7 @@ public class GetAllUsersQueryHandler : IQueryHandler<GetAllUsersQuery, List<User
 
     public async Task<List<User>> HandleAsync(GetAllUsersQuery query, CancellationToken cancellationToken = default)
     {
-        return await _userRepository.GetAllAsync(cancellationToken);
+        return await _userRepository.GetAllReadOnlyAsync(cancellationToken);
     }
 }
 
@@ -142,7 +142,7 @@ public class GetAllFamiliesQueryHandler : IQueryHandler<GetAllFamiliesQuery, Lis
 
     public async Task<List<Family>> HandleAsync(GetAllFamiliesQuery query, CancellationToken cancellationToken = default)
     {
-        return await _familyRepository.GetAllAsync(cancellationToken);
+        return await _familyRepository.GetAllReadOnlyAsync(cancellationToken);
     }
 }
 
@@ -160,7 +160,7 @@ public class GetAllProfilesQueryHandler : IQueryHandler<GetAllProfilesQuery, Lis
     public async Task<List<UserProfile>> HandleAsync(GetAllProfilesQuery query, CancellationToken cancellationToken = default)
     {
         var ownerId = _userContext.FamilyId ?? _userContext.UserId;
-        return await _profileRepository.FindAsync(p => p.OwnerId == null || p.OwnerId == ownerId, cancellationToken);
+        return await _profileRepository.FindReadOnlyAsync(p => p.OwnerId == null || p.OwnerId == ownerId, cancellationToken);
     }
 }
 
@@ -240,10 +240,10 @@ public class ExportUserDataQueryHandler : IQueryHandler<ExportUserDataQuery, obj
             throw new Exceptions.NotFoundException("error.userNotFound");
         }
 
-        var recipes = await _recipeRepository.FindAsync(r => r.ProfileId == query.UserId, cancellationToken);
-        var pantryItems = await _pantryRepository.FindAsync(p => p.ProfileId == query.UserId, cancellationToken);
-        var shoppingItems = await _shoppingRepository.FindAsync(s => s.ProfileId == query.UserId, cancellationToken);
-        var dietLogs = await _dietLogRepository.FindAsync(d => d.ProfileId == query.UserId, cancellationToken);
+        var recipes = await _recipeRepository.FindReadOnlyAsync(r => r.ProfileId == query.UserId, cancellationToken);
+        var pantryItems = await _pantryRepository.FindReadOnlyAsync(p => p.ProfileId == query.UserId, cancellationToken);
+        var shoppingItems = await _shoppingRepository.FindReadOnlyAsync(s => s.ProfileId == query.UserId, cancellationToken);
+        var dietLogs = await _dietLogRepository.FindReadOnlyAsync(d => d.ProfileId == query.UserId, cancellationToken);
 
         return new
         {

@@ -26,7 +26,7 @@ public class DeductPantryItemQuantityCommandHandlerTests
 
         await _sut.HandleAsync(new DeductPantryItemQuantityCommand("item-1", 100));
 
-        _repoMock.Verify(r => r.UpdateAsync(It.IsAny<string>(), It.IsAny<PantryItem>()), Times.Never);
+        _repoMock.Verify(r => r.Update(It.IsAny<string>(), It.IsAny<PantryItem>()), Times.Never);
     }
 
     [Fact]
@@ -38,7 +38,7 @@ public class DeductPantryItemQuantityCommandHandlerTests
 
         await _sut.HandleAsync(new DeductPantryItemQuantityCommand("item-1", 100));
 
-        _repoMock.Verify(r => r.UpdateAsync(It.IsAny<string>(), It.IsAny<PantryItem>()), Times.Never);
+        _repoMock.Verify(r => r.Update(It.IsAny<string>(), It.IsAny<PantryItem>()), Times.Never);
     }
 
     [Fact]
@@ -49,12 +49,11 @@ public class DeductPantryItemQuantityCommandHandlerTests
             .Setup(r => r.GetByIdAsync("item-1"))
             .ReturnsAsync(item);
         _repoMock
-            .Setup(r => r.UpdateAsync("item-1", item))
-            .Returns(Task.CompletedTask);
+            .Setup(r => r.Update("item-1", item));
 
         await _sut.HandleAsync(new DeductPantryItemQuantityCommand("item-1", 200));
 
-        _repoMock.Verify(r => r.UpdateAsync("item-1", item), Times.Once);
+        _repoMock.Verify(r => r.Update("item-1", item), Times.Once);
     }
 
     [Fact]
@@ -65,8 +64,7 @@ public class DeductPantryItemQuantityCommandHandlerTests
             .Setup(r => r.GetByIdAsync("item-1"))
             .ReturnsAsync(item);
         _repoMock
-            .Setup(r => r.UpdateAsync(It.IsAny<string>(), It.IsAny<PantryItem>()))
-            .Returns(Task.CompletedTask);
+            .Setup(r => r.Update(It.IsAny<string>(), It.IsAny<PantryItem>()));
 
         await _sut.HandleAsync(new DeductPantryItemQuantityCommand("item-1", 150));
 
@@ -84,11 +82,10 @@ public class DeductPantryItemQuantityCommandHandlerTests
             .Setup(r => r.GetByIdAsync(It.IsAny<string>()))
             .ReturnsAsync(item);
         _repoMock
-            .Setup(r => r.UpdateAsync(It.IsAny<string>(), It.IsAny<PantryItem>()))
-            .Returns(Task.CompletedTask);
+            .Setup(r => r.Update(It.IsAny<string>(), It.IsAny<PantryItem>()));
 
         await _sut.HandleAsync(new DeductPantryItemQuantityCommand("item-1", 100));
 
-        _repoMock.Verify(r => r.UpdateAsync(It.IsAny<string>(), It.IsAny<PantryItem>()), Times.Once);
+        _repoMock.Verify(r => r.Update(It.IsAny<string>(), It.IsAny<PantryItem>()), Times.Once);
     }
 }

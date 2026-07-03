@@ -23,7 +23,7 @@ public class GetShoppingExpensesQueryHandlerTests
     public async Task Handle_SemItens_RetornaTotalZeroEListaVazia()
     {
         _repoMock
-            .Setup(r => r.FindAsync(It.IsAny<System.Linq.Expressions.Expression<Func<ShoppingItem, bool>>>()))
+            .Setup(r => r.FindReadOnlyAsync(It.IsAny<System.Linq.Expressions.Expression<Func<ShoppingItem, bool>>>()))
             .ReturnsAsync(new List<ShoppingItem>());
 
         var (total, items) = await _sut.HandleAsync(new GetShoppingExpensesQuery(
@@ -37,7 +37,7 @@ public class GetShoppingExpensesQueryHandlerTests
     public async Task Handle_CalculaTotalComoSomaDePriceVezesQuantity()
     {
         _repoMock
-            .Setup(r => r.FindAsync(It.IsAny<System.Linq.Expressions.Expression<Func<ShoppingItem, bool>>>()))
+            .Setup(r => r.FindReadOnlyAsync(It.IsAny<System.Linq.Expressions.Expression<Func<ShoppingItem, bool>>>()))
             .ReturnsAsync(new List<ShoppingItem>
             {
                 new() { Name = "Leite", Price = 5.0, Quantity = 2, IsChecked = true, ProfileId = "profile-1",
@@ -56,7 +56,7 @@ public class GetShoppingExpensesQueryHandlerTests
     public async Task Handle_ItemSemPreco_ContaComoZero()
     {
         _repoMock
-            .Setup(r => r.FindAsync(It.IsAny<System.Linq.Expressions.Expression<Func<ShoppingItem, bool>>>()))
+            .Setup(r => r.FindReadOnlyAsync(It.IsAny<System.Linq.Expressions.Expression<Func<ShoppingItem, bool>>>()))
             .ReturnsAsync(new List<ShoppingItem>
             {
                 new() { Name = "Sal", Price = null, Quantity = 1, IsChecked = true, ProfileId = "profile-1",
@@ -77,7 +77,7 @@ public class GetShoppingExpensesQueryHandlerTests
         var newer = new ShoppingItem { Name = "Novo",   Price = 1, Quantity = 1, IsChecked = true,
                                        CheckedAt = new DateTime(2026, 6, 10) };
         _repoMock
-            .Setup(r => r.FindAsync(It.IsAny<System.Linq.Expressions.Expression<Func<ShoppingItem, bool>>>()))
+            .Setup(r => r.FindReadOnlyAsync(It.IsAny<System.Linq.Expressions.Expression<Func<ShoppingItem, bool>>>()))
             .ReturnsAsync(new List<ShoppingItem> { older, newer });
 
         var (_, items) = await _sut.HandleAsync(new GetShoppingExpensesQuery(
@@ -91,14 +91,14 @@ public class GetShoppingExpensesQueryHandlerTests
     public async Task Handle_ChamaFindAsyncUmaVez()
     {
         _repoMock
-            .Setup(r => r.FindAsync(It.IsAny<System.Linq.Expressions.Expression<Func<ShoppingItem, bool>>>()))
+            .Setup(r => r.FindReadOnlyAsync(It.IsAny<System.Linq.Expressions.Expression<Func<ShoppingItem, bool>>>()))
             .ReturnsAsync(new List<ShoppingItem>());
 
         await _sut.HandleAsync(new GetShoppingExpensesQuery(
             new DateTime(2026, 6, 1), new DateTime(2026, 6, 30)));
 
         _repoMock.Verify(
-            r => r.FindAsync(It.IsAny<System.Linq.Expressions.Expression<Func<ShoppingItem, bool>>>()),
+            r => r.FindReadOnlyAsync(It.IsAny<System.Linq.Expressions.Expression<Func<ShoppingItem, bool>>>()),
             Times.Once);
     }
 }

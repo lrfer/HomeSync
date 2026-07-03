@@ -7,7 +7,7 @@ public class Recipe : IEntity
 {
     public string? Id { get; set; }
 
-    public int Version { get; set; }
+    public uint Version { get; set; }
 
 
     public string Title { get; set; } = string.Empty;

@@ -58,7 +58,7 @@ public class UpdatePantryItemCommandHandler : ICommandHandler<UpdatePantryItemCo
         var item = command.Item;
         item.ProfileId = _userContext.ActiveProfileId;
         item.UpdatedAt = DateTime.UtcNow;
-        await _pantryRepository.UpdateAsync(command.Id, item, cancellationToken);
+        _pantryRepository.Update(command.Id, item);
     }
 }
 
@@ -84,7 +84,7 @@ public class DeductPantryItemQuantityCommandHandler : ICommandHandler<DeductPant
             return;
         }
 
-        await _pantryRepository.UpdateAsync(command.Id, item, cancellationToken);
+        _pantryRepository.Update(command.Id, item);
     }
 }
 

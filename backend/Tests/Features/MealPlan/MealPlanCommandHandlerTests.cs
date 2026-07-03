@@ -33,7 +33,7 @@ public class MealPlanCommandHandlerTests
         await sut.HandleAsync(new UpsertMealPlanCommand(plano));
 
         _repoMock.Verify(r => r.CreateAsync(It.IsAny<MealPlanModel>()), Times.Once);
-        _repoMock.Verify(r => r.UpdateAsync(It.IsAny<string>(), It.IsAny<MealPlanModel>()), Times.Never);
+        _repoMock.Verify(r => r.Update(It.IsAny<string>(), It.IsAny<MealPlanModel>()), Times.Never);
     }
 
     [Fact]
@@ -50,7 +50,7 @@ public class MealPlanCommandHandlerTests
 
         var resultado = await sut.HandleAsync(new UpsertMealPlanCommand(plano));
 
-        _repoMock.Verify(r => r.UpdateAsync("plan-existing", It.IsAny<MealPlanModel>()), Times.Once);
+        _repoMock.Verify(r => r.Update("plan-existing", It.IsAny<MealPlanModel>()), Times.Once);
         _repoMock.Verify(r => r.CreateAsync(It.IsAny<MealPlanModel>()), Times.Never);
         resultado.Id.Should().Be("plan-existing");
     }

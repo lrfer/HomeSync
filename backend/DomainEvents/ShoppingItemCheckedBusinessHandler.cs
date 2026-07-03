@@ -80,7 +80,7 @@ public class ShoppingItemCheckedBusinessHandler : IDomainEventHandler<ShoppingIt
             {
                 historyEntry.TimesBought++;
                 historyEntry.LastBoughtAt = DateTime.UtcNow;
-                await _purchaseHistoryRepository.UpdateAsync(historyEntry.Id!, historyEntry);
+                _purchaseHistoryRepository.Update(historyEntry.Id!, historyEntry);
             }
             else
             {

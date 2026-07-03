@@ -138,7 +138,7 @@ public class ConfirmTwoFactorCommandHandler : ICommandHandler<ConfirmTwoFactorCo
         if (user == null) return false;
 
         user.TwoFactorSecret = _secretProtector.Protect(pendingSecret);
-        await _userRepository.UpdateAsync(user.Id!, user, cancellationToken);
+        _userRepository.Update(user.Id!, user);
         await _cache.RemoveAsync(cacheKey);
 
         return true;
@@ -160,6 +160,6 @@ public class DisableTwoFactorCommandHandler : ICommandHandler<DisableTwoFactorCo
             ?? throw new Exceptions.NotFoundException("error.userNotFound");
 
         user.TwoFactorSecret = null;
-        await _userRepository.UpdateAsync(user.Id!, user, cancellationToken);
+        _userRepository.Update(user.Id!, user);
     }
 }

@@ -28,6 +28,6 @@ public class UpdateUserCommandHandler : ICommandHandler<UpdateUserCommand>
 
     public async Task HandleAsync(UpdateUserCommand command, CancellationToken cancellationToken = default)
     {
-        await _userRepository.UpdateAsync(command.Id, command.User);
+        _userRepository.Update(command.Id, command.User);
     }
 }

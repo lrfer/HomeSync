@@ -57,7 +57,7 @@ public class FinishShoppingListCommandHandler : ICommandHandler<FinishShoppingLi
                 if (shoppingItem.Price.HasValue && shoppingItem.Price > 0)
                     existing.Price = shoppingItem.Price;
                 existing.UpdatedAt = DateTime.UtcNow;
-                await _pantryRepository.UpdateAsync(existing.Id!, existing);
+                _pantryRepository.Update(existing.Id!, existing);
             }
             else
             {

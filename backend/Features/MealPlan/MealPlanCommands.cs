@@ -46,7 +46,7 @@ public class UpsertMealPlanCommandHandler : ICommandHandler<UpsertMealPlanComman
         if (existing != null)
         {
             plan.Id = existing.Id;
-            await _mealPlanRepository.UpdateAsync(existing.Id!, plan);
+            _mealPlanRepository.Update(existing.Id!, plan);
         }
         else
         {

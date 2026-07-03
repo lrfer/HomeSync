@@ -72,7 +72,7 @@ public class RecipeCookedEventHandler : IDomainEventHandler<RecipeCookedEvent>
                         // antes, um SendAsync por ingrediente abria N transações (MediatorBus cria escopo/commit
                         // por comando), deixando a dispensa em estado parcial se falhasse no meio do loop.
                         matchedItem.DeductQuantity(deductQty);
-                        await _pantryRepository.UpdateAsync(matchedItem.Id, matchedItem, cancellationToken);
+                        _pantryRepository.Update(matchedItem.Id, matchedItem);
                         actionsLog.Add($"{deductQty} {matchedItem.Unit} de {matchedItem.Name}");
                     }
                 }

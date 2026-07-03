@@ -85,7 +85,7 @@ public class ShoppingItemCheckedBusinessHandlerTests
         await sut.HandleAsync(CheckedEvent("Arroz"));
 
         existing.TimesBought.Should().Be(4);
-        _historyMock.Verify(r => r.UpdateAsync("hist-1", existing), Times.Once);
+        _historyMock.Verify(r => r.Update("hist-1", existing), Times.Once);
     }
 
     [Fact]

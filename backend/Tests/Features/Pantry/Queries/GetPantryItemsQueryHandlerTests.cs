@@ -23,7 +23,7 @@ public class GetPantryItemsQueryHandlerTests
     {
         _contextMock.Setup(c => c.ActiveProfileId).Returns("profile-1");
         _repoMock
-            .Setup(r => r.FindAsync(It.IsAny<ISpecification<PantryItem>>()))
+            .Setup(r => r.FindReadOnlyAsync(It.IsAny<ISpecification<PantryItem>>()))
             .ReturnsAsync([
                 new PantryItem { Name = "Arroz", ProfileId = "profile-1" },
                 new PantryItem { Name = "Feijão", ProfileId = "profile-1" },
@@ -41,7 +41,7 @@ public class GetPantryItemsQueryHandlerTests
     {
         _contextMock.Setup(c => c.ActiveProfileId).Returns("profile-1");
         _repoMock
-            .Setup(r => r.FindAsync(It.IsAny<ISpecification<PantryItem>>()))
+            .Setup(r => r.FindReadOnlyAsync(It.IsAny<ISpecification<PantryItem>>()))
             .ReturnsAsync([]);
 
         var result = await _sut.HandleAsync(new GetPantryItemsQuery());
@@ -54,11 +54,11 @@ public class GetPantryItemsQueryHandlerTests
     {
         _contextMock.Setup(c => c.ActiveProfileId).Returns("profile-abc");
         _repoMock
-            .Setup(r => r.FindAsync(It.IsAny<ISpecification<PantryItem>>()))
+            .Setup(r => r.FindReadOnlyAsync(It.IsAny<ISpecification<PantryItem>>()))
             .ReturnsAsync([]);
 
         await _sut.HandleAsync(new GetPantryItemsQuery());
 
-        _repoMock.Verify(r => r.FindAsync(It.IsAny<ISpecification<PantryItem>>()), Times.Once);
+        _repoMock.Verify(r => r.FindReadOnlyAsync(It.IsAny<ISpecification<PantryItem>>()), Times.Once);
     }
 }

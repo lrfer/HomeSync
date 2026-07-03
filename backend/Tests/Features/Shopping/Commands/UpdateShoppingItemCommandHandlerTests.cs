@@ -35,7 +35,7 @@ public class UpdateShoppingItemCommandHandlerTests
         await sut.HandleAsync(new UpdateShoppingItemCommand("item-1", new ShoppingItem { Name = "Leite" }));
 
         _dispatcherMock.Verify(d => d.Publish(It.IsAny<IDomainEvent>()), Times.Never);
-        _repoMock.Verify(r => r.UpdateAsync("item-1", It.IsAny<ShoppingItem>(), It.IsAny<CancellationToken>()), Times.Once);
+        _repoMock.Verify(r => r.Update("item-1", It.IsAny<ShoppingItem>()), Times.Once);
     }
 
     [Fact]
@@ -64,7 +64,7 @@ public class UpdateShoppingItemCommandHandlerTests
 
         await sut.HandleAsync(new UpdateShoppingItemCommand("item-1", new ShoppingItem { IsChecked = true }));
 
-        _repoMock.Verify(r => r.UpdateAsync("item-1", It.IsAny<ShoppingItem>(), It.IsAny<CancellationToken>()), Times.Once);
+        _repoMock.Verify(r => r.Update("item-1", It.IsAny<ShoppingItem>()), Times.Once);
     }
 
     [Fact]
@@ -94,7 +94,7 @@ public class UpdateShoppingItemCommandHandlerTests
 
         await sut.HandleAsync(new UpdateShoppingItemCommand("item-1", new ShoppingItem { IsChecked = false }));
 
-        _repoMock.Verify(r => r.UpdateAsync("item-1", It.IsAny<ShoppingItem>(), It.IsAny<CancellationToken>()), Times.Once);
+        _repoMock.Verify(r => r.Update("item-1", It.IsAny<ShoppingItem>()), Times.Once);
     }
 
     [Fact]
@@ -138,8 +138,8 @@ public class UpdateShoppingItemCommandHandlerTests
         var sut = CreateSut();
         ShoppingItem? capturedItem = null;
         _repoMock
-            .Setup(r => r.UpdateAsync(It.IsAny<string>(), It.IsAny<ShoppingItem>(), It.IsAny<CancellationToken>()))
-            .Callback<string, ShoppingItem, CancellationToken>((_, s, ct) => capturedItem = s);
+            .Setup(r => r.Update(It.IsAny<string>(), It.IsAny<ShoppingItem>()))
+            .Callback<string, ShoppingItem>((_, s) => capturedItem = s);
 
         await sut.HandleAsync(new UpdateShoppingItemCommand("item-1", new ShoppingItem { IsChecked = false }));
 

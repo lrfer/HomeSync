@@ -16,8 +16,7 @@ public class UpdatePantryItemCommandHandlerTests
     public UpdatePantryItemCommandHandlerTests()
     {
         _repoMock
-            .Setup(r => r.UpdateAsync(It.IsAny<string>(), It.IsAny<PantryItem>()))
-            .Returns(Task.CompletedTask);
+            .Setup(r => r.Update(It.IsAny<string>(), It.IsAny<PantryItem>()));
         _sut = new UpdatePantryItemCommandHandler(_repoMock.Object, _contextMock.Object);
     }
 
@@ -52,6 +51,6 @@ public class UpdatePantryItemCommandHandlerTests
 
         await _sut.HandleAsync(new UpdatePantryItemCommand("item-xyz", item));
 
-        _repoMock.Verify(r => r.UpdateAsync("item-xyz", item), Times.Once);
+        _repoMock.Verify(r => r.Update("item-xyz", item), Times.Once);
     }
 }

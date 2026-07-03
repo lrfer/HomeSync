@@ -4,7 +4,7 @@ public class User : IEntity
 {
     public string? Id { get; set; }
 
-    public int Version { get; set; }
+    public uint Version { get; set; }
 
 
     public string Email { get; set; } = string.Empty;

@@ -38,8 +38,7 @@ public class UserPermissionsInvalidationTests
             .ReturnsAsync(new User { Id = "admin", Role = Roles.SystemAdmin, AllowedTabs = new List<string>() });
         repo.Setup(r => r.GetByIdAsync("target", It.IsAny<CancellationToken>()))
             .ReturnsAsync(new User { Id = "target", Role = Roles.Member, FamilyId = "fam-1", AllowedTabs = new List<string> { "pantry" } });
-        repo.Setup(r => r.UpdateAsync(It.IsAny<string>(), It.IsAny<User>(), It.IsAny<CancellationToken>()))
-            .Returns(Task.CompletedTask);
+        repo.Setup(r => r.Update(It.IsAny<string>(), It.IsAny<User>()));
 
         var sut = new UpdateMemberRoleCommandHandler(repo.Object, perms);
         var request = new UpdateMemberRequest { Role = Roles.FamilyAdmin, AllowedTabs = new List<string> { "pantry", "recipes" } };
@@ -80,8 +79,7 @@ public class UserPermissionsInvalidationTests
             .ReturnsAsync(new User { Id = "admin", Role = Roles.SystemAdmin, AllowedTabs = new List<string>() });
         repo.Setup(r => r.GetByIdAsync("target", It.IsAny<CancellationToken>()))
             .ReturnsAsync(new User { Id = "target", Role = Roles.Member, FamilyId = "fam-1", AllowedTabs = new List<string> { "pantry" } });
-        repo.Setup(r => r.UpdateAsync(It.IsAny<string>(), It.IsAny<User>(), It.IsAny<CancellationToken>()))
-            .Returns(Task.CompletedTask);
+        repo.Setup(r => r.Update(It.IsAny<string>(), It.IsAny<User>()));
         var mediator = new Mock<IMediatorBus>();
 
         var sut = new RemoveFromFamilyCommandHandler(repo.Object, perms, mediator.Object);

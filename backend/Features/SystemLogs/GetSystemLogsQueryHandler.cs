@@ -30,7 +30,7 @@ public class GetSystemLogsQueryHandler : IQueryHandler<GetSystemLogsQuery, (List
         var totalItems = await _logsRepository.CountAsync(spec);
         var totalPages = (int)Math.Ceiling((double)totalItems / safePageSize);
 
-        var paginatedLogs = await _logsRepository.FindAsync(spec);
+        var paginatedLogs = await _logsRepository.FindReadOnlyAsync(spec);
 
         return (paginatedLogs, totalItems, totalPages);
     }

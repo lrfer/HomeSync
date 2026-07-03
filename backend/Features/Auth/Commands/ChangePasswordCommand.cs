@@ -33,6 +33,6 @@ public class ChangePasswordCommandHandler : ICommandHandler<ChangePasswordComman
         }
 
         user.PasswordHash = Helpers.PasswordHasher.HashPassword(command.Request.NewPassword);
-        await _userRepository.UpdateAsync(command.UserId, user, cancellationToken);
+        _userRepository.Update(command.UserId, user);
     }
 }

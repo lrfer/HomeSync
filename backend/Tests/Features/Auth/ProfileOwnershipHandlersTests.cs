@@ -74,7 +74,7 @@ public class ProfileOwnershipHandlersTests
 
         await sut.HandleAsync(new UpdateProfileCommand("pf1", new UserProfile { Id = "pf1", Name = "Novo" }));
 
-        _repo.Verify(r => r.UpdateAsync("pf1", It.IsAny<UserProfile>(), It.IsAny<CancellationToken>()), Times.Once);
+        _repo.Verify(r => r.Update("pf1", It.IsAny<UserProfile>()), Times.Once);
     }
 
     [Fact]
@@ -86,7 +86,7 @@ public class ProfileOwnershipHandlersTests
         var act = async () => await sut.HandleAsync(new UpdateProfileCommand("pfX", new UserProfile { Id = "pfX" }));
 
         await act.Should().ThrowAsync<Exceptions.NotFoundException>();
-        _repo.Verify(r => r.UpdateAsync(It.IsAny<string>(), It.IsAny<UserProfile>(), It.IsAny<CancellationToken>()), Times.Never);
+        _repo.Verify(r => r.Update(It.IsAny<string>(), It.IsAny<UserProfile>()), Times.Never);
     }
 
     [Fact]

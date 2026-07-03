@@ -59,6 +59,6 @@ public class GetDietLogsByRangeQueryHandler : IQueryHandler<GetDietLogsByRangeQu
         var end = DateTime.SpecifyKind(query.To.Date, DateTimeKind.Utc);
         
         var spec = new Repositories.Specifications.DietLogsByRangeSpec(start, end, profileId);
-        return await _dietLogRepository.FindAsync(spec, cancellationToken);
+        return await _dietLogRepository.FindReadOnlyAsync(spec, cancellationToken);
     }
 }

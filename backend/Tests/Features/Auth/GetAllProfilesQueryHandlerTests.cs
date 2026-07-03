@@ -29,13 +29,13 @@ public class GetAllProfilesQueryHandlerTests
         _contextMock.Setup(c => c.UserId).Returns("user-abc");
 
         _repoMock
-            .Setup(r => r.FindAsync(It.IsAny<Expression<Func<UserProfile, bool>>>(), It.IsAny<CancellationToken>()))
+            .Setup(r => r.FindReadOnlyAsync(It.IsAny<Expression<Func<UserProfile, bool>>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync([]);
 
         await _sut.HandleAsync(new GetAllProfilesQuery());
 
         // Confirma que o repositório foi chamado (filtro aplicado)
-        _repoMock.Verify(r => r.FindAsync(It.IsAny<Expression<Func<UserProfile, bool>>>(), It.IsAny<CancellationToken>()), Times.Once);
+        _repoMock.Verify(r => r.FindReadOnlyAsync(It.IsAny<Expression<Func<UserProfile, bool>>>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -45,12 +45,12 @@ public class GetAllProfilesQueryHandlerTests
         _contextMock.Setup(c => c.UserId).Returns("user-abc");
 
         _repoMock
-            .Setup(r => r.FindAsync(It.IsAny<Expression<Func<UserProfile, bool>>>(), It.IsAny<CancellationToken>()))
+            .Setup(r => r.FindReadOnlyAsync(It.IsAny<Expression<Func<UserProfile, bool>>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync([]);
 
         await _sut.HandleAsync(new GetAllProfilesQuery());
 
-        _repoMock.Verify(r => r.FindAsync(It.IsAny<Expression<Func<UserProfile, bool>>>(), It.IsAny<CancellationToken>()), Times.Once);
+        _repoMock.Verify(r => r.FindReadOnlyAsync(It.IsAny<Expression<Func<UserProfile, bool>>>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -60,7 +60,7 @@ public class GetAllProfilesQueryHandlerTests
         _contextMock.Setup(c => c.UserId).Returns("user-abc");
 
         _repoMock
-            .Setup(r => r.FindAsync(It.IsAny<Expression<Func<UserProfile, bool>>>(), It.IsAny<CancellationToken>()))
+            .Setup(r => r.FindReadOnlyAsync(It.IsAny<Expression<Func<UserProfile, bool>>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync([]);
 
         var result = await _sut.HandleAsync(new GetAllProfilesQuery());
@@ -83,7 +83,7 @@ public class GetAllProfilesQueryHandlerTests
         };
 
         _repoMock
-            .Setup(r => r.FindAsync(It.IsAny<Expression<Func<UserProfile, bool>>>(), It.IsAny<CancellationToken>()))
+            .Setup(r => r.FindReadOnlyAsync(It.IsAny<Expression<Func<UserProfile, bool>>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((Expression<Func<UserProfile, bool>> expr, CancellationToken ct) =>
                 perfis.Where(expr.Compile()).ToList());
 
@@ -108,7 +108,7 @@ public class GetAllProfilesQueryHandlerTests
         };
 
         _repoMock
-            .Setup(r => r.FindAsync(It.IsAny<Expression<Func<UserProfile, bool>>>(), It.IsAny<CancellationToken>()))
+            .Setup(r => r.FindReadOnlyAsync(It.IsAny<Expression<Func<UserProfile, bool>>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((Expression<Func<UserProfile, bool>> expr, CancellationToken ct) =>
                 perfis.Where(expr.Compile()).ToList());
 

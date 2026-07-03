@@ -24,7 +24,7 @@ public class GetAllRecipesQueryHandlerTests
     {
         _contextMock.Setup(c => c.ActiveProfileId).Returns("profile-1");
         _repoMock
-            .Setup(r => r.FindAsync(It.IsAny<ISpecification<Recipe>>(), It.IsAny<CancellationToken>()))
+            .Setup(r => r.FindReadOnlyAsync(It.IsAny<ISpecification<Recipe>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync([
                 new Recipe { Title = "Bolo", ProfileId = "profile-1", CreatedAt = DateTime.UtcNow },
             ]);
@@ -41,7 +41,7 @@ public class GetAllRecipesQueryHandlerTests
         var agora = DateTime.UtcNow;
         _contextMock.Setup(c => c.ActiveProfileId).Returns("profile-1");
         _repoMock
-            .Setup(r => r.FindAsync(It.IsAny<ISpecification<Recipe>>(), It.IsAny<CancellationToken>()))
+            .Setup(r => r.FindReadOnlyAsync(It.IsAny<ISpecification<Recipe>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync([
                 new Recipe { Title = "Nova",   ProfileId = "profile-1", CreatedAt = agora.AddDays(-1) },
                 new Recipe { Title = "Antiga", ProfileId = "profile-1", CreatedAt = agora.AddDays(-5) },
@@ -58,7 +58,7 @@ public class GetAllRecipesQueryHandlerTests
     {
         _contextMock.Setup(c => c.ActiveProfileId).Returns("profile-1");
         _repoMock
-            .Setup(r => r.FindAsync(It.IsAny<ISpecification<Recipe>>(), It.IsAny<CancellationToken>()))
+            .Setup(r => r.FindReadOnlyAsync(It.IsAny<ISpecification<Recipe>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync([]);
 
         var result = await _sut.HandleAsync(new GetAllRecipesQuery());
@@ -74,7 +74,7 @@ public class GetAllRecipesQueryHandlerTests
             .Setup(r => r.CountAsync(It.IsAny<ISpecification<Recipe>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(15);
         _repoMock
-            .Setup(r => r.FindAsync(It.IsAny<ISpecification<Recipe>>(), It.IsAny<CancellationToken>()))
+            .Setup(r => r.FindReadOnlyAsync(It.IsAny<ISpecification<Recipe>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync([
                 new Recipe { Title = "Bolo 1", ProfileId = "profile-1", CreatedAt = DateTime.UtcNow }
             ]);

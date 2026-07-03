@@ -16,8 +16,7 @@ public class UpdateRecipeCommandHandlerTests
     public UpdateRecipeCommandHandlerTests()
     {
         _repoMock
-            .Setup(r => r.UpdateAsync(It.IsAny<string>(), It.IsAny<Recipe>()))
-            .Returns(Task.CompletedTask);
+            .Setup(r => r.Update(It.IsAny<string>(), It.IsAny<Recipe>()));
         _sut = new UpdateRecipeCommandHandler(_repoMock.Object, _contextMock.Object);
     }
 
@@ -65,6 +64,6 @@ public class UpdateRecipeCommandHandlerTests
 
         await _sut.HandleAsync(new UpdateRecipeCommand("recipe-abc", recipe));
 
-        _repoMock.Verify(r => r.UpdateAsync("recipe-abc", recipe), Times.Once);
+        _repoMock.Verify(r => r.Update("recipe-abc", recipe), Times.Once);
     }
 }

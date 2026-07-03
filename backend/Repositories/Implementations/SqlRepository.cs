@@ -26,14 +26,42 @@ public class SqlRepository<T> : IRepository<T> where T : class, IEntity
         return await _dbSet.ToListAsync(cancellationToken);
     }
 
+    public async Task<List<T>> GetAllReadOnlyAsync(CancellationToken cancellationToken = default)
+    {
+        return await _dbSet.AsNoTracking().ToListAsync(cancellationToken);
+    }
+
     public async Task<List<T>> FindAsync(Expression<Func<T, bool>> filterExpression, CancellationToken cancellationToken = default)
     {
         return await _dbSet.Where(filterExpression).ToListAsync(cancellationToken);
     }
 
+    public async Task<List<T>> FindReadOnlyAsync(Expression<Func<T, bool>> filterExpression, CancellationToken cancellationToken = default)
+    {
+        return await _dbSet.AsNoTracking().Where(filterExpression).ToListAsync(cancellationToken);
+    }
+
     public async Task<List<T>> FindAsync(ISpecification<T> spec, CancellationToken cancellationToken = default)
     {
         var query = _dbSet.Where(spec.Criteria);
+        if (spec.OrderBy != null)
+        {
+            query = query.OrderBy(spec.OrderBy);
+        }
+        else if (spec.OrderByDescending != null)
+        {
+            query = query.OrderByDescending(spec.OrderByDescending);
+        }
+        if (spec.IsPagingEnabled)
+        {
+            query = query.Skip(spec.Skip).Take(spec.Take);
+        }
+        return await query.ToListAsync(cancellationToken);
+    }
+
+    public async Task<List<T>> FindReadOnlyAsync(ISpecification<T> spec, CancellationToken cancellationToken = default)
+    {
+        var query = _dbSet.AsNoTracking().Where(spec.Criteria);
         if (spec.OrderBy != null)
         {
             query = query.OrderBy(spec.OrderBy);
@@ -59,14 +87,29 @@ public class SqlRepository<T> : IRepository<T> where T : class, IEntity
         return await _dbSet.FirstOrDefaultAsync(filterExpression, cancellationToken);
     }
 
+    public async Task<T?> FindOneReadOnlyAsync(Expression<Func<T, bool>> filterExpression, CancellationToken cancellationToken = default)
+    {
+        return await _dbSet.AsNoTracking().FirstOrDefaultAsync(filterExpression, cancellationToken);
+    }
+
     public async Task<T?> FindOneAsync(ISpecification<T> spec, CancellationToken cancellationToken = default)
     {
         return await _dbSet.FirstOrDefaultAsync(spec.Criteria, cancellationToken);
     }
 
+    public async Task<T?> FindOneReadOnlyAsync(ISpecification<T> spec, CancellationToken cancellationToken = default)
+    {
+        return await _dbSet.AsNoTracking().FirstOrDefaultAsync(spec.Criteria, cancellationToken);
+    }
+
     public async Task<T?> GetByIdAsync(string id, CancellationToken cancellationToken = default)
     {
         return await _dbSet.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+    }
+
+    public async Task<T?> GetByIdReadOnlyAsync(string id, CancellationToken cancellationToken = default)
+    {
+        return await _dbSet.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
     }
 
     public async Task<T> CreateAsync(T entity, CancellationToken cancellationToken = default)
@@ -112,7 +155,7 @@ public class SqlRepository<T> : IRepository<T> where T : class, IEntity
         }
     }
 
-    public Task UpdateAsync(string id, T entity, CancellationToken cancellationToken = default)
+    public void Update(string id, T entity)
     {
         var entry = _context.Entry(entity);
         if (entry.State == EntityState.Detached)
@@ -124,11 +167,13 @@ public class SqlRepository<T> : IRepository<T> where T : class, IEntity
             }
             else
             {
-                _dbSet.Attach(entity);
-                entry.State = EntityState.Modified;
+                _dbSet.Update(entity);
             }
         }
-        return Task.CompletedTask;
+        else
+        {
+            _dbSet.Update(entity);
+        }
     }
 
     public async Task DeleteAsync(string id, CancellationToken cancellationToken = default)

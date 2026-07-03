@@ -25,7 +25,7 @@ public class GetShoppingItemsQueryHandlerTests
         var agora = DateTime.UtcNow;
         _contextMock.Setup(c => c.ActiveProfileId).Returns("profile-1");
         _repoMock
-            .Setup(r => r.FindAsync(It.IsAny<Expression<Func<ShoppingItem, bool>>>()))
+            .Setup(r => r.FindReadOnlyAsync(It.IsAny<Expression<Func<ShoppingItem, bool>>>()))
             .ReturnsAsync([
                 new ShoppingItem { Name = "Leite",  IsChecked = true,  CreatedAt = agora.AddMinutes(-5) },
                 new ShoppingItem { Name = "Pão",    IsChecked = false, CreatedAt = agora.AddMinutes(-1) },
@@ -46,7 +46,7 @@ public class GetShoppingItemsQueryHandlerTests
         var agora = DateTime.UtcNow;
         _contextMock.Setup(c => c.ActiveProfileId).Returns("profile-1");
         _repoMock
-            .Setup(r => r.FindAsync(It.IsAny<Expression<Func<ShoppingItem, bool>>>()))
+            .Setup(r => r.FindReadOnlyAsync(It.IsAny<Expression<Func<ShoppingItem, bool>>>()))
             .ReturnsAsync([
                 new ShoppingItem { Name = "A", IsChecked = false, CreatedAt = agora.AddMinutes(-10) },
                 new ShoppingItem { Name = "B", IsChecked = false, CreatedAt = agora.AddMinutes(-1) },
@@ -63,7 +63,7 @@ public class GetShoppingItemsQueryHandlerTests
     {
         _contextMock.Setup(c => c.ActiveProfileId).Returns("profile-1");
         _repoMock
-            .Setup(r => r.FindAsync(It.IsAny<Expression<Func<ShoppingItem, bool>>>()))
+            .Setup(r => r.FindReadOnlyAsync(It.IsAny<Expression<Func<ShoppingItem, bool>>>()))
             .ReturnsAsync([]);
 
         var result = await _sut.HandleAsync(new GetShoppingItemsQuery());

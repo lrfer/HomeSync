@@ -53,7 +53,7 @@ public class ShoppingIntegrationTests
         // Antes do fix, isso lançava:
         // "The instance of entity type 'ShoppingItem' cannot be tracked because
         //  another instance with the same key value for {'Id'} is already being tracked."
-        var act = async () => await repo.UpdateAsync(dtoMapped.Id!, dtoMapped);
+        var act = () => { repo.Update(dtoMapped.Id!, dtoMapped); return Task.CompletedTask; };
         await act.Should().NotThrowAsync();
         await ctx.SaveChangesAsync();
 
@@ -112,7 +112,7 @@ public class ShoppingIntegrationTests
 
         item.Quantity = 3;
         item.IsChecked = true;
-        await repo.UpdateAsync(item.Id!, item);
+        repo.Update(item.Id!, item);
         await ctx.SaveChangesAsync();
 
         var updated = await repo.GetByIdAsync(item.Id!);

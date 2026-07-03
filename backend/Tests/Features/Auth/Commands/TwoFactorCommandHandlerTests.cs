@@ -179,7 +179,7 @@ public class ConfirmTwoFactorCommandHandlerTests
 
         SetupCacheHit(secret);
         _repoMock.Setup(r => r.GetByIdAsync("user-1")).ReturnsAsync(user);
-        _repoMock.Setup(r => r.UpdateAsync("user-1", user)).Returns(Task.CompletedTask);
+        _repoMock.Setup(r => r.Update("user-1", user));
         _protectorMock.Setup(p => p.Protect(secret)).Returns("ciphertext_secret");
 
         var result = await _sut.HandleAsync(new ConfirmTwoFactorCommand("user-1", code));
@@ -258,11 +258,11 @@ public class DisableTwoFactorCommandHandlerTests
     {
         var user = new User { Id = "u-1", TwoFactorSecret = "cifrado" };
         _repoMock.Setup(r => r.GetByIdAsync("u-1", It.IsAny<CancellationToken>())).ReturnsAsync(user);
-        _repoMock.Setup(r => r.UpdateAsync("u-1", user, It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        _repoMock.Setup(r => r.Update("u-1", user));
 
         await _sut.HandleAsync(new DisableTwoFactorCommand("u-1"));
 
         user.TwoFactorSecret.Should().BeNull();
-        _repoMock.Verify(r => r.UpdateAsync("u-1", user, It.IsAny<CancellationToken>()), Times.Once);
+        _repoMock.Verify(r => r.Update("u-1", user), Times.Once);
     }
 }

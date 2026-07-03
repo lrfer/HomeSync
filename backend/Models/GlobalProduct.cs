@@ -9,7 +9,7 @@ public class GlobalProduct : IEntity
 {
     public string? Id { get; set; }
 
-    public int Version { get; set; }
+    public uint Version { get; set; }
 
     [MaxLength(50)]
     public string Barcode { get; set; } = string.Empty;

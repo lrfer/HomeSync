@@ -88,8 +88,7 @@ public class AuthenticateUserCommandHandlerTests
         };
         _repoMock.Setup(r => r.FindOneAsync(It.IsAny<System.Linq.Expressions.Expression<Func<User, bool>>>()))
                  .ReturnsAsync(user);
-        _repoMock.Setup(r => r.UpdateAsync(It.IsAny<string>(), It.IsAny<User>(), It.IsAny<CancellationToken>()))
-                 .Returns(Task.CompletedTask);
+        _repoMock.Setup(r => r.Update(It.IsAny<string>(), It.IsAny<User>()));
 
         // R13-QA2: cache antigo (Member) deve ser invalidado ao promover a SystemAdmin.
         await _permsCache.SetAsync("u-admin", new CachedUserPermissions(Roles.Member, new List<string>(), null));

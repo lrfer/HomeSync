@@ -17,8 +17,7 @@ public class JoinFamilyCommandHandlerTests
     public JoinFamilyCommandHandlerTests()
     {
         _userRepoMock
-            .Setup(r => r.UpdateAsync(It.IsAny<string>(), It.IsAny<User>()))
-            .Returns(Task.CompletedTask);
+            .Setup(r => r.Update(It.IsAny<string>(), It.IsAny<User>()));
 
         _sut = new JoinFamilyCommandHandler(_familyRepoMock.Object, _userRepoMock.Object);
     }

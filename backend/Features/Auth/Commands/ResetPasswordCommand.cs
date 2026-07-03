@@ -46,18 +46,18 @@ public class ResetPasswordCommandHandler : ICommandHandler<ResetPasswordCommand,
         if (user == null) return false;
 
         user.PasswordHash = Helpers.PasswordHasher.HashPassword(command.NewPassword);
-        await _userRepository.UpdateAsync(user.Id!, user);
+        _userRepository.Update(user.Id!, user);
 
         // Marcar token como usado
         stored.Used = true;
-        await _resetTokenRepository.UpdateAsync(stored.Id!, stored);
+        _resetTokenRepository.Update(stored.Id!, stored);
 
         // Revogar todos os refresh tokens do usuário (força novo login)
         var refreshTokens = await _refreshTokenRepository.FindAsync(rt => rt.UserId == user.Id && !rt.IsRevoked);
         foreach (var rt in refreshTokens)
         {
             rt.IsRevoked = true;
-            await _refreshTokenRepository.UpdateAsync(rt.Id!, rt);
+            _refreshTokenRepository.Update(rt.Id!, rt);
         }
 
         return true;
