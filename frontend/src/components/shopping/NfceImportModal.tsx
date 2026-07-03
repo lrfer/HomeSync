@@ -75,8 +75,8 @@ export function NfceImportModal({
       } else {
         alert(t('nfce.extractError'));
       }
-    } catch (err: any) {
-      alert(t('nfce.ocrError') + err.message);
+    } catch (err: unknown) {
+      alert(t('nfce.ocrError') + (err instanceof Error ? err.message : String(err)));
     }
     setOcrLoading(false);
   }
@@ -134,8 +134,8 @@ export function NfceImportModal({
       alert(t('nfce.importSuccess'));
       handleClose();
       onReload();
-    } catch (err: any) {
-      alert(t('nfce.importError') + err.message);
+    } catch (err: unknown) {
+      alert(t('nfce.importError') + (err instanceof Error ? err.message : String(err)));
     }
     setIsNfceLoading(false);
   }

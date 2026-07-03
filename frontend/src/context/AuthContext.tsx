@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { User } from '../types';
 
 // =====================================================================
@@ -92,6 +92,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     writeActiveProfile(activeProfile);
   }, [activeProfile]);
 
+  // Sincronizar estado com outras abas
+  useEffect(() => {
+    const handleStorageChange = (e: StorageEvent) => {
+      if (e.key === 'currentUser') {
+        setCurrentUserState(readUser());
+      }
+      if (e.key === 'activeProfileId') {
+        setActiveProfileState(readActiveProfile());
+      }
+      if (e.key === 'jwtToken' && !e.newValue) {
+        setCurrentUserState(null);
+        setActiveProfileState(null);
+      }
+    };
+    window.addEventListener('storage', handleStorageChange);
+    return () => window.removeEventListener('storage', handleStorageChange);
+  }, []);
+
   const setCurrentUser = useCallback((user: User | null) => {
     writeUser(user);
     setCurrentUserState(user);
@@ -122,8 +140,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setActiveProfileState(null);
   }, []);
 
+  const contextValue = useMemo(() => ({
+    currentUser, activeProfile, setCurrentUser, setActiveProfile, login, logout
+  }), [currentUser, activeProfile, setCurrentUser, setActiveProfile, login, logout]);
+
   return (
-    <AuthContext.Provider value={{ currentUser, activeProfile, setCurrentUser, setActiveProfile, login, logout }}>
+    <AuthContext.Provider value={contextValue}>
       {children}
     </AuthContext.Provider>
   );

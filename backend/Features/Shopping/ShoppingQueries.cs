@@ -157,16 +157,21 @@ public class GetShoppingExpensesQueryHandler : IQueryHandler<GetShoppingExpenses
 
 public class GetFamilyAuditLogsQueryHandler : IQueryHandler<GetFamilyAuditLogsQuery, List<FamilyAuditLog>>
 {
-    private readonly IRepository<FamilyAuditLog> _auditLogRepository;
+    private readonly AppDbContext _dbContext;
 
-    public GetFamilyAuditLogsQueryHandler(IRepository<FamilyAuditLog> auditLogRepository)
+    public GetFamilyAuditLogsQueryHandler(AppDbContext dbContext)
     {
-        _auditLogRepository = auditLogRepository;
+        _dbContext = dbContext;
     }
 
     public async Task<List<FamilyAuditLog>> HandleAsync(GetFamilyAuditLogsQuery query, CancellationToken cancellationToken = default)
     {
-        return await _auditLogRepository.FindReadOnlyAsync(l => l.FamilyId == query.FamilyId, cancellationToken);
+        return await _dbContext.FamilyAuditLogs
+            .AsNoTracking()
+            .Where(l => l.FamilyId == query.FamilyId)
+            .OrderByDescending(l => l.CreatedAt)
+            .Take(50)
+            .ToListAsync(cancellationToken);
     }
 }
 

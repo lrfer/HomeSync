@@ -112,8 +112,8 @@ export function WeeklyMealPlan({
       onPlanChanged();
       setPlannerRecipeName('');
       setShowAddPlanForm(false);
-    } catch (err: any) {
-      alert(t('planner.updateError') + err.message);
+    } catch (err: unknown) {
+      alert(t('planner.updateError') + (err instanceof Error ? err.message : String(err)));
     }
   }
 
@@ -126,9 +126,9 @@ export function WeeklyMealPlan({
       if (!data || data.length === 0) {
         setShoppingListInfo(t('planner.shoppingListEmpty'));
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       setPlannerShoppingList([]);
-      alert(t('planner.shoppingListError') + err.message);
+      alert(t('planner.shoppingListError') + (err instanceof Error ? err.message : String(err)));
     }
     setLoadingList(false);
   }

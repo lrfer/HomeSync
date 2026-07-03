@@ -17,7 +17,7 @@ jest.mock('react-router-dom', () => ({
 const getById = jest.fn();
 const cook = jest.fn();
 jest.mock('../../services/api', () => ({
-  recipesApi: { getById: (...a: any[]) => getById(...a), cook: (...a: any[]) => cook(...a) },
+  recipesApi: { getById: (id: string) => getById(id), cook: (id: string, portions: number) => cook(id, portions) },
 }));
 jest.mock('../../context/SnackbarContext', () => ({
   useSnackbar: () => ({ showSnackbar: jest.fn() }),
@@ -42,7 +42,7 @@ jest.mock('../../hooks/useSpeechCommands', () => ({
 
 // Carrossel expõe o passo atual para asserção de navegação; controles do timer são irrelevantes.
 jest.mock('../recipes/CookingModeCarousel', () => ({
-  CookingModeCarousel: (props: any) => {
+  CookingModeCarousel: (props: { currentStepIndex: number; currentStepText: string }) => {
     const React = require('react');
     return React.createElement(
       'div',

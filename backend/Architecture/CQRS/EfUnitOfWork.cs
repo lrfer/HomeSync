@@ -20,7 +20,14 @@ public class EfUnitOfWork : IUnitOfWork
             // If already inside an explicit transaction (from ExecuteInTransactionAsync),
             // we just flush the changes to the DB but don't commit the transaction yet.
             // The outer ExecuteInTransactionAsync will commit it.
-            return await _context.SaveChangesAsync(cancellationToken);
+            try
+            {
+                return await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                throw new ConflictException("error.concurrencyConflict");
+            }
         }
 
         try

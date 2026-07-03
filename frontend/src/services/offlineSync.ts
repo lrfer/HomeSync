@@ -1,4 +1,5 @@
 import * as dbQueue from './indexedDbQueue';
+import { Recipe, PantryItem, ShoppingItem } from '../types';
 
 export type SyncAction = dbQueue.SyncAction;
 
@@ -35,27 +36,27 @@ export async function removeQueuedActionsByTempId(tempId: string): Promise<void>
 
 // === Cache Local de Dados ===
 
-export async function getLocalRecipes(): Promise<any[]> {
-  return await dbQueue.getCacheData('recipes');
+export async function getLocalRecipes(): Promise<Recipe[]> {
+  return await dbQueue.getCacheData('recipes') as Recipe[];
 }
 
-export async function setLocalRecipes(data: any[]): Promise<void> {
+export async function setLocalRecipes(data: Recipe[]): Promise<void> {
   await dbQueue.setCacheData('recipes', data);
 }
 
-export async function getLocalPantry(): Promise<any[]> {
-  return await dbQueue.getCacheData('pantry');
+export async function getLocalPantry(): Promise<PantryItem[]> {
+  return await dbQueue.getCacheData('pantry') as PantryItem[];
 }
 
-export async function setLocalPantry(data: any[]): Promise<void> {
+export async function setLocalPantry(data: PantryItem[]): Promise<void> {
   await dbQueue.setCacheData('pantry', data);
 }
 
-export async function getLocalShopping(): Promise<any[]> {
-  return await dbQueue.getCacheData('shopping');
+export async function getLocalShopping(): Promise<ShoppingItem[]> {
+  return await dbQueue.getCacheData('shopping') as ShoppingItem[];
 }
 
-export async function setLocalShopping(data: any[]): Promise<void> {
+export async function setLocalShopping(data: ShoppingItem[]): Promise<void> {
   // Let's create an object store for shopping if not exists or let's use a generic key-value or just add it to database
   // Actually, let's store shopping items in a 'shopping' store. Let's make sure indexedDbQueue handles it
   return await dbQueue.setCacheData('shopping', data);
@@ -68,15 +69,15 @@ export function isOnline(): boolean {
 }
 
 export interface ApiCallbacks {
-  createRecipe: (data: any) => Promise<any>;
-  updateRecipe: (id: string, data: any) => Promise<any>;
-  deleteRecipe: (id: string) => Promise<any>;
-  createPantryItem: (data: any) => Promise<any>;
-  updatePantryItem: (id: string, data: any) => Promise<any>;
-  deletePantryItem: (id: string) => Promise<any>;
-  createShoppingItem?: (data: any) => Promise<any>;
-  updateShoppingItem?: (id: string, data: any) => Promise<any>;
-  deleteShoppingItem?: (id: string) => Promise<any>;
+  createRecipe: (data: Recipe) => Promise<unknown>;
+  updateRecipe: (id: string, data: Recipe) => Promise<unknown>;
+  deleteRecipe: (id: string) => Promise<unknown>;
+  createPantryItem: (data: PantryItem) => Promise<unknown>;
+  updatePantryItem: (id: string, data: PantryItem) => Promise<unknown>;
+  deletePantryItem: (id: string) => Promise<unknown>;
+  createShoppingItem?: (data: ShoppingItem) => Promise<unknown>;
+  updateShoppingItem?: (id: string, data: ShoppingItem) => Promise<unknown>;
+  deleteShoppingItem?: (id: string) => Promise<unknown>;
 }
 
 let syncRetryCount = 0;
@@ -143,10 +144,11 @@ export async function syncOfflineData(apiCallbacks: ApiCallbacks, force: boolean
       if (action.dbId !== undefined) {
         await dbQueue.deleteFromSyncQueue(action.dbId);
       }
-    } catch (error: any) {
-      console.error('Falha ao sincronizar ação:', action, error);
-      const isPermanentError = error && error.message && 
-        (error.message.includes('HTTP 4') || error.message.includes('Acesso negado'));
+    } catch (error) {
+      const err = error as Error;
+      console.error('Falha ao sincronizar ação:', action, err);
+      const isPermanentError = err && err.message && 
+        (err.message.includes('HTTP 4') || err.message.includes('Acesso negado'));
 
       if (isPermanentError) {
         console.warn('Erro permanente detectado. Descartando ação offline para evitar bloqueio.', action, error);

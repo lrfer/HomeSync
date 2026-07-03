@@ -81,6 +81,9 @@ namespace Microsoft.Extensions.DependencyInjection
 
         public static IServiceCollection AddHomeSyncServices(this IServiceCollection services, IConfiguration configuration)
         {
+            services.Configure<HomeSync.Api.Services.UnitConverterService.DensityConfig>(configuration);
+            services.Configure<HomeSync.Api.Services.Implementations.SmtpEmailService.SmtpSettings>(configuration.GetSection("Email"));
+
             var redisConn = configuration.GetConnectionString("Redis");
             if (!string.IsNullOrEmpty(redisConn))
             {
@@ -117,7 +120,7 @@ namespace Microsoft.Extensions.DependencyInjection
             services.AddScoped<ITotpSecretProtector, TotpSecretProtector>();
 
             services.AddSingleton<ITokenService, TokenService>();
-            services.AddSingleton<UnitConverterService>();
+            services.AddSingleton<IUnitConverterService, UnitConverterService>();
             services.AddScoped<IOcrSanitizerService, OcrSanitizerService>();
 
             // Nutrição

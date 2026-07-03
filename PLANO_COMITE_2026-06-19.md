@@ -1,4 +1,4 @@
-﻿# Plano de Melhorias — Comitê de Engenharia Multi-Agente
+# Plano de Melhorias — Comitê de Engenharia Multi-Agente
 
 > Origem: auditoria do "Comitê de Engenharia Multi-Agente" em 2026-06-19 sobre o ecossistema completo (frontend mobile/web, system-admin, backend .NET, banco).
 > Convenção: cada passo é independente e commitável (`fix:`/`refactor:` + push ao concluir). Marcar `[x]` ao finalizar.
@@ -796,6 +796,201 @@ Sessão colaborativa (dono editando no IDE + assistente em paralelo). Estado fin
 - **S2/S3 IDOR delete DietLog/MealPlan ✅** — `Delete{DietLog,MealPlan}CommandHandler` carregam a entidade (null→idempotente) e negam se dono ≠ chamador. **Edge do ActiveProfileId (Tarefa 3) RESOLVIDO**: guard reescrito como fail-closed a favor do DONO — `!string.IsNullOrEmpty(log.ProfileId) && log.ProfileId != profileId`. Registro SEM ProfileId é legado (excluível); registro COM dono exige match, negando inclusive quando o chamador não tem `ActiveProfileId` (que nunca ocorre autenticado — cai em `UserId`).
 - **F1 nav web ✅** — `Layout.tsx` usa `isNativeApp` (chamada) nas 4 ocorrências. (commitado em `403786f`)
 - **B1 dedução atômica ✅** — `RecipeCookedEventHandler` deduz via `_pantryRepository` no mesmo escopo (commit único do `DomainEventDispatcher`), sem `SendAsync` por ingrediente. (commitado em `403786f`)
+> ### ⚠️ Verificação de fechamento da R12 + migração Redis (2026-06-20, pós-rodada)
+> - A migração `IMemoryCache → IDistributedCache` com Redis (commit `c2d0b93`, **fora do plano R12**) **quebrou o build de TODOS os projetos de teste** — 6 arquivos ainda instanciavam `MemoryCache`/`IMemoryCache` (`PermissionMiddlewareTests`, `TabAuthorizationHandlerTests`, `TwoFactorCommandHandlerTests`, `AuthenticateUserCommandHandlerTests`, `AuthControllerTests`, `AuthIntegrationTests`). Mesma classe de dívida do R12-Q0/R7-FIX.
+> - **Corrigido (commit `85f0110`):** testes migrados para `MemoryDistributedCache` (impl. in-memory de `IDistributedCache`); cache-hit semeado via `SetString`/`SetStringAsync`+JSON (formato da produção); removidos mocks de `TryGetValue`/`Remove` (extension methods não-mockáveis).
+> - **Verificado:** Backend UnitTests **464/464** ✅; IntegrationTests **compila** (0 erros, R12-Q0 fechado); runtime dos 23 integration exige **Docker** (Testcontainers) — sem Docker local falham por `DockerUnavailableException` (infra, não código). Frontend não tocado (113/113).
+> - **Lição (3ª recorrência):** refator de assinatura/DI no backend exige `dotnet build` de UnitTests **E** IntegrationTests antes de commitar.
+
+---
+
+# 🔁 Rodada 13 — Infra NOVA: integração Redis (`IDistributedCache`) + bootstrap `WebApplicationExtensions` (PLANEJADA, não implementada) 2026-06-20
+
+> Fatia NOVA, nunca auditada: o código de infraestrutura recém-introduzido pelos commits `c2d0b93` (migração `IMemoryCache→IDistributedCache` com Redis) e `f93f52a` (extração do bootstrap p/ `WebApplicationExtensions`). Auditoria por **3 esquadrões reais** (Backend Arq+C# · Segurança+DB · QA). As mudanças de frontend `CookingMode` empacotadas no commit Redis ficam para uma fatia futura. `system-admin` fora de escopo.
+>
+> **Pré-condição:** UnitTests **464/464** verde; Redis registrado via `AddStackExchangeRedisCache` (fallback `AddDistributedMemoryCache` sem conn string).
+
+## ⚙️🛠️ Backend (Arquiteto + Inspetor C#)
+### 🔴 R13-B1 — `PermissionMiddleware`/`TabAuthorizationHandler` sem resiliência a falha do Redis (SPOF runtime)
+- [x] ✅ **FECHADO na R13-B1 (decisão: fail-open):** leitura/escrita de cache degradam p/ o banco via `IUserPermissionsCache` (try/catch `RedisException`); Redis fora não derruba mais requests. Teste do fail-open adicionado na R16-QA6.
+
+### 🟡 R13-B2 — Lock de migração distribuído acopla o boot ao Redis (regressão da extração)
+- [x] ✅ **FECHADO na R13-B2:** `RedisException` tratada separada do retry de DB (Redis fora → segue sem lock), `ConnectAsync`, loop de lock com limite finito (~60s). TTL do holder ajustado p/ 5min na R16-D1.
+
+### 🟡 R13-B3 — Duplicação do bloco "ler-cache-ou-DB-e-gravar" (DRY) → extrair `IUserPermissionsCache`
+- [x] ✅ **FECHADO na R13-B3:** `IUserPermissionsCache`/`UserPermissionsCache` (Singleton) centraliza serialização, TTL, `CancellationToken`, fail-open e JSON-safe; consumido por middleware + handler + 5 commands + 2 controllers.
+
+### 🟡 R13-B4 — Invalidação incoerente: uns `Remove`, outros `Set` recomputado
+- [x] ✅ **FECHADO na R13-B4:** todos os caminhos de mutação padronizados em `InvalidateAsync` (Remove/lazy reload); fim do `Set` recomputado (sem risco de gravar stale com novo TTL).
+
+### 🟡 R13-B6 — `Deserialize` de entrada corrompida não trata `JsonException` nem invalida a chave
+- [x] ✅ **FECHADO na R13-B6:** o `try/catch (JsonException)` vive agora no `UserPermissionsCache.TryGetAsync` (invalida a entrada corrompida e trata como miss); middleware/handler consomem o cache resiliente.
+
+### 🟢 R13-B7 — `ConnectionMultiplexer.Connect` síncrono + 2º multiplexer só p/ o lock
+- [x] ✅ **FECHADO na R13-B2/B7:** `ConnectionMultiplexer.ConnectAsync` (assíncrono), com try/catch `RedisException` desacoplado do retry de DB.
+
+### 🟢 R13-B8 — Uso direto de `StackExchange.Redis` via dependência transitiva
+- [x] ✅ **FECHADO na R13-B8:** `PackageReference` explícito de `StackExchange.Redis` 2.7.27 no csproj.
+
+### 🟢 R13-B9 — `CancellationToken` não propagado às chamadas de cache nos commands
+- [x] ✅ **FECHADO na R13-B9:** `CancellationToken` propagado às operações de cache (via `IUserPermissionsCache`) e aos `UpdateAsync` que faltavam.
+
+### 🟢 R13-B10 / S4 — Chaves de cache montadas inline, fora de `CacheKeys`
+- [x] ✅ **FECHADO na R13-B10:** chaves centralizadas em `CacheKeys` (`GetUserPermissionsKey`, `GetProfileOwnerKey`, `GetTotpPendingKey`, `GetTotpSetupKey`, `MigrationLock`).
+
+## 🛡️ Segurança
+### 🟡 R13-S1 — Redis sem `requirepass` (sem AUTH)
+- [x] ✅ **FECHADO na R13-S1:** Redis com `--requirepass ${REDIS_PASSWORD}` no docker-compose + senha na conn string + healthcheck com `-a`.
+
+### 🟡 R13-S2 — Envenenamento de cache → escalonamento de privilégio (depende de R13-S1)
+- [x] ✅ **MITIGADO na R13-S2 (via R13-S1):** com Redis AUTH (requirepass) o cache não é gravável por terceiros na rede. Decisão registrada de MANTER a leitura do cache (não trocar por JWT — claim fica obsoleto, mandato do R3).
+
+### 🟢 R13-S3 — Segredo TOTP pendente em texto claro no Redis
+- [x] ✅ **FECHADO na R16-S3:** `SetupTwoFactorCommandHandler` grava `ITotpSecretProtector.Protect(base32)` no Redis; `ConfirmTwoFactorCommandHandler` faz `Unprotect` (try/catch→false se corrompido) antes de verificar. O claro só vai ao cliente (DTO/QR). Testes Setup/Confirm atualizados + caso pendente-corrompido.
+
+## 🗄️ Banco de Dados
+### ✅ R13-D3 — Invalidação de cache cobre TODOS os caminhos de mutação de permissão (VERIFICADO, sem ação)
+- Confirmado por agente: UpdateMemberRole/RemoveFromFamily (Set), LeaveFamily/DeleteUserAccount/HandleFamilyAdminTransfer (Remove), AuthenticateUser/FamilyController/UsersController — todos invalidam. Nenhum caminho de escrita sem invalidação. Sub-nota benigna: caminho de "família vazia" em `RemoveFromFamilyCommand`/`HandleFamilyAdminTransfer` não toca cache, mas não há terceiros relevantes.
+### 🟢 R13-D1 — Lock de migração mitiga a corrida do R2-D2 (com caveats → ver R13-B2)
+- TTL de 60s pode liberar o lock durante migração longa (>60s); `MigrateAsync` do EF é idempotente (`__EFMigrationsHistory`), risco baixo. Avaliar renovação/TTL maior. Baixa prioridade.
+
+## 🧪 QA
+### 🔴 R13-QA1 — Invalidação de cache de permissões NÃO é testada em lugar nenhum (P0)
+- [x] ✅ **FECHADO na R13-QA1:** `UserPermissionsInvalidationTests` assere invalidação de `UserPerms_{id}` em UpdateMemberRole/LeaveFamily/RemoveFromFamily (via `MemoryDistributedCache`).
+
+### 🔴 R13-QA2 — Promoção a SuperAdmin não assere a invalidação (P0)
+- [x] ✅ **FECHADO na R13-QA2:** promoção SuperAdmin assere invalidação do cache de permissões.
+
+### 🟡 R13-QA3 — Handlers `SetupTwoFactor` e `DisableTwoFactor` sem nenhum teste (P1)
+- [x] ✅ **FECHADO na R13-QA3:** testes de `SetupTwoFactorCommandHandler` (NotFound/happy) e `DisableTwoFactorCommandHandler` (NotFound/zera segredo). (Setup atualizado na R16-S3 p/ assertar segredo pendente cifrado.)
+
+### 🟡 R13-QA4 — Casos de sucesso 2FA não confirmam consumo da chave (P1)
+- [x] ✅ **FECHADO na R13-QA4:** testes do caminho feliz de `ConfirmTwoFactor`/`VerifyTotp` verificam consumo da chave (replay protection: chave nula pós-sucesso).
+
+### 🟡 R13-QA5 — `WebApplicationExtensions.InitializeDatabaseAsync` grande, intestável, sem cobertura (P1)
+- [x] ✅ **FECHADO na R15-A:** extraídos `MigrateTotpSecretsAsync`/`EnsureAdminSeedAsync` (públicos, testáveis) de `WebApplicationExtensions`; `InitializeDatabaseAsync` só os chama. +6 testes (EF InMemory) cobrindo o ramo silencioso (cifrado→não toca; claro→cifra; flag `anyMigrated`) e o seed (sem config/ausente/existente).
+
+### 🟢 R13-QA6/7/8 — Resiliência / TTL / smoke de DI (P2)
+- [x] ✅ **FECHADO na R16:** QA6 (fake `IDistributedCache` que lança `RedisException` → fail-open: TryGet=null, Set/Invalidate não lançam) + QA8 (smoke de DI: sem conn string→`MemoryDistributedCache`; com conn string→RedisCache sem conectar). QA7 (TTL via relógio fake) **PULADO** por fragilidade/baixo valor (não-item documentado).
+
+## ⚛️🎨 Frontend
+- Fora desta fatia (infra backend). As mudanças `CookingMode` empacotadas no commit Redis (`c2d0b93`) seguem **não auditadas** → candidatas a uma Rodada 14 dedicada.
+
+## 📌 Ordem de execução recomendada (Rodada 13)
+`R13-B3 (extrair IUserPermissionsCache — base p/ os demais) → R13-B1 (resiliência runtime, decisão fail-open) + R13-B6 (JSON corrompido) → R13-QA1 + R13-QA2 (testes de invalidação 🔴 P0) → R13-B2 (desacoplar lock de boot do retry de DB) → R13-B4 (padronizar invalidação) → R13-S1 (Redis requirepass) + R13-S2 (role do JWT) → R13-QA3/QA4/QA5 (cobertura 2FA + bootstrap) → R13-B7/B8/B9/B10 + R13-S3 + R13-QA6/7/8 (nits/decisões)`.
+
+> **Escopo:** fatia nova de infra (Redis + bootstrap); sem revisitar áreas antigas. **Decisões a tomar antes de codar:** (1) fail-open vs fail-closed do cache de permissões (R13-B1); (2) derivar Role/tabs do JWT vs confiar no cache (R13-S2). **Verificação obrigatória:** build de UnitTests **E** IntegrationTests (lição recorrente). **Após verde → commit & push** (`refactor: Rodada 13 — ...`).
+
+### ✅ Rodada 13 — IMPLEMENTADA E VERIFICADA 2026-06-20
+> **Decisões tomadas:** (1) **fail-open** — falha de Redis degrada para o banco (fonte da verdade), nunca derruba a request; (2) **manter leitura do cache, NÃO trocar por JWT** (o claim fica obsoleto até relogar — mandato do R3); envenenamento mitigado fechando o R13-S1 (Redis com AUTH). Backend UnitTests **475/475** (era 464, +11); IntegrationTests **compila** (runtime exige Docker).
+- **R13-B3 ✅ (backbone)** — novo [`IUserPermissionsCache`](backend/Services/IUserPermissionsCache.cs) + [`UserPermissionsCache`](backend/Services/Implementations/UserPermissionsCache.cs) (Singleton): centraliza serialização, TTL único (`Ttl=30min`), `CancellationToken`, **fail-open** (catch `RedisException`→null/log) e **JSON corrompido** (catch `JsonException`→invalida+miss). Consumido por middleware, handler, 5 commands e 2 controllers.
+- **R13-B1 ✅** — resiliência no wrapper + try/catch `RedisException` no caminho `profile_owner` do `PermissionMiddleware`. Redis fora não derruba mais requests autenticadas.
+- **R13-B6 ✅** — `JsonException` tratada no `TryGetAsync` (invalida a entrada corrompida).
+- **R13-B4 ✅** — TODOS os caminhos de mutação padronizados em `InvalidateAsync` (lazy reload); `FamilyController` create/join e `UpdateMemberRole`/`RemoveFromFamily` deixaram de fazer `Set` recomputado.
+- **R13-B9 ✅** — `CancellationToken` propagado às operações de cache (via wrapper) e aos `UpdateAsync` que faltavam.
+- **R13-B10 ✅** — chaves centralizadas em `CacheKeys` (`GetProfileOwnerKey`, `GetTotpPendingKey`, `GetTotpSetupKey`, `MigrationLock`); consumidas por middleware, `AuthController`, `TwoFactorCommands` e o lock.
+- **R13-B2 ✅** — lock de migração em `WebApplicationExtensions`: `ConnectAsync`, try/catch `RedisException` **separado** do retry de DB (Redis fora → segue sem lock, não mata o boot), loop com limite finito (~60s), release best-effort.
+- **R13-B7 ✅** — `ConnectionMultiplexer.ConnectAsync` (era síncrono). **R13-B8 ✅** — `StackExchange.Redis` 2.7.27 referência explícita no csproj.
+- **R13-S1 ✅** — Redis com `--requirepass ${REDIS_PASSWORD:-homesync_redis_dev}` no `docker-compose.yml` + senha na connection string do backend + healthcheck com `-a`. **R13-S2 ✅ (mitigado)** — fechado via S1 (cache não-gravável por terceiros); decisão de manter cache registrada. **R13-S3 ⏸️** — TOTP pendente em claro no Redis: TTL 10min + S1 mitigam; cifrar fica como resíduo (baixa prioridade).
+- **R13-QA ✅** — +11 testes: `UserPermissionsCacheTests` (roundtrip/invalidate/JSON corrompido/miss), `UserPermissionsInvalidationTests` (QA1: UpdateMemberRole/LeaveFamily/RemoveFromFamily invalidam), QA2 (promoção SuperAdmin assere invalidação), QA3 (`SetupTwoFactor`/`DisableTwoFactor`), QA4 (consumo de chave TOTP em Verify/Confirm).
+- **Resíduos ⏸️:** R13-D1 (TTL do lock p/ migração longa — baixo risco, EF idempotente), R13-QA5 (extrair `MigrateTotpSecrets`/`EnsureAdminSeed` testáveis de `WebApplicationExtensions`), R13-QA6/7/8 (teste de resiliência via fake que lança, TTL, smoke de DI), R13-S3 (cifrar TOTP pendente). Frontend `CookingMode` (empacotado no commit Redis) → candidato a R14.
+
+---
+
+## ⚛️🎨 Rodada 14 — Resiliência de rede + UX offline + `CookingMode` (frontend)
+
+> Fatia nova: os 4 commits só-frontend pós-R13 (`9112e6b` timeout/offline/limpeza de banners, `b684ac7` embedding `VITE_API_BASE_URL`, `32834e4` fix CSS do CookingMode) + o `CookingMode` nunca auditado. **100% frontend** — backend/DB/segurança de servidor intactos. `system-admin/` fora de escopo.
+
+### ✅ Rodada 14 — IMPLEMENTADA E VERIFICADA 2026-07-02
+> Frontend `tsc -p tsconfig.json` exit 0 + Jest **120/120** (era 113; +7: 3 degradação offline + 1 contrato `makeTimeoutSignal` + 3 `CookingMode`). 13 suites (era 12). Nenhum arquivo backend tocado.
+- **🟡 R14-F1 ✅ (correção)** — retry pós-401 reusava o mesmo `AbortSignal.timeout` já em contagem/abortado ([`core.ts`](frontend/src/services/api/core.ts) `handleAuthRefresh` espalhava `config.signal`). Extraído helper `makeTimeoutSignal(ms)` (com guard de ambiente) e o retry agora recebe um `signal` **fresco**; evita abortar the retry na hora sob rede lenta + refresh.
+- **🟡 R14-F3 ✅ (correção, CookingMode)** — `currentStepIndex` não resetava ao trocar `id` sem desmontar ([`CookingMode.tsx`](frontend/src/components/CookingMode.tsx)); receita com menos passos → índice fora de range. Fix: `setCurrentStepIndex(0)` + `setLoading(true)` no effect de fetch.
+- **🟡 R14-F2 ✅ (código morto)** — `showReconnected` (state + timer de 3 s) órfão em [`useOfflineSync.ts`](frontend/src/hooks/useOfflineSync.ts) desde que o `App.tsx` removeu o banner "✓ Sincronizado". Removido; hook simplificado (retorna só `isOnline`/`setIsOnline`).
+- **🧪 R14-QA2 ✅ (P1)** — [`core.test.ts`](frontend/src/services/api/__tests__/core.test.ts): +3 casos de degradação (GET `fetch` rejeita → `getOfflineFallback` + evento `backend-status-changed{available:false}`; mutação rejeita → `handleOfflineMutation`; GET 503 → cache offline) + 1 de contrato do `makeTimeoutSignal`.
+- **🧪 R14-QA1 ✅ (P1)** — novo [`CookingMode.test.tsx`](frontend/src/components/__tests__/CookingMode.test.tsx): loading→título/passo, next/prev navegam, último passo→`recipesApi.cook`+navigate. Hooks pesados (wake-lock/timer/swipe/voz) e carrossel mockados.
+- **🟢 R14-N1 ✅ (consistência)** — [`useHeartbeat.ts`](frontend/src/hooks/useHeartbeat.ts) passou a reusar `makeTimeoutSignal(4000)` (antes chamava `AbortSignal.timeout` sem guard). Exportado via `services/api/index.ts`.
+- **🟢 R14-S1 ✅ (verificado)** — `vite.config` embute via `define` **apenas** `process.env.VITE_API_BASE_URL` (URL, não segredo). Grep confirmou que é a única referência a `process.env.` no cliente → nada mais vaza no bundle. Sem mudança de código.
+- **🟢 R14-N2 ⏸️ (deferido)** — inline styles do `CookingMode` são majoritariamente dinâmicos (cor/opacidade por estado) → legítimos pela política R6-F1; só o step-indicator tem estáticos misturados. Cosmético, não re-tocar sem quebra de contrato.
+
+---
+
+## 🧩 Rodada 15 — 4 fatias (dono pediu "Todos"): bootstrap testável + serviços utilitários + queries + CSS
+
+> Escolha do dono = **todas** as 4 candidatas. Tratadas como sub-fases independentes, cada uma auditada no código real. `system-admin/` fora de escopo.
+
+### ✅ Rodada 15 — IMPLEMENTADA E VERIFICADA 2026-07-02
+> Backend UnitTests **482/482** (era 475, +7); IntegrationTests **build 0 erros** (runtime exige Docker). Frontend `tsc` exit 0 + Jest **120/120** (inalterado; R15-D é só CSS).
+
+**R15-A — Bootstrap testável (backend):**
+- **🟡 R15-A ✅** — [`WebApplicationExtensions.cs`](backend/Architecture/WebApplicationExtensions.cs) tinha `InitializeDatabaseAsync` como método-monstro misturando retry+lock+migração TOTP (ramo silencioso de re-cifragem)+seed do superadmin, **intestável**. Extraídos 2 métodos `public static` puros: `MigrateTotpSecretsAsync(db, protector, ct)` (retorna `anyMigrated`) e `EnsureAdminSeedAsync(db, config, logger, ct)` (retorna `created`). `InitializeDatabaseAsync` agora só os chama.
+- **🧪 R15-A-QA ✅** — novo [`Tests/Architecture/WebApplicationBootstrapTests.cs`](backend/Tests/Architecture/WebApplicationBootstrapTests.cs) (+6, EF InMemory + protector fake): TOTP texto claro→re-cifra+true, já cifrado→intacto+false, sem segredo→false; seed sem config→false/0 users, ausente→cria SystemAdmin (email normalizado, hash≠claro)+true, existente→não duplica+false.
+
+**R15-B — Serviços utilitários (backend):**
+- **🟢 R15-B1 ✅ (nit)** — [`UnitConverterService`](backend/Services/Implementations/UnitConverterService.cs) usava `Console.WriteLine` para erro de I/O em código de servidor → trocado por `ILogger<UnitConverterService>?` opcional (`_logger?.LogWarning`). DI injeta automaticamente; ctor mantém compat (param default null → teste existente intacto).
+- **🧪 R15-B2 ✅** — novo [`Tests/Services/SmtpEmailServiceTests.cs`](backend/Tests/Services/SmtpEmailServiceTests.cs) (+1): sem `Email:SmtpHost` (dev), `SendPasswordResetEmailAsync` loga (Warning) e retorna **sem lançar** (não tenta SMTP inexistente). `UnitConverterService` já tinha 10 testes sólidos — não foi necessário ampliar.
+- **🟢 R15-B3 (verificado, sem ação)** — o `ForgotPasswordCommandHandler` já envolve o envio em try/catch (anti-enumeration preservado); o log do link em dev (com token) é intencional e só ocorre sem SMTP configurado.
+
+**R15-C — Queries grandes (backend): 🟢 VEREDITO = SEM SPLIT.**
+- [`RecipeQueries.cs`](backend/Features/Recipes/RecipeQueries.cs) (209 linhas, 7 query/handler coesos) e [`MealPlanQueries.cs`](backend/Features/MealPlan/MealPlanQueries.cs) (140) são **saudáveis** — bem abaixo do gatilho que motivou o split do `SystemLogsQueries` (614→381 no R7). N+1 confirmado ausente: `GenerateMealPlanShoppingListQueryHandler` usa batch `GetRecipesByIdsQuery` (comentário explícito). Split aqui seria over-engineering. **Nenhuma anomalia detectada nesta área.**
+
+**R15-D — Débito cosmético CSS (frontend):**
+- **🟢 R15-D ✅ (fecha R14-N2)** — step-indicator do [`CookingMode.tsx`](frontend/src/components/CookingMode.tsx): props estáticas (`height/borderRadius/transition`) movidas p/ `.stepDot` no [`CookingMode.module.css`](frontend/src/components/recipes/CookingMode.module.css); só `width`/`background` (dinâmicos) seguem inline.
+- **🟢 R15-D2 (R9-F2) ⏸️ DEFERIDO — decisão do dono pendente:** as ~9 classes `u-*` single-use espalhadas por settings/recipes/shopping/diet NÃO foram tocadas — é **decisão** (reverter p/ inline vs tokens semânticos vs aceitar), não defeito, e mexer re-tocaria muitos arquivos já auditados sem quebra de contrato. Aguarda direção do dono numa rodada dedicada de CSS.
+
+---
+
+## 🔐 Rodada 16 — Resíduos R13 (Redis resiliência/segurança) + decisão R9-F2 (dono pediu "Todos")
+
+> Dono delegou a ordem e pediu todos os resíduos abertos. Ordem: QA6 (fail-open) → S3 (cifrar TOTP pendente) → D1/QA8 (lock TTL/DI) → R9-F2 (decisão de CSS). `system-admin/` fora de escopo.
+
+### ✅ Rodada 16 — IMPLEMENTADA E VERIFICADA 2026-07-02
+> Backend UnitTests **488/488** (era 482, +6); IntegrationTests build 0 erros. Frontend `tsc` 0 + Jest **120/120** (R9-F2 é só CSS morta).
+- **🔴 R16-QA6 ✅ (testa a decisão fail-open da R13):** novo [`Tests/Services/UserPermissionsCacheFailOpenTests.cs`](backend/Tests/Services/UserPermissionsCacheFailOpenTests.cs) (+3) com um `IDistributedCache` que lança `RedisException` em toda operação → `TryGetAsync` retorna null (degrada p/ banco) e `SetAsync`/`InvalidateAsync` não lançam. Garante que uma queda do Redis nunca derruba request autenticada.
+- **🟢 R16-S3 ✅ (cifra TOTP pendente no Redis):** [`TwoFactorCommands.cs`](backend/Features/Auth/TwoFactorCommands.cs) — `SetupTwoFactorCommandHandler` grava `ITotpSecretProtector.Protect(base32)` no cache (antes era texto claro por 10 min); `ConfirmTwoFactorCommandHandler` faz `Unprotect` (try/catch→false se corrompido) antes de verificar. O segredo em claro só vai ao cliente (DTO/QR). Testes de Setup/Confirm atualizados + caso "pendente corrompido→false" (+1). Fecha R13-S3.
+- **🟢 R16-D1 ✅ (lock TTL):** [`WebApplicationExtensions.cs`](backend/Architecture/WebApplicationExtensions.cs) — TTL do lock de migração 60s→**5 min** (cobre migração realista sem expirar no meio; ainda auto-libera em crash; `MigrateAsync` idempotente como rede de segurança).
+- **🟢 R16-QA8 ✅ (smoke de DI):** novo [`Tests/Architecture/DependencyInjectionCacheTests.cs`](backend/Tests/Architecture/DependencyInjectionCacheTests.cs) (+2) — sem `ConnectionStrings:Redis` resolve `MemoryDistributedCache`; com a conn string resolve o cache Redis **sem conectar** (lazy). Protege o switch de DI contra regressão.
+- **🟢 R16-QA7 ⏸️ PULADO (decisão):** teste de TTL do cache via `TimeProvider`/relógio fake é notoriamente frágil e de baixo valor (a memória já o marcava assim) — não vale a manutenção. Documentado como não-item.
+- **🟢 R16 / R9-F2 ✅ (decisão tomada = remover CSS morta; NÃO reverter as vivas):** a inspeção revelou **dezenas** (não ~9) de classes `u-*` de valor único (artefatos 1:1 da migração R5-F1/R6-F1). Reverter as **vivas** para inline re-tocaria dezenas de arquivos já auditados (risco tipo a regressão R9-F1) sem ganho real → **decisão: manter as vivas como estão** (padrão aceito). Ação segura executada: **removida a CSS morta** deixada pela remoção do banner na R14 — bloco `.status-pill`/`-online`/`-offline`/`-sync`, os 2 `@keyframes sync-pulse` duplicados (sem consumidor) e 6 classes `u-*` do banner (`u-position-fixed`, `u-bottom-80px`, `u-right-16px`, `u-z-index-9999`, `u-box-shadow-…`, `u-transition-all-0-5s-ease`), mantendo `u-pointer-events-none` (1 uso). Grep confirmou 0 refs remanescentes. **R9-F2 encerrado.**
+
+---
+
+## ✅ Rodada 17 — IMPLEMENTADA E VERIFICADA (varredura FRESCA por 3 esquadrões reais, 2026-07-02 / fechada 2026-07-03)
+
+> Primeira varredura ampla nova desde a R13 (as R14–R16 foram guiadas por resíduos). 3 agentes general-purpose (Backend/Seg, Banco/Arq, Front/QA). **Achados 🔴 abaixo VERIFICADOS no código** (1 falso-positivo do esquadrão foi barrado). `system-admin` fora de escopo.
+> **STATUS FINAL (2026-07-03): TODOS os 🔴 e 🟡 acionáveis implementados.** Backend UnitTests **508/508**, IntegrationTests build 0 erros, frontend Jest **154/154 (15 suítes)**. Ver "Fechamento R17" ao fim da seção.
+
+### 🔴 Confirmados (verificados)
+- **R17-S1 🔴 IDOR de Perfis (BOLA):** [`ProfilesController.cs:54,90,115`](backend/Controllers/ProfilesController.cs#L54) despacham `GetProfileByIdQuery`/`UpdateProfileCommand`/`DeleteProfileCommand` com `id` cru; nenhum handler filtra `OwnerId` ([`AuthQueries.cs:171-174`](backend/Features/Auth/AuthQueries.cs#L171), [`UpdateProfileCommand.cs:31`](backend/Features/Auth/Commands/UpdateProfileCommand.cs#L31), [`DeleteProfileCommand.cs:31`](backend/Features/Auth/Commands/DeleteProfileCommand.cs#L31)). Qualquer autenticado lê/edita/apaga perfil de outra família (inclui `ReadOnlyPin` em claro). Contraste: `GetAllProfilesQueryHandler` escopa por `OwnerId`. **Fix:** carregar o perfil e exigir `OwnerId == (FamilyId ?? UserId)` nas 3 ops, tratando `OwnerId == null` como legado (igual ao `GetAll`).
+- **R17-S2 🔴 IDOR delete DietLog:** [`DietController.cs:113`](backend/Controllers/DietController.cs#L113) → [`DietCommands.cs:93-96`](backend/Features/Diet/DietCommands.cs#L93) faz `DeleteAsync(id)` sem validar `ProfileId`. **Fix:** carregar o log e comparar `ProfileId == ActiveProfileId` antes de excluir.
+- **R17-S3 🔴 IDOR delete MealPlan:** [`DietController.cs:210`](backend/Controllers/DietController.cs#L210) → [`MealPlanCommands.cs:69-72`](backend/Features/MealPlan/MealPlanCommands.cs#L69), idem. **Fix:** validar dono (por `ProfileId`) antes de excluir.
+- **R17-F1 🔴 Navegação web quebrada:** [`Layout.tsx:57,78,90`](frontend/src/components/Layout.tsx#L57) usam `isNative` (referência da função, sempre truthy) em vez de `isNative()`. Na web: `getFallbackRoute` (recipes→`/`), `defaultTab` e `showRecipeFab` vão pro ramo nativo errado. Linha 19 (`isNative()`) está correta. **Fix:** `isNative` → `isNative()` nas 3 (o esquadrão citou 4ª ocorrência ~160; conferir).
+- **R17-B1 🔴 Baixa de dispensa não-atômica:** [`RecipeCookedEventHandler.cs:73`](backend/DomainEvents/RecipeCookedEventHandler.cs#L73) faz `SendAsync(DeductPantryItemQuantityCommand)` dentro do loop de ingredientes; `MediatorBus` ([`MediatorBus.cs:24-31`](backend/Architecture/CQRS/MediatorBus.cs#L24)) abre 1 escopo/commit por comando → N transações; falha no meio deixa dispensa parcialmente deduzida. **Fix:** deduzir via `_pantryRepository` no mesmo escopo do handler (commit único do `DomainEventDispatcher`).
+
+### ❌ Falso-positivo barrado (não re-levantar)
+- Esquadrão de Banco alegou `IX_RefreshTokens_Token` não-único — **FALSO**: a migração tem `unique: true` ([`20260620191607_InitialCreate.cs:429`](backend/Migrations/20260620191607_InitialCreate.cs#L429)); snapshot/modelo consistentes.
+
+### 🟡 Reais (menor urgência)
+- **R17-B2 🟡 Concorrência otimista inócua:** `Version` é `int` marcado `IsConcurrencyToken()` ([`AppDbContext.cs:59-78`](backend/Repositories/AppDbContext.cs#L59)) mas **nunca incrementado** → `WHERE Version=@old` sempre casa; o retry de [`PantryCommands.cs:76-98`](backend/Features/Pantry/PantryCommands.cs#L76) (catch de `DbUpdateConcurrencyException`/reload no mesmo DbContext rastreado) é código morto → lost update em deduções simultâneas. **Fix:** `.UseXminAsConcurrencyToken()` (Npgsql) ou bump manual de `Version` + `entry.Reload()` no retry.
+- **R17-B3 🟡 Refresh token sem detecção de reuso:** [`RotateRefreshTokenCommand.cs:33-35`](backend/Features/Auth/Commands/RotateRefreshTokenCommand.cs#L33) só rejeita token revogado; não revoga a cadeia do usuário ao detectar replay. **Fix:** ao achar token com `IsRevoked==true`, revogar todos os refresh ativos do `UserId`.
+- **R17-B4 🟡 Transações compostas não-atômicas (dívida já conhecida):** `MediatorBus` cria escopo/commit por comando → handlers que chamam `SendAsync` internamente (RemoveFromFamily→transfer, AddDietLogEntry→Upsert, GenerateWeeklyMealPlan→Upsert) não são atômicos. Já registrado como dívida no contexto do projeto.
+- **R17-F2 🟡 leak listener `online`:** [`offlineSync.ts:160-162`](frontend/src/services/offlineSync.ts#L160)/[`useOfflineSync.ts`](frontend/src/hooks/useOfflineSync.ts) `setupOnlineListener` nunca remove o listener. **Fix:** retornar a função p/ `removeEventListener` no cleanup.
+- **R17-F3 🟡 DELETE offline de item `temp_` gera órfão:** [`offlineInterceptor.ts:122-127`](frontend/src/services/api/offlineInterceptor.ts#L122) enfileira DELETE com id `temp_…`; no sync o CREATE cria no servidor e o DELETE dá 404 (descartado) → órfão. **Fix:** se `id` começa com `temp_`, remover do cache e cancelar o CREATE na fila (o branch `/completed` já trata `temp_`, o unitário não).
+- **R17-F4 🟡 `RecipeCard` definido dentro de `HomePage`** ([`HomePage.tsx:68`](frontend/src/pages/HomePage.tsx#L68)) → remonta a subárvore a cada tecla da busca. **Fix:** extrair p/ fora do componente.
+
+### 🟢 / QA
+- Nits: SignalR broadcast por `ActiveProfileId` vs grupo por `familyId` (realtime some p/ contas multi-perfil); `GetShoppingSuggestionsQueryHandler` pesado (~8 queries + `BaseIngredients.ToList()` por tecla); ausência global de `AsNoTracking`; `Price`/macros em `double`; debounce de `AutocompleteInput` não limpo no unmount; race no `logger.syncOfflineLogs`.
+- **QA (P0):** **zero testes** em [`offlineSync.ts`](frontend/src/services/offlineSync.ts) (backoff/descarte permanente/fila) e [`offlineInterceptor.ts`](frontend/src/services/api/offlineInterceptor.ts) (temp-id lifecycle, batch, /deduct, /completed) — núcleo do sync e onde vive o R17-F3.
+
+### Ordem sugerida (quando o dono liberar)
+`R17-S1/S2/S3 (IDOR 🔴) → R17-F1 (nav web) → R17-B1 (dedução atômica) → R17-B2/B3 (concorrência/refresh) → R17-F2/F3/F4 (front) → QA offlineSync/offlineInterceptor`. IDOR exige tratar `OwnerId == null` legado. Verificar UnitTests **E** IntegrationTests após mexer em autorização.
+
+### ✅ Fechamento R17 (2026-07-03)
+Sessão colaborativa (dono editando no IDE + assistente em paralelo). Estado final verde: Backend UnitTests **508/508**, IntegrationTests build **0 erros**, frontend Jest **154/154 (15 suítes)**.
+
+- **S1 IDOR Perfis ✅** — `GetOwnedProfileByIdQuery` + `ProfileOwnership.IsOwnedBy` (legado `OwnerId==null` OU `OwnerId==(FamilyId??UserId)`); `Update/DeleteProfileCommandHandler` com `IUserContext` lançam NotFound se não-dono (anti-enumeração); `ProfilesController` fino. (commitado em `403786f`)
+- **S2/S3 IDOR delete DietLog/MealPlan ✅** — `Delete{DietLog,MealPlan}CommandHandler` carregam a entidade (null→idempotente) e negam se dono ≠ chamador. **Edge do ActiveProfileId (Tarefa 3) RESOLVIDO**: guard reescrito como fail-closed a favor do DONO — `!string.IsNullOrEmpty(log.ProfileId) && log.ProfileId != profileId`. Registro SEM ProfileId é legado (excluível); registro COM dono exige match, negando inclusive quando o chamador não tem `ActiveProfileId` (que nunca ocorre autenticado — cai em `UserId`).
+- **F1 nav web ✅** — `Layout.tsx` usa `isNativeApp` (chamada) nas 4 ocorrências. (commitado em `403786f`)
+- **B1 dedução atômica ✅** — `RecipeCookedEventHandler` deduz via `_pantryRepository` no mesmo escopo (commit único do `DomainEventDispatcher`), sem `SendAsync` por ingrediente. (commitado em `403786f`)
 - **B2 concorrência otimista ✅** — **decisão: bump manual de `Version`, NÃO xmin** (xmin exige migração e não funciona no EF InMemory dos UnitTests). `AppDbContext.SaveChanges/SaveChangesAsync` incrementa `Version` de toda entidade `Modified` (mexe só no CurrentValue → EF mantém o original no WHERE) → a OCC, já configurada em 15 entidades, passa a detectar conflito de verdade. `EfUnitOfWork` traduz `DbUpdateConcurrencyException`→`ConflictException` (409, retryável). Retry morto do `DeductPantryItemQuantityCommandHandler` removido (o SaveChanges ocorre no MediatorBus, fora do handler). +testes de versionamento.
 - **B3 reuso de refresh token ✅** — `RotateRefreshTokenCommandHandler` busca o token sem filtrar `IsRevoked`; se já revogado (replay), revoga TODA a cadeia ativa do usuário. **Fix crítico:** injeta `IUnitOfWork` e **commita a revogação ANTES de lançar** — sem isso, o `throw` impediria o commit do MediatorBus e a revogação se perderia (bug detectado na verificação). +teste que assere o commit.
 - **F2/F3/F4 ✅** — leak do listener `online` corrigido; DELETE offline de `temp_` cancela o CREATE (`removeQueuedActionsByTempId` + `isTempId`); `RecipeCard` extraído de `HomePage` com `memo`. (commitado em `403786f`)
@@ -803,3 +998,144 @@ Sessão colaborativa (dono editando no IDE + assistente em paralelo). Estado fin
 - **QA P0 ✅** — `offlineSync.test.ts` (19) + `offlineInterceptor.test.ts` ampliado cobrem fila/backoff/temp-id/deduct. (commitado em `403786f`)
 - **Ainda ABERTO (fora do fechamento, dívida conhecida):** R17-B4 (transações compostas do MediatorBus — dívida arquitetural já registrada) e os nits 🟢 (SignalR por profile, `GetShoppingSuggestions` pesado, `AsNoTracking` global, `double` em Price/macros, debounce do AutocompleteInput) → candidatos a R18.
 - **LIÇÃO:** a verificação PEGOU o bug de persistência do B3 (revogação sem commit antes do throw) que o teste original não pegava (só inspecionava objetos em memória). Reforça: teste de handler que muta+lança precisa verificar a persistência (mock `IUnitOfWork.CommitAsync`).
+
+---
+
+# 🔁 Rodada 11 — Auditoria de Utilitários e Lista de Compras (Comitê 2026-07-03)
+
+> Foco: Frentes utilitárias UnitConverterService e SmtpEmailService (backend) e refatoração do componente ShoppingChecklist (frontend). Componentes que violavam regras de OCP, continham vazamentos de abstração de I/O em construtor e possuíam Code Smell (God Component).
+>
+> **Status:** Em andamento (Implementação do plano).
+
+## ⚛️ Frontend
+### R11-F1 🔴 — God Component ShoppingChecklist.tsx
+- **Fato:** Modais de "Adicionar Item" e "Importar Semana" acoplados no mesmo componente geravam um estado inflado e re-renders desnecessários.
+- **Plano:** Extração para AddItemModal.tsx e ImportFromMealPlanModal.tsx.
+
+### R11-F2 🟡 — Prop 	: any em ShoppingListItem
+- **Fato:** Falta de type-safety. 
+- **Plano:** Chamar useTranslation localmente. Evita repasse via prop e o type ny.
+
+## ⚙️ Backend
+### R11-B1 🔴 — I/O Bloqueante na Resolução de DI em UnitConverterService
+- **Fato:** File.ReadAllText("density_mappings.json") no construtor.
+- **Plano:** Adicionar arquivo ao builder e injetar IOptions<DensityConfig>.
+
+### R11-B2 🟡 — Violação de OCP em UnitConverterService.Convert
+- **Fato:** Lógica condicional aninhada para checar string (Contains("sopa")).
+- **Plano:** Simplificar condicional.
+
+### R11-B3 🔴 — Falta de CancellationToken e Options no SmtpEmailService
+- **Fato:** Serviço lia IConfiguration direto e chamava MailKit assíncrono sem token.
+- **Plano:** Tipar com IOptions<SmtpSettings> e repassar token.
+
+## 🛡️ Segurança
+### R11-S1 🟡 — Html Injection em E-mail
+- **Fato:** Link resetLink cru em HtmlBody.
+- **Plano:** Sanitizar com HtmlEncode.
+
+---
+
+# 🔁 Rodada 12 — Refinamento de Utilitários e Resiliência (Comitê 2026-07-03)
+
+> Foco: Frentes utilitárias `UnitConverterService` e `SmtpEmailService` (backend). Componentes que careciam de interfaces, precisão nas checagens de strings e resiliência de rede.
+>
+> **Status:** Em andamento (Aprovação pendente).
+
+## ⚙️ Backend
+### R12-B1 🔴 — Acoplamento Forte e Falta de Interface (UnitConverterService)
+- **Fato:** A classe `UnitConverterService` não implementa interface.
+- **Plano:** Extrair `IUnitConverterService` e atualizar o registro no `DependencyInjectionExtensions.cs`.
+
+### R12-B2 🟡 — Alocações de String e Imprecisão de Matching (UnitConverterService)
+- **Fato:** O método `IsCulinaryUnit` faz dezenas de alocações `.Contains()`, e `GetCleanIngredientName` tem *matching* impreciso (ex: "água de coco" matcheando "água").
+- **Plano:** Substituir por `HashSet<string>` e validações exatas (regex de borda de palavra ou dicionário).
+
+### R12-B3 🔴 — Falta de Resiliência no Envio de E-mails (SmtpEmailService)
+- **Fato:** `SendPasswordResetEmailAsync` carece de política de *retry* em falhas da rede e fixa `StartTls`.
+- **Plano:** Utilizar `Polly` para tentar re-envio (até 3x com *backoff*) e definir `SecureSocketOptions.Auto`.
+
+## 🛡️ Segurança
+### R12-S1 🔴 — Vazamento de Token de Reset em Log de Produção (SmtpEmailService)
+- **Fato:** `_logger.LogWarning` exibe o *link* de *reset* de senha completo caso `smtpHost` não exista. Mesmo rotulado como `[DEV]`, pode vazar na nuvem caso o *host* esteja ausente.
+- **Plano:** Injetar `IWebHostEnvironment` e checar `_env.IsDevelopment()` antes de gerar o *log* com o *link*.
+
+---
+
+# 🔁 Rodada 13 — Análise do Comitê de Arquitetura e Segurança (Comitê 2026-07-03)
+
+> Foco: Frentes residuais não auditadas do Frontend (Hooks, Contextos e Componentes) e falhas arquiteturais/segurança graves no tratamento de exceções (GlobalExceptionMiddleware) e WebSockets (SyncHub) do Backend.
+>
+> **Status:** Em planejamento.
+
+## ⚛️ Frontend
+### R13-F1 🔴 — Falta de Sincronização Multi-Abas (AuthContext)
+- **Fato:** O `AuthContext` mantém estado interno em memória e grava no `localStorage`, mas não assina o evento `storage` da janela. Deslogar em uma aba não desloga as outras.
+- **Plano:** Adicionar `window.addEventListener('storage', ...)` para manter as sessões alinhadas entre todas as abas.
+
+### R13-F2 🟡 — Tipagens genéricas e Bypassing
+- **Fato:** Uso de `data: any[]` em `MonthlyExpensesChart` e `catch (err: any)` em vários componentes, perdendo as garantias do TS.
+- **Plano:** Criar `ExpenseChartData`, substituir `any` por `unknown` em `catch`.
+
+## ⚙️ Backend
+### R13-B1 🔴 — Vazamento de Camada HTTP no CQRS (GlobalExceptionMiddleware)
+- **Fato:** O middleware despacha `LogExceptionCommand` passando o `HttpContext` como argumento, quebrando o princípio de Clean Architecture.
+- **Plano:** O middleware extrairá `Path`, `Method` e `UserId` primitivos, passando ao comando puro.
+
+### R13-B2 🔴 — Mascaramento de Exceções Primárias
+- **Fato:** Falhas em `mediator.SendAsync` no catch engolem a exceção original e quebram a resposta da API.
+- **Plano:** Isolar a gravação do log em um try-catch independente no middleware.
+
+## 🛡️ Segurança
+### R13-S1 🔴 — Stale Claims no WebSockets (SyncHub)
+- **Fato:** O Hub usa o Claim do JWT para ler o `FamilyId`. Se a família mudar, o token tem um Claim velho (stale) e autoriza indevidamente nos WebSockets até expirar.
+- **Plano:** Fazer o Hub recuperar a família atualizada consultando a camada de permissões (via cache ou banco) baseada no `UserId` real.
+
+---
+
+# 🔁 Rodada 18 — Auditoria da Frente `system-admin` e Transversais (Comitê 2026-07-03)
+
+> Foco: App `system-admin` (nunca auditado antes, marcado como "FORA DE ESCOPO" na Rodada 7) e apontamentos residuais dos esquadrões transversais. Foi constatado que os itens de backend/segurança da Rodada 13 (GlobalExceptionMiddleware e SyncHub) **já estão implementados no código**, logo o plano abaixo foca puramente no frontend admin.
+>
+> **Status:** Em planejamento (Aguardando próxima sessão).
+
+## ⚛️ Frontend (React)
+### R18-F1 🔴 — Falta de Sincronização Multi-Abas no AuthContext Admin
+- **Fato:** `system-admin/src/context/AuthContext.tsx` armazena sessão em `localStorage` mas não escuta o evento `storage`. Deslogar em uma aba deixa as outras abas penduradas em estado obsoleto.
+- **Plano:** Adicionar `window.addEventListener('storage', ...)` para manter as sessões alinhadas, seguindo o padrão já corrigido no frontend principal.
+
+### R18-F2 🟡 — Bypassing de Tipagem no Tratamento de Erros e Dados (Code Smell)
+- **Fato:** Uso massivo de `any` em `system-admin`. Ex: `catch (err: any)` em `api.ts`, `App.tsx`, `UsersPage.tsx`, e dados não tipados em `DatabasePage.tsx` (`tableData: any[]`).
+- **Plano:** Substituir por `unknown` em blocos catch e tipar adequadamente as respostas da tabela genérica ou usar `Record<string, unknown>`.
+
+### R18-F3 🟡 — Roteamento Frágil no AdminShell
+- **Fato:** `App.tsx` controla a navegação trocando abas via estado local (`activeTab`), inviabilizando links diretos e botões nativos do navegador.
+- **Plano:** (Opcional/Decisão) Migrar para um roteador real (ex: `react-router-dom`) caso a aplicação continue a crescer, ou aceitar como dívida técnica aceitável para um painel simples.
+
+## 🎨 Performance e UI
+### R18-UI1 🟡 — Débito Cosmético (Inline Styles)
+- **Fato:** O app não passou pelo expurgo de estilos da Rodada 5/6. Arquivos como `DatabasePage.tsx`, `LogsPage.tsx` e `App.tsx` estão repletos de marcações `style={{...}}`.
+- **Plano:** Converter estilos inline estáticos para classes utilitárias ou modules CSS.
+
+### R18-UI2 🟡 — Renderização Excessiva no Filtro de Busca
+- **Fato:** Na `UsersPage.tsx`, o recálculo do filtro percorre toda a lista a cada render, embora `useDeferredValue` mitigue o travamento da UI.
+- **Plano:** Envolver a filtragem e paginação pesada em `useMemo` para evitar repetição do loop O(n) em re-renders não relacionados (ex: abrir modal).
+
+## 🗄️ Banco de Dados & Operação
+### R18-D1 🟡 — Paginação Não-Escalável no Database Manager
+- **Fato:** `fetchTableRows` depende de `OFFSET/LIMIT` no backend para visualizar as tabelas brutas, o que sofrerá degradação O(n) com tabelas volumosas (como a de Logs).
+- **Plano:** Registrar como restrição arquitetural. Se a aplicação escalar, migrar para Keyset Pagination (cursores) nos endpoints administrativos.
+
+## 🛡️ Segurança
+### R18-S1 🟡 — Armazenamento de Token Privilegiado
+- **Fato:** O token do `system-admin` é guardado em `localStorage`, ficando vulnerável caso ocorra XSS na aplicação (embora mitigado pelo framework React).
+- **Plano:** Sendo uma interface hiper-privilegiada, estudar a migração da autenticação para HTTP-only cookies em vez de armazenar a string no DOM.
+
+## 🧪 Qualidade (QA)
+### R18-QA1 🔴 — Ausência Total de Testes
+- **Fato:** A pasta `system-admin` não possui nenhuma suíte de testes (`*.test.tsx`), deixando funções críticas desprotegidas contra regressões.
+- **Plano:** Configurar o Jest/RTL para o pacote e criar ao menos *smoke tests* para o roteamento e testes unitários para a `api.ts`.
+
+### R18-QA2 🟡 — Tratamento Silencioso de JSON Inválido
+- **Fato:** Em `api.ts`, falhas na rede disparam `.catch(() => ({}))`, o que pode ofuscar o erro real (ex: gateway retornando HTML em vez de JSON).
+- **Plano:** Extrair e validar o Content-Type antes do `.json()` e manter a exceção rica para facilitar o debug no frontend.

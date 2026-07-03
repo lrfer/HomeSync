@@ -15,13 +15,13 @@ public class RecipeCookedEventHandler : IDomainEventHandler<RecipeCookedEvent>
 {
     private readonly IRepository<PantryItem> _pantryRepository;
     private readonly IRepository<FamilyAuditLog> _auditLogRepository;
-    private readonly UnitConverterService _unitConverterService;
+    private readonly IUnitConverterService _unitConverterService;
     private readonly ILogger<RecipeCookedEventHandler> _logger;
 
     public RecipeCookedEventHandler(
         IRepository<PantryItem> pantryRepository,
         IRepository<FamilyAuditLog> auditLogRepository,
-        UnitConverterService unitConverterService,
+        IUnitConverterService unitConverterService,
         ILogger<RecipeCookedEventHandler> logger)
     {
         _pantryRepository = pantryRepository;

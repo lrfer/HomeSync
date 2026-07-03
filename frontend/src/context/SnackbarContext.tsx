@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback } from 'react';
+import React, { createContext, useContext, useState, useCallback, useMemo, useRef, useEffect } from 'react';
 
 type SnackbarType = 'success' | 'error' | 'warning' | 'info';
 
@@ -16,23 +16,40 @@ const SnackbarContext = createContext<SnackbarContextProps | undefined>(undefine
 
 export function SnackbarProvider({ children }: { children: React.ReactNode }) {
   const [snackbars, setSnackbars] = useState<SnackbarMessage[]>([]);
+  const timeoutsRef = useRef<Map<string, any>>(new Map());
 
   const showSnackbar = useCallback((message: string, type: SnackbarType = 'info') => {
     const id = Math.random().toString(36).substring(2, 9);
     setSnackbars((prev) => [...prev, { id, message, type }]);
 
     // Auto-dismiss after 4 seconds
-    setTimeout(() => {
+    const timeoutId = setTimeout(() => {
       setSnackbars((prev) => prev.filter((item) => item.id !== id));
+      timeoutsRef.current.delete(id);
     }, 4000);
+    timeoutsRef.current.set(id, timeoutId);
   }, []);
 
   const removeSnackbar = useCallback((id: string) => {
+    if (timeoutsRef.current.has(id)) {
+      clearTimeout(timeoutsRef.current.get(id));
+      timeoutsRef.current.delete(id);
+    }
     setSnackbars((prev) => prev.filter((item) => item.id !== id));
   }, []);
 
+  useEffect(() => {
+    return () => {
+      // Cleanup all timeouts on unmount
+      timeoutsRef.current.forEach(timeoutId => clearTimeout(timeoutId));
+      timeoutsRef.current.clear();
+    };
+  }, []);
+
+  const contextValue = useMemo(() => ({ showSnackbar }), [showSnackbar]);
+
   return (
-    <SnackbarContext.Provider value={{ showSnackbar }}>
+    <SnackbarContext.Provider value={contextValue}>
       {children}
       <div className="snackbar-container">
         {snackbars.map((item) => (

@@ -2,19 +2,22 @@
 // backoff/descartes do syncOfflineData e cleanup do listener de reconexão (R17-F2).
 // O IndexedDB é substituído por uma fila em memória que imita o autoincrement de `dbId`.
 
+import type { SyncAction } from '../indexedDbQueue';
+import type { Recipe, PantryItem, ShoppingItem } from '../../types';
+
 jest.mock('../indexedDbQueue', () => {
-  let queue: any[] = [];
+  let queue: SyncAction[] = [];
   let nextDbId = 1000;
   return {
     __esModule: true,
     // Helpers exclusivos de teste (não existem no módulo real)
-    __resetQueue: (items: any[] = []) => {
+    __resetQueue: (items: SyncAction[] = []) => {
       queue = items.map(i => ({ ...i }));
       nextDbId = 1000;
     },
     __getQueue: () => [...queue],
     getSyncQueue: jest.fn(async () => [...queue]),
-    addToSyncQueue: jest.fn(async (action: any) => {
+    addToSyncQueue: jest.fn(async (action: SyncAction) => {
       queue.push({ ...action, dbId: nextDbId++, timestamp: Date.now() });
     }),
     deleteFromSyncQueue: jest.fn(async (dbId: number) => {
@@ -45,8 +48,8 @@ import {
 } from '../offlineSync';
 
 const dbMock = jest.requireMock('../indexedDbQueue') as {
-  __resetQueue: (items?: any[]) => void;
-  __getQueue: () => any[];
+  __resetQueue: (items?: SyncAction[]) => void;
+  __getQueue: () => SyncAction[];
   getSyncQueue: jest.Mock;
   addToSyncQueue: jest.Mock;
   deleteFromSyncQueue: jest.Mock;
@@ -338,9 +341,9 @@ describe('offlineSync', () => {
 
   describe('cache local (delegação ao IndexedDB)', () => {
     it('setLocalRecipes/Pantry/Shopping gravam no store correspondente', async () => {
-      await setLocalRecipes([{ id: 'r1' }]);
-      await setLocalPantry([{ id: 'p1' }]);
-      await setLocalShopping([{ id: 's1' }]);
+      await setLocalRecipes([{ id: 'r1' } as unknown as Recipe]);
+      await setLocalPantry([{ id: 'p1' } as unknown as PantryItem]);
+      await setLocalShopping([{ id: 's1' } as unknown as ShoppingItem]);
 
       expect(dbMock.setCacheData).toHaveBeenCalledWith('recipes', [{ id: 'r1' }]);
       expect(dbMock.setCacheData).toHaveBeenCalledWith('pantry', [{ id: 'p1' }]);

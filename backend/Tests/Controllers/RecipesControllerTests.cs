@@ -6,6 +6,7 @@ using HomeSync.Api.Models;
 using HomeSync.Api.Services;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 using Moq;
 
 namespace HomeSync.Api.Tests.Controllers;
@@ -17,8 +18,9 @@ public class RecipesControllerTests : ControllerTestBase
 
     public RecipesControllerTests()
     {
-        var envMock = new Mock<IWebHostEnvironment>();
-        var unitConverter = new UnitConverterService(envMock.Object);
+        var optionsMock = new Mock<IOptions<UnitConverterService.DensityConfig>>();
+        optionsMock.Setup(o => o.Value).Returns(new UnitConverterService.DensityConfig());
+        var unitConverter = new UnitConverterService(optionsMock.Object);
 
         var calculatorMock = new Mock<HomeSync.Api.Features.Recipes.Services.IRecipeAvailabilityCalculator>();
 

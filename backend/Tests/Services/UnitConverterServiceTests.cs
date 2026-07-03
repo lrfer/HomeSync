@@ -1,6 +1,6 @@
 using FluentAssertions;
 using HomeSync.Api.Services;
-using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Options;
 using Moq;
 
 namespace HomeSync.Api.Tests.Services;
@@ -11,9 +11,9 @@ public class UnitConverterServiceTests
 
     public UnitConverterServiceTests()
     {
-        var envMock = new Mock<IWebHostEnvironment>();
-        envMock.Setup(e => e.ContentRootPath).Returns("C:\\caminho\\inexistente");
-        _sut = new UnitConverterService(envMock.Object);
+        var optionsMock = new Mock<IOptions<UnitConverterService.DensityConfig>>();
+        optionsMock.Setup(o => o.Value).Returns(new UnitConverterService.DensityConfig());
+        _sut = new UnitConverterService(optionsMock.Object);
     }
 
     // Mesma unidade — retorno direto

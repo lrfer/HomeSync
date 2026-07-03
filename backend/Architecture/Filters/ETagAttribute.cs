@@ -27,7 +27,7 @@ public class ETagAttribute : ActionFilterAttribute
                 }
             }
 
-            context.HttpContext.Response.Headers.Add("ETag", new[] { etag });
+            context.HttpContext.Response.Headers["ETag"] = etag;
         }
 
         base.OnActionExecuted(context);

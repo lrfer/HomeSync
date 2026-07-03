@@ -22,13 +22,13 @@ namespace HomeSync.Api.Controllers;
 public class RecipesController : BaseApiController
 {
     private readonly IHubContext<SyncHub> _hubContext;
-    private readonly UnitConverterService _unitConverterService;
+    private readonly IUnitConverterService _unitConverterService;
     private readonly IUserContext _userContext;
     private readonly IRecipeAvailabilityCalculator _availabilityCalculator;
 
     public RecipesController(
         IHubContext<SyncHub> hubContext,
-        UnitConverterService unitConverterService,
+        IUnitConverterService unitConverterService,
         IUserContext userContext,
         IRecipeAvailabilityCalculator availabilityCalculator)
     {

@@ -48,7 +48,25 @@ public class GlobalExceptionMiddleware
         catch (Exception ex)
         {
             _logger.LogError(ex, "Erro não tratado: {Message}", ex.Message);
-            await mediator.SendAsync(new HomeSync.Api.Features.SystemLogs.LogExceptionCommand(ex, context));
+            try
+            {
+                var request = context.Request;
+                var userId = context.User?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value 
+                    ?? request.Headers["X-User-Id"].ToString() 
+                    ?? request.Query["requestingUserId"].ToString();
+                
+                await mediator.SendAsync(new HomeSync.Api.Features.SystemLogs.LogExceptionCommand(
+                    ex, 
+                    request.Path, 
+                    request.Method, 
+                    request.Headers["User-Agent"].ToString(), 
+                    userId
+                ));
+            }
+            catch (Exception logEx)
+            {
+                _logger.LogWarning(logEx, "Falha ao gravar log no banco. A exceção original prosseguirá.");
+            }
             await HandleExceptionAsync(context, ex);
         }
     }

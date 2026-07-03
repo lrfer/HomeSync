@@ -4,8 +4,9 @@ using System.Linq;
 using System.Threading.Tasks;
 using FluentAssertions;
 using HomeSync.Api.Services.Implementations;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using Microsoft.AspNetCore.Hosting;
 using Moq;
 using Xunit;
 
@@ -13,10 +14,15 @@ namespace HomeSync.Api.Tests.Services;
 
 public class SmtpEmailServiceTests
 {
-    private static IConfiguration Config(params (string Key, string Value)[] pairs)
-        => new ConfigurationBuilder()
-            .AddInMemoryCollection(pairs.ToDictionary(p => p.Key, p => (string?)p.Value))
-            .Build();
+    private static IOptions<SmtpEmailService.SmtpSettings> Config(params (string Key, string Value)[] pairs)
+    {
+        var settings = new SmtpEmailService.SmtpSettings();
+        foreach(var pair in pairs)
+        {
+            if (pair.Key == "Email:SmtpHost") settings.SmtpHost = pair.Value;
+        }
+        return Options.Create(settings);
+    }
 
     // Sem Email:SmtpHost (cenário dev), o serviço deve apenas logar o link e retornar —
     // NUNCA tentar conectar num SMTP inexistente (o que lançaria e vazaria erro ao chamador).
@@ -24,7 +30,9 @@ public class SmtpEmailServiceTests
     public async Task SendPasswordResetEmail_SemSmtpHost_LogaERetornaSemLancar()
     {
         var loggerMock = new Mock<ILogger<SmtpEmailService>>();
-        var sut = new SmtpEmailService(Config(), loggerMock.Object);
+        var envMock = new Mock<IWebHostEnvironment>();
+        var optionsMock = Config();
+        var sut = new SmtpEmailService(optionsMock, loggerMock.Object, envMock.Object);
 
         var act = async () => await sut.SendPasswordResetEmailAsync("user@x.com", "User", "https://app/reset?token=abc");
 

@@ -16,7 +16,7 @@ namespace HomeSync.Api.Features.SystemLogs;
 
 // --- Commands ---
 
-public record LogExceptionCommand(Exception Exception, HttpContext HttpContext) : ICommand;
+public record LogExceptionCommand(Exception Exception, string RequestPath, string RequestMethod, string UserAgent, string? UserId) : ICommand;
 
 public record LogClientErrorCommand(CreateClientLogDto Request, string? UserAgent, string? RequestingUserId) : ICommand;
 
@@ -39,19 +39,16 @@ public class LogExceptionCommandHandler : ICommandHandler<LogExceptionCommand>
     {
         try
         {
-            var request = command.HttpContext.Request;
             var log = new SystemLog
             {
                 Level = "Error",
                 Source = "Backend",
                 Message = command.Exception.Message,
                 StackTrace = command.Exception.StackTrace,
-                RequestPath = request.Path,
-                RequestMethod = request.Method,
-                UserAgent = request.Headers["User-Agent"].ToString(),
-                UserId = command.HttpContext.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value 
-                    ?? request.Headers["X-User-Id"].ToString() 
-                    ?? request.Query["requestingUserId"].ToString(),
+                RequestPath = command.RequestPath,
+                RequestMethod = command.RequestMethod,
+                UserAgent = command.UserAgent,
+                UserId = command.UserId,
                 CreatedAt = DateTime.UtcNow
             };
 

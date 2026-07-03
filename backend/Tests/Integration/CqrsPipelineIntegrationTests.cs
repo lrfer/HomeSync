@@ -838,4 +838,68 @@ public class CqrsPipelineIntegrationTests
             (await ctx.DietLogs.AnyAsync(d => d.Id == dietLog.Id)).Should().BeFalse("diet logs should be cascade-deleted");
         }
     }
+
+    // ═══════════════════════════════════════════════════════════════
+    //  TRANSACTIONAL CONCURRENCY — Bug B5 (Rodada 12)
+    // ═══════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Verifies that if a concurrency violation occurs inside an explicit transaction,
+    /// the EfUnitOfWork correctly catches DbUpdateConcurrencyException and translates
+    /// it to a ConflictException (HTTP 409).
+    /// </summary>
+    [Fact]
+    public async Task ConcurrentDeductions_InsideTransaction_FailsWithConflictException()
+    {
+        var profileId = $"occ-tx-{Guid.NewGuid()}";
+        await using var sp = BuildTestServiceProvider(profileId);
+        
+        // Arrange: create item with qty=100
+        string itemId;
+        {
+            await using var ctx = _fixture.CreateDbContext();
+            var item = new PantryItem
+            {
+                Id = Guid.NewGuid().ToString(),
+                Name = "Açúcar OCC-TX",
+                Quantity = 100,
+                Unit = "g",
+                ProfileId = profileId
+            };
+            ctx.PantryItems.Add(item);
+            await ctx.SaveChangesAsync();
+            itemId = item.Id;
+        }
+
+        // We need an explicit UoW and a DbContext to simulate the transaction
+        var uow = sp.GetRequiredService<IUnitOfWork>();
+        var ctxTx = sp.GetRequiredService<AppDbContext>();
+
+        var act = async () =>
+        {
+            await uow.ExecuteInTransactionAsync(async () =>
+            {
+                // Inside the transaction, we load the item
+                var itemInTx = await ctxTx.PantryItems.FirstAsync(p => p.Id == itemId);
+
+                // Now simulate a CONCURRENT update outside the transaction
+                {
+                    await using var ctxConcurrent = _fixture.CreateDbContext();
+                    var itemConcurrent = await ctxConcurrent.PantryItems.FirstAsync(p => p.Id == itemId);
+                    itemConcurrent.Quantity -= 10;
+                    await ctxConcurrent.SaveChangesAsync(); // Version bumped!
+                }
+
+                // Now modify the item inside the transaction
+                itemInTx.Quantity -= 20;
+
+                // When we return here, ExecuteInTransactionAsync will call CommitAsync() 
+                // which will call _context.SaveChangesAsync() and should throw ConflictException
+            });
+        };
+
+        // Assert: The UoW should catch the EF exception and throw our domain exception
+        await act.Should().ThrowAsync<Exceptions.ConflictException>(
+            "OCC violation inside an explicit transaction must be mapped to ConflictException");
+    }
 }

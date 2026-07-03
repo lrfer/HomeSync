@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { shoppingApi } from '../services/api';
 import { ShoppingItem } from '../types';
 import { useSnackbar } from '../context/SnackbarContext';
@@ -43,7 +43,7 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
 
 
 
-  async function handleFinishShopping(modeCheckedIds?: Set<string>, onSuccess?: () => void) {
+  const handleFinishShopping = useCallback(async (modeCheckedIds?: Set<string>, onSuccess?: () => void) => {
     setConfirmState({
       title: t('finishModal.title'),
       message: t('finishModal.message'),
@@ -61,13 +61,14 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
           showSnackbar(t('list.finishSuccess'), 'success');
           await loadShoppingList();
           onSuccess?.();
-        } catch (err: any) {
-          alert(t('list.finishError') + err.message);
+        } catch (error) {
+          const errMessage = error instanceof Error ? error.message : String(error);
+          alert(t('list.finishError') + errMessage);
         }
         setLoading(false);
       }
     });
-  }
+  }, [items, selectedListName, t, setLoading, showSnackbar, loadShoppingList]);
 
   const [newListName, setNewListName] = useState('');
   const [isNewListModalOpen, setIsNewListModalOpen] = useState(false);
@@ -75,7 +76,7 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
 
   const [selectedTag, setSelectedTag] = useState('');
 
-  async function handleToggleCheck(item: ShoppingItem) {
+  const handleToggleCheck = useCallback(async (item: ShoppingItem) => {
     if (!item.id) return;
     const updated = { ...item, isChecked: !item.isChecked };
 
@@ -85,14 +86,15 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
     try {
       await shoppingApi.update(item.id, updated);
       // loadShoppingList(); // Removido para ganho de performance (Update Otimista já refletiu)
-    } catch (err: any) {
+    } catch (error) {
       setItems(prev => prev.map(i => i.id === item.id ? item : i)); // Rollback
-      alert(t('list.updateError') + err.message);
+      const errMessage = error instanceof Error ? error.message : String(error);
+      alert(t('list.updateError') + errMessage);
     }
-  }
+  }, [setItems, t]);
 
 
-  function handleDeleteItem(id: string) {
+  const handleDeleteItem = useCallback((id: string) => {
     setConfirmState({
       title: t('item.deleteTitle'),
       message: t('item.deleteMessage'),
@@ -102,12 +104,13 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
         try {
           await shoppingApi.delete(id);
           loadShoppingList();
-        } catch (err: any) {
-          alert(t('item.deleteError') + err.message);
+        } catch (error) {
+          const errMessage = error instanceof Error ? error.message : String(error);
+          alert(t('item.deleteError') + errMessage);
         }
       },
     });
-  }
+  }, [t, loadShoppingList]);
 
   const activeListItems = useMemo(() => items.filter(item => (item.listName || 'Geral') === selectedListName), [items, selectedListName]);
   const pendingItems = useMemo(() => activeListItems.filter(item => !item.isChecked), [activeListItems]);

@@ -12,6 +12,7 @@ export function useRecipeTimer(recipe: Recipe | null, currentStepIndex: number) 
   const [timerActive, setTimerActive] = useState(false);
   const [initialTimerSeconds, setInitialTimerSeconds] = useState(0);
   const timerIntervalRef = useRef<any>(null);
+  const alarmTimeoutRef = useRef<any>(null);
 
   useEffect(() => {
     if (isCapacitor()) {
@@ -62,7 +63,7 @@ export function useRecipeTimer(recipe: Recipe | null, currentStepIndex: number) 
             clearInterval(timerIntervalRef.current);
             timerIntervalRef.current = null;
             setTimerActive(false);
-            setTimeout(() => playAlarm(), 50);
+            alarmTimeoutRef.current = setTimeout(() => playAlarm(), 50);
             return 0;
           }
           return s - 1;
@@ -71,7 +72,10 @@ export function useRecipeTimer(recipe: Recipe | null, currentStepIndex: number) 
     } else if (!timerActive) {
       if (timerIntervalRef.current) { clearInterval(timerIntervalRef.current); timerIntervalRef.current = null; }
     }
-    return () => { if (timerIntervalRef.current) clearInterval(timerIntervalRef.current); };
+    return () => { 
+      if (timerIntervalRef.current) clearInterval(timerIntervalRef.current); 
+      if (alarmTimeoutRef.current) clearTimeout(alarmTimeoutRef.current);
+    };
     // timerSeconds é lido apenas como guarda inicial; a contagem usa updater
     // funcional, então o efeito deve reagir somente à (des)ativação do timer.
     // eslint-disable-next-line react-hooks/exhaustive-deps

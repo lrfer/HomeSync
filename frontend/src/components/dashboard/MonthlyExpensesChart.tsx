@@ -1,7 +1,12 @@
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
+export interface ExpenseChartData {
+  label: string;
+  totalSpent: number;
+}
+
 interface MonthlyExpensesChartProps {
-  data: any[];
+  data: ExpenseChartData[];
   formatCurrency: (val: number) => string;
   tooltipLabel: string;
 }

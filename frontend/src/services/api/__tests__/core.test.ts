@@ -21,7 +21,7 @@ jest.mock('../../../utils/platform', () => ({
   isCapacitor: jest.fn(() => false),
 }));
 jest.mock('../../../i18n', () => ({
-  t: jest.fn((key: string, options: any) => options.defaultValue || key),
+  t: jest.fn((key: string, options: Record<string, unknown> | undefined) => options?.defaultValue || key),
 }));
 jest.mock('../../logger', () => ({
   sendLog: jest.fn(() => Promise.resolve()),
@@ -202,7 +202,7 @@ describe('core.ts unit tests', () => {
         status: 400,
         clone: function() { return this; },
         json: async () => ({ message: 'Test error message' }),
-      } as any as Response;
+      } as unknown as Response;
 
       const error = await mapErrorResponse(response, '/test', 'GET');
       expect(error.message).toBe('Test error message');
@@ -214,7 +214,7 @@ describe('core.ts unit tests', () => {
         clone: function() { return this; },
         json: async () => { throw new Error('Not JSON'); },
         text: async () => '<!doctype html><html><body>Error</body></html>',
-      } as any as Response;
+      } as unknown as Response;
 
       const error = await mapErrorResponse(response, '/test', 'GET');
       expect(error.message).toBe('O servidor retornou uma resposta inválida (HTML). Verifique se o ngrok está ativo e se a URL da API está correta.');

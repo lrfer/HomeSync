@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using System.Security.Claims;
+using Microsoft.Extensions.DependencyInjection;
+using System.Threading.Tasks;
 
 namespace HomeSync.Api.Hubs;
 
@@ -9,7 +11,7 @@ public class SyncHub : Hub
 {
     public async Task JoinFamilyGroup(string familyId)
     {
-        if (!string.IsNullOrEmpty(familyId) && IsUserInFamily(familyId))
+        if (!string.IsNullOrEmpty(familyId) && await IsUserInFamily(familyId))
         {
             await Groups.AddToGroupAsync(Context.ConnectionId, familyId);
         }
@@ -17,7 +19,7 @@ public class SyncHub : Hub
 
     public async Task LeaveFamilyGroup(string familyId)
     {
-        if (!string.IsNullOrEmpty(familyId) && IsUserInFamily(familyId))
+        if (!string.IsNullOrEmpty(familyId) && await IsUserInFamily(familyId))
         {
             await Groups.RemoveFromGroupAsync(Context.ConnectionId, familyId);
         }
@@ -25,7 +27,7 @@ public class SyncHub : Hub
 
     public async Task NotifyPresence(string familyId, string userId, string userName, bool isShoppingPage)
     {
-        if (!string.IsNullOrEmpty(familyId) && IsUserInFamily(familyId))
+        if (!string.IsNullOrEmpty(familyId) && await IsUserInFamily(familyId))
         {
             var authUserId = Context.User?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             if (authUserId == userId)
@@ -35,9 +37,31 @@ public class SyncHub : Hub
         }
     }
 
-    private bool IsUserInFamily(string familyId)
+    private async Task<bool> IsUserInFamily(string familyId)
     {
-        var userFamilyId = Context.User?.FindFirst("FamilyId")?.Value;
-        return userFamilyId == familyId;
+        var userId = Context.User?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrEmpty(userId)) return false;
+
+        var httpContext = Context.GetHttpContext();
+        if (httpContext == null) return false;
+
+        var permissionsCache = httpContext.RequestServices.GetService<HomeSync.Api.Services.IUserPermissionsCache>();
+        if (permissionsCache != null)
+        {
+            var perms = await permissionsCache.TryGetAsync(userId);
+            if (perms != null)
+            {
+                return perms.FamilyId == familyId;
+            }
+        }
+
+        var mediator = httpContext.RequestServices.GetService<HomeSync.Api.Architecture.CQRS.IMediatorBus>();
+        if (mediator != null)
+        {
+            var user = await mediator.QueryAsync(new HomeSync.Api.Features.Auth.GetUserByIdQuery(userId));
+            return user?.FamilyId == familyId;
+        }
+
+        return false;
     }
 }

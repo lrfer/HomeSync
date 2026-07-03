@@ -20,58 +20,8 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// === HomeSync Services Registration ===
-builder.Services
-    .AddHomeSyncDatabase(builder.Configuration)
-    .AddHomeSyncRepositories()
-    .AddHomeSyncCqrs()
-    .AddHomeSyncServices(builder.Configuration)
-    .AddHomeSyncAuthentication(builder.Configuration, builder.Environment.IsDevelopment())
-    .AddHomeSyncAuthorization();
-
-
-// === AutoMapper & FluentValidation ===
-builder.Services.AddAutoMapper(cfg => {}, typeof(Program));
-builder.Services.AddValidatorsFromAssemblyContaining<Program>();
-
-// === SignalR ===
-builder.Services.AddSignalR();
-
-// === Rate Limiting ===
-builder.Services.AddRateLimiter(options =>
-{
-    options.AddFixedWindowLimiter("LoginPolicy", opt =>
-    {
-        opt.Window = TimeSpan.FromMinutes(1);
-        opt.PermitLimit = 10;
-        opt.QueueLimit = 0;
-        opt.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
-    });
-    options.AddFixedWindowLimiter("LogsClientPolicy", opt =>
-    {
-        opt.Window = TimeSpan.FromMinutes(1);
-        opt.PermitLimit = 20;
-        opt.QueueLimit = 0;
-using HomeSync.Api.Middleware;
-using HomeSync.Api.Services;
-using HomeSync.Api.Services.Implementations;
-using HomeSync.Api.Repositories;
-using HomeSync.Api.Hubs;
-using HomeSync.Api.Filters;
-using FluentValidation;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.RateLimiting;
-using System.Threading.RateLimiting;
-using Microsoft.IdentityModel.Tokens;
-using System.Text;
-using HomeSync.Api.Models;
-using Swashbuckle.AspNetCore.SwaggerGen;
-using Microsoft.OpenApi.Models;
-using Scalar.AspNetCore;
-using Microsoft.EntityFrameworkCore;
-
-
-var builder = WebApplication.CreateBuilder(args);
+// === Add Density Config JSON ===
+builder.Configuration.AddJsonFile("density_mappings.json", optional: true, reloadOnChange: true);
 
 // === HomeSync Services Registration ===
 builder.Services

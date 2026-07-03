@@ -34,6 +34,12 @@ public class AppDbContext : DbContext
     public DbSet<RefreshToken> RefreshTokens { get; set; } = null!;
     public DbSet<PasswordResetToken> PasswordResetTokens { get; set; } = null!;
 
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        base.ConfigureConventions(configurationBuilder);
+        configurationBuilder.Properties<string>().HaveMaxLength(255);
+    }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -58,6 +64,9 @@ public class AppDbContext : DbContext
             .HasIndex(s => s.Term);
 
         // --- Concurrency Checks (OCC) for SQL ---
+        modelBuilder.Entity<Recipe>().Property(r => r.Description).HasMaxLength(2000);
+        modelBuilder.Entity<SystemLog>().Property(s => s.Message).HasMaxLength(4000);
+
         modelBuilder.Entity<User>().Property(x => x.Version).IsRowVersion();
         modelBuilder.Entity<User>().Property(u => u.Email).HasColumnType("citext");
         modelBuilder.Entity<User>().HasIndex(u => u.Email).IsUnique();
@@ -91,12 +100,6 @@ public class AppDbContext : DbContext
                 c => JsonSerializer.Deserialize<List<T>>(JsonSerializer.Serialize(c))!
             );
 
-        // List<string>
-        var stringListConverter = new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<List<string>, string>(
-            v => JsonSerializer.Serialize(v, (JsonSerializerOptions)null!),
-            v => JsonSerializer.Deserialize<List<string>>(v, (JsonSerializerOptions)null!) ?? new List<string>()
-        );
-        var stringListComparer = MakeListComparer<string>();
 
         // List<int?>
         var intNullableListConverter = new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<List<int?>, string>(
@@ -137,12 +140,12 @@ public class AppDbContext : DbContext
         var mealPlanEntryListComparer = MakeListComparer<MealPlanEntry>();
 
         // Apply converters + comparers
-        modelBuilder.Entity<User>().Property(e => e.AllowedTabs).HasConversion(stringListConverter, stringListComparer);
-        modelBuilder.Entity<PantryItem>().Property(e => e.MatchPatterns).HasConversion(stringListConverter, stringListComparer);
-        modelBuilder.Entity<Recipe>().Property(e => e.Tags).HasConversion(stringListConverter, stringListComparer);
-        modelBuilder.Entity<Recipe>().Property(e => e.Steps).HasConversion(stringListConverter, stringListComparer);
+        modelBuilder.Entity<User>().Property(e => e.AllowedTabs).HasColumnType("text[]");
+        modelBuilder.Entity<PantryItem>().Property(e => e.MatchPatterns).HasColumnType("text[]");
+        modelBuilder.Entity<Recipe>().Property(e => e.Tags).HasColumnType("text[]");
+        modelBuilder.Entity<Recipe>().Property(e => e.Steps).HasColumnType("text[]");
         modelBuilder.Entity<Recipe>().Property(e => e.StepTimers).HasConversion(intNullableListConverter, intNullableListComparer);
-        modelBuilder.Entity<ShoppingItem>().Property(e => e.Tags).HasConversion(stringListConverter, stringListComparer);
+        modelBuilder.Entity<ShoppingItem>().Property(e => e.Tags).HasColumnType("text[]");
         modelBuilder.Entity<PantryItem>().Property(e => e.MacrosPer100).HasConversion(macrosNullableConverter);
         modelBuilder.Entity<Recipe>().Property(e => e.Macros).HasConversion(macrosNullableConverter);
         modelBuilder.Entity<GlobalProduct>().Property(e => e.MacrosPer100).HasConversion(macrosConverter);

@@ -53,8 +53,8 @@ export function PurchaseHistory({ groupedPurchases, profileId, selectedListName,
       });
       setEditingHistoryItemId(null);
       onReload();
-    } catch (err: any) {
-      alert(t('history.editError') + err.message);
+    } catch (err: unknown) {
+      alert(t('history.editError') + (err instanceof Error ? err.message : String(err)));
     }
   }
 
