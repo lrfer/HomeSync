@@ -5,6 +5,7 @@ import { useSnackbar } from '../context/SnackbarContext';
 import { useAuth } from '../context/AuthContext';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { isCapacitor } from '../utils/platform';
+import { getErrorMessage } from '../utils/getErrorMessage';
 import { FamilySettingsSection } from '../components/settings/FamilySettingsSection';
 import { AccountSettingsSection } from '../components/settings/AccountSettingsSection';
 import { PrivacySection } from '../components/settings/PrivacySection';
@@ -93,8 +94,8 @@ export default function SettingsPage() {
       await authApi.updateMemberRole(memberId, role, allowedTabs);
       loadSettingsData(true);
       showSnackbar(t('members.updateSuccess'), 'success');
-    } catch (err: any) {
-      showSnackbar(t('members.updateErr') + err.message, 'error');
+    } catch (err: unknown) {
+      showSnackbar(t('members.updateErr') + getErrorMessage(err), 'error');
     }
   }
 
@@ -108,8 +109,8 @@ export default function SettingsPage() {
           await authApi.removeFromFamily(memberId);
           loadSettingsData(true);
           showSnackbar(t('members.removeSuccess'), 'success');
-        } catch (err: any) {
-          showSnackbar(t('members.removeErr') + err.message, 'error');
+        } catch (err: unknown) {
+          showSnackbar(t('members.removeErr') + getErrorMessage(err), 'error');
         }
       },
     });

@@ -3,6 +3,7 @@ import HomeSyncIcon from '../HomeSyncIcon';
 import { useAuth } from '../../context/AuthContext';
 import { useSnackbar } from '../../context/SnackbarContext';
 import { authApi } from '../../services/api';
+import { getErrorMessage } from '../../utils/getErrorMessage';
 import { useTranslation } from 'react-i18next';
 
 export function AuthCard() {
@@ -44,11 +45,11 @@ export function AuthCard() {
       }
       login(user, localStorage.getItem('jwtToken') || '', localStorage.getItem('refreshToken') || undefined);
       showSnackbar(isRegister ? t('messages.registerSuccess') : t('messages.loginSuccess'), 'success');
-    } catch (err: any) {
-      const isNetwork = err.message?.toLowerCase().includes('fetch') || err.message?.toLowerCase().includes('network');
+    } catch (err: unknown) {
+      const isNetwork = getErrorMessage(err)?.toLowerCase().includes('fetch') || getErrorMessage(err)?.toLowerCase().includes('network');
       const msg = isNetwork
         ? t('messages.networkErr')
-        : err.message || (isRegister
+        : getErrorMessage(err) || (isRegister
           ? t('messages.registerErr')
           : t('messages.loginErr'));
       showSnackbar(msg, 'error');
@@ -67,8 +68,8 @@ export function AuthCard() {
       const res = await authApi.forgotPassword(loginEmail);
       showSnackbar(res.message || t('messages.forgotSuccess'), 'success');
       setIsForgotPassword(false);
-    } catch (err: any) {
-      showSnackbar(err.message || t('messages.errorMsg'), 'error');
+    } catch (err: unknown) {
+      showSnackbar(getErrorMessage(err) || t('messages.errorMsg'), 'error');
     }
     setLoginLoading(false);
   };

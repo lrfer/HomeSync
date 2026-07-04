@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { authApi } from '../../services/api';
+import { getErrorMessage } from '../../utils/getErrorMessage';
 import { useSnackbar } from '../../context/SnackbarContext';
 import { Button } from '../ui';
 import { useTranslation } from 'react-i18next';
@@ -41,8 +42,8 @@ export function AccountSettingsSection({ isOpen, onClose }: AccountSettingsSecti
       } else {
         showSnackbar(response.message || t('account.errChange'), 'error');
       }
-    } catch (err: any) {
-      showSnackbar(t('account.errChange') + err.message, 'error');
+    } catch (err: unknown) {
+      showSnackbar(t('account.errChange') + getErrorMessage(err), 'error');
     } finally {
       setPasswordLoading(false);
     }

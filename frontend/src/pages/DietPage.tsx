@@ -4,6 +4,7 @@ import { isOnline } from '../services/offlineSync';
 import { DietLog, PantryItem, Recipe, MealPlan } from '../types';
 import { useSnackbar } from '../context/SnackbarContext';
 import { showMessage } from '../utils/showMessage';
+import { getErrorMessage } from '../utils/getErrorMessage';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { DietDiary } from '../components/diet/DietDiary';
 import { WeeklyMealPlan } from '../components/diet/WeeklyMealPlan';
@@ -102,8 +103,8 @@ export default function DietPage({ profileId }: DietPageProps) {
       const plan = await mealPlanApi.generateWeeklyPlan(weekStart);
       setWeeklyPlan(plan);
       alert(t('page.aiSuccess'));
-    } catch (err: any) {
-      alert(t('page.aiError') + err.message);
+    } catch (err: unknown) {
+      alert(t('page.aiError') + getErrorMessage(err));
     } finally {
       setAiGenerating(false);
     }
@@ -119,8 +120,8 @@ export default function DietPage({ profileId }: DietPageProps) {
           try {
             await mealPlanApi.delete(weeklyPlan.id);
             loadWeeklyPlan();
-          } catch (err: any) {
-            alert(t('page.clearPlanError') + err.message);
+          } catch (err: unknown) {
+            alert(t('page.clearPlanError') + getErrorMessage(err));
           }
         }
       },
@@ -140,8 +141,8 @@ export default function DietPage({ profileId }: DietPageProps) {
       await mealPlanApi.upsert(payload);
       loadWeeklyPlan();
       alert(t('page.removeMealSuccess'));
-    } catch (err: any) {
-      alert(t('page.removeMealError') + err.message);
+    } catch (err: unknown) {
+      alert(t('page.removeMealError') + getErrorMessage(err));
     }
   }
 

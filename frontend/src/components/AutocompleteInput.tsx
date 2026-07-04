@@ -77,6 +77,15 @@ export const AutocompleteInput: React.FC<AutocompleteInputProps> = ({
     };
   }, []);
 
+  // Limpa qualquer debounce pendente ao desmontar (evita setState em componente desmontado).
+  useEffect(() => {
+    return () => {
+      if (debounceTimerRef.current) {
+        window.clearTimeout(debounceTimerRef.current);
+      }
+    };
+  }, []);
+
   // Fetch suggestions with debounce and cache
   const fetchSuggestions = (query: string) => {
     if (debounceTimerRef.current) {

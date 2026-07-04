@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { dietApi, recipesApi } from '../../services/api';
+import { getErrorMessage } from '../../utils/getErrorMessage';
 import { DietLog, DietEntry, PantryItem, Recipe, MealPlanEntry } from '../../types';
 import { useSnackbar } from '../../context/SnackbarContext';
 import { showMessage } from '../../utils/showMessage';
@@ -94,12 +95,12 @@ export function DietDiary({
         try {
           await recipesApi.cook(match.id, plannedMeal.servings);
           alert(t('diary.consumeSuccess', { recipeTitle: plannedMeal.recipeTitle }));
-        } catch (cookErr: any) {
-          alert(t('diary.consumeSuccessNoDeduct', { recipeTitle: plannedMeal.recipeTitle, error: cookErr.message }));
+        } catch (cookErr: unknown) {
+          alert(t('diary.consumeSuccessNoDeduct', { recipeTitle: plannedMeal.recipeTitle, error: getErrorMessage(cookErr) }));
         }
         onEntryAdded();
-      } catch (err: any) {
-        alert(t('diary.consumeError') + err.message);
+      } catch (err: unknown) {
+        alert(t('diary.consumeError') + getErrorMessage(err));
       }
     } else {
       setPrefillValues({
@@ -134,8 +135,8 @@ export function DietDiary({
       await dietApi.upsert(updatedLog);
       setIsGoalModalOpen(false);
       onGoalSaved();
-    } catch (err: any) {
-      alert(t('diary.goalUpdateError') + err.message);
+    } catch (err: unknown) {
+      alert(t('diary.goalUpdateError') + getErrorMessage(err));
     }
   }
 

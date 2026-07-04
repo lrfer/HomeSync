@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { authApi } from '../../services/api';
+import { getErrorMessage } from '../../utils/getErrorMessage';
 import { useAuth } from '../../context/AuthContext';
 import { useSnackbar } from '../../context/SnackbarContext';
 import { User, Family } from '../../types';
@@ -55,8 +56,8 @@ export function FamilyGroupDrawer({
       showSnackbar(t('family.createSuccess', { code: newFamily.familyCode }), 'success');
       onClose();
       onFamilyChanged();
-    } catch (err: any) {
-      showSnackbar(t('family.createErr') + err.message, 'error');
+    } catch (err: unknown) {
+      showSnackbar(t('family.createErr') + getErrorMessage(err), 'error');
     } finally {
       setCreateFamilyLoading(false);
     }
@@ -74,8 +75,8 @@ export function FamilyGroupDrawer({
       showSnackbar(t('family.joinSuccess'), 'success');
       onClose();
       onFamilyChanged();
-    } catch (err: any) {
-      showSnackbar(t('family.joinErr') + err.message, 'error');
+    } catch (err: unknown) {
+      showSnackbar(t('family.joinErr') + getErrorMessage(err), 'error');
     } finally {
       setJoinFamilyLoading(false);
     }
@@ -91,8 +92,8 @@ export function FamilyGroupDrawer({
       setShowLeaveModal(false);
       onClose();
       onFamilyChanged();
-    } catch (err: any) {
-      showSnackbar(t('family.leaveErr') + err.message, 'error');
+    } catch (err: unknown) {
+      showSnackbar(t('family.leaveErr') + getErrorMessage(err), 'error');
     } finally {
       setLeavingLoading(false);
     }

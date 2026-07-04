@@ -74,7 +74,7 @@ export function PantryItemForm({ onSubmit, initialValues }: PantryItemFormProps)
           showSnackbar(t('form.genericMacrosNotice'), 'info');
         }
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Erro ao consultar macros:', err);
     }
   }

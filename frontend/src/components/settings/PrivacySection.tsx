@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { authApi } from '../../services/api';
+import { getErrorMessage } from '../../utils/getErrorMessage';
 import { useAuth } from '../../context/AuthContext';
 import { useSnackbar } from '../../context/SnackbarContext';
 import { Modal } from '../Modal';
@@ -28,8 +29,8 @@ export function PrivacySection({ isOpen, onClose }: PrivacySectionProps) {
       showSnackbar(t('privacy.exporting'), 'info');
       await authApi.exportData();
       showSnackbar(t('privacy.exportSuccess'), 'success');
-    } catch (err: any) {
-      showSnackbar(t('privacy.exportErr') + err.message, 'error');
+    } catch (err: unknown) {
+      showSnackbar(t('privacy.exportErr') + getErrorMessage(err), 'error');
     }
   }
 
@@ -48,8 +49,8 @@ export function PrivacySection({ isOpen, onClose }: PrivacySectionProps) {
       setShowDeleteAccountModal(false);
       setDeletePasswordConfirm('');
       handleLogout();
-    } catch (err: any) {
-      showSnackbar(t('privacy.deleteErr') + err.message, 'error');
+    } catch (err: unknown) {
+      showSnackbar(t('privacy.deleteErr') + getErrorMessage(err), 'error');
     } finally {
       setDeletingLoading(false);
     }

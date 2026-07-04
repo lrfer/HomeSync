@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { dietApi, pantryApi } from '../../services/api';
+import { getErrorMessage } from '../../utils/getErrorMessage';
 import { Recipe, PantryItem, DietEntry } from '../../types';
 import { useSnackbar } from '../../context/SnackbarContext';
 import { calcRecipeMacros } from '../../utils/macroCalculator';
@@ -117,8 +118,8 @@ export function DietAddEntryForm({
       onEntryAdded();
       setName(''); setQuantity(''); setCalories(''); setCarbs(''); setProteins(''); setFats('');
       setSelectedRecipeId(''); setSelectedPantryId('');
-    } catch (err: any) {
-      alert(t('form.saveError') + err.message);
+    } catch (err: unknown) {
+      alert(t('form.saveError') + getErrorMessage(err));
     }
   }
 
@@ -139,8 +140,8 @@ export function DietAddEntryForm({
       } else {
         showSnackbar(t('form.ocrWarning'), 'warning');
       }
-    } catch (err: any) {
-      showSnackbar(t('form.ocrError') + err.message, 'error');
+    } catch (err: unknown) {
+      showSnackbar(t('form.ocrError') + getErrorMessage(err), 'error');
     }
     setOcrLoading(false);
     e.target.value = '';

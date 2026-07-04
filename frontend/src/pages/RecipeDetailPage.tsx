@@ -4,6 +4,7 @@ import { recipesApi } from '../services/api';
 import { Recipe } from '../types';
 import { useSnackbar } from '../context/SnackbarContext';
 import { showMessage } from '../utils/showMessage';
+import { getErrorMessage } from '../utils/getErrorMessage';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Button } from '../components/ui';
 import { useTranslation } from 'react-i18next';
@@ -53,8 +54,8 @@ export default function RecipeDetailPage() {
       } else {
         alert(t('detail.cookSuccessBasic'));
       }
-    } catch (err: any) {
-      alert(t('detail.cookError') + err.message);
+    } catch (err: unknown) {
+      alert(t('detail.cookError') + getErrorMessage(err));
     } finally {
       setCookingLoading(false);
     }
@@ -65,8 +66,8 @@ export default function RecipeDetailPage() {
     try {
       await recipesApi.delete(id);
       navigate('/');
-    } catch (err: any) {
-      alert(t('detail.deleteError') + err.message);
+    } catch (err: unknown) {
+      alert(t('detail.deleteError') + getErrorMessage(err));
     }
   }
 

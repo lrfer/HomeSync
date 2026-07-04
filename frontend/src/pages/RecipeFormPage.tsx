@@ -1,6 +1,7 @@
 import { useParams, useNavigate } from 'react-router-dom';
 import { useSnackbar } from '../context/SnackbarContext';
 import { showMessage } from '../utils/showMessage';
+import { getErrorMessage } from '../utils/getErrorMessage';
 import { RecipeIngredientManager } from '../components/recipes/RecipeIngredientManager';
 import { RecipeStepManager } from '../components/recipes/RecipeStepManager';
 import { Button, Chip } from '../components/ui';
@@ -47,8 +48,8 @@ export default function RecipeFormPage({ profileId }: RecipeFormPageProps) {
     if (!title) { alert(t('form.titleRequired')); return; }
     try {
       await saveRecipe();
-    } catch (err: any) {
-      alert(t('form.saveError') + err.message);
+    } catch (err: unknown) {
+      alert(t('form.saveError') + getErrorMessage(err));
     }
   }
 

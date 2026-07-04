@@ -25,7 +25,7 @@ export function ExpensesReport({ profileId }: ExpensesReportProps) {
     try {
       const data = await shoppingApi.getExpenses(fromDate, toDate);
       setExpensesData(data || { totalSpent: 0, items: [] });
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(t('expenses.loadError'), err);
     }
     setLoadingExpenses(false);

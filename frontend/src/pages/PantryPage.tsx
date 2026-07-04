@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { pantryApi } from '../services/api';
 import { isOnline, getLocalPantry, setLocalPantry } from '../services/offlineSync';
 import { PantryItem } from '../types';
+import { getErrorMessage } from '../utils/getErrorMessage';
 import { useSnackbar } from '../context/SnackbarContext';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Modal } from '../components/Modal';
@@ -78,8 +79,8 @@ export default function PantryPage({ profileId }: PantryPageProps) {
       } else {
         showSnackbar(t('page.ocrWarning'), 'warning');
       }
-    } catch (err: any) {
-      showSnackbar(t('page.ocrError') + err.message, 'error');
+    } catch (err: unknown) {
+      showSnackbar(t('page.ocrError') + getErrorMessage(err), 'error');
     }
     setOcrLoading(false);
   }
@@ -111,8 +112,8 @@ export default function PantryPage({ profileId }: PantryPageProps) {
       loadPantry();
       setShowAddForm(false);
       setInitialFormValues(null);
-    } catch (err: any) {
-      showSnackbar(t('page.addError') + err.message, 'error');
+    } catch (err: unknown) {
+      showSnackbar(t('page.addError') + getErrorMessage(err), 'error');
     }
   }
 
@@ -125,8 +126,8 @@ export default function PantryPage({ profileId }: PantryPageProps) {
         try {
           await pantryApi.delete(id);
           loadPantry();
-        } catch (err: any) {
-          showSnackbar(t('page.deleteError') + err.message, 'error');
+        } catch (err: unknown) {
+          showSnackbar(t('page.deleteError') + getErrorMessage(err), 'error');
         }
       },
     });
@@ -144,8 +145,8 @@ export default function PantryPage({ profileId }: PantryPageProps) {
           try {
             await pantryApi.delete(item.id!);
             loadPantry();
-          } catch (err: any) {
-            showSnackbar(t('page.removeError') + err.message, 'error');
+          } catch (err: unknown) {
+            showSnackbar(t('page.removeError') + getErrorMessage(err), 'error');
           }
         },
       });
@@ -153,8 +154,8 @@ export default function PantryPage({ profileId }: PantryPageProps) {
       try {
         await pantryApi.update(item.id, { ...item, quantity: nextQty });
         loadPantry();
-      } catch (err: any) {
-        showSnackbar(t('page.updateError') + err.message, 'error');
+      } catch (err: unknown) {
+        showSnackbar(t('page.updateError') + getErrorMessage(err), 'error');
       }
     }
   }
