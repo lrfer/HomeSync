@@ -59,13 +59,15 @@ public class UserPermissionsInvalidationTests
         // Membro comum (não FamilyAdmin) → não dispara transferência de admin.
         mediator.Setup(m => m.QueryAsync(It.IsAny<GetUserByIdQuery>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new User { Id = "u-1", Role = Roles.Member, FamilyId = "fam-1", AllowedTabs = new List<string> { "pantry" } });
-        mediator.Setup(m => m.SendAsync(It.IsAny<UpdateUserCommand>(), It.IsAny<CancellationToken>()))
-                .Returns(Task.CompletedTask);
+        var userRepo = new Mock<IRepository<User>>();
+        var transfer = new Mock<IFamilyAdminTransferService>();
 
-        var sut = new LeaveFamilyCommandHandler(mediator.Object, perms);
+        var sut = new LeaveFamilyCommandHandler(mediator.Object, userRepo.Object, perms, transfer.Object);
 
         await sut.HandleAsync(new LeaveFamilyCommand("u-1"), CancellationToken.None);
 
+        // R17-B4: grava direto pelo repositório (não mais via UpdateUserCommand no bus).
+        userRepo.Verify(r => r.Update("u-1", It.IsAny<User>()), Times.Once);
         (await perms.TryGetAsync("u-1")).Should().BeNull();
     }
 

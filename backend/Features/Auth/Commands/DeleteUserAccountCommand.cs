@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 using HomeSync.Api.Architecture.CQRS;
+using HomeSync.Api.Features.Auth.Services;
 using HomeSync.Api.Models;
 using HomeSync.Api.Repositories;
 using HomeSync.Api.DTOs.Requests;
@@ -28,7 +29,7 @@ public class DeleteUserAccountCommandHandler : ICommandHandler<DeleteUserAccount
     private readonly IRepository<FamilyAuditLog> _auditLogRepository;
     private readonly IRepository<RefreshToken> _refreshTokenRepository;
     private readonly IUserPermissionsCache _permissionsCache;
-    private readonly IMediatorBus _mediator;
+    private readonly IFamilyAdminTransferService _transferService;
 
     public DeleteUserAccountCommandHandler(
         IRepository<User> userRepository,
@@ -41,7 +42,7 @@ public class DeleteUserAccountCommandHandler : ICommandHandler<DeleteUserAccount
         IRepository<FamilyAuditLog> auditLogRepository,
         IRepository<RefreshToken> refreshTokenRepository,
         IUserPermissionsCache permissionsCache,
-        IMediatorBus mediator)
+        IFamilyAdminTransferService transferService)
     {
         _userRepository = userRepository;
         _recipeRepository = recipeRepository;
@@ -53,7 +54,7 @@ public class DeleteUserAccountCommandHandler : ICommandHandler<DeleteUserAccount
         _auditLogRepository = auditLogRepository;
         _refreshTokenRepository = refreshTokenRepository;
         _permissionsCache = permissionsCache;
-        _mediator = mediator;
+        _transferService = transferService;
     }
 
     public async Task HandleAsync(DeleteUserAccountCommand command, CancellationToken cancellationToken = default)
@@ -61,10 +62,11 @@ public class DeleteUserAccountCommandHandler : ICommandHandler<DeleteUserAccount
         var user = await _userRepository.GetByIdAsync(command.UserId);
         if (user == null) return;
 
-        // Se for FamilyAdmin, transferir o cargo antes de sair para não deixar a família sem gestão
+        // Se for FamilyAdmin, transferir o cargo antes de sair para não deixar a família sem gestão.
+        // R17-B4: via serviço no MESMO escopo/UoW (era um SendAsync aninhado no bus).
         if (!string.IsNullOrEmpty(user.FamilyId) && user.Role == Roles.FamilyAdmin)
         {
-            await _mediator.SendAsync(new HandleFamilyAdminTransferCommand(command.UserId, user.FamilyId));
+            await _transferService.HandleAsync(command.UserId, user.FamilyId, cancellationToken);
         }
 
         // Deletar dados pessoais do usuário (ProfileId = userId — criados antes/fora de família)
