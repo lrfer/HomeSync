@@ -1,25 +1,38 @@
 using FluentAssertions;
 using HomeSync.Api.Architecture.CQRS;
 using HomeSync.Api.Features.Diet;
+using HomeSync.Api.Features.Diet.Services;
 using HomeSync.Api.Models;
+using HomeSync.Api.Repositories;
 using HomeSync.Api.Services;
 using Moq;
+using System;
+using System.Linq.Expressions;
 
 namespace HomeSync.Api.Tests.Features.Diet.Commands;
 
 public class AddDietLogEntryCommandHandlerTests
 {
     private readonly Mock<IMediatorBus> _mediatorMock = new();
+    private readonly Mock<IDietLogRepository> _repoMock = new();
     private readonly Mock<IUserContext> _contextMock = new();
     private readonly AddDietLogEntryCommandHandler _sut;
 
     public AddDietLogEntryCommandHandlerTests()
     {
         _contextMock.Setup(c => c.ActiveProfileId).Returns("profile-1");
-        _mediatorMock
-            .Setup(m => m.SendAsync(It.IsAny<UpsertDietLogCommand>(), It.IsAny<CancellationToken>()))
-            .Returns((UpsertDietLogCommand cmd, CancellationToken _) => Task.FromResult(cmd.DietLog));
-        _sut = new AddDietLogEntryCommandHandler(_mediatorMock.Object, _contextMock.Object);
+        // R17-B4: o handler agora grava direto pelo IDietLogWriter (mesmo escopo/UoW),
+        // não mais despachando UpsertDietLogCommand pelo bus. Usamos o writer real sobre
+        // um repositório mockado para exercitar o caminho de persistência de ponta a ponta.
+        _repoMock
+            .Setup(r => r.FindOneAsync(It.IsAny<Expression<Func<DietLog, bool>>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((DietLog?)null);
+        _repoMock
+            .Setup(r => r.CreateAsync(It.IsAny<DietLog>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((DietLog d, CancellationToken _) => d);
+
+        var writer = new DietLogWriter(_repoMock.Object, _contextMock.Object);
+        _sut = new AddDietLogEntryCommandHandler(_mediatorMock.Object, writer);
     }
 
     [Fact]
@@ -79,8 +92,10 @@ public class AddDietLogEntryCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_EnviaUpsertDietLogCommandUmaVez()
+    public async Task Handle_SemLogExistente_PersisteODiarioUmaVez()
     {
+        // R17-B4: garante que a gravação ocorre pelo writer (repo) e NÃO por um comando
+        // aninhado no bus — nenhum UpsertDietLogCommand deve ser despachado.
         _mediatorMock
             .Setup(m => m.QueryAsync(It.IsAny<GetDietLogByDateQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((DietLog?)null);
@@ -88,6 +103,7 @@ public class AddDietLogEntryCommandHandlerTests
 
         await _sut.HandleAsync(new AddDietLogEntryCommand(new DateTime(2026, 6, 18), entry));
 
-        _mediatorMock.Verify(m => m.SendAsync(It.IsAny<UpsertDietLogCommand>(), It.IsAny<CancellationToken>()), Times.Once);
+        _repoMock.Verify(r => r.CreateAsync(It.IsAny<DietLog>(), It.IsAny<CancellationToken>()), Times.Once);
+        _mediatorMock.Verify(m => m.SendAsync(It.IsAny<UpsertDietLogCommand>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 }

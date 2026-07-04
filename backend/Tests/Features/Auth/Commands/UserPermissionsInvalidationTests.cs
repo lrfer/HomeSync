@@ -3,6 +3,7 @@ using HomeSync.Api.Architecture.CQRS;
 using HomeSync.Api.DTOs.Requests;
 using HomeSync.Api.Features.Auth;
 using HomeSync.Api.Features.Auth.Commands;
+using HomeSync.Api.Features.Auth.Services;
 using HomeSync.Api.Models;
 using HomeSync.Api.Repositories;
 using HomeSync.Api.Services;
@@ -80,12 +81,37 @@ public class UserPermissionsInvalidationTests
         repo.Setup(r => r.GetByIdAsync("target", It.IsAny<CancellationToken>()))
             .ReturnsAsync(new User { Id = "target", Role = Roles.Member, FamilyId = "fam-1", AllowedTabs = new List<string> { "pantry" } });
         repo.Setup(r => r.Update(It.IsAny<string>(), It.IsAny<User>()));
-        var mediator = new Mock<IMediatorBus>();
+        // Alvo é Member (não FamilyAdmin) → a transferência de admin não é acionada.
+        var transfer = new Mock<IFamilyAdminTransferService>();
 
-        var sut = new RemoveFromFamilyCommandHandler(repo.Object, perms, mediator.Object);
+        var sut = new RemoveFromFamilyCommandHandler(repo.Object, perms, transfer.Object);
 
         await sut.HandleAsync(new RemoveFromFamilyCommand("admin", "target"));
 
+        (await perms.TryGetAsync("target")).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task RemoveFromFamily_AlvoFamilyAdmin_AcionaTransferenciaViaServico()
+    {
+        // R17-B4: quando o alvo é FamilyAdmin, a transferência ocorre pelo SERVIÇO
+        // (mesmo escopo/UoW), não por um SendAsync aninhado no bus.
+        var perms = NovaPerms(out _);
+        await perms.SetAsync("target", new CachedUserPermissions(Roles.FamilyAdmin, new List<string> { "remove_member" }, "fam-1"));
+
+        var repo = new Mock<IRepository<User>>();
+        repo.Setup(r => r.GetByIdAsync("admin", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new User { Id = "admin", Role = Roles.SystemAdmin, AllowedTabs = new List<string>() });
+        repo.Setup(r => r.GetByIdAsync("target", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new User { Id = "target", Role = Roles.FamilyAdmin, FamilyId = "fam-1", AllowedTabs = new List<string> { "remove_member" } });
+        repo.Setup(r => r.Update(It.IsAny<string>(), It.IsAny<User>()));
+        var transfer = new Mock<IFamilyAdminTransferService>();
+
+        var sut = new RemoveFromFamilyCommandHandler(repo.Object, perms, transfer.Object);
+
+        await sut.HandleAsync(new RemoveFromFamilyCommand("admin", "target"));
+
+        transfer.Verify(t => t.HandleAsync("target", "fam-1", It.IsAny<CancellationToken>()), Times.Once);
         (await perms.TryGetAsync("target")).Should().BeNull();
     }
 }

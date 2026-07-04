@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using HomeSync.Api.Architecture.CQRS;
+using HomeSync.Api.Features.Auth.Services;
 using HomeSync.Api.Models;
 using HomeSync.Api.Repositories;
 using HomeSync.Api.Services;
@@ -15,13 +16,13 @@ public class RemoveFromFamilyCommandHandler : ICommandHandler<RemoveFromFamilyCo
 {
     private readonly IRepository<User> _userRepository;
     private readonly IUserPermissionsCache _permissionsCache;
-    private readonly IMediatorBus _mediator;
+    private readonly IFamilyAdminTransferService _transferService;
 
-    public RemoveFromFamilyCommandHandler(IRepository<User> userRepository, IUserPermissionsCache permissionsCache, IMediatorBus mediator)
+    public RemoveFromFamilyCommandHandler(IRepository<User> userRepository, IUserPermissionsCache permissionsCache, IFamilyAdminTransferService transferService)
     {
         _userRepository = userRepository;
         _permissionsCache = permissionsCache;
-        _mediator = mediator;
+        _transferService = transferService;
     }
 
     public async Task HandleAsync(RemoveFromFamilyCommand command, CancellationToken cancellationToken = default)
@@ -59,7 +60,8 @@ public class RemoveFromFamilyCommandHandler : ICommandHandler<RemoveFromFamilyCo
 
         if (!string.IsNullOrEmpty(user.FamilyId) && user.Role == Roles.FamilyAdmin)
         {
-            await _mediator.SendAsync(new HandleFamilyAdminTransferCommand(user.Id!, user.FamilyId), cancellationToken);
+            // R17-B4: transfere via serviço no MESMO escopo/UoW (era um SendAsync aninhado).
+            await _transferService.HandleAsync(user.Id!, user.FamilyId, cancellationToken);
         }
 
         user.FamilyId = null;

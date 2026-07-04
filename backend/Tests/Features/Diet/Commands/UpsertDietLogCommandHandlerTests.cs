@@ -1,5 +1,6 @@
 using FluentAssertions;
 using HomeSync.Api.Features.Diet;
+using HomeSync.Api.Features.Diet.Services;
 using HomeSync.Api.Models;
 using HomeSync.Api.Repositories;
 using HomeSync.Api.Services;
@@ -17,7 +18,7 @@ public class UpsertDietLogCommandHandlerTests
     public UpsertDietLogCommandHandlerTests()
     {
         _contextMock.Setup(c => c.ActiveProfileId).Returns("profile-1");
-        _sut = new UpsertDietLogCommandHandler(_repoMock.Object, _contextMock.Object);
+        _sut = new UpsertDietLogCommandHandler(new DietLogWriter(_repoMock.Object, _contextMock.Object));
     }
 
     [Fact]

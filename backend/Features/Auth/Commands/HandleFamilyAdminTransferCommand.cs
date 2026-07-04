@@ -1,16 +1,7 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 using HomeSync.Api.Architecture.CQRS;
-using HomeSync.Api.Models;
-using HomeSync.Api.Repositories;
-using HomeSync.Api.DTOs.Requests;
-using HomeSync.Api.Services;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Logging;
+using HomeSync.Api.Features.Auth.Services;
 
 namespace HomeSync.Api.Features.Auth.Commands;
 
@@ -21,59 +12,19 @@ namespace HomeSync.Api.Features.Auth.Commands;
 public record HandleFamilyAdminTransferCommand(string LeavingUserId, string FamilyId) : ICommand;
 
 /// <summary>
-/// Transfere o cargo de FamilyAdmin para o próximo membro elegível quando o admin atual sai da família.
-/// Se não restar nenhum membro, deleta a família e seus logs de auditoria.
+/// Wrapper fino sobre <see cref="IFamilyAdminTransferService"/>. Ainda é despachado por
+/// <c>DeleteUserAccountCommand</c>/<c>LeaveFamilyCommand</c>; a lógica vive no serviço (R17-B4)
+/// para que possa ser chamada diretamente por outros handlers no mesmo escopo/UoW.
 /// </summary>
 public class HandleFamilyAdminTransferCommandHandler : ICommandHandler<HandleFamilyAdminTransferCommand>
 {
-    private readonly IRepository<User> _userRepository;
-    private readonly IRepository<Family> _familyRepository;
-    private readonly IRepository<FamilyAuditLog> _auditLogRepository;
-    private readonly IUserPermissionsCache _permissionsCache;
+    private readonly IFamilyAdminTransferService _transferService;
 
-    public HandleFamilyAdminTransferCommandHandler(
-        IRepository<User> userRepository,
-        IRepository<Family> familyRepository,
-        IRepository<FamilyAuditLog> auditLogRepository,
-        IUserPermissionsCache permissionsCache)
+    public HandleFamilyAdminTransferCommandHandler(IFamilyAdminTransferService transferService)
     {
-        _userRepository = userRepository;
-        _familyRepository = familyRepository;
-        _auditLogRepository = auditLogRepository;
-        _permissionsCache = permissionsCache;
+        _transferService = transferService;
     }
 
-    public async Task HandleAsync(HandleFamilyAdminTransferCommand command, CancellationToken cancellationToken = default)
-    {
-        // Obter membros restantes da família (excluindo o usuário que está saindo)
-        var remainingMembers = await _userRepository.FindAsync(
-            u => u.FamilyId == command.FamilyId && u.Id != command.LeavingUserId);
-
-        if (!remainingMembers.Any())
-        {
-            // Família ficou vazia — deletar família e seus logs de auditoria
-            await _auditLogRepository.DeleteManyAsync(l => l.FamilyId == command.FamilyId);
-            await _familyRepository.DeleteAsync(command.FamilyId);
-            return;
-        }
-
-        // Verificar se já existe outro FamilyAdmin — nenhuma ação necessária
-        bool hasOtherAdmin = remainingMembers.Any(m => m.Role == Roles.FamilyAdmin);
-        if (hasOtherAdmin) return;
-
-        // Promover o membro mais antigo (menor CreatedAt) para FamilyAdmin
-        var nextAdmin = remainingMembers.OrderBy(m => m.CreatedAt).First();
-        nextAdmin.Role = Roles.FamilyAdmin;
-        if (nextAdmin.AllowedTabs == null)
-        {
-            nextAdmin.AllowedTabs = new List<string> { AllowedTabs.Recipes, AllowedTabs.Shopping, AllowedTabs.Pantry, AllowedTabs.Diet, AllowedTabs.Dashboard };
-        }
-        if (!nextAdmin.AllowedTabs.Contains(AllowedTabs.RemoveMember))
-        {
-            nextAdmin.AllowedTabs.Add(AllowedTabs.RemoveMember);
-        }
-
-        _userRepository.Update(nextAdmin.Id!, nextAdmin);
-        await _permissionsCache.InvalidateAsync(nextAdmin.Id!, cancellationToken);
-    }
+    public Task HandleAsync(HandleFamilyAdminTransferCommand command, CancellationToken cancellationToken = default)
+        => _transferService.HandleAsync(command.LeavingUserId, command.FamilyId, cancellationToken);
 }

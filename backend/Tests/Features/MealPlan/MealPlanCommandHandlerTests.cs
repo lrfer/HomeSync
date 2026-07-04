@@ -2,6 +2,7 @@ using FluentAssertions;
 using HomeSync.Api.Architecture.CQRS;
 using HomeSync.Api.Exceptions;
 using HomeSync.Api.Features.MealPlan;
+using HomeSync.Api.Features.MealPlan.Services;
 using HomeSync.Api.Features.Pantry;
 using HomeSync.Api.Features.Recipes;
 using HomeSync.Api.Models;
@@ -27,7 +28,7 @@ public class MealPlanCommandHandlerTests
             .Setup(r => r.FindOneAsync(It.IsAny<System.Linq.Expressions.Expression<Func<MealPlanModel, bool>>>()))
             .ReturnsAsync((MealPlanModel?)null);
 
-        var sut = new UpsertMealPlanCommandHandler(_repoMock.Object, _contextMock.Object);
+        var sut = new UpsertMealPlanCommandHandler(new MealPlanWriter(_repoMock.Object, _contextMock.Object));
         var plano = new MealPlanModel { WeekStartDate = new DateTime(2026, 6, 16) };
 
         await sut.HandleAsync(new UpsertMealPlanCommand(plano));
@@ -45,7 +46,7 @@ public class MealPlanCommandHandlerTests
             .Setup(r => r.FindOneAsync(It.IsAny<System.Linq.Expressions.Expression<Func<MealPlanModel, bool>>>()))
             .ReturnsAsync(existente);
 
-        var sut = new UpsertMealPlanCommandHandler(_repoMock.Object, _contextMock.Object);
+        var sut = new UpsertMealPlanCommandHandler(new MealPlanWriter(_repoMock.Object, _contextMock.Object));
         var plano = new MealPlanModel { WeekStartDate = new DateTime(2026, 6, 17) };
 
         var resultado = await sut.HandleAsync(new UpsertMealPlanCommand(plano));
@@ -63,7 +64,7 @@ public class MealPlanCommandHandlerTests
             .Setup(r => r.FindOneAsync(It.IsAny<System.Linq.Expressions.Expression<Func<MealPlanModel, bool>>>()))
             .ReturnsAsync((MealPlanModel?)null);
 
-        var sut = new UpsertMealPlanCommandHandler(_repoMock.Object, _contextMock.Object);
+        var sut = new UpsertMealPlanCommandHandler(new MealPlanWriter(_repoMock.Object, _contextMock.Object));
         var plano = new MealPlanModel { WeekStartDate = new DateTime(2026, 6, 16, 14, 30, 0, DateTimeKind.Unspecified) };
 
         var resultado = await sut.HandleAsync(new UpsertMealPlanCommand(plano));
@@ -80,7 +81,7 @@ public class MealPlanCommandHandlerTests
             .Setup(r => r.FindOneAsync(It.IsAny<System.Linq.Expressions.Expression<Func<MealPlanModel, bool>>>()))
             .ReturnsAsync((MealPlanModel?)null);
 
-        var sut = new UpsertMealPlanCommandHandler(_repoMock.Object, _contextMock.Object);
+        var sut = new UpsertMealPlanCommandHandler(new MealPlanWriter(_repoMock.Object, _contextMock.Object));
         var plano = new MealPlanModel { WeekStartDate = DateTime.UtcNow };
 
         var resultado = await sut.HandleAsync(new UpsertMealPlanCommand(plano));

@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using HomeSync.Api.Architecture.CQRS;
+using HomeSync.Api.Features.MealPlan.Services;
 using HomeSync.Api.Models;
 using HomeSync.Api.Repositories;
 using HomeSync.Api.Services;
@@ -20,41 +21,15 @@ public record GenerateWeeklyMealPlanCommand(DateTime WeekStart) : ICommand<Model
 
 public class UpsertMealPlanCommandHandler : ICommandHandler<UpsertMealPlanCommand, Models.MealPlan>
 {
-    private readonly IRepository<Models.MealPlan> _mealPlanRepository;
-    private readonly IUserContext _userContext;
+    private readonly IMealPlanWriter _mealPlanWriter;
 
-    public UpsertMealPlanCommandHandler(IRepository<Models.MealPlan> mealPlanRepository, IUserContext userContext)
+    public UpsertMealPlanCommandHandler(IMealPlanWriter mealPlanWriter)
     {
-        _mealPlanRepository = mealPlanRepository;
-        _userContext = userContext;
+        _mealPlanWriter = mealPlanWriter;
     }
 
-    public async Task<Models.MealPlan> HandleAsync(UpsertMealPlanCommand command, CancellationToken cancellationToken = default)
-    {
-        var plan = command.Plan;
-        var profileId = _userContext.ActiveProfileId;
-        plan.ProfileId = profileId;
-        plan.WeekStartDate = DateTime.SpecifyKind(plan.WeekStartDate.Date, DateTimeKind.Utc);
-        var start = plan.WeekStartDate;
-        var end = DateTime.SpecifyKind(start.AddDays(7), DateTimeKind.Utc);
-
-        var existing = await _mealPlanRepository.FindOneAsync(m => 
-            m.WeekStartDate >= start && 
-            m.WeekStartDate < end && 
-            (string.IsNullOrEmpty(profileId) || m.ProfileId == profileId));
-            
-        if (existing != null)
-        {
-            plan.Id = existing.Id;
-            _mealPlanRepository.Update(existing.Id!, plan);
-        }
-        else
-        {
-            plan.CreatedAt = DateTime.UtcNow;
-            await _mealPlanRepository.CreateAsync(plan);
-        }
-        return plan;
-    }
+    public Task<Models.MealPlan> HandleAsync(UpsertMealPlanCommand command, CancellationToken cancellationToken = default)
+        => _mealPlanWriter.UpsertAsync(command.Plan, cancellationToken);
 }
 
 public class DeleteMealPlanCommandHandler : ICommandHandler<DeleteMealPlanCommand>
@@ -90,20 +65,26 @@ public class GenerateWeeklyMealPlanCommandHandler : ICommandHandler<GenerateWeek
 {
     private readonly IMediatorBus _mediator;
     private readonly IAiAssistantService _iaService;
+    private readonly IMealPlanWriter _mealPlanWriter;
 
     public GenerateWeeklyMealPlanCommandHandler(
         IMediatorBus mediator,
-        IAiAssistantService iaService)
+        IAiAssistantService iaService,
+        IMealPlanWriter mealPlanWriter)
     {
         _mediator = mediator;
         _iaService = iaService;
+        _mealPlanWriter = mealPlanWriter;
     }
 
     public async Task<Models.MealPlan> HandleAsync(GenerateWeeklyMealPlanCommand command, CancellationToken cancellationToken = default)
     {
+        // QueryAsync são leituras (não abrem transação) → sem aninhamento.
         var recipesResult = await _mediator.QueryAsync(new Recipes.GetAllRecipesQuery(), cancellationToken);
         var pantry = await _mediator.QueryAsync(new Pantry.GetPantryItemsQuery(), cancellationToken);
         var generatedPlan = await _iaService.GenerateWeeklyMealPlanAsync(recipesResult.Items, pantry, command.WeekStart);
-        return await _mediator.SendAsync(new UpsertMealPlanCommand(generatedPlan));
+        // R17-B4: grava direto pelo writer no MESMO escopo/UoW, em vez de despachar
+        // UpsertMealPlanCommand pelo bus (sub-transação aninhada).
+        return await _mealPlanWriter.UpsertAsync(generatedPlan, cancellationToken);
     }
 }

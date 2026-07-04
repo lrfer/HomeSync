@@ -133,6 +133,10 @@ namespace Microsoft.Extensions.DependencyInjection
             services.AddTransient<IAiAssistantService, GeminiService>();
             services.AddTransient<IEmailService, SmtpEmailService>();
             services.AddScoped<HomeSync.Api.Features.Recipes.Services.IRecipeAvailabilityCalculator, HomeSync.Api.Features.Recipes.Services.RecipeAvailabilityCalculator>();
+            // R17-B4: escritas compartilhadas (mesmo escopo/UoW) — evitam SendAsync aninhado no bus.
+            services.AddScoped<HomeSync.Api.Features.Auth.Services.IFamilyAdminTransferService, HomeSync.Api.Features.Auth.Services.FamilyAdminTransferService>();
+            services.AddScoped<HomeSync.Api.Features.Diet.Services.IDietLogWriter, HomeSync.Api.Features.Diet.Services.DietLogWriter>();
+            services.AddScoped<HomeSync.Api.Features.MealPlan.Services.IMealPlanWriter, HomeSync.Api.Features.MealPlan.Services.MealPlanWriter>();
             services.AddSingleton<HomeSync.Api.Architecture.Security.ISuperAdminPolicy, HomeSync.Api.Architecture.Security.SuperAdminPolicy>();
             services.AddHttpContextAccessor();
             services.AddTransient<IUserContext, UserContext>();

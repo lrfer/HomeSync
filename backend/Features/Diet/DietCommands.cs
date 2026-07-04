@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using HomeSync.Api.Architecture.CQRS;
+using HomeSync.Api.Features.Diet.Services;
 using HomeSync.Api.Models;
 using HomeSync.Api.Repositories;
 using HomeSync.Api.Services;
@@ -20,64 +21,40 @@ public record DeleteDietLogCommand(string Id) : ICommand;
 
 public class UpsertDietLogCommandHandler : ICommandHandler<UpsertDietLogCommand, DietLog>
 {
-    private readonly IDietLogRepository _dietLogRepository;
-    private readonly IUserContext _userContext;
+    private readonly IDietLogWriter _dietLogWriter;
 
-    public UpsertDietLogCommandHandler(IDietLogRepository dietLogRepository, IUserContext userContext)
+    public UpsertDietLogCommandHandler(IDietLogWriter dietLogWriter)
     {
-        _dietLogRepository = dietLogRepository;
-        _userContext = userContext;
+        _dietLogWriter = dietLogWriter;
     }
 
-    public async Task<DietLog> HandleAsync(UpsertDietLogCommand command, CancellationToken cancellationToken = default)
-    {
-        var dietLog = command.DietLog;
-        var profileId = _userContext.ActiveProfileId;
-        dietLog.ProfileId = profileId;
-        dietLog.Date = DateTime.SpecifyKind(dietLog.Date.Date, DateTimeKind.Utc);
-        var startOfDay = dietLog.Date;
-        var endOfDay = DateTime.SpecifyKind(startOfDay.AddDays(1), DateTimeKind.Utc);
-
-        var existing = await _dietLogRepository.FindOneAsync(d => 
-            d.Date >= startOfDay && 
-            d.Date < endOfDay && 
-            (string.IsNullOrEmpty(profileId) || d.ProfileId == profileId));
-
-        if (existing != null)
-        {
-            dietLog.Id = existing.Id;
-            _dietLogRepository.Update(existing.Id!, dietLog);
-        }
-        else
-        {
-            await _dietLogRepository.CreateAsync(dietLog);
-        }
-        return dietLog;
-    }
+    public Task<DietLog> HandleAsync(UpsertDietLogCommand command, CancellationToken cancellationToken = default)
+        => _dietLogWriter.UpsertAsync(command.DietLog, cancellationToken);
 }
 
 public class AddDietLogEntryCommandHandler : ICommandHandler<AddDietLogEntryCommand, DietLog>
 {
     private readonly IMediatorBus _mediator;
-    private readonly IUserContext _userContext;
+    private readonly IDietLogWriter _dietLogWriter;
 
-    public AddDietLogEntryCommandHandler(IMediatorBus mediator, IUserContext userContext)
+    public AddDietLogEntryCommandHandler(IMediatorBus mediator, IDietLogWriter dietLogWriter)
     {
         _mediator = mediator;
-        _userContext = userContext;
+        _dietLogWriter = dietLogWriter;
     }
 
     public async Task<DietLog> HandleAsync(AddDietLogEntryCommand command, CancellationToken cancellationToken = default)
     {
-        var profileId = _userContext.ActiveProfileId;
         var targetDate = DateTime.SpecifyKind(command.Date.Date, DateTimeKind.Utc);
-        var log = await _mediator.QueryAsync(new GetDietLogByDateQuery(targetDate)) ?? new DietLog
+        // QueryAsync é leitura (não abre transação) → sem problema de aninhamento.
+        var log = await _mediator.QueryAsync(new GetDietLogByDateQuery(targetDate), cancellationToken) ?? new DietLog
         {
-            Date = targetDate,
-            ProfileId = profileId
+            Date = targetDate
         };
         log.AddEntry(command.Entry);
-        return await _mediator.SendAsync(new UpsertDietLogCommand(log));
+        // R17-B4: grava direto pelo writer no MESMO escopo/UoW (o writer atribui ProfileId),
+        // em vez de despachar UpsertDietLogCommand pelo bus (sub-transação aninhada).
+        return await _dietLogWriter.UpsertAsync(log, cancellationToken);
     }
 }
 
