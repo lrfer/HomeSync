@@ -16,7 +16,7 @@ public class OcrSanitizerService : IOcrSanitizerService
         _pantryRepository = pantryRepository;
     }
 
-    public async Task<SanitizedOcrItem> SanitiseAsync(string rawName, double? rawPrice, string? profileId)
+    public async Task<SanitizedOcrItem> SanitiseAsync(string rawName, decimal? rawPrice, string? profileId)
     {
         // 1. Pré-processamento
         var cleanName = rawName.Trim().ToLowerInvariant();

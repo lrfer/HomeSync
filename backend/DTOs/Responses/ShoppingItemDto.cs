@@ -31,7 +31,7 @@ public class ShoppingItemDto
     /// <summary>
     /// Preço estimado ou pago pelo item (opcional).
     /// </summary>
-    public double? Price { get; set; }
+    public decimal? Price { get; set; }
 
     /// <summary>
     /// Define se o item já foi marcado/comprado.

@@ -21,7 +21,7 @@ public class PantryItemDtoValidatorTests
     [Fact]
     public async Task Validate_ItemValidoComPreco_DevePassar()
     {
-        var dto = new PantryItemDto { Name = "Leite", Quantity = 1, Unit = "L", Price = 5.99 };
+        var dto = new PantryItemDto { Name = "Leite", Quantity = 1, Unit = "L", Price = 5.99m };
 
         var result = await _sut.ValidateAsync(dto);
 
@@ -113,7 +113,7 @@ public class PantryItemDtoValidatorTests
     [Fact]
     public async Task Validate_PrecoNegativo_DeveRetornarErroEmPrice()
     {
-        var dto = new PantryItemDto { Name = "Água", Quantity = 1, Unit = "L", Price = -0.01 };
+        var dto = new PantryItemDto { Name = "Água", Quantity = 1, Unit = "L", Price = -0.01m };
 
         var result = await _sut.ValidateAsync(dto);
 

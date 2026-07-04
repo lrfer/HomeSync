@@ -133,9 +133,9 @@ public class OcrSanitizerServiceTests
     {
         var sut = CriarSut();
 
-        var resultado = await sut.SanitiseAsync("arroz 1 kg", 12.90, null);
+        var resultado = await sut.SanitiseAsync("arroz 1 kg", 12.90m, null);
 
-        resultado.Price.Should().BeApproximately(12.90, 0.001);
+        resultado.Price.Should().Be(12.90m);
     }
 
     // ──── Sem profileId — não consulta repositório ────

@@ -25,7 +25,7 @@ public class NfceItem
     /// <summary>
     /// Preço pago pelo item.
     /// </summary>
-    public double Price { get; set; }
+    public decimal Price { get; set; }
 
     /// <summary>
     /// Tags ou categorias inferidas para o item.

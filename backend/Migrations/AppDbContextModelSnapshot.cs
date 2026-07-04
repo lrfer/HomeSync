@@ -528,8 +528,9 @@ namespace HomeSync.Api.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)");
 
-                    b.Property<double?>("Price")
-                        .HasColumnType("double precision");
+                    b.Property<decimal?>("Price")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
 
                     b.Property<string>("ProfileId")
                         .HasMaxLength(255)
@@ -772,8 +773,9 @@ namespace HomeSync.Api.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)");
 
-                    b.Property<double?>("Price")
-                        .HasColumnType("double precision");
+                    b.Property<decimal?>("Price")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
 
                     b.Property<string>("ProfileId")
                         .HasMaxLength(255)

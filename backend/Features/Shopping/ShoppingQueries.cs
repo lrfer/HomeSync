@@ -18,7 +18,7 @@ public record GetShoppingItemsQuery : IQuery<List<ShoppingItem>>;
 
 public record GetShoppingItemByIdQuery(string Id) : IQuery<ShoppingItem?>;
 
-public record GetLastShoppingItemPriceQuery(string Name) : IQuery<double?>;
+public record GetLastShoppingItemPriceQuery(string Name) : IQuery<decimal?>;
 
 public record GetShoppingExpensesQuery(DateTime From, DateTime To) : IQuery<(double TotalSpent, List<ShoppingItem> Items)>;
 
@@ -85,7 +85,7 @@ public class GetShoppingItemByIdQueryHandler : IQueryHandler<GetShoppingItemById
     }
 }
 
-public class GetLastShoppingItemPriceQueryHandler : IQueryHandler<GetLastShoppingItemPriceQuery, double?>
+public class GetLastShoppingItemPriceQueryHandler : IQueryHandler<GetLastShoppingItemPriceQuery, decimal?>
 {
     private readonly IRepository<ShoppingItem> _shoppingItemRepository;
     private readonly IRepository<PantryItem> _pantryItemRepository;
@@ -101,7 +101,7 @@ public class GetLastShoppingItemPriceQueryHandler : IQueryHandler<GetLastShoppin
         _userContext = userContext;
     }
 
-    public async Task<double?> HandleAsync(GetLastShoppingItemPriceQuery query, CancellationToken cancellationToken = default)
+    public async Task<decimal?> HandleAsync(GetLastShoppingItemPriceQuery query, CancellationToken cancellationToken = default)
     {
         var profileId = _userContext.ActiveProfileId;
         var cleanName = query.Name.ToLowerInvariant().Trim();
@@ -149,7 +149,9 @@ public class GetShoppingExpensesQueryHandler : IQueryHandler<GetShoppingExpenses
             (string.IsNullOrEmpty(profileId) || s.ProfileId == profileId), cancellationToken);
 
         var sortedItems = items.OrderByDescending(s => s.CheckedAt).ToList();
-        var total = sortedItems.Sum(i => (i.Price ?? 0) * i.Quantity);
+        // Price é decimal (dinheiro); Quantity é double (medida fracionária) → o total
+        // é um agregado estimado, mantido em double com cast explícito do preço.
+        var total = sortedItems.Sum(i => (double)(i.Price ?? 0m) * i.Quantity);
 
         return (total, sortedItems);
     }
@@ -484,7 +486,7 @@ public class GetMonthlyExpensesQueryHandler
                 Label = refDate.ToString("MMM/yy", System.Globalization.CultureInfo.GetCultureInfo("pt-BR")),
                 Year = year,
                 Month = month,
-                TotalSpent = Math.Round(monthItems.Sum(s => (s.Price ?? 0) * s.Quantity), 2),
+                TotalSpent = Math.Round(monthItems.Sum(s => (double)(s.Price ?? 0m) * s.Quantity), 2),
                 ItemCount = monthItems.Count
             });
         }

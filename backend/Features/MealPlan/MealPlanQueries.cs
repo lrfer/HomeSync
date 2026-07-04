@@ -115,7 +115,7 @@ public class GenerateMealPlanShoppingListQueryHandler : IQueryHandler<GenerateMe
                     inStock = pantryItem.Quantity;
                     if (pantryItem.Price.HasValue && pantryItem.Quantity > 0)
                     {
-                        unitPrice = pantryItem.Price.Value / pantryItem.Quantity;
+                        unitPrice = (double)pantryItem.Price.Value / pantryItem.Quantity;
                     }
                 }
 

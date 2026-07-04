@@ -10,7 +10,7 @@ public class ShoppingItem : IEntity
     public string Name { get; set; } = string.Empty;
     public double Quantity { get; set; }
     public string Unit { get; set; } = "g";
-    public double? Price { get; set; }
+    public decimal? Price { get; set; }
     public bool IsChecked { get; set; }
     public List<string> Tags { get; set; } = new();
     public string? ProfileId { get; set; }

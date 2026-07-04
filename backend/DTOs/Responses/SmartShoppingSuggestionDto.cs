@@ -18,7 +18,7 @@ public class SmartShoppingSuggestionDto
     public int DaysSinceLastBought { get; set; }
 
     /// <summary>Último preço registrado (nulo se nunca teve preço).</summary>
-    public double? EstimatedPrice { get; set; }
+    public decimal? EstimatedPrice { get; set; }
 
     /// <summary>Última unidade de medida registrada.</summary>
     public string Unit { get; set; } = "un";

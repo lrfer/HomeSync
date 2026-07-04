@@ -361,7 +361,7 @@ public class ShoppingController : BaseApiController
             };
             
             sanitizedItems.Add(sanitizedItem);
-            total += sanitizedItem.Price * sanitizedItem.Quantity;
+            total += (double)sanitizedItem.Price * sanitizedItem.Quantity;
         }
 
         return Ok(new

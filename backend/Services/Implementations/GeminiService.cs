@@ -181,18 +181,18 @@ public class GeminiService : IAiAssistantService
         // Fallback Mock se falhar ou não houver API Key
         if (parsedItems.Count == 0)
         {
-            parsedItems.Add(new NfceItem { Name = "Acai Tropical Mix Balde 2kg", Quantity = 1.0, Unit = "un", Price = 49.99, Tags = new() { "sobremesas", "doces" } });
-            parsedItems.Add(new NfceItem { Name = "Alface Hidroponica Folha D'agua", Quantity = 1.0, Unit = "un", Price = 5.49, Tags = new() { "hortifruti", "verduras" } });
-            parsedItems.Add(new NfceItem { Name = "Biscoito Chimanguinho Coalhada", Quantity = 1.0, Unit = "un", Price = 4.99, Tags = new() { "lanches", "biscoitos" } });
-            parsedItems.Add(new NfceItem { Name = "Tomate Promocao", Quantity = 1.931, Unit = "kg", Price = 6.99, Tags = new() { "hortifruti", "legumes" } });
-            parsedItems.Add(new NfceItem { Name = "Chuchu Promocao", Quantity = 1.545, Unit = "kg", Price = 0.99, Tags = new() { "hortifruti", "legumes" } });
-            parsedItems.Add(new NfceItem { Name = "Cebola Miuda Pct", Quantity = 1.0, Unit = "un", Price = 7.99, Tags = new() { "hortifruti", "legumes" } });
-            parsedItems.Add(new NfceItem { Name = "Melancia Extra", Quantity = 3.915, Unit = "kg", Price = 3.99, Tags = new() { "hortifruti", "frutas" } });
-            parsedItems.Add(new NfceItem { Name = "Goiaba Vermelha Extra", Quantity = 0.330, Unit = "kg", Price = 24.06, Tags = new() { "hortifruti", "frutas" } });
-            parsedItems.Add(new NfceItem { Name = "Melao Promocao", Quantity = 1.458, Unit = "kg", Price = 7.99, Tags = new() { "hortifruti", "frutas" } });
-            parsedItems.Add(new NfceItem { Name = "Banana Nanica", Quantity = 1.085, Unit = "kg", Price = 5.99, Tags = new() { "hortifruti", "frutas" } });
-            parsedItems.Add(new NfceItem { Name = "Batata Yacon Bdja", Quantity = 0.665, Unit = "kg", Price = 13.00, Tags = new() { "hortifruti", "legumes" } });
-            parsedItems.Add(new NfceItem { Name = "Abacate Extra", Quantity = 1.945, Unit = "kg", Price = 5.99, Tags = new() { "hortifruti", "frutas" } });
+            parsedItems.Add(new NfceItem { Name = "Acai Tropical Mix Balde 2kg", Quantity = 1.0, Unit = "un", Price = 49.99m, Tags = new() { "sobremesas", "doces" } });
+            parsedItems.Add(new NfceItem { Name = "Alface Hidroponica Folha D'agua", Quantity = 1.0, Unit = "un", Price = 5.49m, Tags = new() { "hortifruti", "verduras" } });
+            parsedItems.Add(new NfceItem { Name = "Biscoito Chimanguinho Coalhada", Quantity = 1.0, Unit = "un", Price = 4.99m, Tags = new() { "lanches", "biscoitos" } });
+            parsedItems.Add(new NfceItem { Name = "Tomate Promocao", Quantity = 1.931, Unit = "kg", Price = 6.99m, Tags = new() { "hortifruti", "legumes" } });
+            parsedItems.Add(new NfceItem { Name = "Chuchu Promocao", Quantity = 1.545, Unit = "kg", Price = 0.99m, Tags = new() { "hortifruti", "legumes" } });
+            parsedItems.Add(new NfceItem { Name = "Cebola Miuda Pct", Quantity = 1.0, Unit = "un", Price = 7.99m, Tags = new() { "hortifruti", "legumes" } });
+            parsedItems.Add(new NfceItem { Name = "Melancia Extra", Quantity = 3.915, Unit = "kg", Price = 3.99m, Tags = new() { "hortifruti", "frutas" } });
+            parsedItems.Add(new NfceItem { Name = "Goiaba Vermelha Extra", Quantity = 0.330, Unit = "kg", Price = 24.06m, Tags = new() { "hortifruti", "frutas" } });
+            parsedItems.Add(new NfceItem { Name = "Melao Promocao", Quantity = 1.458, Unit = "kg", Price = 7.99m, Tags = new() { "hortifruti", "frutas" } });
+            parsedItems.Add(new NfceItem { Name = "Banana Nanica", Quantity = 1.085, Unit = "kg", Price = 5.99m, Tags = new() { "hortifruti", "frutas" } });
+            parsedItems.Add(new NfceItem { Name = "Batata Yacon Bdja", Quantity = 0.665, Unit = "kg", Price = 13.00m, Tags = new() { "hortifruti", "legumes" } });
+            parsedItems.Add(new NfceItem { Name = "Abacate Extra", Quantity = 1.945, Unit = "kg", Price = 5.99m, Tags = new() { "hortifruti", "frutas" } });
         }
 
         return parsedItems;

@@ -76,6 +76,10 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<Recipe>().Property(x => x.Version).IsRowVersion();
         modelBuilder.Entity<ShoppingItem>().Property(x => x.Version).IsRowVersion();
         modelBuilder.Entity<DietLog>().Property(x => x.Version).IsRowVersion();
+
+        // Dinheiro em decimal com precisão explícita (numeric(12,2)) — R17 nit double->decimal.
+        modelBuilder.Entity<PantryItem>().Property(p => p.Price).HasPrecision(12, 2);
+        modelBuilder.Entity<ShoppingItem>().Property(s => s.Price).HasPrecision(12, 2);
         modelBuilder.Entity<MealPlan>().Property(x => x.Version).IsRowVersion();
         modelBuilder.Entity<UserProfile>().Property(x => x.Version).IsRowVersion();
         modelBuilder.Entity<SystemLog>().Property(x => x.Version).IsRowVersion();

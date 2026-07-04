@@ -40,9 +40,9 @@ public class GetShoppingExpensesQueryHandlerTests
             .Setup(r => r.FindReadOnlyAsync(It.IsAny<System.Linq.Expressions.Expression<Func<ShoppingItem, bool>>>()))
             .ReturnsAsync(new List<ShoppingItem>
             {
-                new() { Name = "Leite", Price = 5.0, Quantity = 2, IsChecked = true, ProfileId = "profile-1",
+                new() { Name = "Leite", Price = 5.0m, Quantity = 2, IsChecked = true, ProfileId = "profile-1",
                         CheckedAt = new DateTime(2026, 6, 10) },
-                new() { Name = "Pão",   Price = 3.0, Quantity = 1, IsChecked = true, ProfileId = "profile-1",
+                new() { Name = "Pão",   Price = 3.0m, Quantity = 1, IsChecked = true, ProfileId = "profile-1",
                         CheckedAt = new DateTime(2026, 6, 11) }
             });
 

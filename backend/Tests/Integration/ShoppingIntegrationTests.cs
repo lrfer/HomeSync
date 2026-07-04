@@ -74,7 +74,7 @@ public class ShoppingIntegrationTests
             Name = "leite",
             Quantity = 2,
             Unit = "L",
-            Price = 5.90,
+            Price = 5.90m,
             IsChecked = false,
             Tags = ["laticínios"],
             ProfileId = "profile-shopping-create",
@@ -90,7 +90,7 @@ public class ShoppingIntegrationTests
         saved!.Name.Should().Be("leite");
         saved.Quantity.Should().Be(2);
         saved.Unit.Should().Be("L");
-        saved.Price.Should().Be(5.90);
+        saved.Price.Should().Be(5.90m);
         saved.Tags.Should().ContainSingle(t => t == "laticínios");
         saved.ListName.Should().Be("Geral");
     }

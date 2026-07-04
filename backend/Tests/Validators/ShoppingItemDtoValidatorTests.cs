@@ -21,7 +21,7 @@ public class ShoppingItemDtoValidatorTests
     [Fact]
     public async Task Validate_ItemValidoComPreco_DevePassar()
     {
-        var dto = new ShoppingItemDto { Name = "Iogurte", Quantity = 1, Unit = "un", Price = 3.50 };
+        var dto = new ShoppingItemDto { Name = "Iogurte", Quantity = 1, Unit = "un", Price = 3.50m };
 
         var result = await _sut.ValidateAsync(dto);
 

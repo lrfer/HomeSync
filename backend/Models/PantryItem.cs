@@ -20,7 +20,7 @@ public class PantryItem : IEntity
     public string Unit { get; set; } = "g";
 
     /// <summary>Preço pago pelo item (em R$), usado para calcular custo de receitas.</summary>
-    public double? Price { get; set; }
+    public decimal? Price { get; set; }
 
     /// <summary>Data de validade do item (opcional, para alertas de vencimento).</summary>
     public DateTime? ExpirationDate { get; set; }

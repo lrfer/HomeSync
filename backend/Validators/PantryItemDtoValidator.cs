@@ -19,6 +19,6 @@ public class PantryItemDtoValidator : AbstractValidator<PantryItemDto>
             .NotEmpty().WithMessage("A unidade é obrigatória (ex: g, ml, unidade).");
 
         RuleFor(x => x.Price)
-            .GreaterThanOrEqualTo(0).When(x => x.Price.HasValue).WithMessage("O preço não pode ser negativo.");
+            .GreaterThanOrEqualTo(0m).When(x => x.Price.HasValue).WithMessage("O preço não pode ser negativo.");
     }
 }

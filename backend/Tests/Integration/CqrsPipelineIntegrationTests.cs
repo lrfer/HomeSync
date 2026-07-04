@@ -352,7 +352,7 @@ public class CqrsPipelineIntegrationTests
             Quantity = 500,
             Unit = "ml",
             ProfileId = profileId,
-            Price = 25.90
+            Price = 25.90m
         };
         var created = await bus.SendAsync(new CreatePantryItemCommand(item));
         created.Id.Should().NotBeNullOrEmpty();
@@ -374,7 +374,7 @@ public class CqrsPipelineIntegrationTests
             Name = "Azeite Extra Virgem Premium",
             Quantity = 500,
             Unit = "ml",
-            Price = 35.90,
+            Price = 35.90m,
             ProfileId = profileId
         };
         await bus.SendAsync(new UpdatePantryItemCommand(created.Id!, updatedItem));
@@ -384,7 +384,7 @@ public class CqrsPipelineIntegrationTests
             var ctx = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var persisted = await ctx.PantryItems.AsNoTracking().FirstAsync(p => p.Id == created.Id);
             persisted.Name.Should().Be("Azeite Extra Virgem Premium");
-            persisted.Price.Should().Be(35.90);
+            persisted.Price.Should().Be(35.90m);
         }
 
         // 3. DEDUCT

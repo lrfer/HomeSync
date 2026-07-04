@@ -72,7 +72,7 @@ public class SeedController : BaseApiController
                 Quantity = 800,
                 Unit = "g",
                 ExpirationDate = DateTime.UtcNow.AddDays(15),
-                Price = 12.50,
+                Price = 12.50m,
                 ProfileId = profileId,
                 MacrosPer100 = new Macros { Calories = 325, Carbs = 54.4, Proteins = 7.9, Fats = 8.7 }
             }));
@@ -83,7 +83,7 @@ public class SeedController : BaseApiController
                 Quantity = 1000,
                 Unit = "ml",
                 ExpirationDate = DateTime.UtcNow.AddDays(3),
-                Price = 4.80,
+                Price = 4.80m,
                 ProfileId = profileId,
                 MacrosPer100 = new Macros { Calories = 60, Carbs = 4.7, Proteins = 3.2, Fats = 3.2 }
             }));
@@ -94,7 +94,7 @@ public class SeedController : BaseApiController
                 Quantity = 900,
                 Unit = "g",
                 ExpirationDate = DateTime.UtcNow.AddDays(180),
-                Price = 120.00,
+                Price = 120.00m,
                 ProfileId = profileId,
                 MacrosPer100 = new Macros { Calories = 380, Carbs = 8.0, Proteins = 80.0, Fats = 6.0 }
             }));
@@ -105,7 +105,7 @@ public class SeedController : BaseApiController
                 Quantity = 200,
                 Unit = "g",
                 ExpirationDate = DateTime.UtcNow.AddDays(45),
-                Price = 9.90,
+                Price = 9.90m,
                 ProfileId = profileId,
                 MacrosPer100 = new Macros { Calories = 717, Carbs = 0.1, Proteins = 0.9, Fats = 81.0 }
             }));

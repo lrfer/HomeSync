@@ -32,7 +32,7 @@ public class PantryItemDto
     /// <summary>
     /// Preço pago pelo item (opcional).
     /// </summary>
-    public double? Price { get; set; }
+    public decimal? Price { get; set; }
 
     /// <summary>
     /// Data de validade do item (opcional).
