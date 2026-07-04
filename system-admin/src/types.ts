@@ -55,3 +55,62 @@ export interface AuthResponse {
   user: UserDto;
   token: string;
 }
+
+// ── Database stats (dashboard) ─────────────────────────────────────────────────
+export interface DbStats {
+  storageSizeMb: number;
+  storageLimitMb: number;
+  dataSizeMb: number;
+  indexSizeMb: number;
+  tablesCount: number;
+  recipesCount?: number;
+  pantryCount?: number;
+  shoppingCount?: number;
+  mealPlansCount?: number;
+  dietLogsCount?: number;
+  userProfilesCount?: number;
+  ingredientesBasesCount?: number;
+  produtosComerciaisCount?: number;
+  logsCount?: number;
+  activeConnectionsCount?: number;
+  isFallback?: boolean;
+}
+
+// ── GitHub Issues (painel de issues) ───────────────────────────────────────────
+export interface GithubUser {
+  login: string;
+  avatar_url: string;
+}
+
+export interface GithubLabel {
+  name: string;
+  color: string;
+}
+
+export interface GithubIssue {
+  number: number;
+  title: string;
+  body?: string | null;
+  state: 'open' | 'closed';
+  state_reason?: string | null;
+  labels?: GithubLabel[];
+  assignee?: GithubUser | null;
+  html_url: string;
+  created_at: string;
+  comments?: number;
+}
+
+export interface GithubTimelineEvent {
+  event: string;
+  commit_id?: string;
+  message?: string;
+  actor?: GithubUser;
+  created_at: string;
+}
+
+export interface GithubComment {
+  id: number;
+  user?: GithubUser;
+  body: string;
+  created_at: string;
+}

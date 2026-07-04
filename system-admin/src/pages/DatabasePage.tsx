@@ -6,19 +6,30 @@ interface Props {
   onReportBug: (opts: { title: string; description: string; logId: string | null }) => void;
 }
 
+/** Extrai o identificador de um registro bruto (SQL ou legado Mongo `_id.$oid`). */
+function getRecordId(record: Record<string, unknown>): string {
+  const direct = record.Id ?? record.id;
+  if (typeof direct === 'string' || typeof direct === 'number') return String(direct);
+  const underscore = record._id;
+  if (typeof underscore === 'string') return underscore;
+  if (underscore && typeof underscore === 'object' && '$oid' in underscore) {
+    const oid = (underscore as { $oid?: unknown }).$oid;
+    if (typeof oid === 'string') return oid;
+  }
+  return 'N/A';
+}
+
 export default function DatabasePage({ onReportBug }: Props) {
   const { currentUser } = useAuth();
   const [tables, setTables] = useState<string[]>([]);
   const [selectedTable, setSelectedTable] = useState('');
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [tableData, setTableData] = useState<any[]>([]);
+  const [tableData, setTableData] = useState<Record<string, unknown>[]>([]);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalItems, setTotalItems] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [selectedRecord, setSelectedRecord] = useState<any>(null);
+  const [selectedRecord, setSelectedRecord] = useState<Record<string, unknown> | null>(null);
 
   useEffect(() => {
     if (!currentUser) return;
@@ -120,7 +131,7 @@ export default function DatabasePage({ onReportBug }: Props) {
                   </thead>
                   <tbody>
                     {tableData.map((record, idx) => {
-                      const recordId = record.Id || record.id || record._id?.$oid || record._id || 'N/A';
+                      const recordId = getRecordId(record);
                       const summaryFields = Object.entries(record)
                         .filter(([k]) => k !== '_id' && k !== 'id' && k !== 'passwordHash' && k !== 'stackTrace')
                         .slice(0, 4)
@@ -184,7 +195,7 @@ export default function DatabasePage({ onReportBug }: Props) {
                 className="btn btn-primary"
                 style={{ backgroundColor: '#ea580c', borderColor: '#ea580c', display: 'flex', alignItems: 'center', gap: '6px' }}
                 onClick={() => {
-                  const recordId = selectedRecord.Id || selectedRecord.id || selectedRecord._id?.$oid || selectedRecord._id || 'N/A';
+                  const recordId = getRecordId(selectedRecord);
                   onReportBug({
                     title: `[BUG] Tabela: ${selectedTable} - Registro ID: ${recordId}`,
                     description: `Inspecionei o registro na tabela \`${selectedTable}\` e encontrei comportamento anômalo:\n\n\`\`\`json\n${JSON.stringify(selectedRecord, null, 2)}\n\`\`\``,

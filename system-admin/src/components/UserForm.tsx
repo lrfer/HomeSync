@@ -46,7 +46,7 @@ export function UserForm({ user, onUserChange, onSubmit, onCancel }: UserFormPro
             className="filter-select" 
             style={{ width: '100%' }} 
             value={user.role} 
-            onChange={e => onUserChange({ ...user, role: e.target.value as any })}
+            onChange={e => onUserChange({ ...user, role: e.target.value as User['role'] })}
           >
             <option value="Member">Membro (Membro da Família)</option>
             <option value="FamilyAdmin">Admin Família (Administrador da Família)</option>

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { sendBugReport, fetchLogs } from '../services/api';
 import type { SystemLog } from '../types';
+import { getErrorMessage } from '../utils/errors';
 
 interface Props {
   isOpen: boolean;
@@ -55,8 +56,8 @@ export default function BugReportModal({ isOpen, initialTitle = '', initialDescr
     try {
       const data = await sendBugReport({ title: title.trim(), description, logId });
       setResult({ success: true, message: data.message, issueUrl: data.issueUrl, issueNumber: data.issueNumber });
-    } catch (err: any) {
-      setResult({ success: false, message: err.message || 'Erro de conexão.' });
+    } catch (err: unknown) {
+      setResult({ success: false, message: getErrorMessage(err, 'Erro de conexão.') });
     } finally {
       setIsSending(false);
     }

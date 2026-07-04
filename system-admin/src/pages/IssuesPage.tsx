@@ -8,10 +8,12 @@ import {
   fetchIssueComments,
   addIssueComment,
 } from '../services/api';
+import type { GithubIssue, GithubTimelineEvent, GithubComment } from '../types';
+import { getErrorMessage } from '../utils/errors';
 
 export default function IssuesPage() {
   const { currentUser } = useAuth();
-  const [issues, setIssues] = useState<any[]>([]);
+  const [issues, setIssues] = useState<GithubIssue[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -21,8 +23,8 @@ export default function IssuesPage() {
   const [labelFilter, setLabelFilter] = useState('all');
 
   // Selected issue detail
-  const [selectedIssue, setSelectedIssue] = useState<any | null>(null);
-  const [timeline, setTimeline] = useState<any[]>([]);
+  const [selectedIssue, setSelectedIssue] = useState<GithubIssue | null>(null);
+  const [timeline, setTimeline] = useState<GithubTimelineEvent[]>([]);
   const [isTimelineLoading, setIsTimelineLoading] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
   const [isReopening, setIsReopening] = useState(false);
@@ -30,7 +32,7 @@ export default function IssuesPage() {
   // Comments drawer
   const [isCommentsOpen, setIsCommentsOpen] = useState(false);
   const [isCommentsMaximized, setIsCommentsMaximized] = useState(false);
-  const [comments, setComments] = useState<any[]>([]);
+  const [comments, setComments] = useState<GithubComment[]>([]);
   const [isCommentsLoading, setIsCommentsLoading] = useState(false);
   const [newCommentText, setNewCommentText] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -64,7 +66,7 @@ export default function IssuesPage() {
     }
   };
 
-  const selectIssue = (issue: any) => {
+  const selectIssue = (issue: GithubIssue) => {
     setSelectedIssue(issue);
     loadTimeline(issue.number);
     setIsCommentsOpen(false);
@@ -77,11 +79,11 @@ export default function IssuesPage() {
       await closeIssue(number, reason);
       setIssues(prev => prev.map(i => i.number === number ? { ...i, state: 'closed', state_reason: reason } : i));
       if (selectedIssue?.number === number) {
-        setSelectedIssue((prev: any) => ({ ...prev, state: 'closed', state_reason: reason }));
+        setSelectedIssue(prev => prev ? { ...prev, state: 'closed', state_reason: reason } : prev);
       }
       await loadTimeline(number);
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(getErrorMessage(err));
     } finally {
       setIsClosing(false);
     }
@@ -94,11 +96,11 @@ export default function IssuesPage() {
       await reopenIssue(number);
       setIssues(prev => prev.map(i => i.number === number ? { ...i, state: 'open', state_reason: null } : i));
       if (selectedIssue?.number === number) {
-        setSelectedIssue((prev: any) => ({ ...prev, state: 'open', state_reason: null }));
+        setSelectedIssue(prev => prev ? { ...prev, state: 'open', state_reason: null } : prev);
       }
       await loadTimeline(number);
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(getErrorMessage(err));
     } finally {
       setIsReopening(false);
     }
@@ -125,21 +127,21 @@ export default function IssuesPage() {
       const newComment = await addIssueComment(selectedIssue.number, newCommentText.trim());
       setComments(prev => [...prev, newComment]);
       setNewCommentText('');
-    } catch (err: any) {
-      alert(err.message);
+    } catch (err: unknown) {
+      alert(getErrorMessage(err));
     } finally {
       setIsSubmitting(false);
     }
   };
 
   // Derived
-  const allLabels = Array.from(new Set<string>(issues.flatMap(i => i.labels?.map((l: any) => l.name) ?? [])));
+  const allLabels = Array.from(new Set<string>(issues.flatMap(i => i.labels?.map(l => l.name) ?? [])));
   const filteredIssues = issues.filter(issue => {
     const matchSearch = issue.title?.toLowerCase().includes(search.toLowerCase()) ||
       (issue.body && issue.body.toLowerCase().includes(search.toLowerCase())) ||
       String(issue.number).includes(search);
     const matchStatus = statusFilter === 'all' || issue.state === statusFilter;
-    const matchLabel = labelFilter === 'all' || issue.labels?.some((l: any) => l.name === labelFilter);
+    const matchLabel = labelFilter === 'all' || issue.labels?.some(l => l.name === labelFilter);
     return matchSearch && matchStatus && matchLabel;
   });
 
@@ -161,7 +163,7 @@ export default function IssuesPage() {
             />
             <div style={{ display: 'flex', gap: '8px' }}>
               {[
-                { value: statusFilter, onChange: (v: string) => setStatusFilter(v as any), options: [['all', 'Todos Status'], ['open', 'Abertas (Open)'], ['closed', 'Fechadas (Closed)']] },
+                { value: statusFilter, onChange: (v: string) => setStatusFilter(v as 'all' | 'open' | 'closed'), options: [['all', 'Todos Status'], ['open', 'Abertas (Open)'], ['closed', 'Fechadas (Closed)']] },
                 { value: labelFilter, onChange: setLabelFilter, options: [['all', 'Todas Labels'], ...allLabels.map(l => [l, l])] },
               ].map((sel, si) => (
                 <select key={si} value={sel.value} onChange={e => sel.onChange(e.target.value)} style={{ flex: 1, padding: '6px 10px', borderRadius: '6px', border: '1px solid hsla(0,0%,100%,0.1)', backgroundColor: 'hsla(0,0%,0%,0.2)', color: '#fff', fontSize: '12px', cursor: 'pointer' }}>
@@ -194,7 +196,7 @@ export default function IssuesPage() {
                     <span className={`badge ${issue.state === 'open' ? 'member' : 'system-admin'}`} style={{ fontSize: '9px', textTransform: 'uppercase', padding: '2px 6px' }}>{issue.state}</span>
                   </div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                    {issue.labels?.map((label: any) => (
+                    {issue.labels?.map(label => (
                       <span key={label.name} style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', border: '1px solid hsla(0,0%,100%,0.08)', backgroundColor: `#${label.color}18`, color: `#${label.color}`, fontWeight: 500 }}>
                         {label.name}
                       </span>
@@ -310,7 +312,7 @@ export default function IssuesPage() {
                           </div>
                           {isCommit && (
                             <div style={{ marginTop: '6px', padding: '8px 12px', backgroundColor: 'rgba(0,0,0,0.1)', border: '1px solid rgba(255,255,255,0.04)', borderRadius: '6px', fontFamily: 'monospace', fontSize: '12px' }}>
-                              <span style={{ color: '#38bdf8' }}>[{event.commit_id.substring(0, 7)}]</span> {event.message || 'Sem mensagem de commit'}
+                              <span style={{ color: '#38bdf8' }}>[{event.commit_id?.substring(0, 7)}]</span> {event.message || 'Sem mensagem de commit'}
                             </div>
                           )}
                           <div style={{ fontSize: '11px', color: 'hsl(var(--text-muted))', marginTop: '4px' }}>{new Date(event.created_at).toLocaleString('pt-BR')}</div>

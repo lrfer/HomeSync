@@ -1,7 +1,8 @@
-import React, { useEffect, useState, useDeferredValue } from 'react';
+import React, { useEffect, useState, useDeferredValue, useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { fetchUsers, fetchFamilies, updateUserRole, deleteUser } from '../services/api';
 import type { User, Family } from '../types';
+import { getErrorMessage } from '../utils/errors';
 import styles from './UsersPage.module.css';
 import { EditUserModal } from '../components/EditUserModal';
 import { DeleteUserModal } from '../components/DeleteUserModal';
@@ -76,7 +77,9 @@ export default function UsersPage() {
     };
   }, [currentUser]);
 
-  const filteredUsers = users.filter(u => {
+  // R18-UI2: memoiza a filtragem O(n) para não repetir o loop em re-renders
+  // não relacionados (ex.: abrir/fechar modal de edição).
+  const filteredUsers = useMemo(() => users.filter(u => {
     const matchesSearch = (u.name ?? '').toLowerCase().includes(deferredSearchTerm.toLowerCase()) ||
       u.email.toLowerCase().includes(deferredSearchTerm.toLowerCase());
     const matchesRole = roleFilter === 'all' || u.role === roleFilter;
@@ -84,12 +87,15 @@ export default function UsersPage() {
       (familyFilter === 'none' && !u.familyId) ||
       u.familyId === familyFilter;
     return matchesSearch && matchesRole && matchesFamily;
-  });
+  }), [users, deferredSearchTerm, roleFilter, familyFilter]);
 
   const totalItems = filteredUsers.length;
   const totalPages = Math.ceil(totalItems / ITEMS_PER_PAGE) || 1;
   const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
-  const paginatedUsers = filteredUsers.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+  const paginatedUsers = useMemo(
+    () => filteredUsers.slice(startIndex, startIndex + ITEMS_PER_PAGE),
+    [filteredUsers, startIndex]
+  );
 
   const handleUserChange = (updatedUser: User) => {
     setEditingUser(updatedUser);
@@ -105,8 +111,8 @@ export default function UsersPage() {
       });
       setUsers(prev => prev.map(u => u.id === editingUser.id ? editingUser : u));
       setEditingUser(null);
-    } catch (err: any) {
-      alert(err.message || 'Erro ao salvar alterações.');
+    } catch (err: unknown) {
+      alert(getErrorMessage(err, 'Erro ao salvar alterações.'));
     }
   };
 
@@ -116,8 +122,8 @@ export default function UsersPage() {
       await deleteUser(deletingUser.id);
       setUsers(prev => prev.filter(u => u.id !== deletingUser.id));
       setDeletingUser(null);
-    } catch (err: any) {
-      alert(err.message || 'Erro ao excluir.');
+    } catch (err: unknown) {
+      alert(getErrorMessage(err, 'Erro ao excluir.'));
     }
   };
 

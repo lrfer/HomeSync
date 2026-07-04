@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { fetchUsers, fetchFamilies, fetchDbStats } from '../services/api';
 import { API_BASE } from '../services/authFetch';
+import type { DbStats } from '../types';
 
 export default function DashboardPage() {
   const { currentUser } = useAuth();
@@ -9,8 +10,7 @@ export default function DashboardPage() {
   const [totalFamilies, setTotalFamilies] = useState(0);
   const [totalAdmins, setTotalAdmins] = useState(0);
   const [avgMembers, setAvgMembers] = useState('0');
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [dbStats, setDbStats] = useState<any>(null);
+  const [dbStats, setDbStats] = useState<DbStats | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
 

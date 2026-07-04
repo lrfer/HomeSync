@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { clearLogs } from './services/api';
+import { getErrorMessage } from './utils/errors';
 import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
 import UsersPage from './pages/UsersPage';
@@ -52,8 +53,8 @@ function AdminShell() {
     setIsClearingLogs(true);
     try {
       await clearLogs();
-    } catch (err: any) {
-      alert(err.message || 'Erro de rede.');
+    } catch (err: unknown) {
+      alert(getErrorMessage(err, 'Erro de rede.'));
     } finally {
       setIsClearingLogs(false);
     }

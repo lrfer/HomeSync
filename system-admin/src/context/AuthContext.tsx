@@ -34,7 +34,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const onAuthExpired = () => logout();
     window.addEventListener('auth:expired', onAuthExpired);
-    return () => window.removeEventListener('auth:expired', onAuthExpired);
+
+    // R18-F1: sincroniza a sessão entre abas. O evento `storage` só dispara
+    // em OUTRAS abas, mantendo-as alinhadas quando uma delas faz login/logout.
+    const onStorage = (e: StorageEvent) => {
+      // Logout propagado de outra aba (token removido).
+      if (e.key === 'system_admin_token' && e.newValue === null) {
+        setCurrentUserState(null);
+        return;
+      }
+      // Login/troca de usuário propagado de outra aba.
+      if (e.key === 'system_admin_user') {
+        try {
+          setCurrentUserState(e.newValue ? (JSON.parse(e.newValue) as User) : null);
+        } catch {
+          setCurrentUserState(null);
+        }
+      }
+    };
+    window.addEventListener('storage', onStorage);
+
+    return () => {
+      window.removeEventListener('auth:expired', onAuthExpired);
+      window.removeEventListener('storage', onStorage);
+    };
   }, []);
 
   return (

@@ -1005,7 +1005,15 @@ Sessão colaborativa (dono editando no IDE + assistente em paralelo). Estado fin
 
 > Foco: Frentes utilitárias UnitConverterService e SmtpEmailService (backend) e refatoração do componente ShoppingChecklist (frontend). Componentes que violavam regras de OCP, continham vazamentos de abstração de I/O em construtor e possuíam Code Smell (God Component).
 >
-> **Status:** Em andamento (Implementação do plano).
+> **✅ STATUS: VERIFICADA JÁ IMPLEMENTADA 2026-07-03.** Aplicando a regra "verificar antes de apontar" do processo do Comitê, a auditoria do código atual constatou que **TODOS os itens da R11 já estão no código** (feitos em rodadas/sessões anteriores; o plano ficou desatualizado). Nenhuma mudança de código necessária.
+>
+> **Verificação item a item:**
+> - **R11-F1 🔴 ✅** — `ShoppingChecklist.tsx` já delega para [`AddItemModal.tsx`](frontend/src/components/shopping/AddItemModal.tsx) e [`ImportFromMealPlanModal.tsx`](frontend/src/components/shopping/ImportFromMealPlanModal.tsx) (imports 12-13, uso 154-174) — componente fino.
+> - **R11-F2 🟡 ✅** — `ShoppingListItem` chama `useTranslation` localmente ([`ShoppingChecklist.tsx:24`](frontend/src/components/shopping/ShoppingChecklist.tsx#L24)); props tipadas (`ShoppingItem`), sem `any`.
+> - **R11-B1 🔴 ✅** — construtor recebe `IOptions<DensityConfig>` ([`UnitConverterService.cs:114`](backend/Services/Implementations/UnitConverterService.cs#L114)), sem `File.ReadAllText`; binding `Configure<...DensityConfig>` ([`DependencyInjectionExtensions.cs:84`](backend/Architecture/DependencyInjectionExtensions.cs#L84)).
+> - **R11-B2 🟡 ✅ (essencialmente / decisão)** — alocações de matching resolvidas via `HashSet` em `IsCulinaryUnit` ([`:224`](backend/Services/Implementations/UnitConverterService.cs#L224)) + dicionário/regex de borda (ver R12-B2); o único `Contains` restante é o seletor bounded de 3 vias em `GetCulinaryVolumeInGrams` ([`:212`](backend/Services/Implementations/UnitConverterService.cs#L212)), mantido por legibilidade (mapeamento fechado, fora de hot-path).
+> - **R11-B3 🔴 ✅** — `IOptions<SmtpSettings>` + `CancellationToken` em todo o caminho MailKit ([`SmtpEmailService.cs:29,103-109`](backend/Services/Implementations/SmtpEmailService.cs#L29)).
+> - **R11-S1 🟡 ✅** — `HttpUtility.HtmlEncode(resetLink)` no `HtmlBody` ([`SmtpEmailService.cs:63,76`](backend/Services/Implementations/SmtpEmailService.cs#L63)).
 
 ## ⚛️ Frontend
 ### R11-F1 🔴 — God Component ShoppingChecklist.tsx
@@ -1040,7 +1048,13 @@ Sessão colaborativa (dono editando no IDE + assistente em paralelo). Estado fin
 
 > Foco: Frentes utilitárias `UnitConverterService` e `SmtpEmailService` (backend). Componentes que careciam de interfaces, precisão nas checagens de strings e resiliência de rede.
 >
-> **Status:** Em andamento (Aprovação pendente).
+> **✅ STATUS: VERIFICADA JÁ IMPLEMENTADA 2026-07-03.** Auditoria do código constatou que **TODOS os itens da R12 já estão no código**. Nenhuma mudança necessária.
+>
+> **Verificação item a item:**
+> - **R12-B1 🔴 ✅** — a classe É `public class UnitConverterService : IUnitConverterService` ([`UnitConverterService.cs:11`](backend/Services/Implementations/UnitConverterService.cs#L11)); registro `AddSingleton<IUnitConverterService, UnitConverterService>()` ([`DependencyInjectionExtensions.cs:123`](backend/Architecture/DependencyInjectionExtensions.cs#L123)).
+> - **R12-B2 🟡 ✅** — `IsCulinaryUnit` usa `HashSet.Contains` (1 lookup, não dezenas de alocações) ([`:224`](backend/Services/Implementations/UnitConverterService.cs#L224)); `GetCleanIngredientName` usa dicionário `ExactIngredientMappings` + regex de borda `\bfarinha\b` etc. ([`:247`](backend/Services/Implementations/UnitConverterService.cs#L247)) → "água de coco" NÃO casa "água" (verificado: sem regex de "agua", cai no nome cru).
+> - **R12-B3 🔴 ✅** — `Polly.WaitAndRetryAsync(3, backoff exponencial)` ([`SmtpEmailService.cs:92`](backend/Services/Implementations/SmtpEmailService.cs#L92)) + `SecureSocketOptions.Auto` ([`:90`](backend/Services/Implementations/SmtpEmailService.cs#L90)).
+> - **R12-S1 🔴 ✅** — `_env.IsDevelopment()` faz o gate ANTES de logar o link; em produção sem SMTP loga só o e-mail, sem o link ([`SmtpEmailService.cs:43-52`](backend/Services/Implementations/SmtpEmailService.cs#L43)).
 
 ## ⚙️ Backend
 ### R12-B1 🔴 — Acoplamento Forte e Falta de Interface (UnitConverterService)
@@ -1066,7 +1080,14 @@ Sessão colaborativa (dono editando no IDE + assistente em paralelo). Estado fin
 
 > Foco: Frentes residuais não auditadas do Frontend (Hooks, Contextos e Componentes) e falhas arquiteturais/segurança graves no tratamento de exceções (GlobalExceptionMiddleware) e WebSockets (SyncHub) do Backend.
 >
-> **Status:** Em planejamento.
+> **✅ STATUS: VERIFICADA JÁ IMPLEMENTADA 2026-07-03.** Auditoria do código constatou que **TODOS os itens da R13 já estão no código** (o próprio plano da R18 já registrava isso para o backend). Nenhuma mudança necessária.
+>
+> **Verificação item a item:**
+> - **R13-F1 🔴 ✅** — `AuthContext` (app principal) assina `window.addEventListener('storage', ...)` e sincroniza `currentUser`/`activeProfileId`/logout entre abas ([`frontend/src/context/AuthContext.tsx:96-111`](frontend/src/context/AuthContext.tsx#L96)).
+> - **R13-F2 🟡 ✅ (parcial/decisão)** — o exemplo citado (`data: any[]` em `MonthlyExpensesChart`) está resolvido: existe `ExpenseChartData` e `data: ExpenseChartData[]` ([`MonthlyExpensesChart.tsx:3-9`](frontend/src/components/dashboard/MonthlyExpensesChart.tsx#L3)). O resíduo amplo (`catch (err: any)`→`unknown` em ~28 arquivos do app principal) fica **DEFERIDO** — churn em arquivos já auditados, cosmético, sem ganho funcional (mesma decisão de escopo das R9-F2/R16). O padrão `catch (err: unknown)`+helper foi adotado no código NOVO (system-admin, R18-F2).
+> - **R13-B1 🔴 ✅** — `GlobalExceptionMiddleware` extrai primitivos (`Path`, `Method`, `User-Agent`, `userId`) e despacha `LogExceptionCommand(ex, path, method, userAgent, userId)` — NÃO passa `HttpContext` ([`GlobalExceptionMiddleware.cs:53-64`](backend/Middleware/GlobalExceptionMiddleware.cs#L53)).
+> - **R13-B2 🔴 ✅** — a gravação do log está em try/catch independente ([`:51-69`](backend/Middleware/GlobalExceptionMiddleware.cs#L51)); a exceção original SEMPRE segue para `HandleExceptionAsync` ([`:70`](backend/Middleware/GlobalExceptionMiddleware.cs#L70)) — falha de log não mascara o erro.
+> - **R13-S1 🔴 ✅** — `SyncHub.IsUserInFamily` recupera a família pelo `UserId` real via `IUserPermissionsCache.TryGetAsync` (fallback `GetUserByIdQuery`), NÃO pelo claim do JWT ([`SyncHub.cs:40-66`](backend/Hubs/SyncHub.cs#L40)) → sem stale-claim.
 
 ## ⚛️ Frontend
 ### R13-F1 🔴 — Falta de Sincronização Multi-Abas (AuthContext)
@@ -1097,7 +1118,20 @@ Sessão colaborativa (dono editando no IDE + assistente em paralelo). Estado fin
 
 > Foco: App `system-admin` (nunca auditado antes, marcado como "FORA DE ESCOPO" na Rodada 7) e apontamentos residuais dos esquadrões transversais. Foi constatado que os itens de backend/segurança da Rodada 13 (GlobalExceptionMiddleware e SyncHub) **já estão implementados no código**, logo o plano abaixo foca puramente no frontend admin.
 >
-> **Status:** Em planejamento (Aguardando próxima sessão).
+> **✅ STATUS: IMPLEMENTADA E VERIFICADA 2026-07-03.** O dono trouxe o `system-admin` PARA o escopo ao adicionar esta rodada (revoga a regra "FORA DE ESCOPO" da R7 para esta frente). Itens de código feitos; itens de decisão registrados. **Verificação:** `tsc -b` exit 0 + `vite build` OK + **Vitest 10/10 (3 suítes)** — 1ª suíte de testes do pacote. Backend (508) e app principal (154) NÃO foram tocados. 1 commit `refactor: Rodada 18 — ...`.
+>
+> **Feitos ✅:**
+> - **R18-F1 🔴** — `system-admin/src/context/AuthContext.tsx` passou a assinar `window.addEventListener('storage', ...)`: logout numa aba (remoção de `system_admin_token`) limpa a sessão nas demais; `system_admin_user` sincroniza login/troca. Segue o padrão do app principal (R13-F1).
+> - **R18-F2 🟡** — expurgo de `any`: novo `utils/errors.ts` (`getErrorMessage(err: unknown)`); `catch (err: any)`→`catch (err: unknown)`+helper em App/LoginPage/BugReportModal/UsersPage/IssuesPage; `tableData`/`selectedRecord` → `Record<string, unknown>` + helper `getRecordId` (DatabasePage); `dbStats` → `DbStats`; issues/timeline/comments tipados (`GithubIssue`/`GithubTimelineEvent`/`GithubComment` em `types.ts`); `Promise<any[]>` da api → tipos; `role as any` → `User['role']`. Zero `any` explícito no `src/` (só o comentário-doc em errors.ts).
+> - **R18-UI2 🟡** — `UsersPage`: `filteredUsers` e `paginatedUsers` agora em `useMemo` (deps `[users, deferredSearchTerm, roleFilter, familyFilter]` / `[filteredUsers, startIndex]`) — não repetem o loop O(n) em re-renders não relacionados (ex.: abrir modal).
+> - **R18-QA2 🟡** — `api.ts`: helper `extractErrorMessage(res, fallback)` valida `Content-Type` antes de `res.json()` (gateway devolvendo HTML não quebra o parse) e **preserva o status HTTP** na mensagem. Substituiu os `.json().catch(() => ({}))`.
+> - **R18-QA1 🔴** — infra de testes NOVA no pacote: `vitest` + `@testing-library/react`/`jest-dom`/`user-event` + `happy-dom` (jsdom 27 quebra no Node 22.6 por `require(ESM)` no motor de CSS → migrei p/ happy-dom); `vitest.config.ts` dedicado (não polui `tsc -b`), `src/test/setup.ts`, script `npm test`. Testes: `utils/errors.test.ts` (4), `services/api.test.ts` (4, inclui o caso R18-QA2 de HTML→HTTP 502), `App.test.tsx` (2 smoke: login deslogado + troca de aba users→dashboard). **10/10 verdes.**
+>
+> **Decisões / Deferidos (registrados):**
+> - **R18-F3 🟡 — DÍVIDA TÉCNICA ACEITA.** O `App.tsx` navega por `activeTab` (estado local). Migrar para `react-router-dom` (já instalado, mas não usado) é grande refator com risco de regressão num painel simples e sem ganho imediato. O próprio plano marcou como "(Opcional/Decisão)". **Mantido como está**; revisitar só se o painel crescer/exigir deep-links.
+> - **R18-UI1 🟡 — DEFERIDO.** Converter os ~221 `style={{...}}` do admin para utilitárias/CSS Modules é churn cosmético alto-risco (lição R9-F1) sem ganho funcional, num app agora com só smoke tests. Mesma decisão de escopo do app principal (R9-F2/R16). Pendente rodada dedicada de CSS, se o dono quiser.
+> - **R18-D1 🟡 — RESTRIÇÃO ARQUITETURAL REGISTRADA.** `fetchTableRows` usa OFFSET/LIMIT; degrada O(n) em tabelas volumosas (Logs). Sem ação agora (1 instância, volumes pequenos). Ao escalar, migrar endpoints admin para Keyset Pagination (cursores). Não-item até virar requisito.
+> - **R18-S1 🟡 — ESTUDO/DEFERIDO.** Token privilegiado em `localStorage` (mitigado pelo escape do React). Migrar para cookie HTTP-only é mudança arquitetural que exige suporte de auth por cookie no backend (CSRF, refresh, etc.). Registrado para avaliação futura; não implementado nesta rodada.
 
 ## ⚛️ Frontend (React)
 ### R18-F1 🔴 — Falta de Sincronização Multi-Abas no AuthContext Admin

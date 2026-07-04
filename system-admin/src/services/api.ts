@@ -1,5 +1,30 @@
 import { authFetch, API_BASE } from './authFetch';
-import type { User, Family, SystemLog } from '../types';
+import type {
+  User, Family, SystemLog, DbStats,
+  GithubIssue, GithubTimelineEvent, GithubComment,
+} from '../types';
+
+/**
+ * R18-QA2: extrai a mensagem de erro de uma resposta só quando ela é JSON.
+ * Um gateway/proxy pode devolver HTML (ex.: 502) — nesse caso `res.json()`
+ * lançaria e mascararia o erro real; validamos o Content-Type antes de parsear
+ * e sempre preservamos o status HTTP na mensagem para facilitar o debug.
+ */
+async function extractErrorMessage(res: Response, fallback: string): Promise<string> {
+  const contentType = res.headers.get('content-type') ?? '';
+  if (contentType.includes('application/json')) {
+    try {
+      const body: unknown = await res.json();
+      if (body && typeof body === 'object' && 'message' in body) {
+        const message = (body as { message?: unknown }).message;
+        if (typeof message === 'string' && message) return message;
+      }
+    } catch {
+      // corpo anunciado como JSON mas inválido → cai no fallback rico abaixo
+    }
+  }
+  return `${fallback} (HTTP ${res.status})`;
+}
 
 // ── Auth ──────────────────────────────────────────────────────────────────────
 
@@ -10,8 +35,7 @@ export async function loginUser(email: string, password: string) {
     body: JSON.stringify({ email, password }),
   });
   if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error((err as any).message || 'Erro na autenticação.');
+    throw new Error(await extractErrorMessage(res, 'Erro na autenticação.'));
   }
   return res.json() as Promise<{ user: User; token: string; refreshToken?: string }>;
 }
@@ -23,8 +47,7 @@ export async function registerUser(email: string, password: string) {
     body: JSON.stringify({ email, password, name: 'System Admin' }),
   });
   if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error((err as any).message || 'Erro no cadastro.');
+    throw new Error(await extractErrorMessage(res, 'Erro no cadastro.'));
   }
   return res.json() as Promise<{ user: User; token: string; refreshToken?: string }>;
 }
@@ -46,8 +69,7 @@ export async function updateUserRole(
     { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }
   );
   if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error((err as any).message || 'Falha ao atualizar permissões.');
+    throw new Error(await extractErrorMessage(res, 'Falha ao atualizar permissões.'));
   }
 }
 
@@ -107,10 +129,10 @@ export async function clearLogs() {
 
 // ── DB Stats ──────────────────────────────────────────────────────────────────
 
-export async function fetchDbStats() {
+export async function fetchDbStats(): Promise<DbStats | null> {
   const res = await authFetch(`${API_BASE}/logs/db-stats`);
   if (!res.ok) return null;
-  return res.json();
+  return res.json() as Promise<DbStats>;
 }
 
 // ── Database Manager ──────────────────────────────────────────────────────────
@@ -143,9 +165,10 @@ export async function sendBugReport(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.message || 'Erro ao enviar relato de bug.');
-  return data as { message: string; issueUrl?: string; issueNumber?: number };
+  if (!res.ok) {
+    throw new Error(await extractErrorMessage(res, 'Erro ao enviar relato de bug.'));
+  }
+  return res.json() as Promise<{ message: string; issueUrl?: string; issueNumber?: number }>;
 }
 
 // ── GitHub Issues ─────────────────────────────────────────────────────────────
@@ -153,7 +176,7 @@ export async function sendBugReport(
 export async function fetchGithubIssues() {
   const res = await authFetch(`${API_BASE}/logs/github-issues`);
   if (!res.ok) throw new Error('Não foi possível carregar as issues do GitHub.');
-  return res.json() as Promise<any[]>;
+  return res.json() as Promise<GithubIssue[]>;
 }
 
 export async function fetchIssueTimeline(issueNumber: number) {
@@ -161,7 +184,7 @@ export async function fetchIssueTimeline(issueNumber: number) {
     `${API_BASE}/logs/github-issues/${issueNumber}/timeline`
   );
   if (!res.ok) throw new Error('Não foi possível carregar a linha do tempo.');
-  return res.json() as Promise<any[]>;
+  return res.json() as Promise<GithubTimelineEvent[]>;
 }
 
 export async function closeIssue(issueNumber: number, reason: string) {
@@ -187,7 +210,7 @@ export async function fetchIssueComments(issueNumber: number) {
     `${API_BASE}/logs/github-issues/${issueNumber}/comments`
   );
   if (!res.ok) throw new Error('Não foi possível carregar os comentários.');
-  return res.json() as Promise<any[]>;
+  return res.json() as Promise<GithubComment[]>;
 }
 
 export async function addIssueComment(issueNumber: number, body: string) {
@@ -196,5 +219,5 @@ export async function addIssueComment(issueNumber: number, body: string) {
     { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ body }) }
   );
   if (!res.ok) throw new Error('Erro ao publicar comentário.');
-  return res.json();
+  return res.json() as Promise<GithubComment>;
 }

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { loginUser, registerUser } from '../services/api';
+import { getErrorMessage } from '../utils/errors';
 
 export default function LoginPage() {
   const { setCurrentUser } = useAuth();
@@ -30,8 +31,8 @@ export default function LoginPage() {
         localStorage.setItem('system_admin_refresh_token', resData.refreshToken);
       }
       setCurrentUser(resData.user);
-    } catch (err: any) {
-      setLoginError(err.message || 'Falha ao conectar com o backend. O servidor está rodando?');
+    } catch (err: unknown) {
+      setLoginError(getErrorMessage(err, 'Falha ao conectar com o backend. O servidor está rodando?'));
     }
   };
 
