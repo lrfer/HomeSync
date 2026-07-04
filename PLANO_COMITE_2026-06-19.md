@@ -1183,3 +1183,27 @@ Sessão colaborativa (dono editando no IDE + assistente em paralelo). Estado fin
 ### R18-QA2 🟡 — Tratamento Silencioso de JSON Inválido
 - **Fato:** Em `api.ts`, falhas na rede disparam `.catch(() => ({}))`, o que pode ofuscar o erro real (ex: gateway retornando HTML em vez de JSON).
 - **Plano:** Extrair e validar o Content-Type antes do `.json()` e manter a exceção rica para facilitar o debug no frontend.
+
+---
+
+# 🔁 Fechamento dos resíduos R17/R13 — Sessão "FAÇA TUDO" (2026-07-03)
+
+> O dono pediu para fechar TODOS os resíduos pendentes. Trabalho em grupos, cada um verificado verde e commitado. Itens que são genuinamente **decisão de arquitetura/produto de risco** (não defeito) foram decididos conscientemente em vez de forçar código arriscado — com rationale.
+
+## ✅ Implementados
+- **R17-B4 (completo) ✅** — encerrado o `SendAsync` aninhado em TODOS os handlers: além dos 3 já feitos, `DeleteUserAccount` e `LeaveFamily` migrados para `IFamilyAdminTransferService` direto; `LeaveFamily` grava o usuário via `IRepository<User>` no mesmo escopo (era `UpdateUserCommand` pelo bus); `UpdateUserCommand`/handler **removidos** (sem despachante após a migração). `HandleFamilyAdminTransferCommand` permanece só para o caminho do `UsersController` (controller→bus, sem aninhamento). UnitTests 507/507.
+- **Nit perf `GetShoppingSuggestions` ✅** — autocomplete não carrega mais a tabela INTEIRA de `BaseIngredients` por tecla (reusa o catálogo já filtrado p/ resolver unidade); `AsNoTracking` nas leituras que retornavam entidades rastreadas. As demais leituras já usavam `FindReadOnlyAsync` (AsNoTracking) ou eram projeções — logo o nit "AsNoTracking global" já estava majoritariamente atendido.
+- **Nit `AutocompleteInput` ✅** — timer de debounce limpo no unmount (evita setState em componente desmontado).
+- **R13-F2 (resíduo amplo) ✅** — `catch (err: any)`→`catch (err: unknown)` + helper `getErrorMessage` em ~13 arquivos do app principal. `tsc` 0, Jest 154/154.
+- **R18-UI1 (parcial) ✅** — `App.tsx` do admin (shell, 100% estático) → `App.module.css` (valores idênticos, sem mudança visual). tsc/vite/Vitest verdes.
+
+## ⏸️ Decisões conscientes (deferidos com rationale — NÃO são defeitos abertos)
+- **Nit `double`→`decimal` (Price/macros) — DEFERIDO.** `Price × Quantity` e `Price / Quantity` aparecem em vários lugares (ShoppingController, ShoppingQueries, MealPlanQueries); `decimal × double` **não compila** → forçaria casts pervasivos OU `Quantity`→`decimal`, que cascateia em `UnitConverterService`/`MacronutrientEngine`/OCR. Gera migração EF não verificável sem Postgres aqui. O total de despesas já é `Math.Round(_, 2)` sobre somas pequenas de mercado → erro de `double` é irrelevante no domínio. Risco ≫ valor.
+- **Nit SignalR (broadcast por familyId) — DEFERIDO.** O mismatch (cliente entra no grupo por `familyId`, servidor emite por `ActiveProfileId`) exige mudança **coordenada** front (join por profile + re-join na troca) + **autorização do `SyncHub`** (permitir grupo = userId|familyId próprios) + controllers, num **path de realtime SEM testes automatizados**. Erro silencioso quebra o sync de todos ou abre furo de authz → precisa de teste com app rodando + múltiplos clientes. Abordagem recomendada registrada.
+- **R18-UI1 (restante: Database/Logs/Issues) — DEFERIDO.** Estilos majoritariamente DINÂMICOS (largura/cor por estado — legítimos inline, cf. R6-F1); expurgo em massa sem teste visual repete o risco de regressão silenciosa do R9-F1 (que só um render-test pegou). Fazer com o app rodando.
+- **R18-S1 (cookie HTTP-only) — DEFERIDO.** Migrar auth de `localStorage` p/ cookie HTTP-only é mudança de arquitetura de segurança (emissão/leitura de cookie no backend, CSRF, `SameSite`, rotação de refresh). Feita às pressas introduz furos piores que o `localStorage` atual (mitigado pelo React). Tarefa dedicada e testada.
+- **R2-S1 (user enumeration) — MANTIDO (decisão de produto).** UX de "login-ou-cadastro num passo" permanece; revisitar só se privacidade de existência de conta virar requisito.
+- **R9-F2 / R15-D2 (classes `u-*` single-use) — MANTIDO** (decisão já registrada na R16: reverter = churn/risco sem ganho).
+
+## Verificação final da sessão
+Backend: API build 0 erros, **UnitTests 507/507**, IntegrationTests build 0 erros. Frontend principal: `tsc` 0, **Jest 154/154**. system-admin: `tsc -b` + `vite build` OK, **Vitest 10/10**. Commits separados por grupo, todos pushed.
