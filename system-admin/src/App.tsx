@@ -10,6 +10,7 @@ import LogsPage from './pages/LogsPage';
 import DatabasePage from './pages/DatabasePage';
 import IssuesPage from './pages/IssuesPage';
 import BugReportModal from './components/BugReportModal';
+import styles from './App.module.css';
 
 type Tab = 'dashboard' | 'users' | 'families' | 'logs' | 'database' | 'issues';
 
@@ -64,17 +65,17 @@ function AdminShell() {
     <div className="admin-layout">
       <aside className="sidebar">
         <div className="brand-section">
-          <div className="brand-logo" style={{ background: 'linear-gradient(135deg, #f97316, #ea580c)' }}>H</div>
+          <div className={`brand-logo ${styles.brandGradient}`}>H</div>
           <div>
-            <span className="brand-title" style={{ fontSize: '18px', background: 'none', color: '#fff', WebkitTextFillColor: 'initial' }}>HomeSync</span>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginTop: '2px' }}>
-              <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#22c55e', display: 'inline-block' }} />
-              <span style={{ fontSize: '11px', color: '#a3a3a3' }}>{currentUser.email.split('@')[0]}</span>
+            <span className={`brand-title ${styles.brandTitle}`}>HomeSync</span>
+            <div className={styles.statusRow}>
+              <span className={styles.statusDot} />
+              <span className={styles.username}>{currentUser.email.split('@')[0]}</span>
             </div>
           </div>
         </div>
 
-        <div style={{ fontSize: '11px', fontWeight: 600, color: '#525252', letterSpacing: '1px', textTransform: 'uppercase', marginBottom: '10px' }}>Menu Principal</div>
+        <div className={styles.navSectionLabel}>Menu Principal</div>
         <nav className="nav-links">
           {(['dashboard', 'users', 'families', 'database'] as Tab[]).map(tab => (
             <button key={tab} onClick={() => setActiveTab(tab)} className={`nav-link ${activeTab === tab ? 'active' : ''}`}>
@@ -86,19 +87,19 @@ function AdminShell() {
           ))}
         </nav>
 
-        <div style={{ fontSize: '11px', fontWeight: 600, color: '#525252', letterSpacing: '1px', textTransform: 'uppercase', marginTop: '20px', marginBottom: '10px' }}>Sistema</div>
-        <div className="nav-links" style={{ flexGrow: 0 }}>
+        <div className={`${styles.navSectionLabel} ${styles.navSectionLabelSystem}`}>Sistema</div>
+        <div className={`nav-links ${styles.navLinksSystem}`}>
           {(['logs', 'issues'] as Tab[]).map(tab => (
             <button key={tab} onClick={() => setActiveTab(tab)} className={`nav-link ${activeTab === tab ? 'active' : ''}`}>
               {tab === 'logs' && '📂 Logs de Auditoria'}
               {tab === 'issues' && '🐛 GitHub Issues'}
             </button>
           ))}
-          <div className="nav-link" style={{ cursor: 'default', opacity: 0.6 }}>⚙️ Configurações</div>
+          <div className={`nav-link ${styles.navLinkDisabled}`}>⚙️ Configurações</div>
         </div>
 
         <div className="user-profile-widget">
-          <div className="profile-widget-img" style={{ background: 'linear-gradient(135deg, #f97316, #ea580c)' }}>
+          <div className={`profile-widget-img ${styles.brandGradient}`}>
             {currentUser.email.substring(0, 2).toUpperCase()}
           </div>
           <div className="profile-widget-info">
@@ -110,13 +111,13 @@ function AdminShell() {
       </aside>
 
       <main className="main-content">
-        <header className="page-header" style={{ borderBottom: '1px solid hsl(var(--border-subtle))', paddingBottom: '20px', marginBottom: '30px' }}>
+        <header className={`page-header ${styles.pageHeader}`}>
           <div>
             <h2 className="page-title">{TAB_TITLES[activeTab]}</h2>
             <p className="page-subtitle">{TAB_SUBTITLES[activeTab]}</p>
           </div>
-          <div style={{ display: 'flex', gap: '12px' }}>
-            <button className="btn btn-primary" onClick={openEmptyBugReport} style={{ backgroundColor: '#ea580c', borderColor: '#ea580c', display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <div className={styles.headerActions}>
+            <button className={`btn btn-primary ${styles.btnReportBug}`} onClick={openEmptyBugReport}>
               <span>🐛</span> Reportar Bug
             </button>
             {activeTab === 'logs' && (
