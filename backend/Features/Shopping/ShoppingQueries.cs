@@ -222,6 +222,7 @@ public class GetShoppingSuggestionsQueryHandler : IQueryHandler<GetShoppingSugge
 
         // 1. Catálogo local de ingredientes e sinônimos
         var baseIngredients = await _dbContext.BaseIngredients
+            .AsNoTracking()
             .Where(i => i.Name.ToLower().Contains(queryClean))
             .ToListAsync(cancellationToken);
         foreach (var i in baseIngredients)
@@ -230,6 +231,7 @@ public class GetShoppingSuggestionsQueryHandler : IQueryHandler<GetShoppingSugge
         }
 
         var synonyms = await _dbContext.Synonyms
+            .AsNoTracking()
             .Include(s => s.BaseIngredient)
             .Where(s => s.Term.ToLower().Contains(queryClean))
             .ToListAsync(cancellationToken);
@@ -309,15 +311,20 @@ public class GetShoppingSuggestionsQueryHandler : IQueryHandler<GetShoppingSugge
             AddScore(name, 0.1);
         }
 
-        // Carrega todos os ingredientes base para resolver unidades padrão em memória
-        var allIngredients = await _dbContext.BaseIngredients.ToListAsync(cancellationToken);
+        // Unidade padrão por nome — resolvida a partir do catálogo JÁ filtrado (`baseIngredients`).
+        // Todo nome pontuado contém `queryClean` (garantido por AddScore); logo, qualquer
+        // BaseIngredient cujo Name seja uma sugestão também contém `queryClean` e já está em
+        // `baseIngredients`. Evita carregar a tabela INTEIRA de ingredientes a cada tecla.
+        var unitByName = baseIngredients
+            .GroupBy(i => i.Name, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First().DefaultUnit, StringComparer.OrdinalIgnoreCase);
 
         // Processamento final das sugestões
         var sortedSuggestions = scores.Keys
             .Select(name => {
                 var norm = name.ToLowerInvariant();
                 var index = norm.IndexOf(queryClean);
-                
+
                 double matchBonus = 0.0;
                 if (index == 0)
                 {
@@ -336,8 +343,7 @@ public class GetShoppingSuggestionsQueryHandler : IQueryHandler<GetShoppingSugge
                 double lengthPenalty = name.Length * 0.5;
 
                 // Tenta associar a unidade padrão se existir o IngredienteBase
-                var matchingIngredient = allIngredients.FirstOrDefault(i => i.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
-                var unit = matchingIngredient?.DefaultUnit;
+                unitByName.TryGetValue(name, out var unit);
 
                 return new
                 {
@@ -378,6 +384,7 @@ public class GetSmartShoppingSuggestionsQueryHandler
 
         // 1. Buscar histórico de compras do perfil
         var histories = await _db.PurchaseHistories
+            .AsNoTracking()
             .Where(h => h.ProfileId == profileId)
             .ToListAsync(cancellationToken);
 
