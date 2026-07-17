@@ -76,6 +76,14 @@ public class CqrsPipelineIntegrationTests
         services.AddScoped<IRecipeRepository, RecipeRepository>();
         services.AddScoped<IDietLogRepository, DietLogRepository>();
 
+        // Serviços Scoped consumidos pelos handlers (R17-B4) — precisam ser registrados
+        // explicitamente (o auto-registro abaixo só pega os handlers, não suas dependências).
+        // Espelha a DI de produção (DependencyInjectionExtensions).
+        services.AddScoped<HomeSync.Api.Features.Recipes.Services.IRecipeAvailabilityCalculator, HomeSync.Api.Features.Recipes.Services.RecipeAvailabilityCalculator>();
+        services.AddScoped<HomeSync.Api.Features.Auth.Services.IFamilyAdminTransferService, HomeSync.Api.Features.Auth.Services.FamilyAdminTransferService>();
+        services.AddScoped<HomeSync.Api.Features.Diet.Services.IDietLogWriter, HomeSync.Api.Features.Diet.Services.DietLogWriter>();
+        services.AddScoped<HomeSync.Api.Features.MealPlan.Services.IMealPlanWriter, HomeSync.Api.Features.MealPlan.Services.MealPlanWriter>();
+
         // UnitOfWork
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();
 
@@ -871,7 +879,8 @@ public class CqrsPipelineIntegrationTests
             itemId = item.Id;
         }
 
-        // We need an explicit UoW and a DbContext to simulate the transaction
+        // We need an explicit UoW and a DbContext to simulate the transaction.
+        // uow e ctxTx compartilham o mesmo AppDbContext (escopo raiz do provider).
         var uow = sp.GetRequiredService<IUnitOfWork>();
         var ctxTx = sp.GetRequiredService<AppDbContext>();
 
@@ -887,14 +896,17 @@ public class CqrsPipelineIntegrationTests
                     await using var ctxConcurrent = _fixture.CreateDbContext();
                     var itemConcurrent = await ctxConcurrent.PantryItems.FirstAsync(p => p.Id == itemId);
                     itemConcurrent.Quantity -= 10;
-                    await ctxConcurrent.SaveChangesAsync(); // Version bumped!
+                    await ctxConcurrent.SaveChangesAsync(); // Version (xmin) bumped!
                 }
 
                 // Now modify the item inside the transaction
                 itemInTx.Quantity -= 20;
 
-                // When we return here, ExecuteInTransactionAsync will call CommitAsync() 
-                // which will call _context.SaveChangesAsync() and should throw ConflictException
+                // O CommitAsync do UoW (SaveChanges) é chamado DENTRO da transação, exatamente
+                // como o MediatorBus faz em produção — ExecuteInTransactionAsync só faz o
+                // transaction.CommitAsync, não persiste sozinho. Com o xmin já defasado, o
+                // SaveChanges dá DbUpdateConcurrencyException → ConflictException.
+                await uow.CommitAsync();
             });
         };
 
