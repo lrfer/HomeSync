@@ -18,6 +18,9 @@ export function useDashboardData(profileId: string | null) {
   const [monthlyExpenses, setMonthlyExpenses] = useState<MonthlyExpense[]>([]);
 
   useEffect(() => {
+    // Guarda de corrida (R22-P1): ao trocar de perfil ou desmontar, a carga anterior
+    // não pode sobrescrever o estado com dados stale nem fazer setState pós-unmount.
+    let cancelled = false;
     async function load() {
       setLoading(true);
       try {
@@ -32,6 +35,7 @@ export function useDashboardData(profileId: string | null) {
           shoppingApi.getMonthlyExpenses(6),
         ]);
 
+        if (cancelled) return;
         setTotalSpent(expenseData?.totalSpent || 0);
         setRecentExpenses(expenseData?.items || []);
         setPantryItems(pantryData || []);
@@ -45,6 +49,7 @@ export function useDashboardData(profileId: string | null) {
             pantryApi.getAll(),
             shoppingApi.getAll(),
           ]);
+          if (cancelled) return;
           setPantryItems(cachedPantry || []);
           setShoppingList(cachedShopping || []);
           setExpiringItems((cachedPantry || []).filter((item: PantryItem) =>
@@ -55,9 +60,10 @@ export function useDashboardData(profileId: string | null) {
           console.error('Falha também no cache local:', cacheErr);
         }
       }
-      setLoading(false);
+      if (!cancelled) setLoading(false);
     }
     load();
+    return () => { cancelled = true; };
   }, [profileId]);
 
   return { loading, totalSpent, recentExpenses, pantryItems, expiringItems, shoppingList, monthlyExpenses };

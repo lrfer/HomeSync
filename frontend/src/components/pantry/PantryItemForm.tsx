@@ -37,6 +37,11 @@ export function PantryItemForm({ onSubmit, initialValues }: PantryItemFormProps)
       setName(initialValues.name || '');
       setBarcode(initialValues.barcode || '');
       setUnit(initialValues.unit || 'g');
+      // Preserva quantidade/preço/validade na correção de macros (R22-F1);
+      // sem isto o item atualizado perderia esses campos.
+      setQuantity(initialValues.quantity != null ? String(initialValues.quantity) : '');
+      setPrice(initialValues.price != null ? String(initialValues.price) : '');
+      setExpirationDate(initialValues.expirationDate || '');
       if (initialValues.matchPatterns) {
         setMatchPatternsInput(initialValues.matchPatterns.join(', '));
       }

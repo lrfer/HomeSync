@@ -26,7 +26,10 @@ export default function SettingsPage() {
   const [activeDrawer, setActiveDrawer] = useState<'family' | 'members' | 'password' | 'privacy' | 'preferences' | null>(null);
   const { t } = useTranslation(['settings']);
 
-  const isOnlyFamilyAdmin = currentUser.role === 'FamilyAdmin' &&
+  // Optional chaining: este cálculo roda antes do guard `if (!currentUser)` mais abaixo
+  // (que não pode subir por causa dos hooks seguintes). App.tsx já barra `!currentUser`,
+  // mas evitamos o deref frágil (R22-Q2).
+  const isOnlyFamilyAdmin = currentUser?.role === 'FamilyAdmin' &&
     members.filter(m => m.role === 'FamilyAdmin').length <= 1;
 
   async function loadSettingsData(silent = false) {

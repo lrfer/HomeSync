@@ -99,12 +99,12 @@ export function useRecipeTimer(recipe: Recipe | null, currentStepIndex: number) 
   }, [initialTimerSeconds, stopNativeTimer]);
 
   const addTime = useCallback((secs: number) => {
-    setTimerSeconds(s => {
-      const nw = s + secs;
-      if (timerActive) startNativeTimer(nw);
-      return nw;
-    });
-  }, [timerActive, startNativeTimer]);
+    // Efeito fora do updater (R22-F2): updater deve ser puro; em StrictMode ele roda 2×
+    // e iniciaria o timer nativo em duplicidade.
+    const nw = timerSeconds + secs;
+    setTimerSeconds(nw);
+    if (timerActive) startNativeTimer(nw);
+  }, [timerSeconds, timerActive, startNativeTimer]);
 
   return {
     timerSeconds,

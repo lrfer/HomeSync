@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { pantryApi } from '../services/api';
-import { isOnline, getLocalPantry, setLocalPantry } from '../services/offlineSync';
+import { getLocalPantry, setLocalPantry } from '../services/offlineSync';
 import { PantryItem } from '../types';
 import { getErrorMessage } from '../utils/getErrorMessage';
 import { useSnackbar } from '../context/SnackbarContext';
@@ -16,16 +16,19 @@ interface PantryPageProps {
   profileId: string | null;
 }
 
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+
 export default function PantryPage({ profileId }: PantryPageProps) {
   const { showSnackbar } = useSnackbar();
   const { t } = useTranslation(['pantry', 'common']);
   const [confirmState, setConfirmState] = useState<{ title: string; message: string; onConfirm: () => void } | null>(null);
-  const [expiringItems, setExpiringItems] = useState<PantryItem[]>([]);
   const [showAddForm, setShowAddForm] = useState(false);
   const [showStock, setShowStock] = useState(false);
   const [isOcrModalOpen, setIsOcrModalOpen] = useState(false);
   const [ocrLoading, setOcrLoading] = useState(false);
   const [initialFormValues, setInitialFormValues] = useState<Partial<PantryItem> | null>(null);
+  // Item em edição (correção de macros). null = formulário em modo de adição (R22-F1).
+  const [editingItem, setEditingItem] = useState<PantryItem | null>(null);
 
   const { data: items, loading, reload: loadPantry } = useOfflineList<PantryItem>(
     pantryApi.getAll,
@@ -35,18 +38,13 @@ export default function PantryPage({ profileId }: PantryPageProps) {
     [profileId]
   );
 
+  const [expiringItems, setExpiringItems] = useState<PantryItem[]>([]);
+
+  // Deriva os itens expirando (≤7 dias) da dispensa já carregada, em vez de refazer
+  // um fetch a cada mudança de `items` (R22-P3). Date.now() fica no efeito (é impuro em render).
   useEffect(() => {
-    async function loadExpiring() {
-      if (isOnline()) {
-        try {
-          const expiring = await pantryApi.getExpiring(7);
-          setExpiringItems(expiring || []);
-        } catch (e) {
-          console.error('Erro ao buscar itens expirando:', e);
-        }
-      }
-    }
-    loadExpiring();
+    const now = Date.now();
+    setExpiringItems(items.filter(i => i.expirationDate && new Date(i.expirationDate).getTime() - now < SEVEN_DAYS_MS));
   }, [items]);
 
   async function handleOcrUpload(e: React.ChangeEvent<HTMLInputElement>) {
@@ -72,6 +70,7 @@ export default function PantryPage({ profileId }: PantryPageProps) {
           } : undefined,
           isGenericMacros: false
         };
+        setEditingItem(null);
         setInitialFormValues(initialVals);
         setShowAddForm(true);
         setIsOcrModalOpen(false);
@@ -88,7 +87,13 @@ export default function PantryPage({ profileId }: PantryPageProps) {
   async function handleFormSubmit(payload: PantryItem) {
     payload.profileId = profileId || undefined;
     try {
-      await pantryApi.create(payload);
+      if (editingItem?.id) {
+        // Correção de macros: atualiza o item existente (preserva id/OCC/profileId),
+        // em vez de criar uma duplicata na dispensa (R22-F1).
+        await pantryApi.update(editingItem.id, { ...editingItem, ...payload, id: editingItem.id });
+      } else {
+        await pantryApi.create(payload);
+      }
 
       // Crowdsource product to the global PostgreSQL catalog
       if (payload.type === 'Food' && payload.barcode && payload.macrosPer100 && !payload.isGenericMacros) {
@@ -112,6 +117,7 @@ export default function PantryPage({ profileId }: PantryPageProps) {
       loadPantry();
       setShowAddForm(false);
       setInitialFormValues(null);
+      setEditingItem(null);
     } catch (err: unknown) {
       showSnackbar(t('page.addError') + getErrorMessage(err), 'error');
     }
@@ -163,6 +169,9 @@ export default function PantryPage({ profileId }: PantryPageProps) {
   const handleCorrectMacros = (item: PantryItem) => {
     const initialVals: Partial<PantryItem> = {
       name: item.name,
+      quantity: item.quantity,
+      price: item.price ?? null,
+      expirationDate: item.expirationDate ?? null,
       barcode: item.barcode || '',
       unit: item.unit,
       matchPatterns: item.matchPatterns || [],
@@ -170,6 +179,7 @@ export default function PantryPage({ profileId }: PantryPageProps) {
       macrosPer100: item.macrosPer100,
       isGenericMacros: false
     };
+    setEditingItem(item);
     setInitialFormValues(initialVals);
     setShowAddForm(true);
   };
@@ -200,7 +210,8 @@ export default function PantryPage({ profileId }: PantryPageProps) {
           <Button
             variant="primary"
             onClick={() => {
-              if (showAddForm) setInitialFormValues(null);
+              setInitialFormValues(null);
+              setEditingItem(null);
               setShowAddForm(!showAddForm);
             }}
             className="u-flex-1 u-white-space-nowrap"

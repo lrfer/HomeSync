@@ -15,6 +15,7 @@ export function usePermissionWatcher(
 ) {
   useEffect(() => {
     let lastNotificationTime = 0;
+    let lastCheckTime = 0;
     const triggerPermissionsNotification = () => {
       const now = Date.now();
       if (now - lastNotificationTime > 2000) {
@@ -24,6 +25,12 @@ export function usePermissionWatcher(
     };
 
     const checkPermissions = async () => {
+      // Throttle da CHAMADA de rede (R22-S2): o evento `focus` dispara a cada
+      // foco/desfoco; sem isto, focar repetidamente martela `authApi.getUser`.
+      const now = Date.now();
+      if (now - lastCheckTime < 5000) return;
+      lastCheckTime = now;
+
       const u = localStorage.getItem('currentUser');
       if (u) {
         try {
@@ -52,9 +59,14 @@ export function usePermissionWatcher(
     const handlePermsChange = () => {
       const u = localStorage.getItem('currentUser');
       if (u) {
-        const parsed = JSON.parse(u);
-        setCurrentUser(parsed);
-        triggerPermissionsNotification();
+        try {
+          const parsed = JSON.parse(u);
+          setCurrentUser(parsed);
+          triggerPermissionsNotification();
+        } catch (err) {
+          // localStorage corrompido não deve derrubar o handler (R22-F3).
+          console.error('Erro ao ler permissões do localStorage:', err);
+        }
       }
     };
 
@@ -73,5 +85,7 @@ export function usePermissionWatcher(
       window.removeEventListener('unauthorized-logout', handleUnauthorizedLogout);
       window.removeEventListener('focus', checkPermissions);
     };
-  }, [currentUser, setCurrentUser, setActiveProfile, showSnackbar]);
+    // `currentUser` NÃO entra nas deps (R22-F3): o efeito lê o localStorage, não o prop,
+    // então incluí-lo só re-subscreveria os listeners a cada mudança de permissão.
+  }, [setCurrentUser, setActiveProfile, showSnackbar]);
 }

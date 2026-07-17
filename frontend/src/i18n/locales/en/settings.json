@@ -87,6 +87,7 @@
     "joiningBtn": "Joining...",
     "joinBtn": "Join",
     "copiedMsg": "Code copied!",
+    "copyErr": "Could not copy the code. Please copy it manually.",
     "createSuccess": "Family created! Use code {{code}} to invite members.",
     "createErr": "Error creating family: ",
     "joinSuccess": "You joined the family successfully!",

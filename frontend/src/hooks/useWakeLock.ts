@@ -65,6 +65,25 @@ export function useWakeLock() {
     };
   }, []);
 
+  // Na web, o navegador LIBERA automaticamente o WakeLock quando a aba fica oculta.
+  // Ao voltar a ficar visível, re-adquire o lock se o usuário ainda quer a tela ativa
+  // (senão a tela apagaria no modo cozinha após um blur/foco). No Capacitor o KeepAwake
+  // persiste nativamente, então não é necessário. (R22-Q1)
+  useEffect(() => {
+    if (isCapacitor() || !('wakeLock' in navigator)) return;
+    const handleVisibility = async () => {
+      if (document.visibilityState === 'visible' && isScreenActive) {
+        try {
+          wakeLockRef.current = await (navigator as any).wakeLock.request('screen');
+        } catch (e) {
+          console.error('Falha ao re-adquirir WakeLock após visibilitychange:', e);
+        }
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+  }, [isScreenActive]);
+
   return {
     isScreenActive,
     toggleWakeLock,

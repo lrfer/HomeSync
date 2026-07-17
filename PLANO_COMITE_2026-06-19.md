@@ -1207,3 +1207,60 @@ Sessão colaborativa (dono editando no IDE + assistente em paralelo). Estado fin
 
 ## Verificação final da sessão
 Backend: API build 0 erros, **UnitTests 507/507**, IntegrationTests build 0 erros. Frontend principal: `tsc` 0, **Jest 154/154**. system-admin: `tsc -b` + `vite build` OK, **Vitest 10/10**. Commits separados por grupo, todos pushed.
+
+---
+
+# 🖥️ Rodada 22 — Frontend NUNCA auditado (páginas + hooks) — 2026-07-17
+
+> Fatia 5 do backlog em [[next-steps-homesync]]: páginas `RecipeFormPage`, `PantryPage`/`PantryItemForm`, `SettingsPage`/`FamilyGroupDrawer`, `DashboardPage`, `HomePage`, `ShoppingModeOverlay` + hooks `usePermissionWatcher`, `useDashboardData`, `useRecipeTimer`, `useWakeLock`, `useShoppingOverlay`. Baseline `624dec4` (front 180/17 suítes). Persona ativa: ⚛️ Arquiteto React · 🎨 Perf UI · 🛡️ Segurança · 🧪 QA. (🗄️ Banco: "Nenhuma anomalia detectada nesta área" — fatia 100% front.)
+
+## ⚛️ Arquiteto & Inspetor React
+### R22-F1 🟠 — "Corrigir macros" CRIA item duplicado em vez de atualizar
+- **Fato:** o selo "Genérico" em [`PantryStockList.tsx:63`](frontend/src/components/pantry/PantryStockList.tsx#L63) chama `onCorrectMacros(item)` → [`PantryPage.handleCorrectMacros:163`](frontend/src/pages/PantryPage.tsx#L163) abre o **form de adição** com `initialFormValues` que **NÃO carrega o `id`** (nem quantidade/preço/validade). No submit, [`handleFormSubmit:88`](frontend/src/pages/PantryPage.tsx#L88) sempre faz `pantryApi.create(payload)` → nasce um **2º item** na dispensa, o genérico original permanece, e a quantidade/preço/validade originais são perdidos. A feature de correção está quebrada.
+- **Plano:** rastrear o `id` em edição (ex.: `editingItemId` no state ou `initialValues.id` propagado ao payload). `PantryItemForm` passa a popular `quantity`/`price`/`expirationDate` de `initialValues` (hoje o `useEffect` só sincroniza name/barcode/unit/patterns/type/macros). `handleFormSubmit`: se há id → `pantryApi.update(id, payload)`, senão `create`. Teste: correção de macros dispara `update`, não `create`.
+
+### R22-F2 🟢 — `addTime` executa efeito dentro do updater de estado
+- **Fato:** [`useRecipeTimer.ts:101-107`](frontend/src/hooks/useRecipeTimer.ts#L101) chama `startNativeTimer(nw)` **dentro** do `setTimerSeconds(s => …)`. Updater deve ser puro; em StrictMode (dev) o updater roda 2×, iniciando o timer nativo duas vezes.
+- **Plano:** computar `nw` fora do updater (a partir de `timerSeconds`) e chamar `startNativeTimer` no corpo do callback.
+
+### R22-F3 🟢 — `usePermissionWatcher`: dep supérflua + parse sem guarda
+- **Fato:** [`usePermissionWatcher.ts:76`](frontend/src/hooks/usePermissionWatcher.ts#L76) tem `currentUser` no array de deps, mas o efeito **não lê** `currentUser` (lê o `localStorage`) → re-subscreve os 3 listeners a cada mudança de permissão. E [`handlePermsChange:52`](frontend/src/hooks/usePermissionWatcher.ts#L52) faz `JSON.parse(u)` **sem** try/catch (o `checkPermissions` tem) → um `localStorage` corrompido derruba o handler.
+- **Plano:** remover `currentUser` das deps; envolver o parse em try/catch como no `checkPermissions`.
+
+## 🎨 Otimizador de Performance UI
+### R22-P1 🟡 — `useDashboardData` sem cancelamento de corrida + setState pós-unmount
+- **Fato:** [`useDashboardData.ts:20-61`](frontend/src/hooks/useDashboardData.ts#L20) não cancela o `load()` anterior ao trocar `profileId`; se a busca do perfil A resolver depois da do B, o dashboard mostra dados **stale** de A. E `setLoading(false)` roda mesmo após unmount (warning do React).
+- **Plano:** flag `cancelled` no efeito (cleanup) protegendo todos os `setState`.
+
+### R22-P2 🟢 — `DashboardPage`: `colors` duplicado + derivados não memoizados
+- **Fato:** array `colors` idêntico definido 2× ([`:119`](frontend/src/pages/DashboardPage.tsx#L119) e [`:164`](frontend/src/pages/DashboardPage.tsx#L164)); `pantryTotalValue`/`wastedValue`/`expensesByTag`/`tagPercentages` recomputados todo render ([`:22-41`](frontend/src/pages/DashboardPage.tsx#L22)).
+- **Plano:** extrair `colors` p/ constante de módulo; `useMemo` nos derivados (polish — listas pequenas).
+
+### R22-P3 🟢 — `PantryPage.loadExpiring` refaz fetch a cada mudança de `items`
+- **Fato:** [`PantryPage.tsx:38-50`](frontend/src/pages/PantryPage.tsx#L38) dispara `pantryApi.getExpiring(7)` toda vez que `items` muda (todo add/update/delete/±qtd) — 2ª ida à rede redundante com os dados já em memória.
+- **Plano:** derivar `expiringItems` client-side dos `items` (mesma regra dos 7 dias que o Dashboard já usa) — decisão: manter fetch server-side só se houver lógica extra no endpoint. (Baixo; avaliar na implementação.)
+
+## 🛡️ Segurança
+### R22-S1 🟡 — `FamilyGroupDrawer`: cópia do código sem await/catch mostra "copiado" mesmo em falha
+- **Fato:** [`FamilyGroupDrawer.tsx:121`](frontend/src/components/settings/FamilyGroupDrawer.tsx#L121) faz `navigator.clipboard.writeText(...)` sem `await`/`catch` e mostra o snackbar de sucesso incondicionalmente; em contexto inseguro/permissão negada a cópia falha silenciosamente e o usuário compartilha um código que não foi copiado.
+- **Plano:** `await` + try/catch; snackbar de erro no `catch`.
+
+### R22-S2 🟢 — `usePermissionWatcher` dispara `getUser` a cada `focus` sem throttle na chamada
+- **Fato:** [`usePermissionWatcher.ts:69`](frontend/src/hooks/usePermissionWatcher.ts#L69) registra `checkPermissions` no `focus`; o throttle de 2s é só na **notificação**, a **chamada de rede** `authApi.getUser` roda a cada foco → foco/desfoco repetido martela a API.
+- **Plano:** throttle também a chamada (reusar/estender a janela de 2s antes do fetch). Baixo.
+
+## 🧪 Qualidade (QA)
+### R22-Q1 🟡 — `useWakeLock` não re-adquire o lock após `visibilitychange` (web)
+- **Fato:** [`useWakeLock.ts:58-66`](frontend/src/hooks/useWakeLock.ts#L58) só libera no unmount. Na web, o browser **libera automaticamente** o `WakeLock` quando a aba fica oculta; ao voltar, `isScreenActive` continua `true` (stale) mas a tela **volta a apagar** no modo cozinha.
+- **Plano:** listener `visibilitychange` que re-adquire o lock web quando `document.visibilityState==='visible'` e `isScreenActive` (só path web; Capacitor mantém via KeepAwake).
+
+### R22-Q2 🟢 — `SettingsPage` deref antes do guard (código morto)
+- **Fato:** [`SettingsPage.tsx:29`](frontend/src/pages/SettingsPage.tsx#L29) lê `currentUser.role` antes do `if (!currentUser) return null` em [`:119`](frontend/src/pages/SettingsPage.tsx#L119). **Seguro hoje** porque `App.tsx:102` já barra `!currentUser` com `<AuthCard/>`, mas o guard tardio é enganoso.
+- **Plano:** mover o guard para o topo (ou `currentUser?.role`). Cosmético.
+
+### R22-Q3 — Cobertura de testes da fatia
+- **Fato:** nenhuma das páginas/hooks auditados tem teste. As correções F1 (update de macros) e P1 (corrida) são regressões silenciosas sem rede de proteção.
+- **Plano:** teste de `handleFormSubmit`→`update` para F1; teste de cancelamento p/ P1 (ou pelo menos render/comportamento).
+
+## Ordem recomendada
+🟠 **F1** → 🟡 **Q1, P1, S1** → 🟢 **F2, F3, P2, P3, S2, Q2** + **Q3** (testes junto com F1/P1).

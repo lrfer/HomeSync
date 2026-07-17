@@ -1,4 +1,4 @@
-import { useState, lazy, Suspense } from 'react';
+import { useState, useMemo, lazy, Suspense } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../components/ui';
 import { useTranslation } from 'react-i18next';
@@ -6,6 +6,9 @@ import { formatCurrency } from '../i18n/format';
 import { useDashboardData } from '../hooks/useDashboardData';
 
 const MonthlyExpensesChart = lazy(() => import('../components/dashboard/MonthlyExpensesChart'));
+
+// Paleta das categorias — antes duplicada em dois pontos do JSX (R22-P2).
+const CATEGORY_COLORS = ['#8b5cf6', '#06b6d4', '#ec4899', '#34d399', '#60a5fa'];
 
 interface DashboardPageProps {
   profileId: string | null;
@@ -19,26 +22,36 @@ export default function DashboardPage({ profileId }: DashboardPageProps) {
   const { loading, totalSpent, recentExpenses, pantryItems, expiringItems, shoppingList, monthlyExpenses } =
     useDashboardData(profileId);
 
-  const pantryTotalValue = pantryItems.reduce((acc, curr) => acc + (curr.price || 0), 0);
-  const wastedValue = expiringItems.reduce((acc, curr) => acc + (curr.price || 0), 0);
-  const estimatedNextPurchase = shoppingList
-    .filter(item => !item.isChecked)
-    .reduce((acc, curr) => acc + (curr.price || 0) * (curr.quantity || 1), 0);
+  const pantryTotalValue = useMemo(
+    () => pantryItems.reduce((acc, curr) => acc + (curr.price || 0), 0),
+    [pantryItems]
+  );
+  const wastedValue = useMemo(
+    () => expiringItems.reduce((acc, curr) => acc + (curr.price || 0), 0),
+    [expiringItems]
+  );
+  const estimatedNextPurchase = useMemo(
+    () => shoppingList
+      .filter(item => !item.isChecked)
+      .reduce((acc, curr) => acc + (curr.price || 0) * (curr.quantity || 1), 0),
+    [shoppingList]
+  );
 
-  const expensesByTag: Record<string, number> = {};
-  recentExpenses.forEach(item => {
-    const tags = item.tags && item.tags.length > 0 ? item.tags : [t('others')];
-    tags.forEach(tag => {
-      expensesByTag[tag] = (expensesByTag[tag] || 0) + (item.price || 0);
+  const tagPercentages = useMemo(() => {
+    const expensesByTag: Record<string, number> = {};
+    recentExpenses.forEach(item => {
+      const tags = item.tags && item.tags.length > 0 ? item.tags : [t('others')];
+      tags.forEach(tag => {
+        expensesByTag[tag] = (expensesByTag[tag] || 0) + (item.price || 0);
+      });
     });
-  });
-
-  const totalTagSpent = Object.values(expensesByTag).reduce((a, b) => a + b, 0) || 1;
-  const tagPercentages = Object.entries(expensesByTag).map(([tag, val]) => ({
-    name: tag,
-    value: val,
-    percent: (val / totalTagSpent) * 100,
-  })).sort((a, b) => b.value - a.value);
+    const totalTagSpent = Object.values(expensesByTag).reduce((a, b) => a + b, 0) || 1;
+    return Object.entries(expensesByTag).map(([tag, val]) => ({
+      name: tag,
+      value: val,
+      percent: (val / totalTagSpent) * 100,
+    })).sort((a, b) => b.value - a.value);
+  }, [recentExpenses, t]);
 
   if (loading) {
     return (
@@ -116,9 +129,8 @@ export default function DashboardPage({ profileId }: DashboardPageProps) {
                   <circle cx="21" cy="21" r="15.915" fill="transparent" stroke="rgba(255,255,255,0.05)" strokeWidth="4" />
                   {(() => {
                     let accumulatedPercent = 0;
-                    const colors = ['#8b5cf6', '#06b6d4', '#ec4899', '#34d399', '#60a5fa'];
                     return tagPercentages.map((item, idx) => {
-                      const color = colors[idx % colors.length];
+                      const color = CATEGORY_COLORS[idx % CATEGORY_COLORS.length];
                       const strokeDasharray = `${item.percent} ${100 - item.percent}`;
                       const strokeDashoffset = 100 - accumulatedPercent + 25;
                       accumulatedPercent += item.percent;
@@ -161,8 +173,7 @@ export default function DashboardPage({ profileId }: DashboardPageProps) {
 
               <div className="u-flex-1 u-flex u-flex-direction-column u-gap-8px u-min-width-150px">
                 {tagPercentages.slice(0, 4).map((item, idx) => {
-                  const colors = ['#8b5cf6', '#06b6d4', '#ec4899', '#34d399', '#60a5fa'];
-                  const color = colors[idx % colors.length];
+                  const color = CATEGORY_COLORS[idx % CATEGORY_COLORS.length];
                   return (
                     <div
                       key={idx}

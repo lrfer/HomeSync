@@ -118,7 +118,15 @@ export function FamilyGroupDrawer({
                   {familyDisplayCode}
                 </code>
               </div>
-              <Button variant="secondary" className="u-w-full" onClick={() => { navigator.clipboard.writeText(familyDisplayCode); showSnackbar(t('family.copiedMsg'), 'success'); }}>
+              <Button variant="secondary" className="u-w-full" onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(familyDisplayCode);
+                  showSnackbar(t('family.copiedMsg'), 'success');
+                } catch {
+                  // Contexto inseguro / permissão negada: não anuncie sucesso falso (R22-S1).
+                  showSnackbar(t('family.copyErr'), 'error');
+                }
+              }}>
                 {t('family.copyBtn')}
               </Button>
 
