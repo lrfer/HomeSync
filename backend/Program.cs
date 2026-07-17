@@ -7,6 +7,7 @@ using HomeSync.Api.Hubs;
 using HomeSync.Api.Filters;
 using FluentValidation;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 using System.Threading.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
@@ -142,11 +143,32 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
+// === Forwarded Headers (reverse proxy / load balancer) ===
+// Atrás de um proxy, recupera o IP real do cliente (X-Forwarded-For) e o esquema original
+// (X-Forwarded-Proto). Sem isto o rate-limit PARTICIONADO por IP (R20-T1) e o HSTS colapsam,
+// pois RemoteIpAddress vira o IP do proxy. KnownProxies/Networks são limpos: só é seguro
+// porque em produção a API é acessível SOMENTE via o proxy confiável (nunca exposta direto).
+var forwardedOptions = new ForwardedHeadersOptions
+{
+    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
+};
+forwardedOptions.KnownIPNetworks.Clear();
+forwardedOptions.KnownProxies.Clear();
+app.UseForwardedHeaders(forwardedOptions);
+
 // === Inicializar PostgreSQL ===
 await app.InitializeDatabaseAsync();
 
 // === Middleware de Erros Global ===
 app.UseMiddleware<GlobalExceptionMiddleware>();
+
+// === HSTS (apenas produção) ===
+// Instrui o navegador a só falar HTTPS. TLS é terminado no proxy à frente; não usamos
+// UseHttpsRedirection para não arriscar loop de redirect quando o backend escuta HTTP interno.
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHsts();
+}
 
 // === CORS ===
 app.UseCors("AllowFrontend");
@@ -165,14 +187,16 @@ app.MapControllers();
 // === Mapear SignalR Hubs ===
 app.MapHub<SyncHub>("/api/sync-hub");
 
-// === OpenAPI JSON Endpoint (usado pelo Scalar) ===
-app.UseSwagger();
-
-// === Scalar UI - Documentação OpenAPI ===
-app.MapScalarApiReference(options =>
+// === OpenAPI/Scalar — SOMENTE em desenvolvimento ===
+// Em produção não expomos a documentação/superfície completa da API (info disclosure).
+if (app.Environment.IsDevelopment())
 {
-    // Ensina o Scalar a procurar o JSON gerado pelo Swashbuckle
-    options.WithOpenApiRoutePattern("/swagger/v1/swagger.json");
-});
+    app.UseSwagger();
+    app.MapScalarApiReference(options =>
+    {
+        // Ensina o Scalar a procurar o JSON gerado pelo Swashbuckle
+        options.WithOpenApiRoutePattern("/swagger/v1/swagger.json");
+    });
+}
 
 app.Run();

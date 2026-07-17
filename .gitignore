@@ -2,6 +2,10 @@
 .DS_Store
 .env
 .env.*
+# Exceção: arquivos de EXEMPLO (sem segredos) devem ser versionados
+!.env.example
+!.env.prod.example
+!frontend/.env.example
 *.log
 
 # === Node / Frontend ===

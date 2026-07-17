@@ -1,0 +1,54 @@
+# === Override de PRODUÇÃO ===
+# O docker-compose.yml base é de DESENVOLVIMENTO (roda o backend em ASPNETCORE_ENVIRONMENT=Development,
+# que LIGA o bypass de auth por header X-User-Id/X-User-Role, CORS liberado e RequireHttpsMetadata=false).
+# Este arquivo sobrepõe o base para um deploy seguro.
+#
+# Uso:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#
+# Requer um .env (gitignored) com os segredos — ver .env.prod.example. As variáveis com `:?`
+# fazem o `docker compose` FALHAR se não estiverem definidas (fail-fast, sem defaults inseguros).
+#
+# ⚠️ TLS: coloque um reverse proxy (nginx/traefik/LB) com HTTPS na frente. O backend escuta HTTP
+#    interno (8080) e confia no X-Forwarded-Proto/For do proxy (ForwardedHeaders no Program.cs).
+#    Não exponha as portas 5000/3000/3001 publicamente sem o proxy TLS.
+
+services:
+  db:
+    environment:
+      - POSTGRES_DB=${POSTGRES_DB:-HomeSyncDb}
+      - POSTGRES_USER=${POSTGRES_USER:?defina POSTGRES_USER no .env}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD forte no .env}
+
+  redis:
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?defina REDIS_PASSWORD forte no .env}"]
+
+  backend:
+    environment:
+      # Fecha o bloqueador #1: NÃO rodar em Development em produção.
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ConnectionStrings__DefaultConnection=Host=db;Database=${POSTGRES_DB:-HomeSyncDb};Username=${POSTGRES_USER:?};Password=${POSTGRES_PASSWORD:?}
+      - ConnectionStrings__Redis=redis:6379,password=${REDIS_PASSWORD:?}
+      - Jwt__Secret=${JWT_SECRET:?defina JWT_SECRET aleatório com >=32 chars no .env}
+      - AdminSeed__Email=${ADMIN_EMAIL:?defina ADMIN_EMAIL no .env}
+      - AdminSeed__Password=${ADMIN_PASSWORD:?defina ADMIN_PASSWORD forte no .env}
+      - SuperAdminEmails__0=${ADMIN_EMAIL:?}
+      - Google__ApiKey=${GOOGLE_API_KEY:-}
+      - GitHub__Token=${GITHUB_TOKEN:-}
+      - GitHub__Owner=${GITHUB_OWNER:-lrfer}
+      - GitHub__Repo=${GITHUB_REPO:-HomeSync}
+      # CORS: sem isto o fallback é localhost e o frontend/admin reais seriam bloqueados.
+      - Cors__AllowedOrigins__0=${FRONTEND_ORIGIN:?defina FRONTEND_ORIGIN ex https://app.seudominio.com}
+      - Cors__AllowedOrigins__1=${ADMIN_ORIGIN:?defina ADMIN_ORIGIN ex https://admin.seudominio.com}
+      # E-mail (reset de senha). Se ausente, o reset apenas loga e não envia.
+      - Email__SmtpHost=${SMTP_HOST:-}
+      - Email__SmtpPort=${SMTP_PORT:-587}
+      - Email__UseSsl=${SMTP_USESSL:-true}
+      - Email__From=${SMTP_FROM:-}
+      - Email__FromName=${SMTP_FROMNAME:-HomeSync}
+      - Email__Username=${SMTP_USERNAME:-}
+      - Email__Password=${SMTP_PASSWORD:-}
+      - Email__FrontendBaseUrl=${FRONTEND_ORIGIN:?}
+    # NOTA: o docker compose CONCATENA listas de `ports`, então não dá para "remover" aqui o
+    # `5000:8080` do base. Em prod, restrinja a exposição da porta 5000 por firewall e coloque o
+    # reverse proxy TLS na frente (ou edite os `ports` do base para `127.0.0.1:5000:8080`).
