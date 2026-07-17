@@ -100,7 +100,12 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<ShoppingItem>().HasIndex(s => new { s.ProfileId, s.IsChecked, s.CheckedAt });
         modelBuilder.Entity<PantryItem>().HasIndex(p => p.ProfileId);
         modelBuilder.Entity<Recipe>().HasIndex(r => r.ProfileId);
-        modelBuilder.Entity<DietLog>().HasIndex(d => new { d.ProfileId, d.Date });
+        // R21-B1/T1: ÚNICO — o DietLogWriter faz upsert por dia (read-then-insert). Sem unicidade,
+        // dois AddEntry quase simultâneos (uso rápido, replay offline, duas abas) criavam DUAS
+        // linhas para o mesmo (perfil, dia); GetDietLogByDate devolvia só uma (entradas somem) e
+        // GetDietLogsByRange contava o dia em dobro. O índice único torna o INSERT perdedor um
+        // conflito, tratado como upsert idempotente no writer.
+        modelBuilder.Entity<DietLog>().HasIndex(d => new { d.ProfileId, d.Date }).IsUnique();
         modelBuilder.Entity<MealPlan>().HasIndex(m => m.ProfileId);
         modelBuilder.Entity<User>().HasIndex(u => u.FamilyId);
 

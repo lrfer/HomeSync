@@ -248,6 +248,7 @@ public class PantryController : BaseApiController
     /// <param name="name">O nome do produto (opcional).</param>
     /// <param name="cancellationToken">Token de cancelamento.</param>
     [HttpGet("lookup-nutrition")]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("NutritionPolicy")]
     [ProducesResponseType(typeof(ProductNutritionDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<ProductNutritionDto>> LookupNutrition([FromQuery] string? barcode, [FromQuery] string? name, CancellationToken cancellationToken)
@@ -262,6 +263,7 @@ public class PantryController : BaseApiController
     /// <param name="request">Dados do produto e macros.</param>
     /// <param name="cancellationToken">Token de cancelamento.</param>
     [HttpPost("crowdsource")]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("NutritionPolicy")]
     [ProducesResponseType(typeof(CommercialProduct), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]

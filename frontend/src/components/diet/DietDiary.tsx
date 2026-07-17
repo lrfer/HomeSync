@@ -181,7 +181,7 @@ export function DietDiary({
             {todaysPlannedMeals.map((meal, idx: number) => {
               const wasLogged = (log?.entries || []).some(entry => entry.title.toLowerCase().trim() === meal.recipeTitle.toLowerCase().trim());
               return (
-                <div key={idx} className="flex justify-between items-center" style={{ padding: '6px 0', borderBottom: idx < todaysPlannedMeals.length - 1 ? '1px solid rgba(255,255,255,0.03)' : 'none' }}>
+                <div key={`${meal.dayOfWeek}-${meal.mealType}`} className="flex justify-between items-center" style={{ padding: '6px 0', borderBottom: idx < todaysPlannedMeals.length - 1 ? '1px solid rgba(255,255,255,0.03)' : 'none' }}>
                   <div>
                     <strong className="u-color-accent-secondary u-margin-right-6">{mealTypeLabel(meal.mealType, t)}:</strong>
                     <span>{meal.recipeTitle}</span>
@@ -222,8 +222,9 @@ export function DietDiary({
               <div className="skeleton u-w-full u-mt-md u-height-200" />
             ) : (log?.entries?.length ?? 0) > 0 ? (
               <div className="u-mt-md">
-                {(log!.entries || []).slice().sort((a, b) => (a.time || '').localeCompare(b.time || '')).map((entry, idx) => (
-                  <div key={idx} className="flex justify-between items-center u-padding-10px-0 u-border-bottom-1px-solid-border-color">
+                {(log!.entries || []).slice().sort((a, b) => (a.time || '').localeCompare(b.time || '')).map((entry) => (
+                  // R21-F7: chave estável (hora+título) — a timeline é reordenada por sort, key por índice grudava na linha errada.
+                  <div key={`${entry.time}-${entry.title}`} className="flex justify-between items-center u-padding-10px-0 u-border-bottom-1px-solid-border-color">
                     <div>
                       <span className="u-text-sm u-text-accent u-font-bold">{entry.time}</span>
                       <h4 className="u-margin-2px-0-4px-0 u-text-transform-capitalize">{entry.title}</h4>

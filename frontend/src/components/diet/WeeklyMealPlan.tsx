@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useCallback } from 'react';
 import { mealPlanApi } from '../../services/api';
 import { MealPlan, MealPlanEntry, PlannerShoppingItem, Recipe } from '../../types';
 import { useSnackbar } from '../../context/SnackbarContext';
@@ -52,7 +52,7 @@ export function WeeklyMealPlan({
     return map;
   }, [recipes]);
 
-  const getDayMacros = (dayEntries: MealPlanEntry[]) => {
+  const getDayMacros = useCallback((dayEntries: MealPlanEntry[]) => {
     return dayEntries.reduce((acc, entry) => {
       const r = recipeByTitle.get(entry.recipeTitle.toLowerCase().trim());
       if (r) {
@@ -64,13 +64,20 @@ export function WeeklyMealPlan({
       }
       return acc;
     }, { calories: 0, carbs: 0, protein: 0, fat: 0 });
-  };
+  }, [recipeByTitle]);
 
   const entriesByDay = useMemo(
     () => Array.from({ length: 7 }, (_, i) =>
       weeklyPlan?.entries?.filter((x) => x.dayOfWeek === i) || []
     ),
     [weeklyPlan]
+  );
+
+  // R21-F5: totais por dia memoizados — antes getDayMacros (reduce + calcRecipeMacros) rodava para
+  // os 7 dias em TODA renderização (inclusive ao só abrir/fechar o formulário ou digitar).
+  const dayMacrosByDay = useMemo(
+    () => entriesByDay.map(getDayMacros),
+    [entriesByDay, getDayMacros]
   );
 
   const DAYS_OF_WEEK = [
@@ -212,7 +219,7 @@ export function WeeklyMealPlan({
             <div className="u-gap-md u-mt-md u-display-grid grid-cards-auto">
               {DAYS_OF_WEEK.map((dayName, idx) => {
                 const dayEntries = entriesByDay[idx];
-                const dayMacros = getDayMacros(dayEntries);
+                const dayMacros = dayMacrosByDay[idx];
                 return (
                   <div key={idx} className="glass-card u-p-md u-flex u-justify-between u-flex-direction-column u-min-height-200px u-border-1px-solid-rgba-255-255-255-0-05">
                     <div>
@@ -231,8 +238,10 @@ export function WeeklyMealPlan({
                       )}
                       <div className="u-flex u-flex-direction-column u-gap-6px u-margin-bottom-12px">
                         {dayEntries.length > 0 ? (
-                          dayEntries.map((entry, eIdx: number) => (
-                            <div key={eIdx} className="flex justify-between items-center u-background-bg-secondary u-padding-6px-8px u-border-radius-border-radius-sm u-font-size-0-82rem">
+                          dayEntries.map((entry) => (
+                            // R21-F7: chave estável por slot (dia+refeição) — refeições são removidas
+                            // por mealType, então key por índice grudava estado/animação na linha errada.
+                            <div key={`${entry.dayOfWeek}-${entry.mealType}`} className="flex justify-between items-center u-background-bg-secondary u-padding-6px-8px u-border-radius-border-radius-sm u-font-size-0-82rem">
                               <div className="u-flex-1">
                                 <strong className="u-color-accent-secondary">{mealTypeLabel(entry.mealType, t)}:</strong> {entry.recipeTitle}
                                 <span className="u-text-secondary u-margin-left-4">{`(${entry.servings}p)`}</span>
@@ -275,8 +284,8 @@ export function WeeklyMealPlan({
                 {t('planner.shoppingListDesc')}
               </p>
               <div className="grid grid-2 u-gap-md">
-                {plannerShoppingList.map((item, idx) => (
-                  <div key={idx} className="flex justify-between items-center u-padding-8px-0 u-border-bottom-1px-solid-border-color">
+                {plannerShoppingList.map((item) => (
+                  <div key={item.name} className="flex justify-between items-center u-padding-8px-0 u-border-bottom-1px-solid-border-color">
                     <div>
                       <span className="u-font-semibold">{item.name}</span>
                       <div className="u-text-sm u-text-secondary">

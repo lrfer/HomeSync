@@ -32,12 +32,14 @@ public class GetDietLogByDateQueryHandler : IQueryHandler<GetDietLogByDateQuery,
     public async Task<DietLog?> HandleAsync(GetDietLogByDateQuery query, CancellationToken cancellationToken = default)
     {
         var profileId = _userContext.ActiveProfileId;
+        // R21-B7/T4: fail-CLOSED — perfil vazio não retorna diário de outro perfil.
+        if (string.IsNullOrEmpty(profileId)) return null;
         var startOfDay = DateTime.SpecifyKind(query.Date.Date, DateTimeKind.Utc);
         var endOfDay = DateTime.SpecifyKind(startOfDay.AddDays(1), DateTimeKind.Utc);
-        return await _dietLogRepository.FindOneAsync(d => 
-            d.Date >= startOfDay && 
-            d.Date < endOfDay && 
-            (string.IsNullOrEmpty(profileId) || d.ProfileId == profileId), cancellationToken);
+        return await _dietLogRepository.FindOneAsync(d =>
+            d.Date >= startOfDay &&
+            d.Date < endOfDay &&
+            d.ProfileId == profileId, cancellationToken);
     }
 }
 

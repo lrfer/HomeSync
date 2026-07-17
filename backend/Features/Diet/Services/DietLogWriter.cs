@@ -32,6 +32,14 @@ public class DietLogWriter : IDietLogWriter
     public async Task<DietLog> UpsertAsync(DietLog dietLog, CancellationToken cancellationToken = default)
     {
         var profileId = _userContext.ActiveProfileId;
+        // R21-B7/T4: fail-CLOSED — perfil vazio nunca deve casar/sobrescrever o diário de outro
+        // perfil (alinhado ao DeleteDietLogCommandHandler). Requisição autenticada sempre tem
+        // ActiveProfileId (cai em UserId), então isto só barra chamada anômala sem contexto.
+        if (string.IsNullOrEmpty(profileId))
+        {
+            throw new Exceptions.ForbiddenException("error.accessDeniedNotYourProfile");
+        }
+
         dietLog.ProfileId = profileId;
         dietLog.Date = DateTime.SpecifyKind(dietLog.Date.Date, DateTimeKind.Utc);
         var startOfDay = dietLog.Date;
@@ -40,7 +48,7 @@ public class DietLogWriter : IDietLogWriter
         var existing = await _dietLogRepository.FindOneAsync(d =>
             d.Date >= startOfDay &&
             d.Date < endOfDay &&
-            (string.IsNullOrEmpty(profileId) || d.ProfileId == profileId));
+            d.ProfileId == profileId);
 
         if (existing != null)
         {

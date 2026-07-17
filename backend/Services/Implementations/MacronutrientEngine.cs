@@ -35,10 +35,23 @@ public class MacronutrientEngine : IMacronutrientEngine
     {
         foreach (var provider in _providers)
         {
-            var result = await provider.TryGetNutritionAsync(barcode, name, cancellationToken);
-            if (result != null)
+            try
             {
-                return result;
+                var result = await provider.TryGetNutritionAsync(barcode, name, cancellationToken);
+                if (result != null)
+                {
+                    return result;
+                }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw; // cancelamento do usuário propaga
+            }
+            catch (Exception ex)
+            {
+                // R21-B3: um provider que lança (ex.: blip de DB no Local/Generic, que não têm
+                // try/catch próprio) não pode abortar a cadeia inteira — segue para o fallback.
+                _logger.LogWarning(ex, "Provider de nutrição {Provider} falhou; tentando o próximo da cadeia.", provider.GetType().Name);
             }
         }
 
@@ -76,7 +89,8 @@ public class MacronutrientEngine : IMacronutrientEngine
             ephemeralContext.Set<GlobalProduct>().Add(newGlobal);
         }
 
-        // Persiste ou atualiza no catálogo local
+        // Persiste no catálogo local. Decisão R11-S5 (Opção A): só create — manter o 1º cadastro,
+        // ignorar updates de barcode existente (evita sobrescrita cross-família).
         var localProduct = await ephemeralContext.CommercialProducts
             .FirstOrDefaultAsync(p => p.Barcode == barcode, cancellationToken);
 
@@ -84,34 +98,32 @@ public class MacronutrientEngine : IMacronutrientEngine
         {
             localProduct = NutritionMappingExtensions.ToCommercialProduct(barcode, name, brand, macros);
             ephemeralContext.CommercialProducts.Add(localProduct);
+        }
+        else
+        {
+            _logger.LogInformation("Produto {Barcode} já existe no catálogo local. Ignorando sobrescrita (política 'apenas criação').", barcode);
+        }
 
+        if (ephemeralContext.ChangeTracker.HasChanges())
+        {
             try
             {
                 await ephemeralContext.SaveChangesAsync(cancellationToken);
             }
             catch (DbUpdateException ex)
             {
-                _logger.LogError(ex, "Erro de concorrência ou persistência ao gravar Crowdsourcing para o barcode {Barcode}.", barcode);
-                throw; // R11-B1: Propagamos a exceção ao invés de falso-positivo, pois o produto não foi de fato gravado.
-            }
-        }
-        else
-        {
-            if (existingGlobal == null)
-            {
-                try
+                // R21-B2: dois requests concorrentes com o MESMO barcode inédito — o perdedor da
+                // corrida viola o índice único (Barcode). O produto FOI gravado (pelo vencedor),
+                // então é IDEMPOTENTE: re-consulta e devolve o existente em vez de propagar 500.
+                _logger.LogInformation(ex, "Barcode {Barcode} gravado concorrentemente por outro request; devolvendo o registro existente.", barcode);
+                using var freshContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+                var winner = await freshContext.CommercialProducts.FirstOrDefaultAsync(p => p.Barcode == barcode, cancellationToken);
+                if (winner != null)
                 {
-                    await ephemeralContext.SaveChangesAsync(cancellationToken);
+                    return winner;
                 }
-                catch (DbUpdateException ex)
-                {
-                    _logger.LogError(ex, "Erro ao gravar produto global para o barcode {Barcode}.", barcode);
-                    throw;
-                }
+                throw; // violação de outra natureza (não a corrida esperada) — propaga
             }
-            // Decisão R11-S5 (Opção A): só create — manter o 1º cadastro, ignorar updates de barcode existente.
-            // É mais simples e seguro para evitar sobrescrita indevida cross-família.
-            _logger.LogInformation("Produto {Barcode} já existe no catálogo local. Ignorando sobrescrita (política 'apenas criação').", barcode);
         }
 
         return localProduct;

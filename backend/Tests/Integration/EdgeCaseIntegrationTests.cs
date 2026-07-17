@@ -355,4 +355,89 @@ public class EdgeCaseIntegrationTests
         var item = await verify.ShoppingItems.FirstAsync(s => s.Id == id);
         item.Price.Should().Be(13.00m, "numeric(12,2) arredonda para 2 casas");
     }
+
+    // ─────────────────────────────────────────────────────────────
+    //  DietLog — índice único por (perfil, dia) + upsert idempotente (R21-B1)
+    // ─────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task DietLog_IndiceUnico_BloqueiaDoisDiariosNoMesmoDia()
+    {
+        var profileId = $"diet-uniq-{Guid.NewGuid()}";
+        var day = DateTime.SpecifyKind(new DateTime(2026, 5, 10), DateTimeKind.Utc);
+        await using var ctx = _fixture.CreateDbContext();
+
+        ctx.DietLogs.Add(new DietLog { Id = Guid.NewGuid().ToString(), ProfileId = profileId, Date = day });
+        await ctx.SaveChangesAsync();
+
+        ctx.DietLogs.Add(new DietLog { Id = Guid.NewGuid().ToString(), ProfileId = profileId, Date = day });
+        var act = async () => await ctx.SaveChangesAsync();
+
+        await act.Should().ThrowAsync<DbUpdateException>("índice único (ProfileId, Date) impede duas linhas no mesmo dia");
+    }
+
+    [Fact]
+    public async Task DietLogWriter_UpsertDuasVezesMesmoDia_AtualizaUmaLinha()
+    {
+        var profileId = $"diet-upsert-{Guid.NewGuid()}";
+        var userContext = new Mock<IUserContext>();
+        userContext.Setup(u => u.ActiveProfileId).Returns(profileId);
+        var day = new DateTime(2026, 6, 1);
+
+        await using (var ctx1 = _fixture.CreateDbContext())
+        {
+            var writer = new HomeSync.Api.Features.Diet.Services.DietLogWriter(new DietLogRepository(ctx1), userContext.Object);
+            await writer.UpsertAsync(new DietLog { Date = day, Entries = new List<DietEntry> { new() { Title = "Café", Quantity = 1, Unit = "un" } } });
+            await ctx1.SaveChangesAsync();
+        }
+
+        await using (var ctx2 = _fixture.CreateDbContext())
+        {
+            var writer = new HomeSync.Api.Features.Diet.Services.DietLogWriter(new DietLogRepository(ctx2), userContext.Object);
+            await writer.UpsertAsync(new DietLog { Date = day, Entries = new List<DietEntry> { new() { Title = "Café" }, new() { Title = "Pão" } } });
+            await ctx2.SaveChangesAsync();
+        }
+
+        await using var verify = _fixture.CreateDbContext();
+        var rows = await verify.DietLogs.Where(d => d.ProfileId == profileId).ToListAsync();
+        rows.Should().HaveCount(1, "upsert por dia atualiza a linha existente");
+        rows[0].Entries.Should().HaveCount(2);
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    //  Crowdsource idempotente sob concorrência (R21-B2)
+    // ─────────────────────────────────────────────────────────────
+
+    private sealed class TestDbContextFactory : IDbContextFactory<AppDbContext>
+    {
+        private readonly string _conn;
+        public TestDbContextFactory(string conn) => _conn = conn;
+        public AppDbContext CreateDbContext()
+            => new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(_conn).Options);
+    }
+
+    [Fact]
+    public async Task Crowdsource_ConcorrenteMesmoBarcode_NaoLanca_UmaLinhaNoCatalogo()
+    {
+        var barcode = "789" + Guid.NewGuid().ToString("N").Substring(0, 9); // 12 dígitos-ish únicos
+        var factory = new TestDbContextFactory(_fixture.ConnectionString);
+        var engine = new MacronutrientEngine(
+            System.Array.Empty<HomeSync.Api.Services.NutritionProviders.INutritionProvider>(),
+            factory,
+            NullLogger<MacronutrientEngine>.Instance);
+
+        var macros = new Macros { Calories = 100, Carbs = 10, Proteins = 5, Fats = 2 };
+
+        // Dois cadastros do MESMO barcode inédito quase simultâneos: o perdedor da corrida viola o
+        // índice único e deve ser tratado idempotentemente (re-lê e devolve), sem estourar 500.
+        var t1 = engine.CrowdsourceProductAsync(barcode, "Produto X", "Marca", macros, "prof-1");
+        var t2 = engine.CrowdsourceProductAsync(barcode, "Produto X", "Marca", macros, "prof-2");
+        var act = async () => await Task.WhenAll(t1, t2);
+
+        await act.Should().NotThrowAsync();
+
+        await using var verify = _fixture.CreateDbContext();
+        var count = await verify.CommercialProducts.CountAsync(p => p.Barcode == barcode);
+        count.Should().Be(1, "só uma linha por barcode no catálogo (idempotente)");
+    }
 }

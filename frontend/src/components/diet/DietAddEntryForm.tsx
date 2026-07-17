@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { dietApi, pantryApi } from '../../services/api';
 import { getErrorMessage } from '../../utils/getErrorMessage';
 import { Recipe, PantryItem, DietEntry } from '../../types';
@@ -7,13 +7,26 @@ import { calcRecipeMacros } from '../../utils/macroCalculator';
 import { Button } from '../ui';
 import { useTranslation } from 'react-i18next';
 
+// R21-F8: prefill do OCR/dispensa — antes `any`.
+export interface DietPrefillValues {
+  inputType?: string;
+  name?: string;
+  quantity?: string;
+  unit?: string;
+  hour?: string;
+  calories?: string;
+  carbs?: string;
+  proteins?: string;
+  fats?: string;
+}
+
 interface DietAddEntryFormProps {
   recipes: Recipe[];
   pantryItems: PantryItem[];
   date: string;
   onEntryAdded: () => void;
   alert: (msg: string) => void;
-  prefillValues?: any;
+  prefillValues?: DietPrefillValues;
 }
 
 export function DietAddEntryForm({
@@ -57,10 +70,19 @@ export function DietAddEntryForm({
     }
   }, [prefillValues]);
 
-  // Pre-fill form when recipe/pantry item is selected
+  // R21-F9: recipes/pantryItems em ref — antes estavam nas deps do efeito e um reload em background
+  // (o DietPage refaz loadSearchData no mount/troca de perfil) re-executava o prefill e sobrescrevia
+  // a quantidade/macros que o usuário tinha editado. Agora o prefill dispara SÓ na troca de seleção.
+  const recipesRef = useRef(recipes);
+  const pantryRef = useRef(pantryItems);
+  useEffect(() => {
+    recipesRef.current = recipes;
+    pantryRef.current = pantryItems;
+  });
+
   useEffect(() => {
     if (inputType === 'receita' && selectedRecipeId) {
-      const r = recipes.find(x => x.id === selectedRecipeId);
+      const r = recipesRef.current.find(x => x.id === selectedRecipeId);
       if (r) {
         setName(r.title);
         setUnit('porção');
@@ -72,7 +94,7 @@ export function DietAddEntryForm({
         setFats(String(macros.fat));
       }
     } else if (inputType === 'dispensa' && selectedPantryId) {
-      const p = pantryItems.find(x => x.id === selectedPantryId);
+      const p = pantryRef.current.find(x => x.id === selectedPantryId);
       if (p) {
         setName(p.name);
         setUnit(p.unit);
@@ -85,7 +107,7 @@ export function DietAddEntryForm({
         }
       }
     }
-  }, [inputType, selectedRecipeId, selectedPantryId, recipes, pantryItems]);
+  }, [inputType, selectedRecipeId, selectedPantryId]);
 
   async function handleAddEntry(e: React.FormEvent) {
     e.preventDefault();

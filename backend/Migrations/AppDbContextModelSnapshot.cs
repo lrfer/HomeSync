@@ -62,7 +62,8 @@ namespace HomeSync.Api.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ProfileId", "Date");
+                    b.HasIndex("ProfileId", "Date")
+                        .IsUnique();
 
                     b.ToTable("DietLogs");
                 });

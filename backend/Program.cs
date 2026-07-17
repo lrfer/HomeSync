@@ -67,6 +67,17 @@ builder.Services.AddRateLimiter(options =>
             QueueLimit = 0,
             QueueProcessingOrder = QueueProcessingOrder.OldestFirst
         }));
+    // R21-T2: nutrição (lookup-nutrition/crowdsource) escreve no catálogo GLOBAL compartilhado e
+    // amplifica chamadas externas ao OpenFoodFacts — limita por IP para evitar poluição do catálogo
+    // e o IP do servidor ser bloqueado pelo OFF.
+    options.AddPolicy("NutritionPolicy", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(ClientPartitionKey(httpContext), _ => new FixedWindowRateLimiterOptions
+        {
+            Window = TimeSpan.FromMinutes(1),
+            PermitLimit = 60,
+            QueueLimit = 0,
+            QueueProcessingOrder = QueueProcessingOrder.OldestFirst
+        }));
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 });
 

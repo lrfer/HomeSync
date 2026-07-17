@@ -1,4 +1,5 @@
 import { matchPantryItem } from './pantryMatcher';
+import { PantryItem, MacrosDto } from '../types';
 
 // =====================================================================
 // Tipos
@@ -9,6 +10,15 @@ export interface MacroTotals {
   carbs: number;
   protein: number;
   fat: number;
+}
+
+// R21-F8: forma estrutural mínima de um ingrediente para cálculo de macros (antes `any[]`).
+export interface MacroSource {
+  name?: string;
+  quantity?: number;
+  unit?: string;
+  macrosPer100?: (MacrosDto & { protein?: number; fat?: number }) | null;
+  macros?: (MacrosDto & { protein?: number; fat?: number }) | null;
 }
 
 // =====================================================================
@@ -24,10 +34,10 @@ export interface MacroTotals {
  * @param pantryItems Opcional: lista de itens da dispensa para busca de macros substitutos.
  */
 export function calcRecipeMacros(
-  ingredients: any[],
+  ingredients: MacroSource[],
   recipeServings: number = 1,
   requestedServings: number = 1,
-  pantryItems?: any[]
+  pantryItems?: PantryItem[]
 ): MacroTotals {
   const totalForWholeRecipe = (ingredients || []).reduce(
     (acc, ing) => {

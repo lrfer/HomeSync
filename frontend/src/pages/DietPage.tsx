@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { dietApi, pantryApi, recipesApi, mealPlanApi } from '../services/api';
 import { isOnline } from '../services/offlineSync';
 import { DietLog, PantryItem, Recipe, MealPlan } from '../types';
@@ -146,10 +146,11 @@ export default function DietPage({ profileId }: DietPageProps) {
     }
   }
 
-  // Derived
-  const calorieGoal = (log as any)?.calorieGoal || 2000;
+  // Derived (R21-F6: memoizados — antes recalculavam reduce/filter a cada render e repassavam
+  // novas referências para DietDiary→DietMacroRings; `calorieGoal` já existe no tipo DietLogDto).
+  const calorieGoal = log?.calorieGoal || 2000;
 
-  const totals = (log?.entries || []).reduce((acc, curr) => {
+  const totals = useMemo(() => (log?.entries || []).reduce((acc, curr) => {
     if (curr.macros) {
       acc.calories += curr.macros.calories || 0;
       acc.carbs    += curr.macros.carbs    || 0;
@@ -157,10 +158,13 @@ export default function DietPage({ profileId }: DietPageProps) {
       acc.fats     += curr.macros.fats     || 0;
     }
     return acc;
-  }, { calories: 0, carbs: 0, proteins: 0, fats: 0 });
+  }, { calories: 0, carbs: 0, proteins: 0, fats: 0 }), [log]);
 
-  const activeDayIndex = new Date(date + 'T12:00:00Z').getDay();
-  const todaysPlannedMeals = (weeklyPlan?.entries || []).filter((x) => x.dayOfWeek === activeDayIndex);
+  const activeDayIndex = useMemo(() => new Date(date + 'T12:00:00Z').getDay(), [date]);
+  const todaysPlannedMeals = useMemo(
+    () => (weeklyPlan?.entries || []).filter((x) => x.dayOfWeek === activeDayIndex),
+    [weeklyPlan, activeDayIndex]
+  );
 
   return (
     <div>

@@ -19,30 +19,28 @@ public class UnitConverterService : IUnitConverterService
         "copo", "copos"
     };
 
+    // R21-B6: GetCleanIngredientName roda RemoveDiacritics ANTES do lookup — chaves ACENTUADAS
+    // ("açúcar", "óleo", "água", "chocolate em pó", "fermento em pó") eram inalcançáveis (código
+    // morto). Mantidas só as versões sem acento (para as quais a normalização converge).
     private static readonly Dictionary<string, string> ExactIngredientMappings = new(StringComparer.OrdinalIgnoreCase)
     {
         { "farinha", "farinha" },
         { "farinha de trigo", "farinha" },
         { "acucar", "acucar" },
-        { "açúcar", "acucar" },
         { "manteiga", "manteiga" },
         { "margarina", "margarina" },
         { "oleo", "oleo" },
-        { "óleo", "oleo" },
         { "oleo de soja", "oleo" },
         { "leite", "leite" },
         { "leite integral", "leite" },
         { "agua", "agua" },
-        { "água", "agua" },
         { "ovo", "ovo" },
         { "ovos", "ovo" },
         { "cacau", "cacau" },
         { "chocolate em po", "chocolate em po" },
-        { "chocolate em pó", "chocolate em po" },
         { "sal", "sal" },
         { "fermento", "fermento" },
-        { "fermento em po", "fermento" },
-        { "fermento em pó", "fermento" }
+        { "fermento em po", "fermento" }
     };
     private readonly Dictionary<string, double> _standardFactors = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, (double CupGrams, double TbspGrams)> _densityMap = new(StringComparer.OrdinalIgnoreCase);
@@ -95,8 +93,9 @@ public class UnitConverterService : IUnitConverterService
 
     private static readonly Dictionary<string, (double CupGrams, double TbspGrams)> DefaultDensityMap = new(StringComparer.OrdinalIgnoreCase)
     {
+        // "farinha de trigo" removido: GetCleanIngredientName já normaliza para "farinha" antes do
+        // lookup de densidade — a chave nunca era atingida (R21-B6).
         { "farinha", (120, 7.5) },
-        { "farinha de trigo", (120, 7.5) },
         { "acucar", (200, 12.5) },
         { "manteiga", (225, 14) },
         { "margarina", (225, 14) },
@@ -213,11 +212,18 @@ public class UnitConverterService : IUnitConverterService
     {
         if (unit.Contains("xícara") || unit.Contains("xicara") || unit == "cup" || unit == "cups")
             return density.CupGrams > 0 ? density.CupGrams : 200;
+        // R21-B5: copo (200ml) e colher de sobremesa (10ml) estavam em CulinaryUnits mas caíam no
+        // `return 0` → a conversão ignorava a densidade (tratava ml como grama). Derivamos da
+        // densidade da xícara (240ml) / colher de sopa (15ml).
+        if (unit.Contains("copo"))
+            return density.CupGrams > 0 ? density.CupGrams * (200.0 / 240.0) : 200;
+        if (unit.Contains("sobremesa"))
+            return density.TbspGrams > 0 ? density.TbspGrams * (10.0 / 15.0) : 10;
         if (unit.Contains("sopa") || unit == "tbsp")
             return density.TbspGrams > 0 ? density.TbspGrams : 12;
         if (unit.Contains("chá") || unit == "tsp")
             return density.TbspGrams > 0 ? density.TbspGrams / 3.0 : 4;
-        
+
         return 0;
     }
 
