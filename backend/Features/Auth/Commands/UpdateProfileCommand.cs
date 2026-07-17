@@ -36,6 +36,11 @@ public class UpdateProfileCommandHandler : ICommandHandler<UpdateProfileCommand>
         {
             throw new Exceptions.NotFoundException("error.profileNotFound");
         }
+        // Preserva o OwnerId: o UserProfileDto não carrega OwnerId, então Map<UserProfile>(dto) o
+        // traz NULL e o SetValues zeraria o dono. OwnerId==null torna o perfil "legado" =
+        // visível/editável/deletável por TODOS os usuários de qualquer família (IDOR cross-tenant).
+        // (CreatedAt é protegido globalmente no AppDbContext.SaveChanges.)
+        command.Profile.OwnerId = existing.OwnerId;
         _profileRepository.Update(command.Id, command.Profile);
     }
 }

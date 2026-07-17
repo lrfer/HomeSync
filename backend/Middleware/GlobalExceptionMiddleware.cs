@@ -73,6 +73,10 @@ public class GlobalExceptionMiddleware
 
     private static async Task HandleHttpResponseExceptionAsync(HttpContext context, HomeSync.Api.Exceptions.HttpResponseException exception)
     {
+        // Se a resposta já começou a ser enviada (streaming/escrita parcial), mexer no StatusCode
+        // lança InvalidOperationException e mascara a exceção original. Já foi logada no catch.
+        if (context.Response.HasStarted) return;
+
         context.Response.ContentType = "application/problem+json";
         context.Response.StatusCode = exception.StatusCode;
 
@@ -135,6 +139,10 @@ public class GlobalExceptionMiddleware
 
     private async Task HandleExceptionAsync(HttpContext context, Exception exception)
     {
+        // Resposta já iniciada: não dá para trocar o StatusCode sem lançar e mascarar a original
+        // (já logada no catch acima).
+        if (context.Response.HasStarted) return;
+
         context.Response.ContentType = "application/problem+json";
         context.Response.StatusCode = (int)HttpStatusCode.InternalServerError;
 

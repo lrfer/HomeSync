@@ -32,18 +32,23 @@ export function useRecipeForm(id: string | undefined, profileId: string | null) 
   const [existingTags, setExistingTags] = useState<string[]>([]);
 
   useEffect(() => {
+    // Guarda de corrida: se `id` mudar (ou o form desmontar) com fetch em voo, a resposta antiga
+    // não pode resolver depois e sobrescrever o formulário com dados da receita anterior.
+    let alive = true;
     pantryApi.getAll()
-      .then(data => setPantryItems(data || []))
+      .then(data => { if (alive) setPantryItems(data || []); })
       .catch(console.error);
 
     recipesApi.getAll().then(all => {
+      if (!alive) return;
       const tagsSet = new Set<string>(DEFAULT_TAGS);
       all.forEach(r => r.tags?.forEach(t => t && tagsSet.add(t)));
       setExistingTags(Array.from(tagsSet));
     }).catch(console.error);
 
-    if (!id) return;
+    if (!id) return () => { alive = false; };
     recipesApi.getById(id).then(r => {
+      if (!alive) return;
       setTitle(r.title || '');
       setDescription(r.description || '');
       setPrepTime(r.prepTime || 30);
@@ -65,6 +70,7 @@ export function useRecipeForm(id: string | undefined, profileId: string | null) 
         fats: r.macros.fats || 0,
       } : { calories: 0, carbs: 0, proteins: 0, fats: 0 });
     }).catch(console.error);
+    return () => { alive = false; };
   }, [id]);
 
   function recalcMacros() {

@@ -113,4 +113,23 @@ public class RecipeAvailabilityCalculatorTests
         result.MatchPercentage.Should().Be(100);
         result.UrgencyScore.Should().Be(0);
     }
+
+    [Fact]
+    public void Calculate_DuplicatePantryNames_DoesNotThrow_AndSumsQuantities()
+    {
+        // Regressão: dois itens de dispensa com o mesmo nome (colisão case-insensitive) faziam o
+        // ToDictionary lançar ArgumentException → 500 em TODO o GET /recipes/available.
+        var recipe = MakeRecipe(("arroz", 150));
+        var pantry = new List<PantryItem>
+        {
+            MakePantry("Arroz", 100),
+            MakePantry("arroz", 100),
+        };
+
+        var act = () => _sut.Calculate(recipe, pantry);
+
+        act.Should().NotThrow();
+        // 100 + 100 = 200 >= 150 → disponível (quantidades somadas)
+        _sut.Calculate(recipe, pantry).IsExactMatch.Should().BeTrue();
+    }
 }

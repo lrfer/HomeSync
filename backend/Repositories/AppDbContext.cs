@@ -13,6 +13,32 @@ public class AppDbContext : DbContext
     {
     }
 
+    public override int SaveChanges()
+    {
+        ProtectImmutableCreatedAt();
+        return base.SaveChanges();
+    }
+
+    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        ProtectImmutableCreatedAt();
+        return base.SaveChangesAsync(cancellationToken);
+    }
+
+    // CreatedAt é imutável após a criação. Vários updates mapeiam DTO→entidade e o DTO não carrega
+    // CreatedAt → o SetValues do repositório o sobrescreveria para UtcNow (reordena listas por data
+    // e perde a criação real). Protege QUALQUER entidade que tenha a propriedade.
+    private void ProtectImmutableCreatedAt()
+    {
+        foreach (var entry in ChangeTracker.Entries())
+        {
+            if (entry.State == EntityState.Modified && entry.Metadata.FindProperty("CreatedAt") != null)
+            {
+                entry.Property("CreatedAt").IsModified = false;
+            }
+        }
+    }
+
     // Catálogo nutricional de referência
     public DbSet<BaseIngredient> BaseIngredients { get; set; } = null!;
     public DbSet<CommercialProduct> CommercialProducts { get; set; } = null!;

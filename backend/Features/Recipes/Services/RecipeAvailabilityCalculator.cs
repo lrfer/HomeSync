@@ -21,8 +21,14 @@ public class RecipeAvailabilityCalculator : IRecipeAvailabilityCalculator
             return new RecipeAvailabilityResult(true, true, 100.0, 0);
         }
 
-        var pantryDict = pantryItems.ToDictionary(p => p.Name.ToLowerInvariant(), p => p);
-        
+        // Agrupa por nome somando quantidades: dois itens de dispensa com o mesmo nome
+        // (ex.: "Arroz" cadastrado duas vezes, ou "Leite"/"leite") faziam o ToDictionary lançar
+        // ArgumentException e derrubar TODO o GET /recipes/available com 500. Não há índice único
+        // em PantryItem(ProfileId, Name), então a colisão é trivial em uso real.
+        var pantryQtyByName = pantryItems
+            .GroupBy(p => p.Name.ToLowerInvariant())
+            .ToDictionary(g => g.Key, g => g.Sum(p => p.Quantity));
+
         var expiryThreshold = DateTime.UtcNow.AddDays(3);
         var expiringNames = pantryItems
             .Where(p => p.ExpirationDate.HasValue && p.ExpirationDate.Value <= expiryThreshold)
@@ -37,7 +43,7 @@ public class RecipeAvailabilityCalculator : IRecipeAvailabilityCalculator
             var name = ingredient.Name.ToLowerInvariant();
             bool isMatched = false;
 
-            if (pantryDict.TryGetValue(name, out var p) && p.Quantity >= ingredient.Quantity)
+            if (pantryQtyByName.TryGetValue(name, out var qty) && qty >= ingredient.Quantity)
             {
                 isMatched = true;
             }
@@ -46,7 +52,7 @@ public class RecipeAvailabilityCalculator : IRecipeAvailabilityCalculator
                 if (ingredient.Alternatives != null)
                 {
                     isMatched = ingredient.Alternatives.Any(alt =>
-                        pantryDict.TryGetValue(alt.Name.ToLowerInvariant(), out var ap) && ap.Quantity >= alt.Quantity);
+                        pantryQtyByName.TryGetValue(alt.Name.ToLowerInvariant(), out var aqty) && aqty >= alt.Quantity);
                 }
             }
 
