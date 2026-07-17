@@ -33,7 +33,8 @@ public class RotateRefreshTokenCommandHandler : ICommandHandler<RotateRefreshTok
 
     public async Task<RotateRefreshTokenResult> HandleAsync(RotateRefreshTokenCommand command, CancellationToken cancellationToken = default)
     {
-        var stored = await _refreshTokenRepository.FindOneAsync(rt => rt.Token == command.OldToken, cancellationToken);
+        var oldTokenHash = Helpers.TokenHasher.Hash(command.OldToken);
+        var stored = await _refreshTokenRepository.FindOneAsync(rt => rt.Token == oldTokenHash, cancellationToken);
         if (stored == null)
             throw new Exceptions.UnauthorizedException("error.invalidOrExpiredRefreshToken");
 
@@ -64,7 +65,7 @@ public class RotateRefreshTokenCommandHandler : ICommandHandler<RotateRefreshTok
         {
             Id = Guid.NewGuid().ToString(),
             UserId = user.Id!,
-            Token = newTokenString,
+            Token = Helpers.TokenHasher.Hash(newTokenString), // guarda HASH; o bruto só vai ao cliente
             ExpiresAt = DateTime.UtcNow.AddDays(30),
             CreatedAt = DateTime.UtcNow
         }, cancellationToken);

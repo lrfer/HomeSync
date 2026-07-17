@@ -20,7 +20,8 @@ public class RevokeRefreshTokenCommandHandler : ICommandHandler<RevokeRefreshTok
 
     public async Task HandleAsync(RevokeRefreshTokenCommand command, CancellationToken cancellationToken = default)
     {
-        var stored = await _refreshTokenRepository.FindOneAsync(rt => rt.Token == command.Token && !rt.IsRevoked);
+        var tokenHash = Helpers.TokenHasher.Hash(command.Token);
+        var stored = await _refreshTokenRepository.FindOneAsync(rt => rt.Token == tokenHash && !rt.IsRevoked);
         if (stored == null) return;
         stored.IsRevoked = true;
         _refreshTokenRepository.Update(stored.Id!, stored);

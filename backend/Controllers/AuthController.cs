@@ -213,8 +213,10 @@ public class AuthController : BaseApiController
     /// </summary>
     [HttpPost("refresh")]
     [AllowAnonymous]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("LoginPolicy")]
     [ProducesResponseType(typeof(AuthResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     public async Task<ActionResult<AuthResponseDto>> RefreshToken([FromBody] DTOs.Requests.RefreshTokenRequest request)
     {
         var result = await _mediator.SendAsync(new RotateRefreshTokenCommand(request.RefreshToken));
@@ -232,7 +234,9 @@ public class AuthController : BaseApiController
     /// </summary>
     [HttpPost("logout")]
     [AllowAnonymous]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("LoginPolicy")]
     [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> Logout([FromBody] DTOs.Requests.RefreshTokenRequest request)
     {
         await _mediator.SendAsync(new RevokeRefreshTokenCommand(request.RefreshToken));

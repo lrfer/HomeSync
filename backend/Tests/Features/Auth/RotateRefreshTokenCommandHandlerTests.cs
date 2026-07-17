@@ -50,10 +50,13 @@ public class RotateRefreshTokenCommandHandlerTests
 
         var result = await _sut.HandleAsync(new RotateRefreshTokenCommand("antigo"));
 
-        result.NewRefreshToken.Should().Be("novo-token");
+        result.NewRefreshToken.Should().Be("novo-token"); // o cliente recebe o token BRUTO
         result.User.Id.Should().Be("u1");
         _refreshRepo.Verify(r => r.Update("rt-1", It.Is<RefreshToken>(t => t.IsRevoked)), Times.Once);
-        _refreshRepo.Verify(r => r.CreateAsync(It.Is<RefreshToken>(t => t.Token == "novo-token"), It.IsAny<CancellationToken>()), Times.Once);
+        // ...mas o que se PERSISTE é o HASH do token, nunca o valor bruto.
+        _refreshRepo.Verify(r => r.CreateAsync(
+            It.Is<RefreshToken>(t => t.Token == HomeSync.Api.Helpers.TokenHasher.Hash("novo-token")),
+            It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]

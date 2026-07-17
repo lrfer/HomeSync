@@ -28,7 +28,7 @@ public class IssueRefreshTokenCommandHandler : ICommandHandler<IssueRefreshToken
         {
             Id = Guid.NewGuid().ToString(),
             UserId = command.UserId,
-            Token = tokenString,
+            Token = Helpers.TokenHasher.Hash(tokenString), // guarda HASH; o bruto só vai ao cliente
             ExpiresAt = DateTime.UtcNow.AddDays(30),
             CreatedAt = DateTime.UtcNow
         });

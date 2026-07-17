@@ -13,10 +13,12 @@ public record ChangePasswordCommand(string UserId, ChangePasswordRequest Request
 public class ChangePasswordCommandHandler : ICommandHandler<ChangePasswordCommand>
 {
     private readonly IRepository<User> _userRepository;
+    private readonly IRepository<RefreshToken> _refreshTokenRepository;
 
-    public ChangePasswordCommandHandler(IRepository<User> userRepository)
+    public ChangePasswordCommandHandler(IRepository<User> userRepository, IRepository<RefreshToken> refreshTokenRepository)
     {
         _userRepository = userRepository;
+        _refreshTokenRepository = refreshTokenRepository;
     }
 
     public async Task HandleAsync(ChangePasswordCommand command, CancellationToken cancellationToken = default)
@@ -34,5 +36,14 @@ public class ChangePasswordCommandHandler : ICommandHandler<ChangePasswordComman
 
         user.PasswordHash = Helpers.PasswordHasher.HashPassword(command.Request.NewPassword);
         _userRepository.Update(command.UserId, user);
+
+        // Troca de senha revoga todos os refresh tokens (força novo login em todos os dispositivos),
+        // igual ao reset — sem isto, um token roubado seguiria válido por 30 dias após a troca.
+        var refreshTokens = await _refreshTokenRepository.FindAsync(rt => rt.UserId == command.UserId && !rt.IsRevoked, cancellationToken);
+        foreach (var rt in refreshTokens)
+        {
+            rt.IsRevoked = true;
+            _refreshTokenRepository.Update(rt.Id!, rt);
+        }
     }
 }

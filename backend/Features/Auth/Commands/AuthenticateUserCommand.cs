@@ -45,8 +45,10 @@ public class AuthenticateUserCommandHandler : ICommandHandler<AuthenticateUserCo
             return null;
         }
 
+        // Fallback VAZIO (não 'admin@homesync.com'): config ausente/errada NÃO deve auto-promover
+        // um e-mail conhecido a SystemAdmin no login. Em prod o SuperAdminEmails vem do ambiente.
         var superAdminEmails = _configuration.GetSection("SuperAdminEmails").Get<List<string>>()
-            ?? new List<string> { "admin@homesync.com" };
+            ?? new List<string>();
         bool isSuperAdminEmail = superAdminEmails.Contains(cleanEmail, StringComparer.OrdinalIgnoreCase);
 
         if (isSuperAdminEmail && (user.Role != Roles.SystemAdmin || user.AllowedTabs == null || !user.AllowedTabs.Contains(AllowedTabs.RemoveMember)))

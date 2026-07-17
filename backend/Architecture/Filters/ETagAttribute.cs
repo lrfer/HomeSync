@@ -28,6 +28,10 @@ public class ETagAttribute : ActionFilterAttribute
             }
 
             context.HttpContext.Response.Headers["ETag"] = etag;
+            // Respostas de API são específicas do usuário (dependem do JWT): 'private' impede
+            // caches compartilhados (proxy/CDN) de guardá-las; 'no-cache' obriga revalidação
+            // com If-None-Match (que é o propósito do ETag).
+            context.HttpContext.Response.Headers["Cache-Control"] = "private, no-cache";
         }
 
         base.OnActionExecuted(context);
