@@ -1,0 +1,358 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using FluentAssertions;
+using HomeSync.Api.Architecture.CQRS;
+using HomeSync.Api.DomainEvents;
+using HomeSync.Api.Exceptions;
+using HomeSync.Api.Features.Recipes;
+using HomeSync.Api.Features.Shopping;
+using HomeSync.Api.Models;
+using HomeSync.Api.Repositories;
+using HomeSync.Api.Repositories.Implementations;
+using HomeSync.Api.Services;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
+
+namespace HomeSync.Api.Tests.Integration;
+
+/// <summary>
+/// Edge cases contra o Postgres REAL (Testcontainers) — cenários que o provider InMemory dos
+/// UnitTests não exercita: citext (case-insensitivity), índices únicos, isolamento de perfil (IDOR),
+/// fluxos transacionais (finish/restock) e a interação PurchaseHistory ↔ handler de domínio (R20).
+/// </summary>
+[Collection("Integration")]
+public class EdgeCaseIntegrationTests
+{
+    private readonly IntegrationTestFixture _fixture;
+
+    public EdgeCaseIntegrationTests(IntegrationTestFixture fixture)
+    {
+        _fixture = fixture;
+    }
+
+    private ShoppingItemCheckedBusinessHandler CreateCheckedHandler(AppDbContext ctx) =>
+        new(new SqlRepository<PurchaseHistory>(ctx), ctx, NullLogger<ShoppingItemCheckedBusinessHandler>.Instance);
+
+    private static ShoppingItemCheckedEvent Checked(string name, string profileId) =>
+        new(name, true, profileId, profileId, "user-1", "Ana");
+
+    // ─────────────────────────────────────────────────────────────
+    //  PurchaseHistory — citext + índice único + handler (R20-B4)
+    // ─────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task PurchaseHistory_CheckInMesmoItemCasingDiferente_IncrementaMesmaLinha_NaoDuplica()
+    {
+        var profileId = $"ph-inc-{Guid.NewGuid()}";
+
+        // 1º check-in "Café" (contexto próprio, commit ao final — o handler não comita, R20-B6)
+        await using (var ctx1 = _fixture.CreateDbContext())
+        {
+            await CreateCheckedHandler(ctx1).HandleAsync(Checked("Café", profileId));
+            await ctx1.SaveChangesAsync();
+        }
+
+        // 2º check-in "café" (casing diferente), contexto NOVO → FindOne consulta o banco (não o cache).
+        await using (var ctx2 = _fixture.CreateDbContext())
+        {
+            await CreateCheckedHandler(ctx2).HandleAsync(Checked("café", profileId));
+            await ctx2.SaveChangesAsync();
+        }
+
+        await using var verify = _fixture.CreateDbContext();
+        var rows = await verify.PurchaseHistories.Where(h => h.ProfileId == profileId).ToListAsync();
+        rows.Should().HaveCount(1, "citext torna 'Café' e 'café' o mesmo item — deve incrementar, não duplicar");
+        rows[0].TimesBought.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task PurchaseHistory_IndiceUnico_BloqueiaDuplicataCaseInsensitivePorPerfil()
+    {
+        var profileId = $"ph-uniq-{Guid.NewGuid()}";
+        await using var ctx = _fixture.CreateDbContext();
+
+        ctx.PurchaseHistories.Add(new PurchaseHistory { Id = Guid.NewGuid().ToString(), Name = "Sal", ProfileId = profileId, TimesBought = 1 });
+        await ctx.SaveChangesAsync();
+
+        ctx.PurchaseHistories.Add(new PurchaseHistory { Id = Guid.NewGuid().ToString(), Name = "sal", ProfileId = profileId, TimesBought = 1 });
+        var act = async () => await ctx.SaveChangesAsync();
+
+        await act.Should().ThrowAsync<DbUpdateException>("índice único (ProfileId, Name citext) bloqueia 'Sal'/'sal' no mesmo perfil");
+    }
+
+    [Fact]
+    public async Task PurchaseHistory_MesmoNomePerfisDiferentes_Coexistem()
+    {
+        var profileA = $"ph-a-{Guid.NewGuid()}";
+        var profileB = $"ph-b-{Guid.NewGuid()}";
+        await using var ctx = _fixture.CreateDbContext();
+
+        ctx.PurchaseHistories.Add(new PurchaseHistory { Id = Guid.NewGuid().ToString(), Name = "Arroz", ProfileId = profileA, TimesBought = 1 });
+        ctx.PurchaseHistories.Add(new PurchaseHistory { Id = Guid.NewGuid().ToString(), Name = "Arroz", ProfileId = profileB, TimesBought = 1 });
+
+        var act = async () => await ctx.SaveChangesAsync();
+        await act.Should().NotThrowAsync("o único é (ProfileId, Name) — perfis diferentes não colidem");
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    //  B7 — create nunca nasce "comprado"
+    // ─────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task CreateShoppingItem_ComIsCheckedForjado_PersisteComoNaoComprado()
+    {
+        var profileId = $"b7-{Guid.NewGuid()}";
+        await using var sp = IntegrationServiceProvider.Build(_fixture, profileId, out _);
+        var bus = sp.GetRequiredService<IMediatorBus>();
+
+        var forged = new ShoppingItem
+        {
+            Name = "Item Forjado",
+            Quantity = 1,
+            Unit = "un",
+            IsChecked = true,                 // forjado pelo cliente
+            CheckedAt = DateTime.UtcNow.AddDays(-30),
+            Price = 9.99m,
+            ListName = "Geral"
+        };
+
+        var created = await bus.SendAsync(new CreateShoppingItemCommand(forged));
+
+        await using var verify = _fixture.CreateDbContext();
+        var persisted = await verify.ShoppingItems.FirstAsync(s => s.Id == created.Id);
+        persisted.IsChecked.Should().BeFalse("um item recém-criado não pode nascer comprado (R20-B7)");
+        persisted.CheckedAt.Should().BeNull();
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    //  Isolamento de perfil (IDOR) via handler de query
+    // ─────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task GetShoppingItemById_DeOutroPerfil_LancaForbidden()
+    {
+        var profileA = $"iso-a-{Guid.NewGuid()}";
+        var profileB = $"iso-b-{Guid.NewGuid()}";
+
+        string itemId;
+        await using (var spA = IntegrationServiceProvider.Build(_fixture, profileA, out _))
+        {
+            var busA = spA.GetRequiredService<IMediatorBus>();
+            var created = await busA.SendAsync(new CreateShoppingItemCommand(new ShoppingItem { Name = "Privado A", Quantity = 1, Unit = "un" }));
+            itemId = created.Id!;
+        }
+
+        await using var spB = IntegrationServiceProvider.Build(_fixture, profileB, out _);
+        var busB = spB.GetRequiredService<IMediatorBus>();
+
+        var act = async () => await busB.QueryAsync(new GetShoppingItemByIdQuery(itemId));
+        await act.Should().ThrowAsync<ForbiddenException>("um perfil não pode ler item de outro (IDOR)");
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    //  citext — e-mail é único case-insensitive
+    // ─────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task User_EmailCasingDiferente_ViolaIndiceUnicoCitext()
+    {
+        var suffix = Guid.NewGuid().ToString("N").Substring(0, 8);
+        await using var ctx = _fixture.CreateDbContext();
+        var repo = new SqlRepository<User>(ctx);
+
+        await repo.CreateAsync(new User { Email = $"Case.{suffix}@Test.com", PasswordHash = "h", Name = "A" });
+        await ctx.SaveChangesAsync();
+
+        await repo.CreateAsync(new User { Email = $"case.{suffix}@test.com", PasswordHash = "h", Name = "B" });
+        var act = async () => await ctx.SaveChangesAsync();
+
+        await act.Should().ThrowAsync<DbUpdateException>("Email é citext único — difere só no casing, deve colidir");
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    //  FinishShoppingList — restock + limpeza atômica
+    // ─────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task FinishShoppingList_AbasteceDispensaEEsvaziaLista()
+    {
+        var profileId = $"finish-{Guid.NewGuid()}";
+        await using var sp = IntegrationServiceProvider.Build(_fixture, profileId, out _);
+        var bus = sp.GetRequiredService<IMediatorBus>();
+
+        var i1 = await bus.SendAsync(new CreateShoppingItemCommand(new ShoppingItem { Name = "Feijão", Quantity = 2, Unit = "kg", ListName = "Geral" }));
+        var i2 = await bus.SendAsync(new CreateShoppingItemCommand(new ShoppingItem { Name = "Óleo", Quantity = 1, Unit = "un", ListName = "Geral" }));
+
+        await bus.SendAsync(new FinishShoppingListCommand("Geral", new List<string> { i1.Id!, i2.Id! }));
+
+        await using var verify = _fixture.CreateDbContext();
+        var pantry = await verify.PantryItems.Where(p => p.ProfileId == profileId).ToListAsync();
+        var shopping = await verify.ShoppingItems.Where(s => s.ProfileId == profileId).ToListAsync();
+
+        pantry.Select(p => p.Name).Should().BeEquivalentTo(new[] { "Feijão", "Óleo" });
+        shopping.Should().BeEmpty("a lista é esvaziada após a finalização");
+    }
+
+    [Fact]
+    public async Task FinishShoppingList_ItemJaNaDispensa_MesclaCaseInsensitive_NaoDuplica()
+    {
+        var profileId = $"finish-merge-{Guid.NewGuid()}";
+
+        // Dispensa já tem "Arroz" (qty 100) — nome com casing diferente do item de compras.
+        await using (var seed = _fixture.CreateDbContext())
+        {
+            seed.PantryItems.Add(new PantryItem { Id = Guid.NewGuid().ToString(), Name = "Arroz", Quantity = 100, Unit = "g", ProfileId = profileId });
+            await seed.SaveChangesAsync();
+        }
+
+        await using var sp = IntegrationServiceProvider.Build(_fixture, profileId, out _);
+        var bus = sp.GetRequiredService<IMediatorBus>();
+        var item = await bus.SendAsync(new CreateShoppingItemCommand(new ShoppingItem { Name = "arroz", Quantity = 50, Unit = "g", ListName = "Geral" }));
+
+        await bus.SendAsync(new FinishShoppingListCommand("Geral", new List<string> { item.Id! }));
+
+        await using var verify = _fixture.CreateDbContext();
+        var pantry = await verify.PantryItems.Where(p => p.ProfileId == profileId).ToListAsync();
+        pantry.Should().HaveCount(1, "deve mesclar na linha existente, não criar uma nova");
+        pantry[0].Quantity.Should().Be(150);
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    //  Tradução de query no Postgres REAL — o provider InMemory dos UnitTests avalia LINQ em
+    //  memória e NÃO valida a geração de SQL; queries que passam lá podem estourar aqui.
+    // ─────────────────────────────────────────────────────────────
+
+    // GetSmartShoppingSuggestions faz GroupBy + OrderByDescending().Select().FirstOrDefault()
+    // aninhado — padrão que o EF Core pode não traduzir para SQL. Este é o alvo principal.
+    [Fact]
+    public async Task GetSmartSuggestions_ComGroupByAninhado_TraduzParaSql_ERanqueia()
+    {
+        var profileId = $"smart-{Guid.NewGuid()}";
+        await using (var seed = _fixture.CreateDbContext())
+        {
+            seed.PurchaseHistories.Add(new PurchaseHistory { Id = Guid.NewGuid().ToString(), Name = "Leite", ProfileId = profileId, TimesBought = 5, LastBoughtAt = DateTime.UtcNow.AddDays(-2) });
+            seed.ShoppingItems.Add(new ShoppingItem { Id = Guid.NewGuid().ToString(), Name = "Leite", Quantity = 1, Unit = "L", Price = 4.50m, IsChecked = true, CheckedAt = DateTime.UtcNow.AddDays(-2), ProfileId = profileId });
+            await seed.SaveChangesAsync();
+        }
+
+        await using var sp = IntegrationServiceProvider.Build(_fixture, profileId, out _);
+        var bus = sp.GetRequiredService<IMediatorBus>();
+
+        var result = await bus.QueryAsync(new GetSmartShoppingSuggestionsQuery(15));
+
+        result.Should().ContainSingle(s => s.Name == "Leite");
+        result.First(s => s.Name == "Leite").EstimatedPrice.Should().Be(4.50m);
+    }
+
+    [Fact]
+    public async Task GetShoppingSuggestions_MultiFonte_TraduzParaSql()
+    {
+        var profileId = $"sugg-{Guid.NewGuid()}";
+        // Nome DISTINTO do catálogo semeado (BaseIngredient/CommercialProduct) para isolar a fonte.
+        var termo = "Zzxproduto";
+        await using (var seed = _fixture.CreateDbContext())
+        {
+            seed.PurchaseHistories.Add(new PurchaseHistory { Id = Guid.NewGuid().ToString(), Name = $"{termo} Especial", ProfileId = profileId, TimesBought = 3, LastBoughtAt = DateTime.UtcNow.AddDays(-1) });
+            await seed.SaveChangesAsync();
+        }
+
+        await using var sp = IntegrationServiceProvider.Build(_fixture, profileId, out _);
+        var bus = sp.GetRequiredService<IMediatorBus>();
+
+        var result = await bus.QueryAsync(new GetShoppingSuggestionsQuery("zzxproduto"));
+
+        // A query multi-fonte traduz para SQL e retorna a sugestão do histórico do perfil.
+        result.Should().Contain(s => s.Name == $"{termo} Especial");
+    }
+
+    [Fact]
+    public async Task GetMonthlyExpenses_TraduzParaSql_ERetornaSerie()
+    {
+        var profileId = $"monthly-{Guid.NewGuid()}";
+        await using (var seed = _fixture.CreateDbContext())
+        {
+            seed.ShoppingItems.Add(new ShoppingItem { Id = Guid.NewGuid().ToString(), Name = "X", Quantity = 2, Unit = "un", Price = 10m, IsChecked = true, CheckedAt = DateTime.UtcNow.AddDays(-5), ProfileId = profileId });
+            await seed.SaveChangesAsync();
+        }
+
+        await using var sp = IntegrationServiceProvider.Build(_fixture, profileId, out _);
+        var bus = sp.GetRequiredService<IMediatorBus>();
+
+        var result = await bus.QueryAsync(new GetMonthlyExpensesQuery(6));
+
+        result.Should().HaveCount(6, "série completa dos últimos 6 meses");
+        result.Sum(m => m.TotalSpent).Should().BeGreaterThan(0);
+    }
+
+    [Fact]
+    public async Task GetShoppingExpenses_TraduzParaSql()
+    {
+        var profileId = $"exp-{Guid.NewGuid()}";
+        await using (var seed = _fixture.CreateDbContext())
+        {
+            seed.ShoppingItems.Add(new ShoppingItem { Id = Guid.NewGuid().ToString(), Name = "Y", Quantity = 1, Unit = "un", Price = 7m, IsChecked = true, CheckedAt = DateTime.UtcNow.AddDays(-1), ProfileId = profileId });
+            await seed.SaveChangesAsync();
+        }
+
+        await using var sp = IntegrationServiceProvider.Build(_fixture, profileId, out _);
+        var bus = sp.GetRequiredService<IMediatorBus>();
+
+        var (total, items) = await bus.QueryAsync(new GetShoppingExpensesQuery(DateTime.UtcNow.AddDays(-30), DateTime.UtcNow));
+
+        total.Should().BeGreaterThan(0);
+        items.Should().ContainSingle(i => i.Name == "Y");
+    }
+
+    // Recipe.Tags é text[] nativo no Postgres — o matching por tag exercita operadores de array.
+    [Fact]
+    public async Task GetRecipesByTags_ArrayPostgres_TraduzParaSql()
+    {
+        var profileId = $"tags-{Guid.NewGuid()}";
+        await using (var seed = _fixture.CreateDbContext())
+        {
+            seed.Recipes.Add(new Recipe
+            {
+                Id = Guid.NewGuid().ToString(),
+                Title = "Salada Vegana",
+                Description = "d",
+                ProfileId = profileId,
+                Tags = new List<string> { "vegano", "salada" },
+                Ingredients = new List<Ingredient> { new() { Name = "alface", Quantity = 1, Unit = "un" } },
+                Servings = 1
+            });
+            await seed.SaveChangesAsync();
+        }
+
+        await using var sp = IntegrationServiceProvider.Build(_fixture, profileId, out _);
+        var bus = sp.GetRequiredService<IMediatorBus>();
+
+        var result = await bus.QueryAsync(new GetRecipesByTagsQuery(new List<string> { "vegano" }));
+
+        result.Should().Contain(r => r.Title == "Salada Vegana");
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    //  Precisão de dinheiro (numeric(12,2)) — R Price double→decimal
+    // ─────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task ShoppingItem_Price_ArredondaParaDuasCasasNoBanco()
+    {
+        var profileId = $"price-{Guid.NewGuid()}";
+        string id = Guid.NewGuid().ToString();
+        await using (var seed = _fixture.CreateDbContext())
+        {
+            // 12.999 não cabe em numeric(12,2) — o Postgres arredonda para 13.00.
+            seed.ShoppingItems.Add(new ShoppingItem { Id = id, Name = "Preciso", Quantity = 1, Unit = "un", Price = 12.999m, ProfileId = profileId });
+            await seed.SaveChangesAsync();
+        }
+
+        await using var verify = _fixture.CreateDbContext();
+        var item = await verify.ShoppingItems.FirstAsync(s => s.Id == id);
+        item.Price.Should().Be(13.00m, "numeric(12,2) arredonda para 2 casas");
+    }
+}
