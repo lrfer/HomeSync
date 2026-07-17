@@ -69,6 +69,25 @@ export async function addToSyncQueue(action: SyncAction): Promise<void> {
   }
 }
 
+// Reescreve uma ação já enfileirada (R20-F1: ao remapear temp_ id → id real do servidor após
+// o replay de um CREATE, as ações UPDATE/DELETE pendentes que apontavam para o temp_ precisam
+// ser regravadas com o id real, senão viram 404 órfão).
+export async function updateSyncAction(action: SyncAction): Promise<void> {
+  if (action.dbId == null) return;
+  try {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const transaction = db.transaction(QUEUE_STORE, 'readwrite');
+      const store = transaction.objectStore(QUEUE_STORE);
+      const request = store.put(action);
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => resolve();
+    });
+  } catch (err) {
+    console.error('Failed to update offline queue action in IndexedDB', err);
+  }
+}
+
 export async function deleteFromSyncQueue(dbId: number): Promise<void> {
   try {
     const db = await openDB();

@@ -23,6 +23,9 @@ public interface IBackgroundEventChannel
 {
     void TryWrite(IDomainEvent domainEvent);
     IAsyncEnumerable<IDomainEvent> ReadAllAsync(CancellationToken cancellationToken);
+    // R20-B3: leitura não-bloqueante do que ainda está no buffer, para drenar no shutdown
+    // (o `ReadAllAsync(stoppingToken)` para de entregar itens quando o token é cancelado).
+    bool TryRead(out IDomainEvent? domainEvent);
 }
 
 public class BackgroundEventChannel : IBackgroundEventChannel
@@ -49,6 +52,11 @@ public class BackgroundEventChannel : IBackgroundEventChannel
     public IAsyncEnumerable<IDomainEvent> ReadAllAsync(CancellationToken cancellationToken)
     {
         return _channel.Reader.ReadAllAsync(cancellationToken);
+    }
+
+    public bool TryRead(out IDomainEvent? domainEvent)
+    {
+        return _channel.Reader.TryRead(out domainEvent);
     }
 }
 
@@ -88,60 +96,100 @@ public class BackgroundEventProcessor : BackgroundService
         _logger = logger;
     }
 
+    private const int MaxCommitAttempts = 3;
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         _logger.LogInformation("Iniciando despachador de eventos de domínio em background...");
 
-        await foreach (var @event in _eventChannel.ReadAllAsync(stoppingToken))
+        try
         {
-            try
+            await foreach (var @event in _eventChannel.ReadAllAsync(stoppingToken))
             {
-                await DispatchEventAsync(@event, stoppingToken);
+                await SafeDispatchAsync(@event, stoppingToken);
             }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Erro fatal ao despachar evento do tipo {EventType}", @event.GetType().Name);
-            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Shutdown normal — cai para o drain abaixo.
+        }
+
+        // R20-B3: drena os eventos ainda no buffer no shutdown (antes eram descartados quando o
+        // stoppingToken cancelava o foreach → baixa de despensa/auditoria/PurchaseHistory perdida
+        // sem rastro). Usa CancellationToken.None para permitir o commit durante o encerramento.
+        int drained = 0;
+        while (_eventChannel.TryRead(out var pending) && pending != null)
+        {
+            await SafeDispatchAsync(pending, CancellationToken.None);
+            drained++;
+        }
+        if (drained > 0)
+        {
+            _logger.LogInformation("Drenados {Count} evento(s) de domínio pendentes no shutdown.", drained);
+        }
+    }
+
+    private async Task SafeDispatchAsync(IDomainEvent @event, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await DispatchEventAsync(@event, cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Erro fatal ao despachar evento do tipo {EventType}", @event.GetType().Name);
         }
     }
 
     private async Task DispatchEventAsync(IDomainEvent @event, CancellationToken cancellationToken)
     {
-        using var scope = _serviceProvider.CreateScope();
         var eventType = @event.GetType();
         var handlerType = typeof(IDomainEventHandler<>).MakeGenericType(eventType);
-        var handlers = scope.ServiceProvider.GetServices(handlerType);
+        var method = handlerType.GetMethod("HandleAsync");
 
-        bool executedAny = false;
-        foreach (var handler in handlers)
+        // R20-B5: se o commit falha (blip de DB, conflito de concorrência, violação de índice único
+        // do PurchaseHistory numa corrida multi-instância), reexecuta os handlers num escopo NOVO
+        // (re-lê o estado atual) por até N tentativas — antes a falha era só logada e os efeitos
+        // (baixa de estoque/auditoria) eram perdidos permanentemente, sem retry.
+        for (int attempt = 1; attempt <= MaxCommitAttempts; attempt++)
         {
-            if (handler == null) continue;
-            try
+            using var scope = _serviceProvider.CreateScope();
+            var handlers = scope.ServiceProvider.GetServices(handlerType);
+
+            bool executedAny = false;
+            foreach (var handler in handlers)
             {
-                var method = handlerType.GetMethod("HandleAsync");
-                if (method != null)
+                if (handler == null || method == null) continue;
+                try
                 {
                     var task = (Task)method.Invoke(handler, new object[] { @event, cancellationToken })!;
                     await task;
                     executedAny = true;
                 }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Erro executando handler {HandlerName} para evento {EventName}", handler.GetType().Name, eventType.Name);
+                }
             }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Erro executando handler {HandlerName} para evento {EventName}", handler.GetType().Name, eventType.Name);
-            }
-        }
 
-        if (executedAny)
-        {
+            if (!executedAny) return;
+
             try
             {
                 var unitOfWork = scope.ServiceProvider.GetRequiredService<HomeSync.Api.Architecture.CQRS.IUnitOfWork>();
                 await unitOfWork.CommitAsync(cancellationToken);
+                return; // sucesso
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Erro ao realizar commit no UnitOfWork após despachar o evento {EventName}", eventType.Name);
+                if (attempt == MaxCommitAttempts)
+                {
+                    _logger.LogError(ex, "Falha ao comitar o evento {EventName} após {Attempts} tentativas — abandonado.", eventType.Name, MaxCommitAttempts);
+                    return;
+                }
+                _logger.LogWarning(ex, "Falha ao comitar o evento {EventName} (tentativa {Attempt}/{Max}); retentando...", eventType.Name, attempt, MaxCommitAttempts);
+                try { await Task.Delay(200 * attempt, cancellationToken); }
+                catch (OperationCanceledException) { /* shutdown durante o retry */ }
             }
         }
     }

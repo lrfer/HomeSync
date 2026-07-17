@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { shoppingApi, recipesApi } from '../services/api';
 import { ShoppingItem, User } from '../types';
 import { isOnline, getLocalShopping, setLocalShopping } from '../services/offlineSync';
@@ -22,6 +22,9 @@ export function useShoppingList(profileId: string | null) {
 
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [activeCoShoppers, setActiveCoShoppers] = useState<Record<string, { userName: string; timestamp: number }>>({});
+  // R20-F8: tags de receita carregadas UMA vez — antes, cada evento realtime `ShoppingUpdated`
+  // (co-shopping) refazia recipesApi.getAll() só para recalcular tags.
+  const recipeTagsRef = useRef<string[]>([]);
 
   useEffect(() => {
     try {
@@ -101,13 +104,7 @@ export function useShoppingList(profileId: string | null) {
 
       const tags = new Set<string>();
       data.forEach(item => { item.tags?.forEach(t => tags.add(t)); });
-
-      try {
-        const recipes = isOnline() ? await recipesApi.getAll() : [];
-        recipes.forEach(r => { r.tags?.forEach(t => tags.add(t)); });
-      } catch (e) {
-        console.error('Erro ao carregar tags de receitas:', e);
-      }
+      recipeTagsRef.current.forEach(t => tags.add(t)); // tags de receita já carregadas (F8)
 
       setAllTags(Array.from(tags));
       syncShoppingWidgetData(data).catch(() => {});
@@ -119,6 +116,22 @@ export function useShoppingList(profileId: string | null) {
       } catch { /* sem cache local disponível */ }
     }
     setLoading(false);
+  }, []);
+
+  // Tags de receita carregadas uma única vez (não a cada reload de compras — F8). Uma nova receita
+  // criada nesta sessão entra em allTags no próximo reload de compras; recarregar tudo por evento
+  // realtime não se justifica.
+  useEffect(() => {
+    let cancelled = false;
+    if (!isOnline()) return;
+    recipesApi.getAll()
+      .then(recipes => {
+        if (cancelled) return;
+        recipeTagsRef.current = Array.from(new Set(recipes.flatMap(r => r.tags ?? [])));
+        setAllTags(prev => Array.from(new Set([...prev, ...recipeTagsRef.current])));
+      })
+      .catch(e => console.error('Erro ao carregar tags de receitas:', e));
+    return () => { cancelled = true; };
   }, []);
 
   useEffect(() => {

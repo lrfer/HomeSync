@@ -94,6 +94,23 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<PasswordResetToken>().HasIndex(t => t.TokenHash).IsUnique();
         modelBuilder.Entity<PasswordResetToken>().HasIndex(t => t.UserId);
 
+        // --- Índices para os padrões de query quentes por perfil (R20-T3) ---
+        // Todos os fluxos operacionais filtram por ProfileId (+ campos secundários); sem índice,
+        // viram sequential scan que degrada conforme a família acumula histórico.
+        modelBuilder.Entity<ShoppingItem>().HasIndex(s => new { s.ProfileId, s.IsChecked, s.CheckedAt });
+        modelBuilder.Entity<PantryItem>().HasIndex(p => p.ProfileId);
+        modelBuilder.Entity<Recipe>().HasIndex(r => r.ProfileId);
+        modelBuilder.Entity<DietLog>().HasIndex(d => new { d.ProfileId, d.Date });
+        modelBuilder.Entity<MealPlan>().HasIndex(m => m.ProfileId);
+        modelBuilder.Entity<User>().HasIndex(u => u.FamilyId);
+
+        // R20-B4/T2: PurchaseHistory é (ProfileId, Name) único, case-insensitive via citext — o
+        // handler faz read-then-insert; sob concorrência (multi-instância) dois eventos do mesmo
+        // produto duplicavam a linha. O índice único transforma a corrida perdedora em falha de
+        // commit, que o BackgroundEventProcessor reexecuta (R20-B5) → re-lê e incrementa.
+        modelBuilder.Entity<PurchaseHistory>().Property(p => p.Name).HasColumnType("citext");
+        modelBuilder.Entity<PurchaseHistory>().HasIndex(p => new { p.ProfileId, p.Name }).IsUnique();
+
         // --- JSON Value Converters + Comparers ---
         // Converters serializam para texto; comparers garantem change tracking correto em coleções.
 

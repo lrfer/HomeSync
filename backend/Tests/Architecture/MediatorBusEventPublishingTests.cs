@@ -30,6 +30,12 @@ public class MediatorBusEventPublishingTests
 
         public IAsyncEnumerable<IDomainEvent> ReadAllAsync(CancellationToken cancellationToken) =>
             throw new NotSupportedException();
+
+        public bool TryRead(out IDomainEvent? domainEvent)
+        {
+            domainEvent = null;
+            return false;
+        }
     }
 
     /// <summary>

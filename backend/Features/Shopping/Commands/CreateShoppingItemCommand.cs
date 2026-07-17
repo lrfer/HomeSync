@@ -33,6 +33,11 @@ public class CreateShoppingItemCommandHandler : ICommandHandler<CreateShoppingIt
         var item = command.Item;
         item.ProfileId = _userContext.ActiveProfileId;
         item.CreatedAt = DateTime.UtcNow;
+        // R20-B7: um item recém-criado nunca nasce "comprado". Zerar IsChecked/CheckedAt impede que
+        // um POST forjado (IsChecked=true + CheckedAt arbitrário) entre direto nos relatórios de
+        // gastos/histórico de preço (que filtram por IsChecked && CheckedAt).
+        item.IsChecked = false;
+        item.CheckedAt = null;
         await _shoppingItemRepository.CreateAsync(item);
 
         var profileId = _userContext.FamilyId ?? _userContext.UserId;

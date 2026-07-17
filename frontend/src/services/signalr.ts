@@ -1,7 +1,20 @@
 import { HubConnectionBuilder, HubConnection, HttpTransportType, LogLevel } from '@microsoft/signalr';
 import { getApiBase } from './api';
+import { tryRefreshToken } from './api/authRefresh';
 
 let connection: HubConnection | null = null;
+
+// R20-F6: decodifica o `exp` do JWT (segundos epoch). Margem de 15s evita usar um token que
+// expira durante o handshake. Qualquer erro de parse → tratado como expirado (força refresh).
+function isJwtExpired(token: string): boolean {
+  try {
+    const payload = JSON.parse(atob(token.split('.')[1]));
+    if (!payload.exp) return false;
+    return Date.now() >= payload.exp * 1000 - 15_000;
+  } catch {
+    return true;
+  }
+}
 
 export function startSyncConnection(familyId: string, onUpdate: (type: 'pantry' | 'shopping') => void) {
   // Captura a conexão anterior antes de substituir, para dar stop depois do start da nova
@@ -14,7 +27,16 @@ export function startSyncConnection(familyId: string, onUpdate: (type: 'pantry' 
 
   const newConnection = new HubConnectionBuilder()
     .withUrl(hubUrl, {
-      accessTokenFactory: () => localStorage.getItem('jwtToken') ?? '',
+      // R20-F6: na reconexão automática o handshake reusa o factory — se o JWT expirou nesse meio
+      // tempo, o WS levava 401 e o reconnect desistia (realtime morto até remontar). Agora renova.
+      accessTokenFactory: async () => {
+        const token = localStorage.getItem('jwtToken') ?? '';
+        if (token && isJwtExpired(token)) {
+          const refreshed = await tryRefreshToken(getApiBase(), { jwtKey: 'jwtToken', refreshKey: 'refreshToken' });
+          if (refreshed) return refreshed;
+        }
+        return token;
+      },
       skipNegotiation: true,
       transport: HttpTransportType.WebSockets
     })
@@ -30,6 +52,15 @@ export function startSyncConnection(familyId: string, onUpdate: (type: 'pantry' 
     window.dispatchEvent(new CustomEvent('signalr-user-presence', {
       detail: { userId, userName, isShoppingPage }
     }));
+  });
+
+  // R20-F3: a associação a grupo é escopada por ConnectionId, que MUDA a cada reconexão.
+  // Sem re-invocar JoinFamilyGroup no onreconnected, o cliente reconecta fora do grupo e
+  // para de receber PantryUpdated/ShoppingUpdated silenciosamente.
+  newConnection.onreconnected(() => {
+    if (connection === newConnection) {
+      newConnection.invoke('JoinFamilyGroup', familyId).catch(() => {});
+    }
   });
 
   // Para a conexão anterior (await) antes de iniciar a nova, evitando race condition

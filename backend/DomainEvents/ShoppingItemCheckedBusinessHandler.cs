@@ -3,7 +3,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using HomeSync.Api.Architecture.CQRS;
 using HomeSync.Api.Architecture.Events;
 using HomeSync.Api.Models;
 using HomeSync.Api.Repositories;
@@ -14,18 +13,15 @@ public class ShoppingItemCheckedBusinessHandler : IDomainEventHandler<ShoppingIt
 {
     private readonly IRepository<PurchaseHistory> _purchaseHistoryRepository;
     private readonly AppDbContext _dbContext;
-    private readonly IUnitOfWork _unitOfWork;
     private readonly ILogger<ShoppingItemCheckedBusinessHandler> _logger;
 
     public ShoppingItemCheckedBusinessHandler(
         IRepository<PurchaseHistory> purchaseHistoryRepository,
         AppDbContext dbContext,
-        IUnitOfWork unitOfWork,
         ILogger<ShoppingItemCheckedBusinessHandler> logger)
     {
         _purchaseHistoryRepository = purchaseHistoryRepository;
         _dbContext = dbContext;
-        _unitOfWork = unitOfWork;
         _logger = logger;
     }
 
@@ -39,7 +35,9 @@ public class ShoppingItemCheckedBusinessHandler : IDomainEventHandler<ShoppingIt
         await IncrementCatalogFrequencyAsync(lowerName, ct);
         await UpdatePurchaseHistoryAsync(cleanName, ev.ActiveProfileId, ct);
 
-        await _unitOfWork.CommitAsync(ct);
+        // R20-B6: o commit é feito UMA vez pelo BackgroundEventProcessor.DispatchEventAsync, no
+        // mesmo escopo/DbContext. Comitar aqui fazia flush intermediário das gravações de OUTROS
+        // handlers do mesmo evento (ex.: auditoria), quebrando a atomicidade "todos numa transação".
     }
 
     private async Task IncrementCatalogFrequencyAsync(string lowerName, CancellationToken ct)

@@ -8,21 +8,9 @@ on:
 
 jobs:
   backend-tests:
+    # R20-T7: sem serviço postgres — os UnitTests usam EF InMemory + MemoryDistributedCache e nunca
+    # tocam o Postgres (a cobertura real de Postgres é o job backend-integration-tests via Testcontainers).
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:15
-        env:
-          POSTGRES_DB: testdb
-          POSTGRES_USER: test
-          POSTGRES_PASSWORD: test
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-        ports:
-          - 5432:5432
 
     steps:
       - uses: actions/checkout@v4
@@ -35,12 +23,10 @@ jobs:
       - name: Restore dependencies
         run: cd backend/Tests && dotnet restore
 
-      - name: Run tests
-        run: cd backend/Tests && dotnet test --verbosity normal --logger "console;verbosity=detailed"
-
-      - name: Generate coverage report
-        run: cd backend/Tests && dotnet test /p:CollectCoverage=true /p:CoverageFormat=opencover
-        continue-on-error: true
+      - name: Run tests with coverage
+        # R20-T7: o projeto referencia coverlet.collector — a cobertura vem do collector
+        # (--collect), não das props MSBuild /p:CollectCoverage (que eram ignoradas silenciosamente).
+        run: cd backend/Tests && dotnet test --verbosity normal --logger "console;verbosity=detailed" --collect:"XPlat Code Coverage"
 
   # R19-B5: a OCC agora é xmin do Postgres (commit 6d1344f) — o provider InMemory dos UnitTests
   # não a exercita. Os ConcurrencyIntegrationTests (Testcontainers) são a única cobertura real

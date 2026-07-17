@@ -94,13 +94,26 @@ export function syncPermissionsFromHeaders(allowedTabsHeader: string | null, rol
   }
 }
 
+// Erro de API que carrega o status HTTP — o replay offline classifica permanência (4xx) por
+// código numérico, não por substring da mensagem (que é sobrescrita pelo corpo do servidor). R20-F2.
+export interface ApiError extends Error {
+  status?: number;
+}
+
+function makeApiError(message: string, status: number, cause?: unknown): ApiError {
+  const err = new Error(message) as ApiError;
+  err.status = status;
+  if (cause !== undefined) (err as { cause?: unknown }).cause = cause;
+  return err;
+}
+
 export async function mapErrorResponse(response: Response, endpoint: string, method: string): Promise<Error> {
   let errorMsg = `Erro no servidor (HTTP ${response.status})`;
   const responseClone = response.clone();
-  
+
   if (response.status === 409) {
     window.dispatchEvent(new CustomEvent('concurrency-conflict'));
-    return new Error('Base de dados atualizada por outro dispositivo. Recarregando dados...');
+    return makeApiError('Base de dados atualizada por outro dispositivo. Recarregando dados...', 409);
   }
 
   try {
@@ -122,7 +135,7 @@ export async function mapErrorResponse(response: Response, endpoint: string, met
   if (response.status !== 404) {
     logApiError('Error', `Erro HTTP ${response.status} em ${method} ${endpoint}: ${errorMsg}`, endpoint, method);
   }
-  return new Error(errorMsg);
+  return makeApiError(errorMsg, response.status);
 }
 
 export async function cacheGetResult(endpoint: string, result: any): Promise<void> {
@@ -257,7 +270,7 @@ export async function request<T = any>(endpoint: string, options: CustomRequestI
       } catch (err) {
         logApiError('Error', `Erro ao atualizar permissões localmente após 403: ${(err as any)?.message || err}`, '/permissions', 'GET');
       }
-      throw new Error('Acesso negado: você não tem permissão para acessar esta funcionalidade.');
+      throw makeApiError('Acesso negado: você não tem permissão para acessar esta funcionalidade.', 403);
     }
     throw await mapErrorResponse(response, endpoint, method);
   }

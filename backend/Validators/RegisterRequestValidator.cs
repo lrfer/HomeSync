@@ -11,12 +11,7 @@ public class RegisterRequestValidator : AbstractValidator<RegisterRequest>
             .NotEmpty().WithMessage("E-mail é obrigatório.")
             .EmailAddress().WithMessage("Formato de e-mail inválido.");
 
-        RuleFor(x => x.Password)
-            .NotEmpty().WithMessage("Senha é obrigatória.")
-            .MinimumLength(8).WithMessage("Senha deve ter no mínimo 8 caracteres.")
-            .Matches(@"[A-Z]").WithMessage("Senha deve conter pelo menos uma letra maiúscula.")
-            .Matches(@"[0-9]").WithMessage("Senha deve conter pelo menos um número.")
-            .Matches(@"[^a-zA-Z0-9]").WithMessage("Senha deve conter pelo menos um caractere especial (!@#$%...).");
+        RuleFor(x => x.Password).ApplyPasswordPolicy();
 
         RuleFor(x => x.Name)
             .NotEmpty().WithMessage("Nome é obrigatório.")

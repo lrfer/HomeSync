@@ -82,9 +82,64 @@ export interface ApiCallbacks {
 
 let syncRetryCount = 0;
 let lastSyncAttempt = 0;
+// R20-F4: trava de reentrância — o replay pode ser disparado em duplicata (evento `online` +
+// `trigger-manual-sync`), e duas execuções concorrentes leem a MESMA fila e reenviam os mesmos
+// CREATEs antes que qualquer uma remova a ação → itens duplicados no servidor.
+let syncInProgress = false;
+
+// Erro de rede/HTTP anexa `.status` (core.ts). PERMANENTE = 4xx exceto 408/429 (timeout/rate-limit
+// são transitórios). Sem status (falha de rede real): transitório → mantém na fila p/ retry (R20-F2).
+function isPermanentError(err: unknown): boolean {
+  const status = (err as { status?: number })?.status;
+  if (typeof status === 'number') {
+    return status >= 400 && status < 500 && status !== 408 && status !== 429;
+  }
+  // Fallback p/ erros legados sem status anexado.
+  const msg = (err as Error)?.message ?? '';
+  return msg.includes('HTTP 4') || msg.includes('Acesso negado');
+}
+
+// Mapa tipo-de-CREATE → operações de cache local, para remapear o temp_ id após o replay.
+function cacheOpsForCreate(type: string): { get: () => Promise<any[]>; set: (d: any[]) => Promise<void> } | null {
+  if (type === 'CREATE_RECIPE') return { get: getLocalRecipes, set: setLocalRecipes };
+  if (type === 'CREATE_PANTRY') return { get: getLocalPantry, set: setLocalPantry };
+  if (type === 'CREATE_SHOPPING') return { get: getLocalShopping, set: setLocalShopping };
+  return null;
+}
+
+// R20-F1: após um CREATE offline ser reenviado, o servidor devolve o id REAL. Reescreve todas as
+// ações pendentes (UPDATE/DELETE) e o item no cache local que ainda referenciam o temp_ id — senão
+// a edição/remoção subsequente é enviada para /module/temp_x e o servidor responde 404 (dado perdido).
+async function remapTempIdAfterCreate(action: SyncAction, created: unknown, pendingQueue: SyncAction[]): Promise<void> {
+  const tempId = action.data?.id as string | undefined;
+  const realId = (created as { id?: string })?.id;
+  if (!tempId || !tempId.startsWith('temp_') || !realId || realId === tempId) return;
+
+  // 1. Ações ainda na fila (inclui as não visitadas deste mesmo loop — mutação in-place garante
+  //    que a iteração seguinte já use o id real).
+  for (const a of pendingQueue) {
+    let changed = false;
+    if (a.id === tempId) { a.id = realId; changed = true; }
+    if (a.data && a.data.id === tempId) { a.data.id = realId; changed = true; }
+    if (changed && a.dbId != null) await dbQueue.updateSyncAction(a);
+  }
+
+  // 2. Cache local: substitui o item temporário pelo id real (mescla campos do servidor).
+  const ops = cacheOpsForCreate(action.type);
+  if (ops) {
+    const cache = await ops.get();
+    let changed = false;
+    const updated = cache.map(x => {
+      if (x.id === tempId) { changed = true; return { ...x, ...(created as object), id: realId }; }
+      return x;
+    });
+    if (changed) await ops.set(updated);
+  }
+}
 
 export async function syncOfflineData(apiCallbacks: ApiCallbacks, force: boolean = false): Promise<boolean> {
   if (!isOnline()) return false;
+  if (syncInProgress) return false; // R20-F4
 
   if (force) {
     syncRetryCount = 0;
@@ -99,76 +154,94 @@ export async function syncOfflineData(apiCallbacks: ApiCallbacks, force: boolean
     }
   }
 
-  const queue = await getSyncQueue();
-  if (queue.length === 0) {
-    syncRetryCount = 0;
-    return true;
-  }
+  syncInProgress = true;
+  try {
+    const queue = await getSyncQueue();
+    if (queue.length === 0) {
+      syncRetryCount = 0;
+      return true;
+    }
 
-  lastSyncAttempt = now;
-  const failedActions: SyncAction[] = [];
+    lastSyncAttempt = now;
+    const failedActions: SyncAction[] = [];
+    const discardedActions: SyncAction[] = [];
 
-  for (const action of queue) {
-    try {
-      switch (action.type) {
-        case 'CREATE_RECIPE':
-          await apiCallbacks.createRecipe(action.data);
-          break;
-        case 'UPDATE_RECIPE':
-          if (action.id) await apiCallbacks.updateRecipe(action.id, action.data);
-          break;
-        case 'DELETE_RECIPE':
-          if (action.id) await apiCallbacks.deleteRecipe(action.id);
-          break;
-        case 'CREATE_PANTRY':
-          await apiCallbacks.createPantryItem(action.data);
-          break;
-        case 'UPDATE_PANTRY':
-          if (action.id) await apiCallbacks.updatePantryItem(action.id, action.data);
-          break;
-        case 'DELETE_PANTRY':
-          if (action.id) await apiCallbacks.deletePantryItem(action.id);
-          break;
-        case 'CREATE_SHOPPING':
-          if (apiCallbacks.createShoppingItem) await apiCallbacks.createShoppingItem(action.data);
-          break;
-        case 'UPDATE_SHOPPING':
-          if (action.id && apiCallbacks.updateShoppingItem) await apiCallbacks.updateShoppingItem(action.id, action.data);
-          break;
-        case 'DELETE_SHOPPING':
-          if (action.id && apiCallbacks.deleteShoppingItem) await apiCallbacks.deleteShoppingItem(action.id);
-          break;
-        default:
-          console.warn('Ação offline desconhecida:', action.type);
-      }
-      if (action.dbId !== undefined) {
-        await dbQueue.deleteFromSyncQueue(action.dbId);
-      }
-    } catch (error) {
-      const err = error as Error;
-      console.error('Falha ao sincronizar ação:', action, err);
-      const isPermanentError = err && err.message && 
-        (err.message.includes('HTTP 4') || err.message.includes('Acesso negado'));
-
-      if (isPermanentError) {
-        console.warn('Erro permanente detectado. Descartando ação offline para evitar bloqueio.', action, error);
+    for (const action of queue) {
+      try {
+        switch (action.type) {
+          case 'CREATE_RECIPE': {
+            const created = await apiCallbacks.createRecipe(action.data);
+            await remapTempIdAfterCreate(action, created, queue);
+            break;
+          }
+          case 'UPDATE_RECIPE':
+            if (action.id) await apiCallbacks.updateRecipe(action.id, action.data);
+            break;
+          case 'DELETE_RECIPE':
+            if (action.id) await apiCallbacks.deleteRecipe(action.id);
+            break;
+          case 'CREATE_PANTRY': {
+            const created = await apiCallbacks.createPantryItem(action.data);
+            await remapTempIdAfterCreate(action, created, queue);
+            break;
+          }
+          case 'UPDATE_PANTRY':
+            if (action.id) await apiCallbacks.updatePantryItem(action.id, action.data);
+            break;
+          case 'DELETE_PANTRY':
+            if (action.id) await apiCallbacks.deletePantryItem(action.id);
+            break;
+          case 'CREATE_SHOPPING': {
+            if (apiCallbacks.createShoppingItem) {
+              const created = await apiCallbacks.createShoppingItem(action.data);
+              await remapTempIdAfterCreate(action, created, queue);
+            }
+            break;
+          }
+          case 'UPDATE_SHOPPING':
+            if (action.id && apiCallbacks.updateShoppingItem) await apiCallbacks.updateShoppingItem(action.id, action.data);
+            break;
+          case 'DELETE_SHOPPING':
+            if (action.id && apiCallbacks.deleteShoppingItem) await apiCallbacks.deleteShoppingItem(action.id);
+            break;
+          default:
+            console.warn('Ação offline desconhecida:', action.type);
+        }
         if (action.dbId !== undefined) {
           await dbQueue.deleteFromSyncQueue(action.dbId);
         }
-      } else {
-        failedActions.push(action);
+      } catch (error) {
+        console.error('Falha ao sincronizar ação:', action, error);
+
+        if (isPermanentError(error)) {
+          console.warn('Erro permanente detectado. Descartando ação offline para evitar bloqueio.', action, error);
+          if (action.dbId !== undefined) {
+            await dbQueue.deleteFromSyncQueue(action.dbId);
+          }
+          discardedActions.push(action);
+        } else {
+          failedActions.push(action);
+        }
       }
     }
-  }
 
-  if (failedActions.length === 0) {
-    syncRetryCount = 0;
-  } else {
-    syncRetryCount++;
-  }
+    if (failedActions.length === 0) {
+      syncRetryCount = 0;
+    } else {
+      syncRetryCount++;
+    }
 
-  window.dispatchEvent(new Event('offline-queue-changed'));
-  return failedActions.length === 0;
+    // R20-F5: ações descartadas por erro permanente (a alteração offline do usuário foi perdida)
+    // avisam a UI em vez de sumirem só com um console.warn.
+    if (discardedActions.length > 0) {
+      window.dispatchEvent(new CustomEvent('offline-actions-discarded', { detail: { count: discardedActions.length } }));
+    }
+
+    window.dispatchEvent(new Event('offline-queue-changed'));
+    return failedActions.length === 0;
+  } finally {
+    syncInProgress = false;
+  }
 }
 
 // === Listener Global de Conexão ===

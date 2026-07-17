@@ -62,6 +62,8 @@ namespace HomeSync.Api.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ProfileId", "Date");
+
                     b.ToTable("DietLogs");
                 });
 
@@ -213,6 +215,8 @@ namespace HomeSync.Api.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ProfileId");
 
                     b.ToTable("MealPlans");
                 });
@@ -560,6 +564,8 @@ namespace HomeSync.Api.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ProfileId");
+
                     b.ToTable("PantryItems");
                 });
 
@@ -616,7 +622,7 @@ namespace HomeSync.Api.Migrations
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("character varying(255)");
+                        .HasColumnType("citext");
 
                     b.Property<string>("ProfileId")
                         .HasMaxLength(255)
@@ -632,6 +638,9 @@ namespace HomeSync.Api.Migrations
                         .HasColumnName("xmin");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ProfileId", "Name")
+                        .IsUnique();
 
                     b.ToTable("PurchaseHistories");
                 });
@@ -703,6 +712,8 @@ namespace HomeSync.Api.Migrations
                         .HasColumnName("xmin");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ProfileId");
 
                     b.ToTable("Recipes");
                 });
@@ -800,6 +811,8 @@ namespace HomeSync.Api.Migrations
                         .HasColumnName("xmin");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ProfileId", "IsChecked", "CheckedAt");
 
                     b.ToTable("ShoppingItems");
                 });
@@ -921,6 +934,8 @@ namespace HomeSync.Api.Migrations
 
                     b.HasIndex("Email")
                         .IsUnique();
+
+                    b.HasIndex("FamilyId");
 
                     b.ToTable("Users");
                 });

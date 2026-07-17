@@ -10,6 +10,9 @@ export function useOfflineSync(showSnackbar: (msg: string, type: 'success' | 'er
     const removeOnlineListener = setupOnlineListener(async () => {
       setIsOnline(true);
       try {
+        // R20-F7: só recarregar as telas se havia mesmo alterações pendentes — sem fila, a
+        // reconexão disparava 3 GETs completos (incluindo getAll de receitas) à toa.
+        const hadPending = (await getSyncQueue()).length > 0;
         const success = await syncOfflineData({
           createRecipe: recipesApi.create,
           updateRecipe: recipesApi.update,
@@ -21,7 +24,7 @@ export function useOfflineSync(showSnackbar: (msg: string, type: 'success' | 'er
           updateShoppingItem: shoppingApi.update,
           deleteShoppingItem: shoppingApi.delete
         });
-        if (success) {
+        if (success && hadPending) {
           window.dispatchEvent(new Event('pantry-sync-updated'));
           window.dispatchEvent(new Event('recipes-sync-updated'));
           window.dispatchEvent(new Event('shopping-sync-updated'));
@@ -30,6 +33,21 @@ export function useOfflineSync(showSnackbar: (msg: string, type: 'success' | 'er
         console.error('Falha ao sincronizar dados offline:', err);
       }
     });
+
+    // R20-F5: alterações offline descartadas por erro permanente (4xx) avisam o usuário —
+    // antes sumiam só com um console.warn.
+    const handleDiscarded = (e: Event) => {
+      const count = (e as CustomEvent<{ count: number }>).detail?.count ?? 0;
+      if (count > 0) {
+        showSnackbar(
+          count === 1
+            ? 'Uma alteração feita offline não pôde ser sincronizada e foi descartada.'
+            : `${count} alterações feitas offline não puderam ser sincronizadas e foram descartadas.`,
+          'warning'
+        );
+      }
+    };
+    window.addEventListener('offline-actions-discarded', handleDiscarded);
 
     const handleManualSync = async () => {
       if (!navigator.onLine) {
@@ -78,6 +96,7 @@ export function useOfflineSync(showSnackbar: (msg: string, type: 'success' | 'er
       removeOnlineListener();
       window.removeEventListener('trigger-manual-sync', handleManualSync);
       window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('offline-actions-discarded', handleDiscarded);
     };
   }, [showSnackbar]);
 

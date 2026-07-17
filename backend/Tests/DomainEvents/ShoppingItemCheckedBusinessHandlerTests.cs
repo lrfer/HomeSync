@@ -14,7 +14,6 @@ namespace HomeSync.Api.Tests.DomainEvents;
 public class ShoppingItemCheckedBusinessHandlerTests
 {
     private readonly Mock<IRepository<PurchaseHistory>> _historyMock = new();
-    private readonly Mock<IUnitOfWork> _uowMock = new();
 
     // DbContext without provider: EF operations throw, caught by the catalog try/catch
     private static AppDbContext CreateEmptyDbContext()
@@ -24,7 +23,7 @@ public class ShoppingItemCheckedBusinessHandlerTests
     }
 
     private ShoppingItemCheckedBusinessHandler CreateSut() =>
-        new(_historyMock.Object, CreateEmptyDbContext(), _uowMock.Object,
+        new(_historyMock.Object, CreateEmptyDbContext(),
             NullLogger<ShoppingItemCheckedBusinessHandler>.Instance);
 
     private static ShoppingItemCheckedEvent CheckedEvent(string name, bool isChecked = true, string activeProfileId = "profile-1") =>
@@ -38,7 +37,6 @@ public class ShoppingItemCheckedBusinessHandlerTests
         await sut.HandleAsync(CheckedEvent("Leite", isChecked: false));
 
         _historyMock.Verify(r => r.FindOneAsync(It.IsAny<System.Linq.Expressions.Expression<Func<PurchaseHistory, bool>>>()), Times.Never);
-        _uowMock.Verify(u => u.CommitAsync(default), Times.Never);
     }
 
     [Fact]
@@ -49,7 +47,6 @@ public class ShoppingItemCheckedBusinessHandlerTests
         await sut.HandleAsync(CheckedEvent("", isChecked: true));
 
         _historyMock.Verify(r => r.FindOneAsync(It.IsAny<System.Linq.Expressions.Expression<Func<PurchaseHistory, bool>>>()), Times.Never);
-        _uowMock.Verify(u => u.CommitAsync(default), Times.Never);
     }
 
     [Fact]
@@ -102,8 +99,11 @@ public class ShoppingItemCheckedBusinessHandlerTests
         existing.LastBoughtAt.Should().BeAfter(before);
     }
 
+    // R20-B6: o handler NÃO comita mais (o BackgroundEventProcessor comita uma vez, no mesmo
+    // escopo). Aqui garantimos que a gravação foi delegada ao repositório (persistida no commit
+    // único do dispatcher).
     [Fact]
-    public async Task HandleAsync_Checked_ChamaCommitAsync()
+    public async Task HandleAsync_Checked_DelegaGravacaoAoRepositorio_SemComitar()
     {
         _historyMock.Setup(r => r.FindOneAsync(It.IsAny<System.Linq.Expressions.Expression<Func<PurchaseHistory, bool>>>()))
             .ReturnsAsync((PurchaseHistory?)null);
@@ -111,7 +111,7 @@ public class ShoppingItemCheckedBusinessHandlerTests
 
         await sut.HandleAsync(CheckedEvent("Feijão"));
 
-        _uowMock.Verify(u => u.CommitAsync(default), Times.Once);
+        _historyMock.Verify(r => r.CreateAsync(It.Is<PurchaseHistory>(h => h.Name == "Feijão")), Times.Once);
     }
 
     [Fact]

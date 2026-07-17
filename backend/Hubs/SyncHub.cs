@@ -42,6 +42,12 @@ public class SyncHub : Hub
         var userId = Context.User?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         if (string.IsNullOrEmpty(userId)) return false;
 
+        // R20-B1: o grupo de broadcast é o ActiveProfileId (FamilyId OU, para usuário solo, o
+        // próprio UserId — ver UserContext). Aceitar o perfil próprio é membership legítimo, senão
+        // o usuário sem família nunca entra no grupo e o realtime (celular+tablet do mesmo dono)
+        // fica morto. Continua bloqueando join no FamilyId de OUTRA família.
+        if (familyId == userId) return true;
+
         var httpContext = Context.GetHttpContext();
         if (httpContext == null) return false;
 

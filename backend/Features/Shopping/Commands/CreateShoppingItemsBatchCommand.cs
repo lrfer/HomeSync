@@ -38,6 +38,9 @@ public class CreateShoppingItemsBatchCommandHandler : ICommandHandler<CreateShop
         {
             item.ProfileId = profileId;
             item.CreatedAt = DateTime.UtcNow;
+            // R20-B7: item novo nunca nasce "comprado" (ver CreateShoppingItemCommand).
+            item.IsChecked = false;
+            item.CheckedAt = null;
         }
         await _shoppingItemRepository.CreateBatchAsync(items);
 
