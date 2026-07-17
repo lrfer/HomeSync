@@ -118,13 +118,15 @@ public class ShoppingController : BaseApiController
     /// </summary>
     /// <param name="name">Nome do produto.</param>
     /// <response code="200">Preço sugerido retornado.</response>
+    /// <response code="204">Sem histórico de preço para o produto.</response>
     /// <response code="400">Nome do produto não informado.</response>
     /// <response code="401">Usuário não autenticado.</response>
     [HttpGet("suggested-price")]
-    [ProducesResponseType(typeof(double), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(decimal), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public async Task<ActionResult<double?>> GetSuggestedPrice([FromQuery] string name)
+    public async Task<ActionResult<decimal?>> GetSuggestedPrice([FromQuery] string name)
     {
         if (string.IsNullOrEmpty(name))
         {
@@ -132,7 +134,9 @@ public class ShoppingController : BaseApiController
         }
 
         var price = await _mediator.QueryAsync(new GetLastShoppingItemPriceQuery(name));
-        return Ok(price ?? 0);
+        // R19-C5: 0 era sentinela ambígua (item grátis vs. sem histórico) — sem preço → 204.
+        if (price == null) return NoContent();
+        return Ok(price);
     }
 
     /// <summary>
@@ -309,7 +313,7 @@ public class ShoppingController : BaseApiController
         }
 
         var logs = await _mediator.QueryAsync(new GetFamilyAuditLogsQuery(familyId));
-        return Ok(logs.Take(50));
+        return Ok(logs); // a query já limita a 50 (R19-C5: Take duplicado removido)
     }
 
     /// <summary>
@@ -338,6 +342,13 @@ public class ShoppingController : BaseApiController
             await file.CopyToAsync(ms, cancellationToken);
             fileBytes = ms.ToArray();
         }
+
+        // R19-B3: valida a assinatura binária antes de encaminhar ao Gemini como imagem.
+        if (!Helpers.ImageFileValidator.IsSupportedImage(fileBytes))
+        {
+            throw new Exceptions.BadRequestException("error.invalidImageFile");
+        }
+
         string base64Image = Convert.ToBase64String(fileBytes);
 
         var parsedItems = await _iaService.ParseReceiptOcrAsync(base64Image, cancellationToken);

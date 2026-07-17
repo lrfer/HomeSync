@@ -72,8 +72,9 @@ public class DeductPantryItemQuantityCommandHandlerTests
     }
 
     // R17-B2: o handler NÃO tem mais retry próprio (era código morto — SaveChanges só ocorre no
-    // MediatorBus/UoW após o handler). A concorrência é resolvida pela OCC real (Version bump) que
-    // vira ConflictException no EfUnitOfWork. Aqui só garantimos que o handler chama UpdateAsync 1x.
+    // MediatorBus/UoW após o handler). A concorrência é resolvida pela OCC real (Version→xmin do
+    // Postgres, commit `6d1344f`) que vira ConflictException no EfUnitOfWork; o conflito real é
+    // coberto pelos ConcurrencyIntegrationTests. Aqui só garantimos que o handler chama UpdateAsync 1x.
     [Fact]
     public async Task Handle_DeducaoValida_ChamaUpdateAsyncUmaUnicaVez_SemRetry()
     {

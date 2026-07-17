@@ -89,6 +89,9 @@
     "incorrectConfirmationPassword": "Incorrect confirmation password. Enter your current password to proceed with deletion.",
     "emailRequired": "Email is required.",
     "tokenAndNewPasswordRequired": "Token and new password are required.",
-    "invalidOrExpiredToken": "Invalid or expired token."
+    "invalidOrExpiredToken": "Invalid or expired token.",
+    "offlineActionUnavailable": "This action is not available in offline mode. Connect and try again.",
+    "aiServiceUnavailable": "The AI assistant is currently unavailable. Please try again shortly.",
+    "invalidImageFile": "Invalid image file. Send a photo in JPEG, PNG or WebP format."
   }
 }

@@ -140,14 +140,16 @@ public class ShoppingControllerTests : ControllerTestBase
     // ──── GetFamilyLogs ────
 
     [Fact]
-    public async Task GetFamilyLogs_RetornaLogs_LimitadoA50()
+    public async Task GetFamilyLogs_RepassaLogsDaQuery_SemReTruncar()
     {
+        // R19-C5: o limite de 50 vive na GetFamilyAuditLogsQuery (Take(50) no banco);
+        // o controller apenas repassa — o Take duplicado foi removido.
         var logs = new List<FamilyAuditLog>();
-        for (int i = 0; i < 60; i++)
+        for (int i = 0; i < 50; i++)
         {
             logs.Add(new FamilyAuditLog { Action = $"A{i}", CreatedAt = DateTime.UtcNow.AddMinutes(-i) });
         }
-        
+
         MediatorMock.Setup(m => m.QueryAsync(It.IsAny<GetFamilyAuditLogsQuery>(), It.IsAny<CancellationToken>()))
                     .ReturnsAsync(logs);
 
@@ -155,6 +157,6 @@ public class ShoppingControllerTests : ControllerTestBase
 
         var ok = result.Should().BeOfType<OkObjectResult>().Subject;
         var returnedLogs = ok.Value.Should().BeAssignableTo<IEnumerable<FamilyAuditLog>>().Subject;
-        returnedLogs.Should().HaveCount(50);
+        returnedLogs.Should().BeSameAs(logs);
     }
 }

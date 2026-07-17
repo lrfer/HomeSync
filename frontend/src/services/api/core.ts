@@ -8,6 +8,10 @@ import { tryRefreshToken, syncPermissionsPost403 } from './authRefresh';
 // Tempo máximo de espera por uma resposta do back-end antes de degradar para offline.
 const REQUEST_TIMEOUT_MS = 12000;
 
+// OCR multimodal (Gemini) tem orçamento de 30s + retries no backend — o timeout default de 12s
+// abortava a request no meio e o abort virava mutação offline (item-lixo, R19-A2/B1).
+export const OCR_TIMEOUT_MS = 60000;
+
 // Gera um AbortSignal que aborta após `ms`. Cada chamada retorna um signal NOVO
 // (o timer conta a partir daqui) — importante para não reusar em retries um signal
 // que já está em contagem/abortado. jsdom/testes não têm AbortSignal.timeout → undefined.
@@ -135,8 +139,10 @@ export async function cacheGetResult(endpoint: string, result: any): Promise<voi
 export function clearSessionAndLogout(): Error {
   localStorage.removeItem('currentUser');
   localStorage.removeItem('jwtToken');
+  localStorage.removeItem('jwtToken:refreshedAt');
   localStorage.removeItem('refreshToken');
   localStorage.removeItem('activeProfileId');
+  clearApiCaches();
   window.dispatchEvent(new Event('unauthorized-logout'));
   return new Error('Sessão expirada. Por favor, faça login novamente.');
 }
@@ -155,6 +161,25 @@ export async function handleAuthRefresh(apiBase: string, url: string, config: Re
 
 const etagCache = new Map<string, string>();
 const memoryCache = new Map<string, any>();
+
+// Os caches são chaveados só por endpoint — dados de um usuário/perfil NÃO podem vazar para o
+// próximo na mesma sessão de página (R19-A5). Chamado no logout e na troca de usuário/perfil.
+export function clearApiCaches(): void {
+  etagCache.clear();
+  memoryCache.clear();
+}
+
+// Cap simples de tamanho: descarta a entrada mais antiga (Map preserva ordem de inserção).
+const MAX_CACHE_ENTRIES = 100;
+function setCachedResponse(endpoint: string, etag: string, result: any): void {
+  if (!etagCache.has(endpoint) && etagCache.size >= MAX_CACHE_ENTRIES) {
+    const oldest = etagCache.keys().next().value as string;
+    etagCache.delete(oldest);
+    memoryCache.delete(oldest);
+  }
+  etagCache.set(endpoint, etag);
+  memoryCache.set(endpoint, result);
+}
 
 export async function request<T = any>(endpoint: string, options: CustomRequestInit = {}): Promise<T> {
   const method = options.method || 'GET';
@@ -258,8 +283,7 @@ export async function request<T = any>(endpoint: string, options: CustomRequestI
   if (method === 'GET') {
     const etag = response.headers.get('ETag');
     if (etag) {
-      etagCache.set(endpoint, etag);
-      memoryCache.set(endpoint, result);
+      setCachedResponse(endpoint, etag, result);
     }
     await cacheGetResult(endpoint, result);
   }

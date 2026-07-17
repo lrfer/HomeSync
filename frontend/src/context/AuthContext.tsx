@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { User } from '../types';
+import { clearApiCaches } from '../services/api/core';
 
 // =====================================================================
 // Tipos
@@ -116,11 +117,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const setActiveProfile = useCallback((id: string | null) => {
+    // Troca de perfil invalida respostas cacheadas em memória (ETag/304) do perfil anterior (R19-A5).
+    clearApiCaches();
     writeActiveProfile(id);
     setActiveProfileState(id);
   }, []);
 
   const login = useCallback((user: User, token: string, refreshToken?: string) => {
+    // Sessão nova não pode herdar caches de resposta do usuário anterior (R19-A5).
+    clearApiCaches();
     localStorage.setItem('jwtToken', token);
     if (refreshToken) localStorage.setItem('refreshToken', refreshToken);
     writeUser(user);
@@ -135,7 +140,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     localStorage.removeItem('currentUser');
     localStorage.removeItem('activeProfileId');
     localStorage.removeItem('jwtToken');
+    localStorage.removeItem('jwtToken:refreshedAt');
     localStorage.removeItem('refreshToken');
+    clearApiCaches();
     setCurrentUserState(null);
     setActiveProfileState(null);
   }, []);

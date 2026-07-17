@@ -66,3 +66,15 @@ public class UnauthorizedException : HttpResponseException
     {
     }
 }
+
+/// <summary>
+/// Exceção que resulta em um erro HTTP 503 (Service Unavailable) — dependência externa
+/// (ex.: IA/Gemini) indisponível. Em produção é preferível falhar explicitamente a
+/// devolver dados fabricados (R19-A3).
+/// </summary>
+public class ServiceUnavailableException : HttpResponseException
+{
+    public ServiceUnavailableException(string message) : base(503, "Service Unavailable", message)
+    {
+    }
+}

@@ -134,19 +134,13 @@ export interface MealPlanEntryDto {
 }
 export type MealPlanEntry = MealPlanEntryDto;
 
+// R19-C4: campos monday..sunday + index signature eram código morto sem consumidor —
+// o quadro semanal deriva os dias de `entries[].dayOfWeek`.
 export interface MealPlanDto {
   id?: string;
   weekStartDate: string;
   entries: MealPlanEntryDto[];
   profileId?: string;
-  monday?: any;
-  tuesday?: any;
-  wednesday?: any;
-  thursday?: any;
-  friday?: any;
-  saturday?: any;
-  sunday?: any;
-  [key: string]: any;
 }
 export type MealPlan = MealPlanDto;
 
@@ -174,3 +168,58 @@ export interface AuthResponse {
   user: UserDto;
   token: string;
 }
+
+// --- OCR (R19-C4: antes Promise<any> nas APIs) ---
+
+/// Item retornado pelo POST /shopping/parse-receipt-ocr (já sanitizado no backend).
+export interface NfceOcrItem {
+  name: string;
+  quantity: number;
+  unit: string;
+  price: number;
+  tags: string[];
+  requiresManualReview?: boolean;
+}
+
+export interface NfceOcrResult {
+  success: boolean;
+  total: number;
+  items: NfceOcrItem[];
+}
+
+/// Resposta do POST /pantry/parse-product-ocr.
+export interface ProductOcrData {
+  name: string;
+  barcode?: string | null;
+  unit: string;
+  matchPatterns?: string[];
+  portionSize?: number;
+  macros?: { calories: number; carbs: number; protein: number; fat: number } | null;
+}
+
+export interface ProductOcrResult {
+  success: boolean;
+  data: ProductOcrData;
+}
+
+/// Resposta do GET /pantry/lookup-nutrition (hierarquia local → global → OFF → genérico).
+export interface NutritionLookupResult {
+  name?: string;
+  calories?: number;
+  carbs?: number;
+  proteins?: number;
+  fats?: number;
+  isGeneric?: boolean;
+  source?: string;
+}
+
+/// Perfil de usuário/grupo (espelha UserProfile do backend).
+export interface UserProfileDto {
+  id?: string;
+  name: string;
+  avatarUrl?: string | null;
+  readOnlyPin?: string | null;
+  ownerId?: string | null;
+  createdAt?: string;
+}
+export type UserProfile = UserProfileDto;

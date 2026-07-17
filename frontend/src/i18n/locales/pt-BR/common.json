@@ -89,6 +89,9 @@
     "incorrectConfirmationPassword": "Senha de confirmação incorreta. Informe sua senha atual para prosseguir com a exclusão.",
     "emailRequired": "E-mail é obrigatório.",
     "tokenAndNewPasswordRequired": "Token e nova senha são obrigatórios.",
-    "invalidOrExpiredToken": "Token inválido ou expirado."
+    "invalidOrExpiredToken": "Token inválido ou expirado.",
+    "offlineActionUnavailable": "Esta ação não está disponível no modo offline. Conecte-se e tente novamente.",
+    "aiServiceUnavailable": "O assistente de IA está indisponível no momento. Tente novamente em instantes.",
+    "invalidImageFile": "Arquivo de imagem inválido. Envie uma foto em JPEG, PNG ou WebP."
   }
 }

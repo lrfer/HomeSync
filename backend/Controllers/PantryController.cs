@@ -228,6 +228,13 @@ public class PantryController : BaseApiController
             await file.CopyToAsync(ms, cancellationToken);
             fileBytes = ms.ToArray();
         }
+
+        // R19-B3: valida a assinatura binária antes de encaminhar ao Gemini como imagem.
+        if (!Helpers.ImageFileValidator.IsSupportedImage(fileBytes))
+        {
+            throw new Exceptions.BadRequestException("error.invalidImageFile");
+        }
+
         string base64Image = Convert.ToBase64String(fileBytes);
         var result = await _iaService.ParseProductOcrAsync(base64Image, cancellationToken);
 

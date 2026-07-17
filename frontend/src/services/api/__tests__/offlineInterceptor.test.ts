@@ -13,7 +13,11 @@ jest.mock('../../offlineSync', () => ({
   removeQueuedActionsByTempId: jest.fn(),
 }));
 
-import { handleOfflineMutation, extractId } from '../offlineInterceptor';
+jest.mock('../../../i18n', () => ({
+  t: jest.fn((key: string, options: Record<string, unknown> | undefined) => (options?.defaultValue as string) || key),
+}));
+
+import { handleOfflineMutation, getOfflineFallback, extractId } from '../offlineInterceptor';
 import * as offlineSync from '../../offlineSync';
 
 const getLocalRecipes = offlineSync.getLocalRecipes as jest.Mock;
@@ -204,6 +208,67 @@ describe('offlineInterceptor', () => {
       expect(result).toBeNull();
       expect(setLocalPantry).not.toHaveBeenCalled();
       expect(addToSyncQueue).not.toHaveBeenCalled();
+    });
+  });
+
+  // R19-A1: ações sem representação offline devem FALHAR com erro claro — antes, qualquer POST
+  // em /shopping caía no branch genérico de CREATE e fabricava item-lixo temp_ no cache e na
+  // fila (ex.: /shopping/finish e o abort do OCR por timeout), e módulos não mapeados (/diet)
+  // retornavam null perdendo a mutação em silêncio.
+  describe('mutações sem representação offline são rejeitadas (R19-A1)', () => {
+    it.each([
+      ['/shopping/finish', 'POST', { listName: 'Mercado', checkedIds: ['a'] }],
+      ['/shopping/parse-receipt-ocr', 'POST', {}],
+      ['/pantry/parse-product-ocr', 'POST', {}],
+      ['/pantry/crowdsource', 'POST', { barcode: 'x' }],
+      ['/recipes/r1/cook?servings=2', 'POST', undefined],
+    ])('%s %s: lança erro e NÃO cria item nem enfileira', async (endpoint, method, body) => {
+      await expect(handleOfflineMutation(endpoint as string, method as string, body)).rejects.toThrow();
+
+      expect(setLocalShopping).not.toHaveBeenCalled();
+      expect(setLocalPantry).not.toHaveBeenCalled();
+      expect(setLocalRecipes).not.toHaveBeenCalled();
+      expect(addToSyncQueue).not.toHaveBeenCalled();
+    });
+
+    it('módulo não mapeado (/diet): lança erro em vez de engolir a mutação em silêncio', async () => {
+      await expect(handleOfflineMutation('/diet', 'PUT', { date: '2026-07-17' })).rejects.toThrow();
+      expect(addToSyncQueue).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('getOfflineFallback (R19-A1)', () => {
+    it('/shopping/{id}: lookup por id continua funcionando', async () => {
+      getLocalShopping.mockResolvedValueOnce([{ id: 'srv-1', name: 'Pão' }]);
+
+      const result = await getOfflineFallback('/shopping/srv-1');
+
+      expect(result).toEqual({ id: 'srv-1', name: 'Pão' });
+    });
+
+    it('/shopping/suggestions: NÃO é tratado como lookup por id — lança erro claro', async () => {
+      // Antes devolvia `null` a quem esperava array (find(s.id === "suggestions")).
+      await expect(getOfflineFallback('/shopping/suggestions?q=arroz')).rejects.toThrow();
+    });
+
+    it('/shopping/smart-suggestions e /shopping/expenses: sem cache fiel — lançam', async () => {
+      await expect(getOfflineFallback('/shopping/smart-suggestions?limit=5')).rejects.toThrow();
+      await expect(getOfflineFallback('/shopping/expenses?from=a&to=b')).rejects.toThrow();
+    });
+
+    it('/pantry/expiring: serve do cache local filtrando pela validade', async () => {
+      const emDoisDias = new Date(Date.now() + 2 * 86400000).toISOString();
+      const emDezDias = new Date(Date.now() + 10 * 86400000).toISOString();
+      getLocalPantry.mockResolvedValueOnce([
+        { id: 'p1', name: 'Leite', expirationDate: emDoisDias },
+        { id: 'p2', name: 'Arroz', expirationDate: emDezDias },
+        { id: 'p3', name: 'Sal', expirationDate: null },
+      ]);
+
+      const result = await getOfflineFallback<{ id: string }[]>('/pantry/expiring?days=3');
+
+      expect(result).toHaveLength(1);
+      expect(result[0].id).toBe('p1');
     });
   });
 });

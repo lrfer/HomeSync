@@ -13,23 +13,12 @@ public class EfUnitOfWork : IUnitOfWork
         _context = context;
     }
 
+    public bool HasActiveTransaction => _context.Database.CurrentTransaction != null;
+
     public async Task<int> CommitAsync(CancellationToken cancellationToken = default)
     {
-        if (_context.Database.CurrentTransaction != null)
-        {
-            // If already inside an explicit transaction (from ExecuteInTransactionAsync),
-            // we just flush the changes to the DB but don't commit the transaction yet.
-            // The outer ExecuteInTransactionAsync will commit it.
-            try
-            {
-                return await _context.SaveChangesAsync(cancellationToken);
-            }
-            catch (DbUpdateConcurrencyException)
-            {
-                throw new ConflictException("error.concurrencyConflict");
-            }
-        }
-
+        // Dentro de uma transação explícita (ExecuteInTransactionAsync), o SaveChanges apenas
+        // envia as mudanças ao banco — o commit da transação fica com o chamador externo.
         try
         {
             return await _context.SaveChangesAsync(cancellationToken);

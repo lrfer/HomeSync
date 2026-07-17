@@ -294,10 +294,13 @@ public class GetShoppingSuggestionsQueryHandler : IQueryHandler<GetShoppingSugge
             AddScore(title, 2.0);
         }
 
-        // 6. Catálogos local e global de produtos
+        // 6. Catálogos local e global de produtos — com limite: crescem via crowdsource e uma
+        // busca curta ("ar") materializaria milhares de linhas por tecla (R19-B2). O peso dessas
+        // fontes é o menor (0.1), então truncar não distorce o ranking.
         var localComerciaisList = await _dbContext.CommercialProducts
             .Where(p => p.Name.ToLower().Contains(queryClean))
             .Select(p => p.Name)
+            .Take(50)
             .ToListAsync(cancellationToken);
         foreach (var name in localComerciaisList)
         {
@@ -307,6 +310,7 @@ public class GetShoppingSuggestionsQueryHandler : IQueryHandler<GetShoppingSugge
         var globalProductsList = await _dbContext.GlobalProducts
             .Where(g => g.Name.ToLower().Contains(queryClean))
             .Select(g => g.Name)
+            .Take(50)
             .ToListAsync(cancellationToken);
         foreach (var name in globalProductsList)
         {

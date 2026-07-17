@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -9,11 +10,33 @@ namespace HomeSync.Api.Services;
 
 public class OcrSanitizerService : IOcrSanitizerService
 {
+    // R19-B1: compiladas uma única vez — antes eram instanciadas a cada item do cupom.
+    private static readonly Regex QuantityUnitRegex = new(@"^(.*?)\s+(\d+(?:[\.,]\d+)?)\s*(kg|g|l|ml|un)$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex TrailingNumberRegex = new(@"^(.*?)\s+(\d+(?:[\.,]\d+)?)$", RegexOptions.Compiled);
+
     private readonly IRepository<PantryItem> _pantryRepository;
+
+    // R19-B1: o serviço é Scoped — a despensa do perfil é carregada UMA vez por request,
+    // não uma vez por item do cupom (cupom de 30 itens fazia 30 full-loads).
+    private readonly Dictionary<string, IReadOnlyList<PantryItem>> _pantryCacheByProfile = new();
 
     public OcrSanitizerService(IRepository<PantryItem> pantryRepository)
     {
         _pantryRepository = pantryRepository;
+    }
+
+    private async Task<IReadOnlyList<PantryItem>> GetPantryItemsAsync(string profileId)
+    {
+        if (_pantryCacheByProfile.TryGetValue(profileId, out var cached))
+        {
+            return cached;
+        }
+
+        var spec = new Repositories.Specifications.PantryItemsByProfileSpec(profileId);
+        var items = await _pantryRepository.FindAsync(spec);
+        var list = items.ToList();
+        _pantryCacheByProfile[profileId] = list;
+        return list;
     }
 
     public async Task<SanitizedOcrItem> SanitiseAsync(string rawName, decimal? rawPrice, string? profileId)
@@ -25,8 +48,7 @@ public class OcrSanitizerService : IOcrSanitizerService
         bool requiresManualReview = false;
 
         // 2. Motor de Expressões Regulares
-        var regex = new Regex(@"^(.*?)\s+(\d+(?:[\.,]\d+)?)\s*(kg|g|l|ml|un)$", RegexOptions.IgnoreCase);
-        var match = regex.Match(cleanName);
+        var match = QuantityUnitRegex.Match(cleanName);
 
         if (match.Success)
         {
@@ -70,8 +92,7 @@ public class OcrSanitizerService : IOcrSanitizerService
         }
         else
         {
-            var reverseRegex = new Regex(@"^(.*?)\s+(\d+(?:[\.,]\d+)?)$");
-            var revMatch = reverseRegex.Match(cleanName);
+            var revMatch = TrailingNumberRegex.Match(cleanName);
             if (revMatch.Success)
             {
                 cleanName = revMatch.Groups[1].Value.Trim();
@@ -87,8 +108,7 @@ public class OcrSanitizerService : IOcrSanitizerService
         // 4. Resolução de Entidades (Aliases/Matching)
         if (!string.IsNullOrEmpty(profileId))
         {
-            var spec = new Repositories.Specifications.PantryItemsByProfileSpec(profileId);
-            var pantryItems = await _pantryRepository.FindAsync(spec);
+            var pantryItems = await GetPantryItemsAsync(profileId);
 
             var matchedItem = pantryItems.FirstOrDefault(p => p.Name.ToLowerInvariant().Trim() == cleanName)
                 ?? pantryItems.FirstOrDefault(p => p.MatchPatterns != null && p.MatchPatterns.Any(pat => pat.ToLowerInvariant().Trim() == cleanName));

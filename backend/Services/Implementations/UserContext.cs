@@ -102,16 +102,29 @@ public class UserContext : IUserContext
             {
                 // StringValues.ToString() retorna "" (nunca null) quando ausente,
                 // então o fallback precisa ser uma cascata explícita de IsNullOrEmpty.
-                var headerProfileId = httpContext.Request.Headers["X-Active-Profile-Id"].ToString();
-                if (!string.IsNullOrEmpty(headerProfileId))
+                var requestedProfileId = httpContext.Request.Headers["X-Active-Profile-Id"].ToString();
+                if (string.IsNullOrEmpty(requestedProfileId))
                 {
-                    return headerProfileId;
+                    requestedProfileId = httpContext.Request.Query["profileId"].ToString();
                 }
 
-                var queryProfileId = httpContext.Request.Query["profileId"].ToString();
-                if (!string.IsNullOrEmpty(queryProfileId))
+                // R19-SEC: header/query é escolhido pelo CLIENTE — só é honrado se corresponder
+                // a um perfil que o usuário autenticado de fato possui (seu UserId ou FamilyId).
+                // Antes, qualquer usuário autenticado podia ler/escrever dados de OUTRA família
+                // enviando X-Active-Profile-Id arbitrário (IDOR). Exceções: Development
+                // (seed/testes locais) e SystemAdmin (acesso global por mandato — SeedController
+                // em produção seta o header para o perfil sendo populado).
+                if (!string.IsNullOrEmpty(requestedProfileId))
                 {
-                    return queryProfileId;
+                    bool allowed = _env.IsDevelopment()
+                        || requestedProfileId == UserId
+                        || requestedProfileId == FamilyId
+                        || Role == HomeSync.Api.Models.Roles.SystemAdmin;
+                    if (allowed)
+                    {
+                        return requestedProfileId;
+                    }
+                    // Valor não autorizado: ignora e cai no perfil real do usuário (fail-closed).
                 }
             }
 

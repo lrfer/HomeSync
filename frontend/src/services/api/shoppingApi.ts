@@ -1,5 +1,5 @@
-import { ShoppingItem } from '../../types';
-import { request } from './core';
+import { ShoppingItem, NfceOcrResult, FamilyAuditLog } from '../../types';
+import { request, makeTimeoutSignal, OCR_TIMEOUT_MS } from './core';
 
 export const shoppingApi = {
   getAll: (): Promise<ShoppingItem[]> =>
@@ -14,12 +14,13 @@ export const shoppingApi = {
     request(`/shopping/expenses?from=${from}&to=${to}`),
   clearCompleted: (): Promise<void> =>
     request('/shopping/completed', { method: 'DELETE' }),
-  parseReceiptOcr: (file: File): Promise<any> => {
+  parseReceiptOcr: (file: File): Promise<NfceOcrResult> => {
     const formData = new FormData();
     formData.append('file', file);
-    return request('/shopping/parse-receipt-ocr', { method: 'POST', body: formData });
+    // Timeout próprio (60s): o OCR demora mais que o default de 12s (R19-A2).
+    return request('/shopping/parse-receipt-ocr', { method: 'POST', body: formData, signal: makeTimeoutSignal(OCR_TIMEOUT_MS) });
   },
-  getFamilyLogs: (familyId: string): Promise<any[]> => request(`/shopping/family/logs?familyId=${familyId}`),
+  getFamilyLogs: (familyId: string): Promise<FamilyAuditLog[]> => request(`/shopping/family/logs?familyId=${familyId}`),
   getSuggestions: (q: string): Promise<{ name: string; unit?: string }[]> => request(`/shopping/suggestions?q=${encodeURIComponent(q)}`),
   getMonthlyExpenses: (months = 6): Promise<{
     label: string;

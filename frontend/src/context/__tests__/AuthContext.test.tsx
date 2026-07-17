@@ -1,6 +1,14 @@
 import React from 'react';
 import { render, screen, act } from '@testing-library/react';
+
+// R19-A5: o AuthContext agora limpa os caches de resposta da API (ETag/304) em login/logout/
+// troca de perfil — mocka o módulo para não puxar i18n/offlineSync reais no ambiente de teste.
+jest.mock('../../services/api/core', () => ({
+  clearApiCaches: jest.fn(),
+}));
+
 import { AuthProvider, useAuth } from '../AuthContext';
+import { clearApiCaches } from '../../services/api/core';
 import { User } from '../../types';
 
 const fakeUser: User = {
@@ -176,6 +184,28 @@ describe('AuthProvider — setCurrentUser e setActiveProfile', () => {
 
     expect(localStorage.setItem).toHaveBeenCalledWith('activeProfileId', 'prof_99');
     expect(screen.getByTestId('profile').textContent).toBe('prof_99');
+  });
+});
+
+describe('AuthProvider — caches de API (R19-A5)', () => {
+  it('login, logout e troca de perfil limpam os caches de resposta (ETag/304)', async () => {
+    render(<AuthProvider><TestConsumer /></AuthProvider>);
+    (clearApiCaches as jest.Mock).mockClear();
+
+    await act(async () => {
+      screen.getByRole('button', { name: 'Login' }).click();
+    });
+    expect(clearApiCaches).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      screen.getByRole('button', { name: 'Set Profile' }).click();
+    });
+    expect(clearApiCaches).toHaveBeenCalledTimes(2);
+
+    await act(async () => {
+      screen.getByRole('button', { name: 'Logout' }).click();
+    });
+    expect(clearApiCaches).toHaveBeenCalledTimes(3);
   });
 });
 
