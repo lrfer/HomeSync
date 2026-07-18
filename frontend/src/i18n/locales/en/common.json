@@ -116,5 +116,14 @@
     "passwordChanged": "Password changed successfully.",
     "twoFactorActivated": "Two-factor authentication successfully activated.",
     "twoFactorDeactivated": "Two-factor authentication disabled."
+  },
+  "days": {
+    "sunday": "Sunday",
+    "monday": "Monday",
+    "tuesday": "Tuesday",
+    "wednesday": "Wednesday",
+    "thursday": "Thursday",
+    "friday": "Friday",
+    "saturday": "Saturday"
   }
 }

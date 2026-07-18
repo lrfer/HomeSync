@@ -1,5 +1,6 @@
 import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { ConfirmDialog } from './components/ConfirmDialog';
+import { ChunkErrorBoundary } from './components/ChunkErrorBoundary';
 import { AuthCard } from './components/auth/AuthCard';
 import { BrowserRouter, Routes, Route, useNavigate, useLocation, Navigate } from 'react-router-dom';
 import Layout from './components/Layout';
@@ -112,6 +113,9 @@ function AppContent() {
       <BackButtonHandler />
       {/* Status de conexão é indicado APENAS pela bolinha no header (Layout) —
           sem banners/pills flutuantes para não poluir a interface. */}
+      {/* Sem este boundary, um chunk que sumiu (build novo com a aba antiga aberta) derruba a
+          árvore inteira e a tela fica cinza, sem mensagem. */}
+      <ChunkErrorBoundary>
       <Suspense fallback={<PageLoader />}>
         <Routes>
           <Route path="/" element={<Layout isOnline={effectiveOnline} />}>
@@ -150,6 +154,7 @@ function AppContent() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
+      </ChunkErrorBoundary>
     </BrowserRouter>
   );
 }

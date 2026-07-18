@@ -116,5 +116,14 @@
     "passwordChanged": "Senha alterada com sucesso.",
     "twoFactorActivated": "Autenticação em duas etapas ativada com sucesso.",
     "twoFactorDeactivated": "Autenticação em duas etapas desativada."
+  },
+  "days": {
+    "sunday": "Domingo",
+    "monday": "Segunda",
+    "tuesday": "Terça",
+    "wednesday": "Quarta",
+    "thursday": "Quinta",
+    "friday": "Sexta",
+    "saturday": "Sábado"
   }
 }
