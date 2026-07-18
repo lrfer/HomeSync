@@ -1,64 +1,57 @@
 import { useState, useMemo } from 'react';
 import { GroupedVirtuoso } from 'react-virtuoso';
 import { shoppingApi } from '../../services/api';
-import { ShoppingItem } from '../../types';
+import { ShoppingItem, PurchaseRecord } from '../../types';
+import { useEffect } from 'react';
 import { useSnackbar } from '../../context/SnackbarContext';
 import { showMessage } from '../../utils/showMessage';
 import { NfceImportModal } from './NfceImportModal';
 import { Button } from '../ui';
 import { useTranslation } from 'react-i18next';
 import { formatCurrency } from '../../i18n/format';
-
-interface GroupedPurchases {
-  [dateStr: string]: ShoppingItem[];
-}
+import { useNavigate } from 'react-router-dom';
 
 interface PurchaseHistoryProps {
-  groupedPurchases: GroupedPurchases;
   profileId: string | null;
   selectedListName: string;
-  onDeleteItem: (id: string) => void;
   onReload: () => void;
 }
 
-export function PurchaseHistory({ groupedPurchases, profileId, selectedListName, onDeleteItem, onReload }: PurchaseHistoryProps) {
+export function PurchaseHistory({ profileId, selectedListName, onReload }: PurchaseHistoryProps) {
+  const navigate = useNavigate();
   const { showSnackbar } = useSnackbar();
   const { t } = useTranslation(['shopping', 'common']);
   const alert = (msg: string) => showMessage(showSnackbar, msg);
 
-  // NFC-e scanner state
-  const [isNfceModalOpen, setIsNfceModalOpen] = useState(false);
+  const [purchases, setPurchases] = useState<PurchaseRecord[]>([]);
+  const [loading, setLoading] = useState(false);
 
-  // History edit state
-  const [editingHistoryItemId, setEditingHistoryItemId] = useState<string | null>(null);
-  const [editHistoryName, setEditHistoryName] = useState('');
-  const [editHistoryQuantity, setEditHistoryQuantity] = useState('');
-  const [editHistoryUnit, setEditHistoryUnit] = useState('');
-  const [editHistoryPrice, setEditHistoryPrice] = useState('');
+  const [fromDate, setFromDate] = useState(() => {
+    const today = new Date();
+    const startOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+    return startOfMonth.toISOString().split('T')[0];
+  });
+  const [toDate, setToDate] = useState(() => new Date().toISOString().split('T')[0]);
 
-
-
-  async function handleSaveHistoryEdit(item: ShoppingItem) {
-    if (!editHistoryName.trim() || !item.id) return;
-    const qty = parseFloat(String(editHistoryQuantity).replace(',', '.')) || 1;
-    const priceVal = editHistoryPrice ? parseFloat(String(editHistoryPrice).replace(',', '.')) : null;
-
+  const loadPurchases = async () => {
+    setLoading(true);
     try {
-      await shoppingApi.update(item.id, {
-        ...item,
-        name: editHistoryName.trim().toLowerCase(),
-        quantity: qty,
-        unit: editHistoryUnit,
-        price: priceVal
-      });
-      setEditingHistoryItemId(null);
-      onReload();
+      const data = await shoppingApi.getPurchases(fromDate, toDate);
+      setPurchases(data || []);
     } catch (err: unknown) {
-      alert(t('history.editError') + (err instanceof Error ? err.message : String(err)));
+      console.error('Error loading purchases', err);
     }
-  }
+    setLoading(false);
+  };
 
+  const [isNfceModalOpen, setIsNfceModalOpen] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+
+  useEffect(() => {
+    if (showHistory) {
+      loadPurchases();
+    }
+  }, [showHistory, fromDate, toDate, profileId]);
 
   return (
     <div>
@@ -73,79 +66,70 @@ export function PurchaseHistory({ groupedPurchases, profileId, selectedListName,
 
       {showHistory && (
         <>
-          {Object.keys(groupedPurchases).length > 0 ? (
+          <div className="glass-card u-p-md u-mb-md">
+            <div className="grid grid-2 u-gap-md u-align-items-end">
+              <div>
+                <label className="form-label">{t('history.startDate', 'Data Inicial')}</label>
+                <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
+              </div>
+              <div>
+                <label className="form-label">{t('history.endDate', 'Data Final')}</label>
+                <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} />
+              </div>
+            </div>
+          </div>
+          {loading ? (
+             <div className="skeleton u-w-full u-height-200" />
+          ) : purchases.length > 0 ? (
             <div className="flex flex-col gap-md" style={{ height: '600px', backgroundColor: 'var(--bg-card)' }}>
               <GroupedVirtuoso
-                groupCounts={Object.values(groupedPurchases).map(list => list.length)}
+                groupCounts={purchases.map(r => r.items.length)}
                 groupContent={(index) => {
-                  const dateStr = Object.keys(groupedPurchases)[index];
-                  const itemsList = groupedPurchases[dateStr];
-                  const dayTotal = itemsList.reduce((sum, item) => sum + ((item.price || 0) * (item.quantity || 1)), 0);
+                  const record = purchases[index];
+                  const dateStr = new Date(record.purchasedAt).toLocaleDateString('pt-BR');
                   return (
                     <div className="flex justify-between items-center u-mb-2 border-bottom-light u-padding-bottom-8 u-padding-top-8 u-background-bg-secondary">
-                      <span className="u-font-bold u-font-size-1-05rem u-margin-left-8">📅 {dateStr}</span>
-                      <span className="u-text-success u-font-bold u-font-size-1-05rem u-margin-right-8">{t('history.total')} {formatCurrency(dayTotal)}</span>
+                      <span className="u-font-bold u-font-size-1-05rem u-margin-left-8">📅 {dateStr} - {record.scopeName || 'Geral'}</span>
+                      <div className="flex gap-sm items-center u-margin-right-8">
+                        <Button variant="secondary" size="sm" onClick={() => navigate('/shoppinglist/reconcile', { state: { record } })}>
+                          {t('history.reconcile', 'Conciliar')}
+                        </Button>
+                        <span className="u-text-success u-font-bold u-font-size-1-05rem">{t('history.total')} {formatCurrency(record.totalSpent)}</span>
+                      </div>
                     </div>
                   );
                 }}
                 itemContent={(index, groupIndex) => {
-                  const dateStr = Object.keys(groupedPurchases)[groupIndex];
-                  const itemsList = groupedPurchases[dateStr];
+                  const record = purchases[groupIndex];
                   let localIndex = index;
                   for (let i = 0; i < groupIndex; i++) {
-                     localIndex -= Object.values(groupedPurchases)[i].length;
+                     localIndex -= purchases[i].items.length;
                   }
-                  const item = itemsList[localIndex];
+                  const item = record.items[localIndex];
                   if (!item) return <div />;
 
                   return (
                     <div className="glass-card u-p-md u-mb-2">
                         <div className="flex justify-between items-center u-padding-6px-0 border-bottom-light-subtle">
-                          {editingHistoryItemId === item.id ? (
-                            <div className="flex flex-col gap-xs u-w-full u-background-bg-secondary u-padding-8px u-border-radius-border-radius-sm">
-                              <div className="grid grid-2 u-gap-6px">
-                                <input type="text" value={editHistoryName} onChange={e => setEditHistoryName(e.target.value)} placeholder={t('history.namePlaceholder')} className="u-text-sm u-padding-6px" />
-                                <input type="text" value={editHistoryPrice} onChange={e => setEditHistoryPrice(e.target.value)} placeholder={t('history.pricePlaceholder')} className="u-text-sm u-padding-6px" />
-                              </div>
-                              <div className="grid grid-2 u-gap-6px">
-                                <input type="text" value={editHistoryQuantity} onChange={e => setEditHistoryQuantity(e.target.value)} placeholder={t('history.qtyPlaceholder')} className="u-text-sm u-padding-6px" />
-                                <input type="text" value={editHistoryUnit} onChange={e => setEditHistoryUnit(e.target.value)} placeholder={t('history.unitPlaceholder')} className="u-text-sm u-padding-6px" />
-                              </div>
-                              <div className="flex gap-xs u-margin-top-6">
-                                <Button variant="primary" size="sm" onClick={() => handleSaveHistoryEdit(item)}>{t('common:action.save')}</Button>
-                                <Button variant="secondary" size="sm" onClick={() => setEditingHistoryItemId(null)}>{t('common:action.cancel')}</Button>
-                              </div>
-                            </div>
-                          ) : (
-                            <>
-                              <div>
-                                <span className="u-font-medium u-text-transform-capitalize">{item.name}</span>
-                                <span className="u-text-secondary u-margin-left-6">({item.quantity} {item.unit})</span>
-                              </div>
-                              <div className="flex items-center gap-sm">
-                                <span className="u-text-success u-font-bold">
-                                  {formatCurrency((item.price || 0) * (item.quantity || 1))}
-                                  <span className="u-text-xs u-text-secondary u-font-weight-normal u-margin-left-4">
-                                    {`(${formatCurrency(item.price || 0)}/un)`}
-                                  </span>
+                          <>
+                            <div>
+                              <span className="u-font-medium u-text-transform-capitalize">{item.name}</span>
+                              <span className="u-text-secondary u-margin-left-6">({item.quantity} {item.unit})</span>
+                              {!item.wasPlanned && (
+                                <span className="u-text-xs u-text-secondary u-margin-left-6">
+                                  ({t('history.unplanned', 'Fora da lista')})
                                 </span>
-                                <Button
-                                  variant="secondary"
-                                  size="sm"
-                                  onClick={() => {
-                                    setEditingHistoryItemId(item.id!);
-                                    setEditHistoryName(item.name);
-                                    setEditHistoryQuantity(String(item.quantity));
-                                    setEditHistoryUnit(item.unit);
-                                    setEditHistoryPrice(String(item.price || ''));
-                                  }}
-                                >
-                                  ✏️
-                                </Button>
-                                <Button variant="danger" size="sm" className="u-min-width-0" onClick={() => onDeleteItem(item.id!)}>✕</Button>
-                              </div>
-                            </>
-                          )}
+                              )}
+                            </div>
+                            <div className="flex items-center gap-sm">
+                              <span className="u-text-success u-font-bold">
+                                {formatCurrency((item.price || 0) * (item.quantity || 1))}
+                                <span className="u-text-xs u-text-secondary u-font-weight-normal u-margin-left-4">
+                                  {`(${formatCurrency(item.price || 0)}/un)`}
+                                </span>
+                              </span>
+                            </div>
+                          </>
                         </div>
                     </div>
                   );

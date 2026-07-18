@@ -154,18 +154,19 @@ export async function setCacheData(storeName: string, items: any[]): Promise<voi
       
       clearRequest.onsuccess = () => {
         let count = 0;
-        if (items.length === 0) {
+        const itemsArray = Array.isArray(items) ? items : (items ? [items] : []);
+        if (itemsArray.length === 0) {
           resolve();
           return;
         }
-        for (const item of items) {
+        for (const item of itemsArray) {
           // Fallback ID if object lacks it
           const id = item.id || item._id || Math.random().toString(36).substring(2);
           const putRequest = store.put({ ...item, id });
           putRequest.onerror = () => reject(putRequest.error);
           putRequest.onsuccess = () => {
             count++;
-            if (count === items.length) {
+            if (count === itemsArray.length) {
               resolve();
             }
           };

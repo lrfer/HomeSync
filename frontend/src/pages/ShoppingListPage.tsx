@@ -111,20 +111,6 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
   // (riscados) — quem marca precisa continuar vendo o que o outro comprador já pegou.
   const pendingItems = useMemo(() => itemsInScope.filter(item => !item.isChecked), [itemsInScope]);
 
-  const groupedPurchases = useMemo(() => {
-    const result: Record<string, ShoppingItem[]> = {};
-    itemsInScope
-      .filter(item => item.isChecked)
-      .forEach(item => {
-        const dateStr = item.checkedAt
-          ? new Date(item.checkedAt).toLocaleDateString('pt-BR')
-          : new Date(item.createdAt!).toLocaleDateString('pt-BR');
-        if (!result[dateStr]) result[dateStr] = [];
-        result[dateStr].push(item);
-      });
-    return result;
-  }, [itemsInScope]);
-
   return (
     <div>
       {confirmState && (
@@ -191,10 +177,8 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
 
       {activeTab === 'purchases' && (
         <PurchaseHistory
-          groupedPurchases={groupedPurchases}
           profileId={profileId}
           selectedListName={scopeName ?? ''}
-          onDeleteItem={handleDeleteItem}
           onReload={loadShoppingList}
         />
       )}

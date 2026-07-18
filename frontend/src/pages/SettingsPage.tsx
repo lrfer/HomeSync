@@ -10,6 +10,7 @@ import { FamilySettingsSection } from '../components/settings/FamilySettingsSect
 import { AccountSettingsSection } from '../components/settings/AccountSettingsSection';
 import { PrivacySection } from '../components/settings/PrivacySection';
 import { PreferencesSection } from '../components/settings/PreferencesSection';
+import { TagsSection } from '../components/settings/TagsSection';
 import { Button } from '../components/ui';
 import { useTranslation } from 'react-i18next';
 
@@ -23,7 +24,7 @@ export default function SettingsPage() {
   const [familyLogs, setFamilyLogs] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [allUsers, setAllUsers] = useState<User[]>([]);
-  const [activeDrawer, setActiveDrawer] = useState<'family' | 'members' | 'password' | 'privacy' | 'preferences' | null>(null);
+  const [activeDrawer, setActiveDrawer] = useState<'family' | 'members' | 'password' | 'privacy' | 'preferences' | 'tags' | null>(null);
   const { t } = useTranslation(['settings']);
 
   // Optional chaining: este cálculo roda antes do guard `if (!currentUser)` mais abaixo
@@ -160,6 +161,7 @@ export default function SettingsPage() {
             {[
               { key: 'family' as const, icon: '🏠', label: t('menu.family.title'), desc: currentUser.familyId ? t('menu.family.descWithId') : t('menu.family.descWithoutId') },
               ...(currentUser.familyId ? [{ key: 'members' as const, icon: '👥', label: t('menu.members.title'), desc: t('menu.members.desc') }] : []),
+              { key: 'tags' as const, icon: '🏷️', label: t('menu.tags.title', 'Categorias e Listas'), desc: t('menu.tags.desc', 'Gerenciar listas e subtags de compras') },
               { key: 'password' as const, icon: '🔒', label: t('menu.password.title'), desc: t('menu.password.desc') },
               { key: 'privacy' as const, icon: '🛡️', label: t('menu.privacy.title'), desc: t('menu.privacy.desc') },
               { key: 'preferences' as const, icon: '⚙️', label: t('menu.preferences.title'), desc: t('menu.preferences.desc') },
@@ -216,6 +218,8 @@ export default function SettingsPage() {
       <PrivacySection isOpen={activeDrawer === 'privacy'} onClose={() => setActiveDrawer(null)} />
 
       <PreferencesSection isOpen={activeDrawer === 'preferences'} onClose={() => setActiveDrawer(null)} />
+
+      <TagsSection isOpen={activeDrawer === 'tags'} onClose={() => setActiveDrawer(null)} />
     </div>
   );
 }

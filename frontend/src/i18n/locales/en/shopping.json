@@ -76,7 +76,7 @@
     "showPrice": "＋ Add price (optional)",
     "hidePrice": "− Hide price",
     "pricePlaceholder": "Ex: 5.50",
-    "inheritsScope": "inherits current scope",
+    "inheritsScope": "General",
     "tagPathPlaceholder": "e.g. market/meat"
   },
   "importModal": {

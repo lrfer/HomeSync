@@ -39,7 +39,7 @@ public class JoinFamilyRequestValidatorTests
         result.IsValid.Should().BeFalse();
         result.Errors
             .Should().Contain(e => e.PropertyName == "FamilyCode")
-            .Which.ErrorMessage.Should().Contain("6");
+            .Which.ErrorMessage.Should().Contain("error.validation.exactLength");
     }
 
     [Fact]

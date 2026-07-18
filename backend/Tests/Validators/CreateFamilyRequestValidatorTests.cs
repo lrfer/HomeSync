@@ -40,7 +40,7 @@ public class CreateFamilyRequestValidatorTests
         result.IsValid.Should().BeFalse();
         result.Errors
             .Should().ContainSingle(e => e.PropertyName == "Name")
-            .Which.ErrorMessage.Should().Contain("100");
+            .Which.ErrorMessage.Should().Contain("error.validation.maxLength");
     }
 
     [Fact]

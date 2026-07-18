@@ -150,19 +150,34 @@ public class ShoppingController : BaseApiController
     }
 
     /// <summary>
-    /// Retorna estatísticas de gastos com compras em um intervalo de tempo.
+    /// Retorna os gastos com compras no intervalo, a partir dos registros de compra.
+    /// Inclui a parcela gasta com itens FORA da lista.
     /// </summary>
     [HttpGet("expenses")]
     [ProducesResponseType(typeof(ExpensesResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<ExpensesResponseDto>> GetExpenses([FromQuery] DateTime from, [FromQuery] DateTime to)
     {
-        var (total, items) = await _mediator.QueryAsync(new GetShoppingExpensesQuery(from, to));
+        var result = await _mediator.QueryAsync(new GetShoppingExpensesQuery(from, to));
         return Ok(new ExpensesResponseDto
         {
-            TotalSpent = total,
-            Items = Mapper.Map<List<ShoppingItemDto>>(items)
+            TotalSpent = result.TotalSpent,
+            UnplannedSpent = result.UnplannedSpent,
+            Records = Mapper.Map<List<PurchaseRecordDto>>(result.Records)
         });
+    }
+
+    /// <summary>
+    /// Compras concluídas no intervalo (aba Compras). Um mesmo dia pode ter vários registros —
+    /// duas pessoas, dois mercados, duas notas.
+    /// </summary>
+    [HttpGet("purchases")]
+    [ProducesResponseType(typeof(List<PurchaseRecordDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<List<PurchaseRecordDto>>> GetPurchases([FromQuery] DateTime from, [FromQuery] DateTime to)
+    {
+        var records = await _mediator.QueryAsync(new GetPurchaseRecordsQuery(from, to));
+        return OkMap<List<PurchaseRecordDto>>(records);
     }
 
     /// <summary>

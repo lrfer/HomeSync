@@ -9,10 +9,10 @@ public class FinishShoppingListRequestValidator : AbstractValidator<FinishShoppi
     public FinishShoppingListRequestValidator()
     {
         RuleFor(x => x.ScopeTagId)
-            .MaximumLength(255).WithMessage("O escopo informado é inválido.");
+            .MaximumLength(255).WithMessage("error.validation.invalidScope");
 
         RuleFor(x => x.CheckedIds)
             .Must(ids => ids == null || ids.Count <= 1000)
-            .WithMessage("Não é possível finalizar mais de 1000 itens de uma vez.");
+            .WithMessage("error.validation.maxLength");
     }
 }

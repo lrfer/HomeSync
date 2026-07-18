@@ -81,27 +81,33 @@ export function useRecipeForm(id: string | undefined, profileId: string | null) 
       proteins: calc.protein,
       fats: calc.fat,
     });
+    return calc;
   }
 
-  async function saveRecipe(): Promise<void> {
+  async function saveRecipe(overrides?: any): Promise<void> {
     const payload: Recipe = {
-      title,
-      description,
-      prepTime: prepTime || 0,
-      servings: servings || 1,
-      ingredients,
-      steps: steps.map(s => s.trim()).filter(Boolean),
-      imageUrl,
-      tags: tagsInput ? tagsInput.split(',').map(t => t.trim()).filter(Boolean) : [],
-      macros: {
+      title: overrides?.title ?? title,
+      description: overrides?.description ?? description,
+      prepTime: overrides?.prepTime ?? (prepTime || 0),
+      servings: overrides?.servings ?? (servings || 1),
+      ingredients: overrides?.ingredients ?? ingredients,
+      steps: (overrides?.steps ?? steps).map((s: string) => s.trim()).filter(Boolean),
+      imageUrl: overrides?.imageUrl ?? imageUrl,
+      tags: overrides?.tagsInput ? overrides.tagsInput.split(',').map((t: string) => t.trim()).filter(Boolean) : (tagsInput ? tagsInput.split(',').map(t => t.trim()).filter(Boolean) : []),
+      macros: overrides?.recipeMacros ? {
+        calories: overrides.recipeMacros.calories,
+        carbs: overrides.recipeMacros.carbs,
+        fats: overrides.recipeMacros.fats ?? overrides.recipeMacros.fat,
+        proteins: overrides.recipeMacros.proteins ?? overrides.recipeMacros.protein,
+      } : {
         calories: recipeMacros.calories,
         carbs: recipeMacros.carbs,
         fats: recipeMacros.fats,
         proteins: recipeMacros.proteins,
       },
       profileId: profileId || undefined,
-      category,
-      stepTimers,
+      category: overrides?.category ?? category,
+      stepTimers: overrides?.stepTimers ?? stepTimers,
     };
 
     if (isEdit && id) {

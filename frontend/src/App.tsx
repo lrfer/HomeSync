@@ -25,6 +25,7 @@ const RecipeFormPage = lazy(() => import('./pages/RecipeFormPage'));
 const PantryPage = lazy(() => import('./pages/PantryPage'));
 const DietPage = lazy(() => import('./pages/DietPage'));
 const ShoppingListPage = lazy(() => import('./pages/ShoppingListPage'));
+const ReceiptReconciliationPage = lazy(() => import('./pages/ReceiptReconciliationPage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 const CookingMode = lazy(() => import('./components/CookingMode'));
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
@@ -143,7 +144,10 @@ function AppContent() {
             )}
             
             {hasAccess("shopping") && (
-              <Route path="shoppinglist" element={<ShoppingListPage profileId={activeProfile} />} />
+              <>
+                <Route path="shoppinglist" element={<ShoppingListPage profileId={activeProfile} />} />
+                <Route path="shoppinglist/reconcile" element={<ReceiptReconciliationPage />} />
+              </>
             )}
 
             <Route path="settings" element={

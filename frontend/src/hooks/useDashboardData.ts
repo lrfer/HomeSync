@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { shoppingApi, pantryApi } from '../services/api';
-import { PantryItem, ShoppingItem } from '../types';
+import { PantryItem, ShoppingItem, PurchaseRecord } from '../types';
 
 export interface MonthlyExpense {
   label: string;
@@ -11,7 +11,7 @@ export interface MonthlyExpense {
 export function useDashboardData(profileId: string | null) {
   const [loading, setLoading] = useState(true);
   const [totalSpent, setTotalSpent] = useState(0);
-  const [recentExpenses, setRecentExpenses] = useState<ShoppingItem[]>([]);
+  const [recentExpenses, setRecentExpenses] = useState<PurchaseRecord[]>([]);
   const [pantryItems, setPantryItems] = useState<PantryItem[]>([]);
   const [expiringItems, setExpiringItems] = useState<PantryItem[]>([]);
   const [shoppingList, setShoppingList] = useState<ShoppingItem[]>([]);
@@ -37,7 +37,7 @@ export function useDashboardData(profileId: string | null) {
 
         if (cancelled) return;
         setTotalSpent(expenseData?.totalSpent || 0);
-        setRecentExpenses(expenseData?.items || []);
+        setRecentExpenses(expenseData?.records || []);
         setPantryItems(pantryData || []);
         setExpiringItems(expiring || []);
         setShoppingList(shopData || []);

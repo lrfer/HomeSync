@@ -365,7 +365,18 @@ public class EdgeCaseIntegrationTests
         var profileId = $"monthly-{Guid.NewGuid()}";
         await using (var seed = _fixture.CreateDbContext())
         {
-            seed.ShoppingItems.Add(new ShoppingItem { Id = Guid.NewGuid().ToString(), Name = "X", Quantity = 2, Unit = "un", Price = 10m, IsChecked = true, CheckedAt = DateTime.UtcNow.AddDays(-5), ProfileId = profileId });
+            // O gráfico mensal também passou a somar registros de compra, não itens marcados.
+            seed.PurchaseRecords.Add(new PurchaseRecord
+            {
+                Id = Guid.NewGuid().ToString(),
+                ProfileId = profileId,
+                PurchasedAt = DateTime.UtcNow.AddDays(-5),
+                TotalSpent = 20,
+                Items = new List<PurchaseRecordItem>
+                {
+                    new() { Name = "X", Quantity = 2, Unit = "un", Price = 10m, WasPlanned = true },
+                },
+            });
             await seed.SaveChangesAsync();
         }
 
@@ -384,17 +395,93 @@ public class EdgeCaseIntegrationTests
         var profileId = $"exp-{Guid.NewGuid()}";
         await using (var seed = _fixture.CreateDbContext())
         {
-            seed.ShoppingItems.Add(new ShoppingItem { Id = Guid.NewGuid().ToString(), Name = "Y", Quantity = 1, Unit = "un", Price = 7m, IsChecked = true, CheckedAt = DateTime.UtcNow.AddDays(-1), ProfileId = profileId });
+            seed.PurchaseRecords.Add(new PurchaseRecord
+            {
+                Id = Guid.NewGuid().ToString(),
+                ProfileId = profileId,
+                PurchasedAt = DateTime.UtcNow.AddDays(-1),
+                TotalSpent = 7,
+                Items = new List<PurchaseRecordItem>
+                {
+                    new() { Name = "Y", Quantity = 1, Unit = "un", Price = 7m, WasPlanned = true },
+                },
+            });
             await seed.SaveChangesAsync();
         }
 
         await using var sp = IntegrationServiceProvider.Build(_fixture, profileId, out _);
         var bus = sp.GetRequiredService<IMediatorBus>();
 
-        var (total, items) = await bus.QueryAsync(new GetShoppingExpensesQuery(DateTime.UtcNow.AddDays(-30), DateTime.UtcNow));
+        var result = await bus.QueryAsync(new GetShoppingExpensesQuery(DateTime.UtcNow.AddDays(-30), DateTime.UtcNow));
 
-        total.Should().BeGreaterThan(0);
-        items.Should().ContainSingle(i => i.Name == "Y");
+        result.TotalSpent.Should().BeGreaterThan(0);
+        result.Records.Should().ContainSingle(r => r.Items.Any(i => i.Name == "Y"));
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    //  Registro de compra — o histórico sobrevive à finalização (Fase 3)
+    // ─────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task FinishShoppingList_GravaORegistroDeCompra_EOGastoSobreviveAoDelete()
+    {
+        var profileId = $"record-{Guid.NewGuid()}";
+        await using var sp = IntegrationServiceProvider.Build(_fixture, profileId, out _);
+        var bus = sp.GetRequiredService<IMediatorBus>();
+
+        var leite = await bus.SendAsync(new CreateShoppingItemCommand(
+            new ShoppingItem { Name = "Leite", Quantity = 2, Unit = "L", Price = 5m }));
+        await bus.SendAsync(new CreateShoppingItemCommand(
+            new ShoppingItem { Name = "Pão", Quantity = 1, Unit = "un", Price = 8m }));
+
+        await bus.SendAsync(new FinishShoppingListCommand(null, new List<string> { leite.Id! }));
+
+        var result = await bus.QueryAsync(new GetShoppingExpensesQuery(DateTime.UtcNow.AddDays(-1), DateTime.UtcNow));
+
+        // O item comprado já não existe na tabela de compras — antes o gasto sumia com ele.
+        await using var verify = _fixture.CreateDbContext();
+        (await verify.ShoppingItems.AnyAsync(s => s.Id == leite.Id)).Should().BeFalse();
+
+        result.Records.Should().ContainSingle();
+        result.TotalSpent.Should().BeApproximately(10.0, 0.001); // 5 × 2
+        result.Records[0].Items.Should().ContainSingle().Which.Name.Should().Be("Leite");
+    }
+
+    [Fact]
+    public async Task FinishShoppingList_SemItensMarcados_NaoGravaRegistroVazio()
+    {
+        var profileId = $"record-empty-{Guid.NewGuid()}";
+        await using var sp = IntegrationServiceProvider.Build(_fixture, profileId, out _);
+        var bus = sp.GetRequiredService<IMediatorBus>();
+
+        await bus.SendAsync(new CreateShoppingItemCommand(new ShoppingItem { Name = "Pão", Quantity = 1, Unit = "un" }));
+        await bus.SendAsync(new FinishShoppingListCommand(null, new List<string>()));
+
+        await using var verify = _fixture.CreateDbContext();
+        (await verify.PurchaseRecords.AnyAsync(r => r.ProfileId == profileId)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task PurchaseRecord_ItensSobrevivemAoRoundTripNoPostgres()
+    {
+        var profileId = $"record-json-{Guid.NewGuid()}";
+        await using var sp = IntegrationServiceProvider.Build(_fixture, profileId, out _);
+        var bus = sp.GetRequiredService<IMediatorBus>();
+
+        var item = await bus.SendAsync(new CreateShoppingItemCommand(
+            new ShoppingItem { Name = "Café", Quantity = 0.5, Unit = "kg", Price = 21.90m }));
+        await bus.SendAsync(new FinishShoppingListCommand(null, new List<string> { item.Id! }));
+
+        // Os itens vão para uma coluna `text` via converter JSON — este é o caminho real de
+        // ida e volta, incluindo o decimal do preço.
+        await using var verify = _fixture.CreateDbContext();
+        var record = await verify.PurchaseRecords.SingleAsync(r => r.ProfileId == profileId);
+        var saved = record.Items.Should().ContainSingle().Subject;
+        saved.Name.Should().Be("Café");
+        saved.Quantity.Should().Be(0.5);
+        saved.Price.Should().Be(21.90m);
+        saved.WasPlanned.Should().BeTrue();
+        saved.SourceShoppingItemId.Should().Be(item.Id);
     }
 
     // Recipe.Tags é text[] nativo no Postgres — o matching por tag exercita operadores de array.

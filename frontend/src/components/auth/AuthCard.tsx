@@ -5,71 +5,80 @@ import { useSnackbar } from '../../context/SnackbarContext';
 import { authApi } from '../../services/api';
 import { getErrorMessage } from '../../utils/getErrorMessage';
 import { useTranslation } from 'react-i18next';
+import { useForm } from 'react-hook-form';
+
+type AuthFormInputs = {
+  email: string;
+  password?: string;
+  name?: string;
+  familyCode?: string;
+};
 
 export function AuthCard() {
   const { login } = useAuth();
   const { showSnackbar } = useSnackbar();
-
-  const [loginEmail, setLoginEmail] = useState('');
-  const [loginName, setLoginName] = useState('');
-  const [loginPassword, setLoginPassword] = useState('');
+  
   const [showPassword, setShowPassword] = useState(false);
-  const [loginFamilyCode, setLoginFamilyCode] = useState('');
   const [isRegister, setIsRegister] = useState(false);
   const [isForgotPassword, setIsForgotPassword] = useState(false);
   const [loginLoading, setLoginLoading] = useState(false);
-  const { t } = useTranslation(['auth']);
+  const { t } = useTranslation(['auth', 'common']);
 
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!loginEmail) {
-      showSnackbar(t('messages.emailRequired'), 'error');
-      return;
-    }
-    if (!loginPassword) {
-      showSnackbar(t('messages.pwdRequired'), 'error');
-      return;
-    }
+  const { register, handleSubmit, formState: { errors }, setError, clearErrors } = useForm<AuthFormInputs>();
+
+  const onSubmitLogin = async (data: AuthFormInputs) => {
     setLoginLoading(true);
+    clearErrors();
     try {
       let user;
       if (isRegister) {
         user = await authApi.register(
-          loginEmail,
-          loginPassword,
-          loginName || null,
-          loginFamilyCode || null
+          data.email,
+          data.password!,
+          data.name || null,
+          data.familyCode || null
         );
       } else {
-        user = await authApi.login(loginEmail, loginPassword);
+        user = await authApi.login(data.email, data.password!);
       }
       login(user, localStorage.getItem('jwtToken') || '', localStorage.getItem('refreshToken') || undefined);
       showSnackbar(isRegister ? t('messages.registerSuccess') : t('messages.loginSuccess'), 'success');
-    } catch (err: unknown) {
-      const isNetwork = getErrorMessage(err)?.toLowerCase().includes('fetch') || getErrorMessage(err)?.toLowerCase().includes('network');
-      const msg = isNetwork
-        ? t('messages.networkErr')
-        : getErrorMessage(err) || (isRegister
-          ? t('messages.registerErr')
-          : t('messages.loginErr'));
-      showSnackbar(msg, 'error');
+    } catch (err: any) {
+      if (err.errors) {
+        Object.keys(err.errors).forEach(key => {
+          // Map backend field names (e.g. "Email", "Password") to form names ("email", "password")
+          const fieldName = key.charAt(0).toLowerCase() + key.slice(1);
+          setError(fieldName as keyof AuthFormInputs, { type: 'server', message: err.errors[key][0] });
+        });
+      } else {
+        const isNetwork = getErrorMessage(err)?.toLowerCase().includes('fetch') || getErrorMessage(err)?.toLowerCase().includes('network');
+        const msg = isNetwork
+          ? t('messages.networkErr')
+          : getErrorMessage(err) || (isRegister
+            ? t('messages.registerErr')
+            : t('messages.loginErr'));
+        showSnackbar(msg, 'error');
+      }
     }
     setLoginLoading(false);
   };
 
-  const handleForgotPassword = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!loginEmail) {
-      showSnackbar(t('messages.emailRequired'), 'error');
-      return;
-    }
+  const onSubmitForgotPassword = async (data: AuthFormInputs) => {
     setLoginLoading(true);
+    clearErrors();
     try {
-      const res = await authApi.forgotPassword(loginEmail);
+      const res = await authApi.forgotPassword(data.email);
       showSnackbar(res.message || t('messages.forgotSuccess'), 'success');
       setIsForgotPassword(false);
-    } catch (err: unknown) {
-      showSnackbar(getErrorMessage(err) || t('messages.errorMsg'), 'error');
+    } catch (err: any) {
+      if (err.errors) {
+        Object.keys(err.errors).forEach(key => {
+          const fieldName = key.charAt(0).toLowerCase() + key.slice(1);
+          setError(fieldName as keyof AuthFormInputs, { type: 'server', message: err.errors[key][0] });
+        });
+      } else {
+        showSnackbar(getErrorMessage(err) || t('messages.errorMsg'), 'error');
+      }
     }
     setLoginLoading(false);
   };
@@ -84,7 +93,7 @@ export function AuthCard() {
         <p className="u-text-secondary u-text-base u-mb-lg">{t('subtitle')}</p>
 
         {isForgotPassword ? (
-          <form onSubmit={handleForgotPassword} className="flex flex-col gap-sm u-text-align-left">
+          <form onSubmit={handleSubmit(onSubmitForgotPassword)} className="flex flex-col gap-sm u-text-align-left">
             <h3 className="u-mb-sm u-text-center">{t('forgot.title')}</h3>
             <p className="u-text-secondary u-text-sm u-mb-md u-text-center">
               {t('forgot.desc')}
@@ -96,10 +105,9 @@ export function AuthCard() {
                 type="email"
                 className="login-input"
                 placeholder={t('emailPlaceholder')}
-                value={loginEmail}
-                onChange={(e) => setLoginEmail(e.target.value)}
-                required
+                {...register('email', { required: t('messages.emailRequired') })}
               />
+              {errors.email && <span className="u-text-accent u-font-size-0-72rem">{errors.email.message}</span>}
             </div>
 
             <button
@@ -112,18 +120,24 @@ export function AuthCard() {
 
             <button
               type="button"
-              onClick={() => setIsForgotPassword(false)}
+              onClick={() => {
+                setIsForgotPassword(false);
+                clearErrors();
+              }}
               className="btn btn-secondary u-w-full u-mt-xs"
             >
               {t('forgot.backBtn')}
             </button>
           </form>
         ) : (
-          <form onSubmit={handleLogin} className="flex flex-col gap-sm u-text-align-left">
+          <form onSubmit={handleSubmit(onSubmitLogin)} className="flex flex-col gap-sm u-text-align-left">
             <div className="login-tab-bar">
               <button
                 type="button"
-                onClick={() => setIsRegister(false)}
+                onClick={() => {
+                  setIsRegister(false);
+                  clearErrors();
+                }}
                 className="login-tab-btn"
                 style={{ color: !isRegister ? 'var(--accent-primary)' : 'var(--text-secondary)', fontWeight: !isRegister ? 'bold' : 'normal' }}
               >
@@ -131,7 +145,10 @@ export function AuthCard() {
               </button>
               <button
                 type="button"
-                onClick={() => setIsRegister(true)}
+                onClick={() => {
+                  setIsRegister(true);
+                  clearErrors();
+                }}
                 className="login-tab-btn"
                 style={{ color: isRegister ? 'var(--accent-primary)' : 'var(--text-secondary)', fontWeight: isRegister ? 'bold' : 'normal' }}
               >
@@ -145,10 +162,9 @@ export function AuthCard() {
                 type="email"
                 className="login-input"
                 placeholder={t('emailPlaceholder')}
-                value={loginEmail}
-                onChange={(e) => setLoginEmail(e.target.value)}
-                required
+                {...register('email', { required: t('messages.emailRequired') })}
               />
+              {errors.email && <span className="u-text-accent u-font-size-0-72rem">{errors.email.message}</span>}
             </div>
 
             <div>
@@ -158,9 +174,7 @@ export function AuthCard() {
                   type={showPassword ? 'text' : 'password'}
                   className="login-input"
                   placeholder={t('passwordPlaceholder')}
-                  value={loginPassword}
-                  onChange={(e) => setLoginPassword(e.target.value)}
-                  required
+                  {...register('password', { required: !isForgotPassword ? t('messages.pwdRequired') : false })}
                 />
                 <button
                   type="button"
@@ -171,13 +185,17 @@ export function AuthCard() {
                   {showPassword ? "👁️" : "🙈"}
                 </button>
               </div>
+              {errors.password && <span className="u-text-accent u-font-size-0-72rem">{errors.password.message}</span>}
             </div>
 
             {!isRegister && (
               <div className="u-text-right">
                 <button
                   type="button"
-                  onClick={() => setIsForgotPassword(true)}
+                  onClick={() => {
+                    setIsForgotPassword(true);
+                    clearErrors();
+                  }}
                   className="login-forgot-btn"
                 >
                   {t('forgotPassword')}
@@ -193,9 +211,9 @@ export function AuthCard() {
                     type="text"
                     className="login-input"
                     placeholder={t('namePlaceholder')}
-                    value={loginName}
-                    onChange={(e) => setLoginName(e.target.value)}
+                    {...register('name')}
                   />
+                  {errors.name && <span className="u-text-accent u-font-size-0-72rem">{errors.name.message}</span>}
                 </div>
 
                 <div>
@@ -204,9 +222,9 @@ export function AuthCard() {
                     type="text"
                     className="login-input"
                     placeholder={t('familyCodePlaceholder')}
-                    value={loginFamilyCode}
-                    onChange={(e) => setLoginFamilyCode(e.target.value)}
+                    {...register('familyCode')}
                   />
+                  {errors.familyCode && <span className="u-text-accent u-font-size-0-72rem">{errors.familyCode.message}</span>}
                 </div>
               </>
             )}

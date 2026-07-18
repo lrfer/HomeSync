@@ -8,13 +8,13 @@ public class RegisterRequestValidator : AbstractValidator<RegisterRequest>
     public RegisterRequestValidator()
     {
         RuleFor(x => x.Email)
-            .NotEmpty().WithMessage("E-mail é obrigatório.")
-            .EmailAddress().WithMessage("Formato de e-mail inválido.");
+            .NotEmpty().WithMessage("error.validation.required")
+            .EmailAddress().WithMessage("error.validation.emailInvalid");
 
         RuleFor(x => x.Password).ApplyPasswordPolicy();
 
         RuleFor(x => x.Name)
-            .NotEmpty().WithMessage("Nome é obrigatório.")
-            .MaximumLength(100).WithMessage("Nome não pode passar de 100 caracteres.");
+            .NotEmpty().WithMessage("error.validation.required")
+            .MaximumLength(100).WithMessage("error.validation.maxLength");
     }
 }

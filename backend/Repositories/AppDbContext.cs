@@ -58,6 +58,7 @@ public class AppDbContext : DbContext
     public DbSet<GlobalProduct> GlobalProducts { get; set; } = null!;
     public DbSet<PurchaseHistory> PurchaseHistories { get; set; } = null!;
     public DbSet<Tag> Tags { get; set; } = null!;
+    public DbSet<PurchaseRecord> PurchaseRecords { get; set; } = null!;
     public DbSet<RefreshToken> RefreshTokens { get; set; } = null!;
     public DbSet<PasswordResetToken> PasswordResetTokens { get; set; } = null!;
 
@@ -174,6 +175,12 @@ public class AppDbContext : DbContext
             .OnDelete(DeleteBehavior.SetNull);
         modelBuilder.Entity<ShoppingItem>().HasIndex(s => s.TagId);
 
+        // --- Registro de compra (Fase 3) ---
+        // A aba Gastos filtra por (perfil, data): sem índice vira sequential scan conforme o
+        // histórico cresce — e agora ele CRESCE, porque deixou de ser apagado na finalização.
+        modelBuilder.Entity<PurchaseRecord>().Property(x => x.Version).IsRowVersion().HasColumnName("xmin");
+        modelBuilder.Entity<PurchaseRecord>().HasIndex(p => new { p.ProfileId, p.PurchasedAt });
+
         // --- JSON Value Converters + Comparers ---
         // Converters serializam para texto; comparers garantem change tracking correto em coleções.
 
@@ -216,6 +223,13 @@ public class AppDbContext : DbContext
         );
         var dietEntryListComparer = MakeListComparer<DietEntry>();
 
+        // List<PurchaseRecordItem>
+        var purchaseItemListConverter = new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<List<PurchaseRecordItem>, string>(
+            v => JsonSerializer.Serialize(v, (JsonSerializerOptions)null!),
+            v => JsonSerializer.Deserialize<List<PurchaseRecordItem>>(v, (JsonSerializerOptions)null!) ?? new List<PurchaseRecordItem>()
+        );
+        var purchaseItemListComparer = MakeListComparer<PurchaseRecordItem>();
+
         // List<MealPlanEntry>
         var mealPlanEntryListConverter = new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<List<MealPlanEntry>, string>(
             v => JsonSerializer.Serialize(v, (JsonSerializerOptions)null!),
@@ -236,6 +250,9 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<Recipe>().Property(e => e.Ingredients).HasConversion(ingredientListConverter, ingredientListComparer);
         modelBuilder.Entity<DietLog>().Property(e => e.Entries).HasConversion(dietEntryListConverter, dietEntryListComparer);
         modelBuilder.Entity<MealPlan>().Property(e => e.Entries).HasConversion(mealPlanEntryListConverter, mealPlanEntryListComparer);
+        modelBuilder.Entity<PurchaseRecord>().Property(e => e.Items).HasConversion(purchaseItemListConverter, purchaseItemListComparer);
+        // O JSON de itens não cabe no limite global de 255 caracteres das strings.
+        modelBuilder.Entity<PurchaseRecord>().Property(e => e.Items).HasColumnType("text");
 
         // --- Seed data for BaseIngredient ---
         modelBuilder.Entity<BaseIngredient>().HasData(

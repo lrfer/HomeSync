@@ -130,6 +130,12 @@
   },
   "preferences": {
     "title": "⚙️ Preferences",
-    "language": "Language"
+    "language": "Language",
+    "measureSystem": "Measurement System",
+    "measureMetric": "Metric (kg, g, L, ml)",
+    "measureImperial": "Imperial (lb, oz, gal)",
+    "numberFormat": "Decimal Separator (Price/Qty)",
+    "numberComma": "Comma (Ex: 5,50)",
+    "numberDot": "Dot (Ex: 5.50)"
   }
 }

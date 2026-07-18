@@ -1,4 +1,4 @@
-import { ShoppingItem, NfceOcrResult, FamilyAuditLog } from '../../types';
+import { ShoppingItem, NfceOcrResult, FamilyAuditLog, ExpensesResponse, PurchaseRecord } from '../../types';
 import { request, makeTimeoutSignal, OCR_TIMEOUT_MS } from './core';
 
 export const shoppingApi = {
@@ -10,8 +10,11 @@ export const shoppingApi = {
   delete: (id: string): Promise<void> => request(`/shopping/${id}`, { method: 'DELETE' }),
   getLastPrice: (name: string): Promise<number | null> =>
     request(`/shopping/suggested-price?name=${encodeURIComponent(name)}`),
-  getExpenses: (from: string, to: string): Promise<{ totalSpent: number, items: ShoppingItem[] }> =>
+  getExpenses: (from: string, to: string): Promise<ExpensesResponse> =>
     request(`/shopping/expenses?from=${from}&to=${to}`),
+  /** Compras concluídas no período — um dia pode ter vários registros (D9). */
+  getPurchases: (from: string, to: string): Promise<PurchaseRecord[]> =>
+    request(`/shopping/purchases?from=${from}&to=${to}`),
   clearCompleted: (): Promise<void> =>
     request('/shopping/completed', { method: 'DELETE' }),
   parseReceiptOcr: (file: File): Promise<NfceOcrResult> => {

@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using FluentAssertions;
 using HomeSync.Api.Features.Shopping;
 using HomeSync.Api.Models;
@@ -7,9 +8,13 @@ using Moq;
 
 namespace HomeSync.Api.Tests.Features.Shopping.Queries;
 
+/// <summary>
+/// Os gastos passaram a vir de <see cref="PurchaseRecord"/>: antes eram lidos dos ShoppingItems
+/// marcados, e finalizar a lista apagava esses itens — levando o histórico junto.
+/// </summary>
 public class GetShoppingExpensesQueryHandlerTests
 {
-    private readonly Mock<IRepository<ShoppingItem>> _repoMock = new();
+    private readonly Mock<IRepository<PurchaseRecord>> _repoMock = new();
     private readonly Mock<IUserContext> _contextMock = new();
     private readonly GetShoppingExpensesQueryHandler _sut;
 
@@ -19,86 +24,94 @@ public class GetShoppingExpensesQueryHandlerTests
         _sut = new GetShoppingExpensesQueryHandler(_repoMock.Object, _contextMock.Object);
     }
 
-    [Fact]
-    public async Task Handle_SemItens_RetornaTotalZeroEListaVazia()
-    {
+    private void GivenRecords(params PurchaseRecord[] records) =>
         _repoMock
-            .Setup(r => r.FindReadOnlyAsync(It.IsAny<System.Linq.Expressions.Expression<Func<ShoppingItem, bool>>>()))
-            .ReturnsAsync(new List<ShoppingItem>());
+            .Setup(r => r.FindReadOnlyAsync(It.IsAny<Expression<Func<PurchaseRecord, bool>>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(records.ToList());
 
-        var (total, items) = await _sut.HandleAsync(new GetShoppingExpensesQuery(
+    private static PurchaseRecord Record(DateTime at, double total, params PurchaseRecordItem[] items) => new()
+    {
+        Id = Guid.NewGuid().ToString(),
+        ProfileId = "profile-1",
+        PurchasedAt = at,
+        TotalSpent = total,
+        Items = items.ToList(),
+    };
+
+    [Fact]
+    public async Task Handle_SemRegistros_RetornaTotalZero()
+    {
+        GivenRecords();
+
+        var result = await _sut.HandleAsync(new GetShoppingExpensesQuery(
             new DateTime(2026, 6, 1), new DateTime(2026, 6, 30)));
 
-        total.Should().Be(0);
-        items.Should().BeEmpty();
+        result.TotalSpent.Should().Be(0);
+        result.Records.Should().BeEmpty();
     }
 
     [Fact]
-    public async Task Handle_CalculaTotalComoSomaDePriceVezesQuantity()
+    public async Task Handle_SomaOTotalDosRegistros()
     {
-        _repoMock
-            .Setup(r => r.FindReadOnlyAsync(It.IsAny<System.Linq.Expressions.Expression<Func<ShoppingItem, bool>>>()))
-            .ReturnsAsync(new List<ShoppingItem>
-            {
-                new() { Name = "Leite", Price = 5.0m, Quantity = 2, IsChecked = true, ProfileId = "profile-1",
-                        CheckedAt = new DateTime(2026, 6, 10) },
-                new() { Name = "Pão",   Price = 3.0m, Quantity = 1, IsChecked = true, ProfileId = "profile-1",
-                        CheckedAt = new DateTime(2026, 6, 11) }
-            });
+        GivenRecords(
+            Record(new DateTime(2026, 6, 10), 13.0),
+            Record(new DateTime(2026, 6, 11), 7.5));
 
-        var (total, _) = await _sut.HandleAsync(new GetShoppingExpensesQuery(
+        var result = await _sut.HandleAsync(new GetShoppingExpensesQuery(
             new DateTime(2026, 6, 1), new DateTime(2026, 6, 30)));
 
-        total.Should().BeApproximately(13.0, 0.001); // 5*2 + 3*1
+        result.TotalSpent.Should().BeApproximately(20.5, 0.001);
     }
 
     [Fact]
-    public async Task Handle_ItemSemPreco_ContaComoZero()
+    public async Task Handle_SeparaOGastoComItensFORAdaLista()
     {
-        _repoMock
-            .Setup(r => r.FindReadOnlyAsync(It.IsAny<System.Linq.Expressions.Expression<Func<ShoppingItem, bool>>>()))
-            .ReturnsAsync(new List<ShoppingItem>
-            {
-                new() { Name = "Sal", Price = null, Quantity = 1, IsChecked = true, ProfileId = "profile-1",
-                        CheckedAt = new DateTime(2026, 6, 5) }
-            });
+        GivenRecords(Record(new DateTime(2026, 6, 10), 30.0,
+            new PurchaseRecordItem { Name = "Leite", Price = 5.0m, Quantity = 2, WasPlanned = true },
+            new PurchaseRecordItem { Name = "Chocolate", Price = 10.0m, Quantity = 2, WasPlanned = false }));
 
-        var (total, _) = await _sut.HandleAsync(new GetShoppingExpensesQuery(
+        var result = await _sut.HandleAsync(new GetShoppingExpensesQuery(
             new DateTime(2026, 6, 1), new DateTime(2026, 6, 30)));
 
-        total.Should().Be(0);
+        // Vem de graça do WasPlanned: é o "R$ X em itens fora da lista" da aba Gastos.
+        result.UnplannedSpent.Should().BeApproximately(20.0, 0.001);
     }
 
     [Fact]
-    public async Task Handle_RetornaItensOrdenadosPorCheckedAtDescendente()
+    public async Task Handle_ItemSemPreco_ContaComoZeroNoNaoPlanejado()
     {
-        var older = new ShoppingItem { Name = "Antigo", Price = 1, Quantity = 1, IsChecked = true,
-                                       CheckedAt = new DateTime(2026, 6, 5) };
-        var newer = new ShoppingItem { Name = "Novo",   Price = 1, Quantity = 1, IsChecked = true,
-                                       CheckedAt = new DateTime(2026, 6, 10) };
-        _repoMock
-            .Setup(r => r.FindReadOnlyAsync(It.IsAny<System.Linq.Expressions.Expression<Func<ShoppingItem, bool>>>()))
-            .ReturnsAsync(new List<ShoppingItem> { older, newer });
+        GivenRecords(Record(new DateTime(2026, 6, 5), 0,
+            new PurchaseRecordItem { Name = "Sal", Price = null, Quantity = 1, WasPlanned = false }));
 
-        var (_, items) = await _sut.HandleAsync(new GetShoppingExpensesQuery(
+        var result = await _sut.HandleAsync(new GetShoppingExpensesQuery(
             new DateTime(2026, 6, 1), new DateTime(2026, 6, 30)));
 
-        items[0].Name.Should().Be("Novo");
-        items[1].Name.Should().Be("Antigo");
+        result.UnplannedSpent.Should().Be(0);
     }
 
     [Fact]
-    public async Task Handle_ChamaFindAsyncUmaVez()
+    public async Task Handle_RetornaRegistrosDoMaisRecenteParaOMaisAntigo()
     {
-        _repoMock
-            .Setup(r => r.FindReadOnlyAsync(It.IsAny<System.Linq.Expressions.Expression<Func<ShoppingItem, bool>>>()))
-            .ReturnsAsync(new List<ShoppingItem>());
+        GivenRecords(
+            Record(new DateTime(2026, 6, 5), 1),
+            Record(new DateTime(2026, 6, 10), 1));
+
+        var result = await _sut.HandleAsync(new GetShoppingExpensesQuery(
+            new DateTime(2026, 6, 1), new DateTime(2026, 6, 30)));
+
+        result.Records[0].PurchasedAt.Should().Be(new DateTime(2026, 6, 10));
+    }
+
+    [Fact]
+    public async Task Handle_ConsultaORepositorioUmaVez()
+    {
+        GivenRecords();
 
         await _sut.HandleAsync(new GetShoppingExpensesQuery(
             new DateTime(2026, 6, 1), new DateTime(2026, 6, 30)));
 
         _repoMock.Verify(
-            r => r.FindReadOnlyAsync(It.IsAny<System.Linq.Expressions.Expression<Func<ShoppingItem, bool>>>()),
+            r => r.FindReadOnlyAsync(It.IsAny<Expression<Func<PurchaseRecord, bool>>>(), It.IsAny<CancellationToken>()),
             Times.Once);
     }
 }

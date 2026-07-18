@@ -16,6 +16,7 @@ interface ShoppingModeOverlayProps {
   onToggleCheck: (item: ShoppingItem, isChecked: boolean) => Promise<void>;
   onFinishShoppingFromMode: (checkedIds: Set<string>, removeUnchecked: boolean, onSuccess: () => void) => void;
   onExitMode: () => void;
+  onQuickAdd?: () => void;
 }
 
 const NO_SUBTAG = '__none__';
@@ -122,6 +123,7 @@ export function ShoppingModeOverlay({
   onToggleCheck,
   onFinishShoppingFromMode,
   onExitMode,
+  onQuickAdd,
 }: ShoppingModeOverlayProps) {
   const { t } = useTranslation(['shopping', 'common']);
 
@@ -301,6 +303,16 @@ export function ShoppingModeOverlay({
           </div>
         )}
       </Modal>
+
+      {onQuickAdd && (
+        <button
+          className="floating-action-btn"
+          onClick={onQuickAdd}
+          aria-label="Add item"
+        >
+          <span className="floating-action-btn-icon">+</span>
+        </button>
+      )}
 
       <div className="u-p-md u-flex u-background-bg-secondary u-border-top-1px-solid-border-color u-gap-8px u-flex-shrink-0">
         <Button variant="primary" size="lg" onClick={openFinish} className="u-flex-1">

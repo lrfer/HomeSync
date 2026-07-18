@@ -113,6 +113,7 @@ export const ShoppingChecklist = memo(function ShoppingChecklist({
             setIsShoppingMode(false);
           })}
         onExitMode={() => setIsShoppingMode(false)}
+        onQuickAdd={() => setIsModalOpen(true)}
       />
     );
   }
@@ -170,6 +171,7 @@ export const ShoppingChecklist = memo(function ShoppingChecklist({
         onClose={() => setIsModalOpen(false)}
         profileId={profileId}
         scopeTagId={scopeTagId}
+        autoMarkPurchased={isShoppingMode}
         onSuccess={() => {
           setIsModalOpen(false);
           onReload();

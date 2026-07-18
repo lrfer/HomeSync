@@ -8,6 +8,7 @@ import { User, Family } from '../../types';
 import { Modal } from '../Modal';
 import { Button } from '../ui';
 import { useTranslation } from 'react-i18next';
+import { useForm } from 'react-hook-form';
 
 interface FamilyGroupDrawerProps {
   isOpen: boolean;
@@ -18,6 +19,14 @@ interface FamilyGroupDrawerProps {
   isOnlyFamilyAdmin: boolean;
   onFamilyChanged: () => void;
 }
+
+type CreateFamilyInputs = {
+  familyName: string;
+};
+
+type JoinFamilyInputs = {
+  familyCode: string;
+};
 
 export function FamilyGroupDrawer({
   isOpen,
@@ -32,23 +41,23 @@ export function FamilyGroupDrawer({
   const { currentUser, setCurrentUser, setActiveProfile } = useAuth();
   const { t } = useTranslation(['settings']);
 
-  const [familyName, setFamilyName] = useState('');
-  const [familyCode, setFamilyCode] = useState('');
   const [createFamilyLoading, setCreateFamilyLoading] = useState(false);
   const [joinFamilyLoading, setJoinFamilyLoading] = useState(false);
   const [showLeaveModal, setShowLeaveModal] = useState(false);
   const [leavingLoading, setLeavingLoading] = useState(false);
 
+  const { register: registerCreate, handleSubmit: handleSubmitCreate, formState: { errors: errorsCreate }, setError: setErrorCreate } = useForm<CreateFamilyInputs>();
+  const { register: registerJoin, handleSubmit: handleSubmitJoin, formState: { errors: errorsJoin }, setError: setErrorJoin } = useForm<JoinFamilyInputs>();
+
   if (!isOpen || !currentUser) return null;
 
   const familyDisplayCode = family?.familyCode || currentUser.familyId?.substring(0, 6).toUpperCase() || '';
 
-  async function handleCreateFamily(e: React.FormEvent) {
-    e.preventDefault();
-    if (!familyName.trim() || createFamilyLoading) return;
+  async function handleCreateFamily(data: CreateFamilyInputs) {
+    if (!data.familyName.trim() || createFamilyLoading) return;
     setCreateFamilyLoading(true);
     try {
-      const newFamily = await authApi.createFamily(familyName.trim());
+      const newFamily = await authApi.createFamily(data.familyName.trim());
       const updatedUser: User = { ...currentUser!, familyId: newFamily.id, role: 'FamilyAdmin' };
       setCurrentUser(updatedUser);
       localStorage.setItem('currentUser', JSON.stringify(updatedUser));
@@ -56,27 +65,40 @@ export function FamilyGroupDrawer({
       showSnackbar(t('family.createSuccess', { code: newFamily.familyCode }), 'success');
       onClose();
       onFamilyChanged();
-    } catch (err: unknown) {
-      showSnackbar(t('family.createErr') + getErrorMessage(err), 'error');
+    } catch (err: any) {
+      if (err.errors) {
+        Object.keys(err.errors).forEach(key => {
+          const fieldName = key.charAt(0).toLowerCase() + key.slice(1);
+          setErrorCreate(fieldName as keyof CreateFamilyInputs, { type: 'server', message: err.errors[key][0] });
+        });
+      } else {
+        showSnackbar(t('family.createErr') + getErrorMessage(err), 'error');
+      }
     } finally {
       setCreateFamilyLoading(false);
     }
   }
 
-  async function handleJoinFamily(e: React.FormEvent) {
-    e.preventDefault();
-    if (!familyCode.trim() || joinFamilyLoading) return;
+  async function handleJoinFamily(data: JoinFamilyInputs) {
+    if (!data.familyCode.trim() || joinFamilyLoading) return;
     setJoinFamilyLoading(true);
     try {
-      const updatedUser = await authApi.joinFamily(familyCode.trim().toUpperCase());
+      const updatedUser = await authApi.joinFamily(data.familyCode.trim().toUpperCase());
       setCurrentUser(updatedUser);
       localStorage.setItem('currentUser', JSON.stringify(updatedUser));
       setActiveProfile(updatedUser.familyId || null);
       showSnackbar(t('family.joinSuccess'), 'success');
       onClose();
       onFamilyChanged();
-    } catch (err: unknown) {
-      showSnackbar(t('family.joinErr') + getErrorMessage(err), 'error');
+    } catch (err: any) {
+      if (err.errors) {
+        Object.keys(err.errors).forEach(key => {
+          const fieldName = key.charAt(0).toLowerCase() + key.slice(1);
+          setErrorJoin(fieldName as keyof JoinFamilyInputs, { type: 'server', message: err.errors[key][0] });
+        });
+      } else {
+        showSnackbar(t('family.joinErr') + getErrorMessage(err), 'error');
+      }
     } finally {
       setJoinFamilyLoading(false);
     }
@@ -123,7 +145,6 @@ export function FamilyGroupDrawer({
                   await navigator.clipboard.writeText(familyDisplayCode);
                   showSnackbar(t('family.copiedMsg'), 'success');
                 } catch {
-                  // Contexto inseguro / permissão negada: não anuncie sucesso falso (R22-S1).
                   showSnackbar(t('family.copyErr'), 'error');
                 }
               }}>
@@ -149,20 +170,22 @@ export function FamilyGroupDrawer({
             <div className="flex flex-col gap-md u-mt-sm">
               <p className="u-text-base u-text-secondary">{t('family.noFamily')}</p>
 
-              <form onSubmit={handleCreateFamily} className="flex flex-col gap-xs border-top-light u-padding-top-16px">
+              <form onSubmit={handleSubmitCreate(handleCreateFamily)} className="flex flex-col gap-xs border-top-light u-padding-top-16px">
                 <label className="form-label">{t('family.createTitle')}</label>
                 <div className="u-flex u-gap-8px">
-                  <input type="text" placeholder={t('family.createPlaceholder')} value={familyName} onChange={(e) => setFamilyName(e.target.value)} className="u-flex-1 u-padding-8px" disabled={createFamilyLoading || joinFamilyLoading} required />
+                  <input type="text" placeholder={t('family.createPlaceholder')} {...registerCreate('familyName', { required: true })} className="u-flex-1 u-padding-8px" disabled={createFamilyLoading || joinFamilyLoading} />
                   <Button type="submit" variant="primary" disabled={createFamilyLoading || joinFamilyLoading}>{createFamilyLoading ? t('family.creatingBtn') : t('family.createBtn')}</Button>
                 </div>
+                {errorsCreate.familyName && <span className="u-text-accent u-font-size-0-72rem">{errorsCreate.familyName.message || 'Required'}</span>}
               </form>
 
-              <form onSubmit={handleJoinFamily} className="flex flex-col gap-xs border-top-light u-padding-top-16px">
+              <form onSubmit={handleSubmitJoin(handleJoinFamily)} className="flex flex-col gap-xs border-top-light u-padding-top-16px">
                 <label className="form-label">{t('family.joinTitle')}</label>
                 <div className="u-flex u-gap-8px">
-                  <input type="text" placeholder={t('family.joinPlaceholder')} value={familyCode} onChange={(e) => setFamilyCode(e.target.value)} className="u-flex-1 u-padding-8px" disabled={createFamilyLoading || joinFamilyLoading} required />
+                  <input type="text" placeholder={t('family.joinPlaceholder')} {...registerJoin('familyCode', { required: true })} className="u-flex-1 u-padding-8px" disabled={createFamilyLoading || joinFamilyLoading} />
                   <Button type="submit" variant="primary" disabled={createFamilyLoading || joinFamilyLoading}>{joinFamilyLoading ? t('family.joiningBtn') : t('family.joinBtn')}</Button>
                 </div>
+                {errorsJoin.familyCode && <span className="u-text-accent u-font-size-0-72rem">{errorsJoin.familyCode.message || 'Required'}</span>}
               </form>
             </div>
           )}

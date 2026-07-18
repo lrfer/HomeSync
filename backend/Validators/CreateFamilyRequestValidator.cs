@@ -8,7 +8,7 @@ public class CreateFamilyRequestValidator : AbstractValidator<CreateFamilyReques
     public CreateFamilyRequestValidator()
     {
         RuleFor(x => x.Name)
-            .NotEmpty().WithMessage("Nome da família é obrigatório.")
-            .MaximumLength(100).WithMessage("Nome da família não pode passar de 100 caracteres.");
+            .NotEmpty().WithMessage("error.validation.required")
+            .MaximumLength(100).WithMessage("error.validation.maxLength");
     }
 }

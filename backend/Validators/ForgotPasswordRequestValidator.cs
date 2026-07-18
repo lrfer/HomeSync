@@ -8,7 +8,7 @@ public class ForgotPasswordRequestValidator : AbstractValidator<ForgotPasswordRe
     public ForgotPasswordRequestValidator()
     {
         RuleFor(x => x.Email)
-            .NotEmpty().WithMessage("E-mail é obrigatório.")
-            .EmailAddress().WithMessage("Formato de e-mail inválido.");
+            .NotEmpty().WithMessage("error.validation.required")
+            .EmailAddress().WithMessage("error.validation.emailInvalid");
     }
 }

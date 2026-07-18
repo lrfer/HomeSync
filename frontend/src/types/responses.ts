@@ -79,6 +79,35 @@ export interface TagDto {
 }
 export type Tag = TagDto;
 
+/** Uma compra concluída. Sobrevive à finalização — o histórico não mora mais nos itens. */
+export interface PurchaseRecord {
+  id?: string;
+  purchasedAt: string;
+  scopeTagId?: string | null;
+  scopeName?: string | null;
+  finishedByUserId?: string | null;
+  finishedByUserName?: string | null;
+  totalSpent: number;
+  items: PurchaseRecordItem[];
+}
+
+export interface PurchaseRecordItem {
+  name: string;
+  quantity: number;
+  unit: string;
+  price?: number | null;
+  /** Falso = comprado fora da lista. */
+  wasPlanned: boolean;
+  sourceShoppingItemId?: string | null;
+}
+
+export interface ExpensesResponse {
+  totalSpent: number;
+  /** Parcela gasta com itens fora da lista. */
+  unplannedSpent: number;
+  records: PurchaseRecord[];
+}
+
 /** Detalhe do evento realtime `ShoppingUpdated`. */
 export interface ShoppingChangeNotification {
   action: 'created' | 'updated' | 'deleted' | 'cleared' | 'finished' | 'tags';

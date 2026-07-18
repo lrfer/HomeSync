@@ -60,9 +60,9 @@ public class ValidationFilterAttribute : IAsyncActionFilter
                     var problemDetails = new ValidationProblemDetails(errors)
                     {
                         Type = "https://tools.ietf.org/html/rfc7231#section-6.5.1",
-                        Title = "Um ou mais erros de validação ocorreram.",
+                        Title = "error.validation.title",
                         Status = StatusCodes.Status400BadRequest,
-                        Detail = "Verifique os erros detalhados por propriedade.",
+                        Detail = "error.validation.detail",
                         Instance = context.HttpContext.Request.Path
                     };
 

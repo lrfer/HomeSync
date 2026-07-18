@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { shoppingApi } from '../../services/api';
-import { ShoppingItem } from '../../types';
+import { ExpensesResponse } from '../../types';
 import { Button } from '../ui';
 import { useTranslation } from 'react-i18next';
 import { formatCurrency } from '../../i18n/format';
@@ -17,14 +17,14 @@ export function ExpensesReport({ profileId }: ExpensesReportProps) {
     return startOfMonth.toISOString().split('T')[0];
   });
   const [toDate, setToDate] = useState(() => new Date().toISOString().split('T')[0]);
-  const [expensesData, setExpensesData] = useState<{ totalSpent: number; items: ShoppingItem[] }>({ totalSpent: 0, items: [] });
+  const [expensesData, setExpensesData] = useState<ExpensesResponse>({ totalSpent: 0, unplannedSpent: 0, records: [] });
   const [loadingExpenses, setLoadingExpenses] = useState(false);
 
   const loadExpensesReport = useCallback(async () => {
     setLoadingExpenses(true);
     try {
       const data = await shoppingApi.getExpenses(fromDate, toDate);
-      setExpensesData(data || { totalSpent: 0, items: [] });
+      setExpensesData(data || { totalSpent: 0, unplannedSpent: 0, records: [] });
     } catch (err: unknown) {
       console.error(t('expenses.loadError'), err);
     }
@@ -35,11 +35,17 @@ export function ExpensesReport({ profileId }: ExpensesReportProps) {
     loadExpensesReport();
   }, [loadExpensesReport, profileId]);
 
-  const expensesByTag: Record<string, number> = {};
-  expensesData.items?.forEach(item => {
-    const tag = item.tags?.[0] || 'geral';
-    expensesByTag[tag] = (expensesByTag[tag] || 0) + (item.price || 0);
+  // Agora por ESCOPO da compra (a tag principal é a lista), não pela primeira tag solta do item.
+  const expensesByScope: Record<string, number> = {};
+  expensesData.records?.forEach(record => {
+    const scope = record.scopeName || 'Geral';
+    expensesByScope[scope] = (expensesByScope[scope] || 0) + record.totalSpent;
   });
+
+  // Linhas do histórico: achatamos os itens de todas as compras do período.
+  const purchasedLines = (expensesData.records ?? []).flatMap(record =>
+    record.items.map((item, idx) => ({ record, item, key: `${record.id}-${idx}` })),
+  );
 
   const [showReport, setShowReport] = useState(false);
 
@@ -82,17 +88,22 @@ export function ExpensesReport({ profileId }: ExpensesReportProps) {
                     {formatCurrency(expensesData.totalSpent)}
                   </h1>
                   <span className="u-text-sm u-text-secondary">
-                    {t('expenses.boughtItems', { count: expensesData.items?.length || 0 })}
+                    {t('expenses.boughtItems', { count: purchasedLines.length })}
                   </span>
+                  {expensesData.unplannedSpent > 0 && (
+                    <div className="u-text-sm u-text-secondary u-margin-top-8">
+                      {t('expenses.unplannedSpent', { value: formatCurrency(expensesData.unplannedSpent) })}
+                    </div>
+                  )}
                 </div>
               </div>
 
               <div className="glass-card u-p-lg u-animation-fadein-0-4s-ease">
                 <h3 className="u-mb-md">{t('expenses.expensesByCategory')}</h3>
 
-                {Object.keys(expensesByTag).length > 0 ? (
+                {Object.keys(expensesByScope).length > 0 ? (
                   <div className="flex flex-col gap-md u-mb-lg">
-                    {Object.entries(expensesByTag).map(([tag, total]) => {
+                    {Object.entries(expensesByScope).map(([tag, total]) => {
                       const percentage = expensesData.totalSpent > 0 ? (total / expensesData.totalSpent) * 100 : 0;
                       return (
                         <div key={tag}>
@@ -114,18 +125,19 @@ export function ExpensesReport({ profileId }: ExpensesReportProps) {
                 )}
 
                 <h3 className="u-mb-sm">{t('expenses.purchaseHistory')}</h3>
-                {expensesData.items?.length > 0 ? (
+                {purchasedLines.length > 0 ? (
                   <div className="u-max-height-300 u-overflow-y-auto u-padding-right-6">
-                    {expensesData.items.map(item => (
+                    {purchasedLines.map(({ record, item, key }) => (
                       <div
-                        key={item.id}
+                        key={key}
                         className="flex justify-between items-center u-text-base u-padding-12px-16px u-background-rgba-255-255-255-0-02 u-border-radius-border-radius-md u-margin-bottom-8px u-border-1px-solid-rgba-255-255-255-0-04 u-transition-background-0-2s-ease"
                       >
                         <div>
                           <strong className="u-text-transform-capitalize">{item.name}</strong>
                           <span className="u-text-secondary u-margin-left-6">({item.quantity} {item.unit})</span>
                           <div className="u-text-xs u-text-secondary u-margin-top-2">
-                            {t('expenses.paidAt')} {item.checkedAt ? new Date(item.checkedAt).toLocaleDateString() : ''}
+                            {t('expenses.paidAt')} {new Date(record.purchasedAt).toLocaleDateString()}
+                            {!item.wasPlanned && ` · ${t('expenses.outOfList')}`}
                           </div>
                         </div>
                         <span className="u-text-success u-font-weight-700">

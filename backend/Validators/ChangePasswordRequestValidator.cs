@@ -9,7 +9,7 @@ public class ChangePasswordRequestValidator : AbstractValidator<ChangePasswordRe
     public ChangePasswordRequestValidator()
     {
         RuleFor(x => x.CurrentPassword)
-            .NotEmpty().WithMessage("Senha atual é obrigatória.");
+            .NotEmpty().WithMessage("error.validation.required");
 
         RuleFor(x => x.NewPassword).ApplyPasswordPolicy();
     }

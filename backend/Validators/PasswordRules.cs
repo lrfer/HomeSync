@@ -12,10 +12,10 @@ public static class PasswordRules
     public static IRuleBuilderOptions<T, string> ApplyPasswordPolicy<T>(this IRuleBuilder<T, string> rule)
     {
         return rule
-            .NotEmpty().WithMessage("Senha é obrigatória.")
-            .MinimumLength(8).WithMessage("Senha deve ter no mínimo 8 caracteres.")
-            .Matches(@"[A-Z]").WithMessage("Senha deve conter pelo menos uma letra maiúscula.")
-            .Matches(@"[0-9]").WithMessage("Senha deve conter pelo menos um número.")
-            .Matches(@"[^a-zA-Z0-9]").WithMessage("Senha deve conter pelo menos um caractere especial (!@#$%...).");
+            .NotEmpty().WithMessage("error.validation.required")
+            .MinimumLength(8).WithMessage("error.validation.minLength")
+            .Matches(@"[A-Z]").WithMessage("error.validation.passwordUppercase")
+            .Matches(@"[0-9]").WithMessage("error.validation.passwordNumber")
+            .Matches(@"[^a-zA-Z0-9]").WithMessage("error.validation.passwordSpecialChar");
     }
 }

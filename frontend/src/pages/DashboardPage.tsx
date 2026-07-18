@@ -39,11 +39,9 @@ export default function DashboardPage({ profileId }: DashboardPageProps) {
 
   const tagPercentages = useMemo(() => {
     const expensesByTag: Record<string, number> = {};
-    recentExpenses.forEach(item => {
-      const tags = item.tags && item.tags.length > 0 ? item.tags : [t('others')];
-      tags.forEach(tag => {
-        expensesByTag[tag] = (expensesByTag[tag] || 0) + (item.price || 0);
-      });
+    recentExpenses.forEach(record => {
+      const tag = record.scopeName || t('others');
+      expensesByTag[tag] = (expensesByTag[tag] || 0) + (record.totalSpent || 0);
     });
     const totalTagSpent = Object.values(expensesByTag).reduce((a, b) => a + b, 0) || 1;
     return Object.entries(expensesByTag).map(([tag, val]) => ({

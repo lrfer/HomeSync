@@ -98,11 +98,13 @@ export function syncPermissionsFromHeaders(allowedTabsHeader: string | null, rol
 // código numérico, não por substring da mensagem (que é sobrescrita pelo corpo do servidor). R20-F2.
 export interface ApiError extends Error {
   status?: number;
+  errors?: Record<string, string[]>;
 }
 
-function makeApiError(message: string, status: number, cause?: unknown): ApiError {
+function makeApiError(message: string, status: number, cause?: unknown, errors?: Record<string, string[]>): ApiError {
   const err = new Error(message) as ApiError;
   err.status = status;
+  if (errors) err.errors = errors;
   if (cause !== undefined) (err as { cause?: unknown }).cause = cause;
   return err;
 }
@@ -116,6 +118,8 @@ export async function mapErrorResponse(response: Response, endpoint: string, met
     return makeApiError('Base de dados atualizada por outro dispositivo. Recarregando dados...', 409);
   }
 
+  let fieldErrors: Record<string, string[]> | undefined;
+
   try {
     const errorData = await response.json();
     errorMsg = errorData.message || errorData.detail || errorData.title || errorMsg;
@@ -123,6 +127,21 @@ export async function mapErrorResponse(response: Response, endpoint: string, met
       const keyParts = errorMsg.split(':');
       const rawKey = keyParts[0];
       errorMsg = i18n.t(rawKey, { ns: 'common', defaultValue: errorMsg });
+    }
+
+    if (errorData.errors && typeof errorData.errors === 'object') {
+      fieldErrors = {};
+      for (const [field, messages] of Object.entries(errorData.errors)) {
+        if (Array.isArray(messages)) {
+          fieldErrors[field] = messages.map(msg => {
+            if (typeof msg === 'string' && msg.startsWith('error.')) {
+              const keyParts = msg.split(':');
+              return i18n.t(keyParts[0], { ns: 'common', defaultValue: msg });
+            }
+            return msg;
+          });
+        }
+      }
     }
   } catch {
     const text = await responseClone.text().catch(() => "");
@@ -135,7 +154,7 @@ export async function mapErrorResponse(response: Response, endpoint: string, met
   if (response.status !== 404) {
     logApiError('Error', `Erro HTTP ${response.status} em ${method} ${endpoint}: ${errorMsg}`, endpoint, method);
   }
-  return makeApiError(errorMsg, response.status);
+  return makeApiError(errorMsg, response.status, undefined, fieldErrors);
 }
 
 export async function cacheGetResult(endpoint: string, result: any): Promise<void> {

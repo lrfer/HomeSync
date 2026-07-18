@@ -14,6 +14,8 @@ public class MappingProfile : Profile
         CreateMap<ShoppingItem, ShoppingItemDto>()
             .ForMember(d => d.TagPath, o => o.Ignore())
             .ReverseMap();
+        CreateMap<PurchaseRecord, PurchaseRecordDto>();
+        CreateMap<PurchaseRecordItem, PurchaseRecordItemDto>();
         CreateMap<Tag, TagDto>()
             .ForMember(d => d.ItemCount, o => o.Ignore())
             .ForMember(d => d.Children, o => o.Ignore());

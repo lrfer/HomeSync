@@ -9,16 +9,16 @@ public class ShoppingItemDtoValidator : AbstractValidator<ShoppingItemDto>
     public ShoppingItemDtoValidator()
     {
         RuleFor(x => x.Name)
-            .NotEmpty().WithMessage("O nome do item de compra é obrigatório.")
-            .MaximumLength(100).WithMessage("O nome não pode passar de 100 caracteres.");
+            .NotEmpty().WithMessage("error.validation.required")
+            .MaximumLength(100).WithMessage("error.validation.maxLength");
 
         RuleFor(x => x.Quantity)
-            .GreaterThan(0).WithMessage("A quantidade de compra deve ser maior que zero.");
+            .GreaterThan(0).WithMessage("error.validation.greaterThanZero");
 
         RuleFor(x => x.Unit)
-            .NotEmpty().WithMessage("A unidade é obrigatória (ex: g, ml, unidade).");
+            .NotEmpty().WithMessage("error.validation.required");
 
         RuleFor(x => x.Price)
-            .GreaterThanOrEqualTo(0m).When(x => x.Price.HasValue).WithMessage("O preço não pode ser negativo.");
+            .GreaterThanOrEqualTo(0m).When(x => x.Price.HasValue).WithMessage("error.validation.notNegative");
     }
 }

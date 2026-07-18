@@ -20,7 +20,16 @@ public record GetShoppingItemByIdQuery(string Id) : IQuery<ShoppingItem?>;
 
 public record GetLastShoppingItemPriceQuery(string Name) : IQuery<decimal?>;
 
-public record GetShoppingExpensesQuery(DateTime From, DateTime To) : IQuery<(double TotalSpent, List<ShoppingItem> Items)>;
+public record GetShoppingExpensesQuery(DateTime From, DateTime To) : IQuery<ExpensesResult>;
+
+/// <summary>
+/// Gastos do período, lidos dos registros de compra. <paramref name="UnplannedSpent"/> é a
+/// parcela comprada FORA da lista — vem de graça do <c>WasPlanned</c>.
+/// </summary>
+public record ExpensesResult(double TotalSpent, double UnplannedSpent, List<PurchaseRecord> Records);
+
+/// <summary>Registros de compra do período, do mais recente para o mais antigo (aba Compras).</summary>
+public record GetPurchaseRecordsQuery(DateTime From, DateTime To) : IQuery<List<PurchaseRecord>>;
 
 public record GetFamilyAuditLogsQuery(string FamilyId) : IQuery<List<FamilyAuditLog>>;
 
@@ -125,35 +134,66 @@ public class GetLastShoppingItemPriceQueryHandler : IQueryHandler<GetLastShoppin
     }
 }
 
-public class GetShoppingExpensesQueryHandler : IQueryHandler<GetShoppingExpensesQuery, (double TotalSpent, List<ShoppingItem> Items)>
+/// <summary>
+/// Gastos do período. Lê de <see cref="PurchaseRecord"/> — antes lia dos ShoppingItems marcados,
+/// que a finalização apagava: o gráfico de gastos zerava junto com a lista.
+/// </summary>
+public class GetShoppingExpensesQueryHandler : IQueryHandler<GetShoppingExpensesQuery, ExpensesResult>
 {
-    private readonly IRepository<ShoppingItem> _shoppingItemRepository;
+    private readonly IRepository<PurchaseRecord> _purchaseRecordRepository;
     private readonly IUserContext _userContext;
 
-    public GetShoppingExpensesQueryHandler(IRepository<ShoppingItem> shoppingItemRepository, IUserContext userContext)
+    public GetShoppingExpensesQueryHandler(IRepository<PurchaseRecord> purchaseRecordRepository, IUserContext userContext)
     {
-        _shoppingItemRepository = shoppingItemRepository;
+        _purchaseRecordRepository = purchaseRecordRepository;
         _userContext = userContext;
     }
 
-    public async Task<(double TotalSpent, List<ShoppingItem> Items)> HandleAsync(GetShoppingExpensesQuery query, CancellationToken cancellationToken = default)
+    public async Task<ExpensesResult> HandleAsync(GetShoppingExpensesQuery query, CancellationToken cancellationToken = default)
     {
         var profileId = _userContext.ActiveProfileId;
         var start = DateTime.SpecifyKind(query.From.Date, DateTimeKind.Utc);
         var end = DateTime.SpecifyKind(query.To.Date.AddDays(1).AddTicks(-1), DateTimeKind.Utc);
 
-        var items = await _shoppingItemRepository.FindReadOnlyAsync(s => 
-            s.CheckedAt >= start && 
-            s.CheckedAt <= end && 
-            s.IsChecked == true && 
-            (string.IsNullOrEmpty(profileId) || s.ProfileId == profileId), cancellationToken);
+        var records = await _purchaseRecordRepository.FindReadOnlyAsync(r =>
+            r.PurchasedAt >= start &&
+            r.PurchasedAt <= end &&
+            (string.IsNullOrEmpty(profileId) || r.ProfileId == profileId), cancellationToken);
 
-        var sortedItems = items.OrderByDescending(s => s.CheckedAt).ToList();
-        // Price é decimal (dinheiro); Quantity é double (medida fracionária) → o total
-        // é um agregado estimado, mantido em double com cast explícito do preço.
-        var total = sortedItems.Sum(i => (double)(i.Price ?? 0m) * i.Quantity);
+        var sorted = records.OrderByDescending(r => r.PurchasedAt).ToList();
+        var total = sorted.Sum(r => r.TotalSpent);
+        var unplanned = sorted
+            .SelectMany(r => r.Items)
+            .Where(i => !i.WasPlanned)
+            .Sum(i => (double)(i.Price ?? 0m) * i.Quantity);
 
-        return (total, sortedItems);
+        return new ExpensesResult(total, unplanned, sorted);
+    }
+}
+
+public class GetPurchaseRecordsQueryHandler : IQueryHandler<GetPurchaseRecordsQuery, List<PurchaseRecord>>
+{
+    private readonly IRepository<PurchaseRecord> _purchaseRecordRepository;
+    private readonly IUserContext _userContext;
+
+    public GetPurchaseRecordsQueryHandler(IRepository<PurchaseRecord> purchaseRecordRepository, IUserContext userContext)
+    {
+        _purchaseRecordRepository = purchaseRecordRepository;
+        _userContext = userContext;
+    }
+
+    public async Task<List<PurchaseRecord>> HandleAsync(GetPurchaseRecordsQuery query, CancellationToken cancellationToken = default)
+    {
+        var profileId = _userContext.ActiveProfileId;
+        var start = DateTime.SpecifyKind(query.From.Date, DateTimeKind.Utc);
+        var end = DateTime.SpecifyKind(query.To.Date.AddDays(1).AddTicks(-1), DateTimeKind.Utc);
+
+        var records = await _purchaseRecordRepository.FindReadOnlyAsync(r =>
+            r.PurchasedAt >= start &&
+            r.PurchasedAt <= end &&
+            (string.IsNullOrEmpty(profileId) || r.ProfileId == profileId), cancellationToken);
+
+        return records.OrderByDescending(r => r.PurchasedAt).ToList();
     }
 }
 
@@ -446,14 +486,14 @@ public class GetSmartShoppingSuggestionsQueryHandler
 public class GetMonthlyExpensesQueryHandler
     : IQueryHandler<GetMonthlyExpensesQuery, List<MonthlyExpenseDto>>
 {
-    private readonly IRepository<ShoppingItem> _shoppingRepo;
+    private readonly IRepository<PurchaseRecord> _purchaseRecordRepo;
     private readonly IUserContext _userContext;
 
     public GetMonthlyExpensesQueryHandler(
-        IRepository<ShoppingItem> shoppingRepo,
+        IRepository<PurchaseRecord> purchaseRecordRepo,
         IUserContext userContext)
     {
-        _shoppingRepo = shoppingRepo;
+        _purchaseRecordRepo = purchaseRecordRepo;
         _userContext = userContext;
     }
 
@@ -465,10 +505,9 @@ public class GetMonthlyExpensesQueryHandler
         var cutoff = DateTime.UtcNow.AddMonths(-months + 1);
         var startOfCutoff = new DateTime(cutoff.Year, cutoff.Month, 1, 0, 0, 0, DateTimeKind.Utc);
 
-        var items = await _shoppingRepo.FindReadOnlyAsync(s =>
-            s.IsChecked &&
-            s.CheckedAt >= startOfCutoff &&
-            (string.IsNullOrEmpty(profileId) || s.ProfileId == profileId), cancellationToken);
+        var records = await _purchaseRecordRepo.FindReadOnlyAsync(r =>
+            r.PurchasedAt >= startOfCutoff &&
+            (string.IsNullOrEmpty(profileId) || r.ProfileId == profileId), cancellationToken);
 
         // Construir série completa dos últimos N meses (incluindo meses sem compras = 0)
         var now = DateTime.UtcNow;
@@ -480,18 +519,17 @@ public class GetMonthlyExpensesQueryHandler
             int year = refDate.Year;
             int month = refDate.Month;
 
-            var monthItems = items.Where(s =>
-                s.CheckedAt.HasValue &&
-                s.CheckedAt.Value.Year == year &&
-                s.CheckedAt.Value.Month == month).ToList();
+            var monthRecords = records.Where(r =>
+                r.PurchasedAt.Year == year &&
+                r.PurchasedAt.Month == month).ToList();
 
             result.Add(new MonthlyExpenseDto
             {
                 Label = refDate.ToString("MMM/yy", System.Globalization.CultureInfo.GetCultureInfo("pt-BR")),
                 Year = year,
                 Month = month,
-                TotalSpent = Math.Round(monthItems.Sum(s => (double)(s.Price ?? 0m) * s.Quantity), 2),
-                ItemCount = monthItems.Count
+                TotalSpent = Math.Round(monthRecords.Sum(r => r.TotalSpent), 2),
+                ItemCount = monthRecords.Sum(r => r.Items.Count)
             });
         }
 

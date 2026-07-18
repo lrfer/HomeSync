@@ -8,10 +8,28 @@ import { Button, Chip } from '../components/ui';
 import { useTranslation } from 'react-i18next';
 import { useVoiceDictation } from '../hooks/useVoiceDictation';
 import { useRecipeForm } from '../hooks/useRecipeForm';
+import { useForm, Controller } from 'react-hook-form';
+import { useEffect } from 'react';
 
 interface RecipeFormPageProps {
   profileId: string | null;
 }
+
+type RecipeFormInputs = {
+  title: string;
+  description: string;
+  prepTime: number;
+  servings: number;
+  category: string;
+  imageUrl: string;
+  tagsInput: string;
+  recipeMacros: {
+    calories: number;
+    carbs: number;
+    proteins: number;
+    fats: number;
+  };
+};
 
 export default function RecipeFormPage({ profileId }: RecipeFormPageProps) {
   const { showSnackbar } = useSnackbar();
@@ -22,36 +40,101 @@ export default function RecipeFormPage({ profileId }: RecipeFormPageProps) {
 
   const {
     isEdit,
-    title, setTitle,
-    description, setDescription,
-    prepTime, setPrepTime,
-    servings, setServings,
-    category, setCategory,
-    imageUrl, setImageUrl,
-    tagsInput, setTagsInput,
+    title: initialTitle, setTitle: setInitialTitle, // We just use useRecipeForm to fetch data now
+    description: initialDesc, setDescription: setInitialDesc,
+    prepTime: initialPrep,
+    servings: initialServ,
+    category: initialCat,
+    imageUrl: initialImg,
+    tagsInput: initialTags,
+    recipeMacros: initialMacros,
     ingredients, setIngredients,
     steps, setSteps,
     stepTimers, setStepTimers,
-    recipeMacros, setRecipeMacros,
     pantryItems,
     existingTags,
     recalcMacros,
     saveRecipe,
   } = useRecipeForm(id, profileId);
 
-  const { isRecording, startVoiceRecognition } = useVoiceDictation((resultText) => {
-    setDescription(prev => prev ? prev + ' ' + resultText : resultText);
+  const { register, handleSubmit, control, watch, setValue, reset, formState: { errors }, setError } = useForm<RecipeFormInputs>({
+    defaultValues: {
+      title: '',
+      description: '',
+      prepTime: 30,
+      servings: 2,
+      category: 'Almoço',
+      imageUrl: '',
+      tagsInput: '',
+      recipeMacros: {
+        calories: 0,
+        carbs: 0,
+        proteins: 0,
+        fats: 0,
+      }
+    }
   });
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!title) { alert(t('form.titleRequired')); return; }
+  const watchDescription = watch('description');
+  const watchTagsInput = watch('tagsInput');
+  const watchRecipeMacros = watch('recipeMacros');
+
+  // Sync initial values from useRecipeForm hook (which fetches from API)
+  useEffect(() => {
+    reset({
+      title: initialTitle,
+      description: initialDesc,
+      prepTime: initialPrep,
+      servings: initialServ,
+      category: initialCat,
+      imageUrl: initialImg,
+      tagsInput: initialTags,
+      recipeMacros: initialMacros
+    });
+  }, [initialTitle, initialDesc, initialPrep, initialServ, initialCat, initialImg, initialTags, initialMacros, reset]);
+
+  const { isRecording, startVoiceRecognition } = useVoiceDictation((resultText) => {
+    const currentDesc = watchDescription || '';
+    setValue('description', currentDesc ? currentDesc + ' ' + resultText : resultText);
+  });
+
+  async function handleFormSubmit(data: RecipeFormInputs) {
+    if (!data.title) { alert(t('form.titleRequired')); return; }
     try {
-      await saveRecipe();
-    } catch (err: unknown) {
-      alert(t('form.saveError') + getErrorMessage(err));
+      // Temporarily sync back to useRecipeForm state to use its saveRecipe method, 
+      // or we can just pass data directly to a refactored saveRecipe.
+      // Since useRecipeForm captures its own state variables, we need to update them before saving,
+      // or better, pass the values to saveRecipe. 
+      // Given we didn't refactor useRecipeForm fully, we'll sync state before calling saveRecipe.
+      setInitialTitle(data.title);
+      setInitialDesc(data.description);
+      // Hack: In a full refactor, useRecipeForm shouldn't hold the state, but this works for now.
+      
+      // Let's modify saveRecipe to accept overrides so we don't rely on React state batching delays.
+      await saveRecipe(data); 
+    } catch (err: any) {
+      if (err.errors) {
+        Object.keys(err.errors).forEach(key => {
+          const fieldName = key.charAt(0).toLowerCase() + key.slice(1);
+          setError(fieldName as keyof RecipeFormInputs, { type: 'server', message: err.errors[key][0] });
+        });
+      } else {
+        alert(t('form.saveError') + getErrorMessage(err));
+      }
     }
   }
+
+  const handleRecalcMacros = () => {
+    const calc = recalcMacros(); // We assume recalcMacros in hook returns the calc
+    if (calc) {
+      setValue('recipeMacros', {
+        calories: calc.calories,
+        carbs: calc.carbs,
+        proteins: calc.protein,
+        fats: calc.fat
+      });
+    }
+  };
 
   return (
     <div className="u-mx-auto u-max-width-800">
@@ -59,7 +142,7 @@ export default function RecipeFormPage({ profileId }: RecipeFormPageProps) {
         <span className="text-gradient">{isEdit ? t('form.editTitle') : t('form.newTitle')}</span>
       </h1>
 
-      <form onSubmit={handleSubmit} className="flex flex-col gap-lg">
+      <form onSubmit={handleSubmit(handleFormSubmit)} className="flex flex-col gap-lg">
         {/* Info Geral */}
         <div className="glass-card u-p-md">
           <h3 className="u-mb-md">{t('form.general')}</h3>
@@ -69,10 +152,9 @@ export default function RecipeFormPage({ profileId }: RecipeFormPageProps) {
               <input
                 type="text"
                 placeholder={t('form.recipeTitlePlaceholder')}
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                required
+                {...register('title', { required: true })}
               />
+              {errors.title && <span className="u-text-accent u-font-size-0-72rem">{t('form.titleRequired')}</span>}
             </div>
             <div>
               <div className="flex justify-between items-center">
@@ -89,8 +171,7 @@ export default function RecipeFormPage({ profileId }: RecipeFormPageProps) {
               <textarea
                 rows={3}
                 placeholder={t('form.descPlaceholder')}
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
+                {...register('description')}
               />
             </div>
 
@@ -99,21 +180,19 @@ export default function RecipeFormPage({ profileId }: RecipeFormPageProps) {
                 <label className="form-label">{t('form.prepTimeLabel')}</label>
                 <input
                   type="number"
-                  value={prepTime}
-                  onChange={(e) => setPrepTime(parseInt(e.target.value) || 0)}
+                  {...register('prepTime', { valueAsNumber: true })}
                 />
               </div>
               <div>
                 <label className="form-label">{t('form.servingsLabel')}</label>
                 <input
                   type="number"
-                  value={servings}
-                  onChange={(e) => setServings(parseInt(e.target.value) || 0)}
+                  {...register('servings', { valueAsNumber: true })}
                 />
               </div>
               <div>
                 <label className="form-label">{t('form.categoryLabel')}</label>
-                <select value={category} onChange={(e) => setCategory(e.target.value)}>
+                <select {...register('category')}>
                   <option value="Café da Manhã">{t('form.catBreakfast')}</option>
                   <option value="Almoço">{t('form.catLunch')}</option>
                   <option value="Jantar">{t('form.catDinner')}</option>
@@ -129,8 +208,7 @@ export default function RecipeFormPage({ profileId }: RecipeFormPageProps) {
               <input
                 type="text"
                 placeholder={t('form.imgUrlPlaceholder')}
-                value={imageUrl}
-                onChange={(e) => setImageUrl(e.target.value)}
+                {...register('imageUrl')}
               />
             </div>
 
@@ -139,14 +217,13 @@ export default function RecipeFormPage({ profileId }: RecipeFormPageProps) {
               <input
                 type="text"
                 placeholder={t('form.tagsPlaceholder')}
-                value={tagsInput}
-                onChange={(e) => setTagsInput(e.target.value)}
+                {...register('tagsInput')}
               />
               {existingTags.length > 0 && (
                 <div className="u-flex u-flex-wrap u-gap-1 u-mt-2">
                   <span className="u-text-sm u-text-secondary u-mr-1 u-align-self-center">{t('form.suggestions')}</span>
                   {existingTags.map(tag => {
-                    const currentTags = tagsInput.split(',').map(t => t.trim().toLowerCase()).filter(Boolean);
+                    const currentTags = (watchTagsInput || '').split(',').map(t => t.trim().toLowerCase()).filter(Boolean);
                     const isSelected = currentTags.includes(tag.toLowerCase());
                     return (
                       <Chip
@@ -155,12 +232,12 @@ export default function RecipeFormPage({ profileId }: RecipeFormPageProps) {
                         selected={isSelected}
                         type="button"
                         onClick={() => {
-                          const list = tagsInput.split(',').map(t => t.trim()).filter(Boolean);
+                          const list = (watchTagsInput || '').split(',').map(t => t.trim()).filter(Boolean);
                           if (isSelected) {
-                            setTagsInput(list.filter(t => t.toLowerCase() !== tag.toLowerCase()).join(', '));
+                            setValue('tagsInput', list.filter(t => t.toLowerCase() !== tag.toLowerCase()).join(', '));
                           } else {
                             list.push(tag);
-                            setTagsInput(list.join(', '));
+                            setValue('tagsInput', list.join(', '));
                           }
                         }}
                       >
@@ -183,47 +260,45 @@ export default function RecipeFormPage({ profileId }: RecipeFormPageProps) {
               <label className="form-label u-text-xs">{t('form.kcalLabel')}</label>
               <input
                 type="number"
-                value={recipeMacros.calories}
-                onChange={(e) => setRecipeMacros({ ...recipeMacros, calories: parseInt(e.target.value) || 0 })}
+                {...register('recipeMacros.calories', { valueAsNumber: true })}
               />
             </div>
             <div>
               <label className="form-label u-text-xs">{t('form.carbsLabel')}</label>
               <input
                 type="number"
-                value={recipeMacros.carbs}
-                onChange={(e) => setRecipeMacros({ ...recipeMacros, carbs: parseInt(e.target.value) || 0 })}
+                {...register('recipeMacros.carbs', { valueAsNumber: true })}
               />
             </div>
             <div>
               <label className="form-label u-text-xs">{t('form.proteinsLabel')}</label>
               <input
                 type="number"
-                value={recipeMacros.proteins}
-                onChange={(e) => setRecipeMacros({ ...recipeMacros, proteins: parseInt(e.target.value) || 0 })}
+                {...register('recipeMacros.proteins', { valueAsNumber: true })}
               />
             </div>
             <div>
               <label className="form-label u-text-xs">{t('form.fatsLabel')}</label>
               <input
                 type="number"
-                value={recipeMacros.fats}
-                onChange={(e) => setRecipeMacros({ ...recipeMacros, fats: parseInt(e.target.value) || 0 })}
+                {...register('recipeMacros.fats', { valueAsNumber: true })}
               />
             </div>
           </div>
 
           <div className="u-mt-sm u-flex u-gap-sm">
-            <Button type="button" variant="secondary" className="u-flex-1" onClick={recalcMacros}>
+            <Button type="button" variant="secondary" className="u-flex-1" onClick={handleRecalcMacros}>
               {t('form.calcFromIngredients')}
             </Button>
           </div>
 
           {(() => {
-            const totalGrams = (recipeMacros.carbs || 0) + (recipeMacros.proteins || 0) + (recipeMacros.fats || 0);
-            const pCarbs = totalGrams > 0 ? ((recipeMacros.carbs || 0) / totalGrams) * 100 : 0;
-            const pProt = totalGrams > 0 ? ((recipeMacros.proteins || 0) / totalGrams) * 100 : 0;
-            const pFat = totalGrams > 0 ? ((recipeMacros.fats || 0) / totalGrams) * 100 : 0;
+            const macros = watchRecipeMacros;
+            if (!macros) return null;
+            const totalGrams = (macros.carbs || 0) + (macros.proteins || 0) + (macros.fats || 0);
+            const pCarbs = totalGrams > 0 ? ((macros.carbs || 0) / totalGrams) * 100 : 0;
+            const pProt = totalGrams > 0 ? ((macros.proteins || 0) / totalGrams) * 100 : 0;
+            const pFat = totalGrams > 0 ? ((macros.fats || 0) / totalGrams) * 100 : 0;
 
             if (totalGrams === 0) return null;
             return (

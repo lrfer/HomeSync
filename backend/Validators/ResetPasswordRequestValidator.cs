@@ -9,7 +9,7 @@ public class ResetPasswordRequestValidator : AbstractValidator<ResetPasswordRequ
     public ResetPasswordRequestValidator()
     {
         RuleFor(x => x.Token)
-            .NotEmpty().WithMessage("Token de redefinição é obrigatório.");
+            .NotEmpty().WithMessage("error.validation.required");
 
         RuleFor(x => x.NewPassword).ApplyPasswordPolicy();
     }

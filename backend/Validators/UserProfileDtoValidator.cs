@@ -9,7 +9,7 @@ public class UserProfileDtoValidator : AbstractValidator<UserProfileDto>
     public UserProfileDtoValidator()
     {
         RuleFor(x => x.Name)
-            .NotEmpty().WithMessage("O nome do perfil é obrigatório.")
-            .MaximumLength(50).WithMessage("O nome do perfil não pode passar de 50 caracteres.");
+            .NotEmpty().WithMessage("error.validation.required")
+            .MaximumLength(50).WithMessage("error.validation.maxLength");
     }
 }
