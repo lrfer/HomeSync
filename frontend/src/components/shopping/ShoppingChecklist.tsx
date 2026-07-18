@@ -12,20 +12,20 @@ import { ShoppingModeOverlay } from './ShoppingModeOverlay';
 import { AddItemModal } from './AddItemModal';
 import { ImportFromMealPlanModal } from './ImportFromMealPlanModal';
 
-const ShoppingListItem = memo(({ 
-  item, 
-  onToggleCheck, 
+// A lista é só "o que comprar": marcar item acontece EXCLUSIVAMENTE no modo compras
+// (Start Shopping). Antes havia um checkbox aqui, criando dois mecanismos paralelos de marcar
+// como comprado que não conversavam entre si.
+const ShoppingListItem = memo(({
+  item,
   onDeleteItem
-}: { 
-  item: ShoppingItem, 
-  onToggleCheck: (item: ShoppingItem) => void, 
+}: {
+  item: ShoppingItem,
   onDeleteItem: (id: string) => void
 }) => {
   const { t } = useTranslation(['shopping', 'common']);
   return (
     <div className="glass-card flex justify-between items-center u-padding-space-sm-space-md u-border-left-4px-solid-accent-primary u-transition-all-0-2s-ease">
       <div className="flex items-center gap-md u-flex-1">
-        <input type="checkbox" checked={item.isChecked} onChange={() => onToggleCheck(item)} className="u-transform-scale-1-2 u-cursor-pointer" />
         <div>
           <span className="u-font-semibold u-text-transform-capitalize">{item.name}</span>
           <span className="u-text-secondary u-text-base u-margin-left-8">({item.quantity} {item.unit})</span>
@@ -51,9 +51,9 @@ const ShoppingListItem = memo(({
 });
 
 interface ShoppingChecklistProps {
-  /** Itens exibidos na LISTA — inclui os já marcados (marcar não some com o item). */
+  /** Itens da LISTA — o que ainda falta comprar (a lista não marca; quem marca é o modo compras). */
   filteredItems: ShoppingItem[];
-  /** Itens do MODO COMPRAS (overlay) — só o que ainda falta comprar. */
+  /** Itens do MODO COMPRAS (overlay) — mesma origem, mantido explícito para não reacoplar. */
   shoppingModeItems: ShoppingItem[];
   loading: boolean;
   allTags: string[];
@@ -140,10 +140,9 @@ export const ShoppingChecklist = memo(function ShoppingChecklist({
       ) : filteredItems.length > 0 ? (
         <div className="flex flex-col gap-sm">
           {filteredItems.map(item => (
-            <ShoppingListItem 
-              key={item.id} 
-              item={item} 
-              onToggleCheck={onToggleCheck} 
+            <ShoppingListItem
+              key={item.id}
+              item={item}
               onDeleteItem={onDeleteItem}
             />
           ))}

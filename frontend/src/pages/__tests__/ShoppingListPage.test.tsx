@@ -85,23 +85,21 @@ describe('ShoppingListPage', () => {
     await waitFor(() => expect(screen.getByText('Milk')).toBeInTheDocument());
     expect(shoppingApi.getAll).toHaveBeenCalledTimes(1);
 
-    const checkbox = screen.getByRole('checkbox') as HTMLInputElement;
-    expect(checkbox.checked).toBe(false);
+    // A lista NÃO expõe checkbox: marcar é exclusivo do modo compras (Start Shopping). Antes
+    // havia dois mecanismos paralelos de marcar como comprado que não conversavam entre si.
+    expect(screen.queryByRole('checkbox')).toBeNull();
 
-    // Marca o item — update otimista
-    fireEvent.click(checkbox);
+    // Entra no modo compras e marca o item lá (toque no card).
+    fireEvent.click(screen.getByText(/checklist\.startShopping/));
+    fireEvent.click(await screen.findByText('Milk'));
 
-    // O item PERMANECE na lista, apenas marcado. Antes ele sumia (a lista só renderizava os
-    // pendentes), o que confundia: é uma lista de compras, marcar não deve esconder o item.
-    await waitFor(() => expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(true));
-    expect(screen.getByText('Milk')).toBeInTheDocument();
+    // Sair com itens marcados pergunta se devem virar comprados.
+    fireEvent.click(screen.getByText(/mode\.exit/));
+    fireEvent.click(await screen.findByText(/mode\.exitModalYes/));
 
-    expect(shoppingApi.update).toHaveBeenCalledTimes(1);
+    // Só então o servidor é chamado — update otimista aplicado ao confirmar.
+    await waitFor(() => expect(shoppingApi.update).toHaveBeenCalledTimes(1));
     expect(shoppingApi.update).toHaveBeenCalledWith('item1', expect.objectContaining({ isChecked: true }));
-
-    // R2-F1: o sucesso do toggle NÃO dispara reload redundante (getAll segue em 1)
-    await Promise.resolve();
-    expect(shoppingApi.getAll).toHaveBeenCalledTimes(1);
   });
 
   it('faz rollback do item ao falhar o update (R2-F1)', async () => {
@@ -125,14 +123,16 @@ describe('ShoppingListPage', () => {
 
     await waitFor(() => expect(screen.getByText('Milk')).toBeInTheDocument());
 
-    const checkbox = screen.getByRole('checkbox') as HTMLInputElement;
-    fireEvent.click(checkbox);
+    // Marca pelo modo compras (único caminho) e confirma ao sair.
+    fireEvent.click(screen.getByText(/checklist\.startShopping/));
+    fireEvent.click(await screen.findByText('Milk'));
+    fireEvent.click(screen.getByText(/mode\.exit/));
+    fireEvent.click(await screen.findByText(/mode\.exitModalYes/));
 
     // O erro é exibido (app converte alert em snackbar)
     await waitFor(() => expect(screen.getByText(/list\.updateError/)).toBeInTheDocument());
 
-    // Após a falha, o item volta para a lista de pendentes (rollback) e desmarcado
+    // Após a falha, o item continua pendente na lista (rollback do update otimista)
     expect(screen.getByText('Milk')).toBeInTheDocument();
-    expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(false);
   });
 });

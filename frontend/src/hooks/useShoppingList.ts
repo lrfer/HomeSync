@@ -89,8 +89,13 @@ export function useShoppingList(profileId: string | null) {
     };
   }, [currentUser, profileId]);
 
-  const loadShoppingList = useCallback(async () => {
-    setLoading(true);
+  /**
+   * `silent`: recarrega sem acender o esqueleto de carregamento. Usado nos refreshes de fundo
+   * (evento realtime do SignalR) — o backend faz broadcast da mudança e o PRÓPRIO cliente que a
+   * causou recebe de volta, então a lista piscava vazia por uma fração de segundo a cada marcação.
+   */
+  const loadShoppingList = useCallback(async (options?: { silent?: boolean }) => {
+    if (!options?.silent) setLoading(true);
     try {
       let data: ShoppingItem[] = [];
       if (isOnline()) {
@@ -115,7 +120,7 @@ export function useShoppingList(profileId: string | null) {
         setItems(cached || []);
       } catch { /* sem cache local disponível */ }
     }
-    setLoading(false);
+    if (!options?.silent) setLoading(false);
   }, []);
 
   // Tags de receita carregadas uma única vez (não a cada reload de compras — F8). Uma nova receita
@@ -136,7 +141,8 @@ export function useShoppingList(profileId: string | null) {
 
   useEffect(() => {
     loadShoppingList();
-    const handleSync = () => loadShoppingList();
+    // Refresh de fundo: sem esqueleto (evita o pisca-pisca ao receber o próprio broadcast).
+    const handleSync = () => loadShoppingList({ silent: true });
     window.addEventListener('shopping-sync-updated', handleSync);
     return () => window.removeEventListener('shopping-sync-updated', handleSync);
   }, [loadShoppingList]);

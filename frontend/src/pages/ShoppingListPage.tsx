@@ -124,14 +124,8 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
   const activeListItems = useMemo(() => items.filter(item => (item.listName || 'Geral') === selectedListName), [items, selectedListName]);
   const pendingItems = useMemo(() => activeListItems.filter(item => !item.isChecked), [activeListItems]);
 
-  // A LISTA mostra todos os itens (marcados inclusive) — marcar o checkbox não pode sumir com o
-  // item; ele só fica riscado/marcado. Antes a lista renderizava só os pendentes.
-  const checklistItems = useMemo(
-    () => activeListItems.filter(item => !selectedTag || item.tags?.includes(selectedTag)),
-    [activeListItems, selectedTag]
-  );
-
-  // O MODO COMPRAS (overlay) lista só o que falta comprar.
+  // Lista e modo compras mostram a MESMA coisa: o que ainda falta comprar. Marcar acontece só
+  // no modo compras; o item marcado sai da lista e passa a figurar na aba Compras.
   const filteredItems = useMemo(() => pendingItems.filter(item => !selectedTag || item.tags?.includes(selectedTag)), [pendingItems, selectedTag]);
 
   const groupedPurchases = useMemo(() => {
@@ -203,7 +197,7 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
 
       {activeTab === 'list' && (
         <ShoppingChecklist
-          filteredItems={checklistItems}
+          filteredItems={filteredItems}
           shoppingModeItems={filteredItems}
           loading={loading}
           allTags={allTags}
