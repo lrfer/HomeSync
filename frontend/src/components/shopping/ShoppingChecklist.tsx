@@ -51,7 +51,10 @@ const ShoppingListItem = memo(({
 });
 
 interface ShoppingChecklistProps {
+  /** Itens exibidos na LISTA — inclui os já marcados (marcar não some com o item). */
   filteredItems: ShoppingItem[];
+  /** Itens do MODO COMPRAS (overlay) — só o que ainda falta comprar. */
+  shoppingModeItems: ShoppingItem[];
   loading: boolean;
   allTags: string[];
   selectedTag: string;
@@ -66,6 +69,7 @@ interface ShoppingChecklistProps {
 
 export const ShoppingChecklist = memo(function ShoppingChecklist({
   filteredItems,
+  shoppingModeItems,
   loading,
   allTags,
   selectedTag,
@@ -89,7 +93,7 @@ export const ShoppingChecklist = memo(function ShoppingChecklist({
   if (isShoppingMode) {
     return (
       <ShoppingModeOverlay
-        filteredItems={filteredItems}
+        filteredItems={shoppingModeItems}
         selectedListName={selectedListName}
         onReload={onReload}
         onToggleCheck={async (item) => onToggleCheck(item)}

@@ -46,7 +46,9 @@
   },
   "finishModal": {
     "title": "Finish shopping list?",
-    "message": "Do you really want to finish shopping? All checked items will leave the list and enter the pantry. The remaining items will be deleted."
+    "message": "Do you really want to finish shopping? All checked items will leave the list and enter the pantry. The remaining items will be deleted.",
+    "pendingTitle": "Finish with pending items?",
+    "pendingMessage": "{{count}} item(s) were not marked as bought. Finishing clears the list and those items will be DISCARDED (they will not go to the pantry). Finish anyway?"
   },
   "mode": {
     "alsoIn": "Also in:",

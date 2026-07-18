@@ -46,7 +46,9 @@
   },
   "finishModal": {
     "title": "Finalizar lista de compras?",
-    "message": "Deseja realmente terminar as compras? Todos os itens marcados vão sair da lista e entrar na dispensa. Os itens que sobraram serão excluídos."
+    "message": "Deseja realmente terminar as compras? Todos os itens marcados vão sair da lista e entrar na dispensa. Os itens que sobraram serão excluídos.",
+    "pendingTitle": "Finalizar com itens pendentes?",
+    "pendingMessage": "{{count}} item(ns) não foram marcados como comprados. Ao finalizar, a lista é esvaziada e esses itens serão DESCARTADOS (não vão para a dispensa). Deseja finalizar mesmo assim?"
   },
   "mode": {
     "alsoIn": "Também em:",

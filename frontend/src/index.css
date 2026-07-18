@@ -696,7 +696,10 @@ input[type="number"] {
   inset: 0;
   background: rgba(0, 0, 0, 0.7);
   backdrop-filter: blur(4px);
-  z-index: 200;
+  /* Acima de .shopping-mode e .cooking-mode (ambos z-index 300): um diálogo de confirmação
+     aberto de DENTRO desses modos de tela cheia ficava atrás deles — o usuário clicava em
+     "Finalizar" e nada parecia acontecer. Modal é sempre a camada mais alta. */
+  z-index: 400;
   display: flex;
   align-items: flex-end;
   justify-content: center;

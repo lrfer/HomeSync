@@ -44,9 +44,18 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
 
 
   const handleFinishShopping = useCallback(async (modeCheckedIds?: Set<string>, onSuccess?: () => void) => {
+    // Finalizar APAGA a lista inteira e só o que foi marcado vai para a dispensa. Se sobrou item
+    // não marcado, o aviso genérico não deixa isso claro — avisa quantos serão descartados.
+    const itemsOfList = items.filter(item => (item.listName || 'Geral') === selectedListName);
+    const uncheckedCount = modeCheckedIds
+      ? itemsOfList.filter(item => !item.id || !modeCheckedIds.has(item.id)).length
+      : itemsOfList.filter(item => !item.isChecked).length;
+
     setConfirmState({
-      title: t('finishModal.title'),
-      message: t('finishModal.message'),
+      title: uncheckedCount > 0 ? t('finishModal.pendingTitle') : t('finishModal.title'),
+      message: uncheckedCount > 0
+        ? t('finishModal.pendingMessage', { count: uncheckedCount })
+        : t('finishModal.message'),
       danger: true,
       onConfirm: async () => {
         setConfirmState(null);
@@ -114,6 +123,15 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
 
   const activeListItems = useMemo(() => items.filter(item => (item.listName || 'Geral') === selectedListName), [items, selectedListName]);
   const pendingItems = useMemo(() => activeListItems.filter(item => !item.isChecked), [activeListItems]);
+
+  // A LISTA mostra todos os itens (marcados inclusive) — marcar o checkbox não pode sumir com o
+  // item; ele só fica riscado/marcado. Antes a lista renderizava só os pendentes.
+  const checklistItems = useMemo(
+    () => activeListItems.filter(item => !selectedTag || item.tags?.includes(selectedTag)),
+    [activeListItems, selectedTag]
+  );
+
+  // O MODO COMPRAS (overlay) lista só o que falta comprar.
   const filteredItems = useMemo(() => pendingItems.filter(item => !selectedTag || item.tags?.includes(selectedTag)), [pendingItems, selectedTag]);
 
   const groupedPurchases = useMemo(() => {
@@ -185,7 +203,8 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
 
       {activeTab === 'list' && (
         <ShoppingChecklist
-          filteredItems={filteredItems}
+          filteredItems={checklistItems}
+          shoppingModeItems={filteredItems}
           loading={loading}
           allTags={allTags}
           selectedTag={selectedTag}
@@ -300,20 +319,9 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
         </div>
       </Modal>
 
-      {/* Layout do botão fica SÓ no CSS module: as utilitárias u-position-sticky/u-bottom-20px
-          usam !important e sobrescreviam o módulo, deixando o `left: 50%` órfão (botão deslocado). */}
-      {activeTab === 'list' && activeListItems.length > 0 && (
-        <div className={styles.finishBtnWrapper}>
-          <Button
-            variant="primary"
-            size="lg"
-            onClick={() => handleFinishShopping()}
-            className={styles.finishBtn}
-          >
-            {t('list.finishList')}
-          </Button>
-        </div>
-      )}
+      {/* "Finalizar compras" vive APENAS no modo compras (Start Shopping → overlay). Na tela de
+          lista ele não faz sentido: finalizar apaga a lista inteira e só o que foi marcado vai
+          para a dispensa — ação fácil de disparar sem querer aqui. */}
     </div>
   );
 }

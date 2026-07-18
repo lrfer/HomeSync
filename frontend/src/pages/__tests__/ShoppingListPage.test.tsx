@@ -91,8 +91,10 @@ describe('ShoppingListPage', () => {
     // Marca o item — update otimista
     fireEvent.click(checkbox);
 
-    // O item sai da lista de pendentes imediatamente (estado otimista refletido)
-    await waitFor(() => expect(screen.queryByText('Milk')).not.toBeInTheDocument());
+    // O item PERMANECE na lista, apenas marcado. Antes ele sumia (a lista só renderizava os
+    // pendentes), o que confundia: é uma lista de compras, marcar não deve esconder o item.
+    await waitFor(() => expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(true));
+    expect(screen.getByText('Milk')).toBeInTheDocument();
 
     expect(shoppingApi.update).toHaveBeenCalledTimes(1);
     expect(shoppingApi.update).toHaveBeenCalledWith('item1', expect.objectContaining({ isChecked: true }));
