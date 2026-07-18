@@ -113,13 +113,16 @@
   flex: 1;
 }
 
+/* Sticky no fluxo da lista (não `fixed`): no desktop a barra flutuante estilo-mobile ficava
+   solta no meio da página. Centralizado por `margin: auto` — havia um `left: 50%` sem o
+   `translateX(-50%)` correspondente, o que empurrava o botão para a direita da tela. */
 .finishBtnWrapper {
-  position: fixed;
-  bottom: 80px;
-  left: 50%;
+  position: sticky;
+  bottom: 20px;
   z-index: 90;
-  width: calc(100% - 32px);
+  width: 100%;
   max-width: 480px;
+  margin: 16px auto 0;
   transition: opacity 0.3s ease, transform 0.3s ease;
 }
 

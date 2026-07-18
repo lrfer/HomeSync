@@ -300,10 +300,10 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
         </div>
       </Modal>
 
+      {/* Layout do botão fica SÓ no CSS module: as utilitárias u-position-sticky/u-bottom-20px
+          usam !important e sobrescreviam o módulo, deixando o `left: 50%` órfão (botão deslocado). */}
       {activeTab === 'list' && activeListItems.length > 0 && (
-        <div
-          className={`${styles.finishBtnWrapper} u-flex u-justify-center u-position-sticky u-bottom-20px u-z-index-10`}
-        >
+        <div className={styles.finishBtnWrapper}>
           <Button
             variant="primary"
             size="lg"

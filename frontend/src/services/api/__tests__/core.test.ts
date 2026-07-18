@@ -152,6 +152,32 @@ describe('core.ts unit tests', () => {
       expect(handleOfflineMutation).toHaveBeenCalledWith('/pantry', 'POST', { name: 'Leite' });
     });
 
+    // Item criado offline ainda não sincronizado: o servidor não conhece o id `temp_` (responde
+    // 400 no guard de GUID, e o replay descartaria a alteração como erro permanente).
+    it('should queue a mutation on a temp_ id instead of hitting the server, even when online', async () => {
+      (isOnline as jest.Mock).mockReturnValue(true);
+      const queued = { id: 'temp_abc', isChecked: true };
+      (handleOfflineMutation as jest.Mock).mockResolvedValueOnce(queued);
+
+      const result = await request('/shopping/temp_abc', { method: 'PUT', body: { isChecked: true } });
+
+      expect(result).toEqual(queued);
+      expect(handleOfflineMutation).toHaveBeenCalledWith('/shopping/temp_abc', 'PUT', { isChecked: true });
+      expect(global.fetch).not.toHaveBeenCalled();
+    });
+
+    it('should NOT treat a normal GUID id as a temp id', async () => {
+      (isOnline as jest.Mock).mockReturnValue(true);
+      (global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: true, status: 204, headers: { get: () => null },
+      });
+
+      await request('/shopping/dd09b8f5-0a58-4fbd-9949-91f4796a545e', { method: 'PUT', body: {} });
+
+      expect(global.fetch).toHaveBeenCalled();
+      expect(handleOfflineMutation).not.toHaveBeenCalled();
+    });
+
     it('should degrade a GET to the offline cache on 503 from server', async () => {
       const cached = [{ id: '2' }];
       (getOfflineFallback as jest.Mock).mockResolvedValueOnce(cached);

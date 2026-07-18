@@ -198,6 +198,14 @@ export async function request<T = any>(endpoint: string, options: CustomRequestI
   const method = options.method || 'GET';
   const isMutation = method !== 'GET';
 
+  // Item criado offline e ainda NÃO sincronizado: o servidor não conhece esse id (o guard de
+  // GUID responde 400, e o replay classificaria 400 como permanente e DESCARTARIA a alteração).
+  // Aplica localmente e enfileira — o replay remapeia o temp_ para o id real assim que o CREATE
+  // sincronizar (R20-F1). Vale mesmo estando online.
+  if (isMutation && /\/temp_[^/?]*/.test(endpoint)) {
+    return await handleOfflineMutation(endpoint, method, options.body);
+  }
+
   if (!isOnline()) {
     if (isMutation) {
       return await handleOfflineMutation(endpoint, method, options.body);

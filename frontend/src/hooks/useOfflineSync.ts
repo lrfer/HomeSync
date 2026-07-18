@@ -36,6 +36,25 @@ export function useOfflineSync(showSnackbar: (msg: string, type: 'success' | 'er
       }
     });
 
+    // Fila pendente de uma sessão ANTERIOR: o listener acima só dispara na TRANSIÇÃO
+    // offline→online. Um app que abre já online nunca drenava, então itens criados offline
+    // ficavam presos com id `temp_` e qualquer edição sobre eles ia parar no servidor (400).
+    let cancelled = false;
+    (async () => {
+      if (!navigator.onLine) return;
+      try {
+        if ((await getSyncQueue()).length === 0) return;
+        const success = await syncOfflineData(syncCallbacks);
+        if (success && !cancelled) {
+          window.dispatchEvent(new Event('pantry-sync-updated'));
+          window.dispatchEvent(new Event('recipes-sync-updated'));
+          window.dispatchEvent(new Event('shopping-sync-updated'));
+        }
+      } catch (err) {
+        console.error('Falha ao drenar a fila offline pendente na abertura:', err);
+      }
+    })();
+
     // R20-F5: alterações offline descartadas por erro permanente (4xx) avisam o usuário —
     // antes sumiam só com um console.warn.
     const handleDiscarded = (e: Event) => {
@@ -85,6 +104,7 @@ export function useOfflineSync(showSnackbar: (msg: string, type: 'success' | 'er
     window.addEventListener('offline', handleOffline);
 
     return () => {
+      cancelled = true;
       removeOnlineListener();
       window.removeEventListener('trigger-manual-sync', handleManualSync);
       window.removeEventListener('offline', handleOffline);
