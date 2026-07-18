@@ -46,9 +46,12 @@
   },
   "finishModal": {
     "title": "Finalizar lista de compras?",
-    "message": "Deseja realmente terminar as compras? Todos os itens marcados vão sair da lista e entrar na dispensa. Os itens que sobraram serão excluídos.",
+    "message": "Os itens marcados vão para a dispensa. O que não foi marcado permanece na lista.",
     "pendingTitle": "Finalizar com itens pendentes?",
-    "pendingMessage": "{{count}} item(ns) não foram marcados como comprados. Ao finalizar, a lista é esvaziada e esses itens serão DESCARTADOS (não vão para a dispensa). Deseja finalizar mesmo assim?"
+    "pendingMessage": "{{count}} item(ns) não foram marcados. O que fazer com eles?",
+    "keepUnchecked": "Manter na lista",
+    "removeUnchecked": "Remover da lista",
+    "coShopperWarning": "Alguém mais está comprando agora — os itens não marcados serão mantidos."
   },
   "mode": {
     "alsoIn": "Também em:",
@@ -60,7 +63,10 @@
     "exitModalMarked_other": "Você marcou <strong>{{count}}</strong> itens como comprados.",
     "exitModalAsk": "Deseja registrar as compras e abastecer a dispensa?",
     "exitModalNo": "Não registrar",
-    "exitModalYes": "✓ Registrar"
+    "exitModalYes": "✓ Registrar",
+    "finishedBy": "Finalizado por {{name}}",
+    "finishedByOther": "Finalizado por outro comprador",
+    "noSubtag": "Sem subtag"
   },
   "newItemModal": {
     "title": "Novo Item",
@@ -69,7 +75,9 @@
     "tags": "Tags: ",
     "showPrice": "＋ Informar preço (opcional)",
     "hidePrice": "− Ocultar preço",
-    "pricePlaceholder": "Ex: 5,50"
+    "pricePlaceholder": "Ex: 5,50",
+    "inheritsScope": "herda o escopo atual",
+    "tagPathPlaceholder": "ex.: mercado/carne"
   },
   "importModal": {
     "title": "📅 Importar Lista da Semana",
@@ -129,5 +137,8 @@
     "confirmBtn": "Confirmar Importação",
     "description": "Tire uma foto do cupom de compras ou selecione um arquivo de imagem para extrair os itens e preços de forma automatizada com Gemini.",
     "takePhotoBtn": "📷 Tirar Foto / Selecionar Imagem"
+  },
+  "scope": {
+    "wholeBranch": "Tudo"
   }
 }

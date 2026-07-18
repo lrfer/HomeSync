@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback } from 'react';
 import { shoppingApi } from '../services/api';
 import { ShoppingItem } from '../types';
 import { useSnackbar } from '../context/SnackbarContext';
@@ -8,10 +8,9 @@ import { CoShoppersBadge } from '../components/shopping/CoShoppersBadge';
 import { ShoppingChecklist } from '../components/shopping/ShoppingChecklist';
 import { PurchaseHistory } from '../components/shopping/PurchaseHistory';
 import { ExpensesReport } from '../components/shopping/ExpensesReport';
-import { Modal } from '../components/Modal';
-import { Button } from '../components/ui';
 import { useTranslation } from 'react-i18next';
 import { useShoppingList } from '../hooks/useShoppingList';
+import { useShoppingTags } from '../hooks/useShoppingTags';
 import styles from './ShoppingListPage.module.css';
 
 interface ShoppingListPageProps {
@@ -30,78 +29,62 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
     items,
     loading,
     setLoading,
-    allTags,
-    selectedListName,
-    setSelectedListName,
-    customListNames,
-    addCustomListName,
-    removeCustomListName,
     activeCoShoppers,
     loadShoppingList,
-    setItems
+    setItems,
   } = useShoppingList(profileId);
 
+  const {
+    tags,
+    loadTags,
+    scopeTagId,
+    setScopeTagId,
+    scopeName,
+    isInScope,
+    hasScopeChoice,
+    subtagsOfScope,
+    rootIdOfScope,
+  } = useShoppingTags(profileId);
 
+  /**
+   * Finalizar leva SÓ o que foi marcado; o não-marcado permanece a menos que o usuário escolha
+   * removê-lo no modal (D7). O escopo garante que a compra de uma pessoa não apague os itens que
+   * outra ainda vai comprar.
+   */
+  const handleFinishShopping = useCallback(async (
+    checkedIds: Set<string>,
+    removeUnchecked: boolean,
+    onSuccess?: () => void,
+  ) => {
+    setLoading(true);
+    try {
+      await shoppingApi.finish(scopeTagId, Array.from(checkedIds), removeUnchecked);
+      showSnackbar(t('list.finishSuccess'), 'success');
+      await loadShoppingList();
+      await loadTags();
+      onSuccess?.();
+    } catch (error) {
+      const errMessage = error instanceof Error ? error.message : String(error);
+      alert(t('list.finishError') + errMessage);
+    }
+    setLoading(false);
+  }, [scopeTagId, t, setLoading, showSnackbar, loadShoppingList, loadTags]);
 
-  const handleFinishShopping = useCallback(async (modeCheckedIds?: Set<string>, onSuccess?: () => void) => {
-    // Finalizar APAGA a lista inteira e só o que foi marcado vai para a dispensa. Se sobrou item
-    // não marcado, o aviso genérico não deixa isso claro — avisa quantos serão descartados.
-    const itemsOfList = items.filter(item => (item.listName || 'Geral') === selectedListName);
-    const uncheckedCount = modeCheckedIds
-      ? itemsOfList.filter(item => !item.id || !modeCheckedIds.has(item.id)).length
-      : itemsOfList.filter(item => !item.isChecked).length;
-
-    setConfirmState({
-      title: uncheckedCount > 0 ? t('finishModal.pendingTitle') : t('finishModal.title'),
-      message: uncheckedCount > 0
-        ? t('finishModal.pendingMessage', { count: uncheckedCount })
-        : t('finishModal.message'),
-      danger: true,
-      onConfirm: async () => {
-        setConfirmState(null);
-        setLoading(true);
-        try {
-          const activeListItems = items.filter(item => (item.listName || 'Geral') === selectedListName);
-          const checkedIds = modeCheckedIds
-            ? activeListItems.filter(item => item.id && modeCheckedIds.has(item.id)).map(item => item.id!)
-            : activeListItems.filter(item => item.isChecked).map(item => item.id!).filter(Boolean);
-
-          await shoppingApi.finish(selectedListName, checkedIds);
-          showSnackbar(t('list.finishSuccess'), 'success');
-          await loadShoppingList();
-          onSuccess?.();
-        } catch (error) {
-          const errMessage = error instanceof Error ? error.message : String(error);
-          alert(t('list.finishError') + errMessage);
-        }
-        setLoading(false);
-      }
-    });
-  }, [items, selectedListName, t, setLoading, showSnackbar, loadShoppingList]);
-
-  const [newListName, setNewListName] = useState('');
-  const [isNewListModalOpen, setIsNewListModalOpen] = useState(false);
-  const [isListSelectorOpen, setIsListSelectorOpen] = useState(false);
-
-  const [selectedTag, setSelectedTag] = useState('');
-
-  const handleToggleCheck = useCallback(async (item: ShoppingItem) => {
+  /** D6: marcar persiste na hora — é o que torna o co-op real. Otimista, com rollback. */
+  const handleToggleCheck = useCallback(async (item: ShoppingItem, isChecked: boolean) => {
     if (!item.id) return;
-    const updated = { ...item, isChecked: !item.isChecked };
+    const updated = { ...item, isChecked };
 
-    // Optimistic update
     setItems(prev => prev.map(i => i.id === item.id ? updated : i));
 
     try {
       await shoppingApi.update(item.id, updated);
-      // loadShoppingList(); // Removido para ganho de performance (Update Otimista já refletiu)
     } catch (error) {
       setItems(prev => prev.map(i => i.id === item.id ? item : i)); // Rollback
       const errMessage = error instanceof Error ? error.message : String(error);
       alert(t('list.updateError') + errMessage);
     }
   }, [setItems, t]);
-
 
   const handleDeleteItem = useCallback((id: string) => {
     setConfirmState({
@@ -113,24 +96,24 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
         try {
           await shoppingApi.delete(id);
           loadShoppingList();
+          loadTags();
         } catch (error) {
           const errMessage = error instanceof Error ? error.message : String(error);
           alert(t('item.deleteError') + errMessage);
         }
       },
     });
-  }, [t, loadShoppingList]);
+  }, [t, loadShoppingList, loadTags]);
 
-  const activeListItems = useMemo(() => items.filter(item => (item.listName || 'Geral') === selectedListName), [items, selectedListName]);
-  const pendingItems = useMemo(() => activeListItems.filter(item => !item.isChecked), [activeListItems]);
+  const itemsInScope = useMemo(() => items.filter(isInScope), [items, isInScope]);
 
-  // Lista e modo compras mostram a MESMA coisa: o que ainda falta comprar. Marcar acontece só
-  // no modo compras; o item marcado sai da lista e passa a figurar na aba Compras.
-  const filteredItems = useMemo(() => pendingItems.filter(item => !selectedTag || item.tags?.includes(selectedTag)), [pendingItems, selectedTag]);
+  // A LISTA mostra o que ainda falta comprar; o MODO COMPRAS mostra também os já marcados
+  // (riscados) — quem marca precisa continuar vendo o que o outro comprador já pegou.
+  const pendingItems = useMemo(() => itemsInScope.filter(item => !item.isChecked), [itemsInScope]);
 
   const groupedPurchases = useMemo(() => {
     const result: Record<string, ShoppingItem[]> = {};
-    activeListItems
+    itemsInScope
       .filter(item => item.isChecked)
       .forEach(item => {
         const dateStr = item.checkedAt
@@ -140,7 +123,7 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
         result[dateStr].push(item);
       });
     return result;
-  }, [activeListItems]);
+  }, [itemsInScope]);
 
   return (
     <div>
@@ -177,37 +160,31 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
 
       {activeTab !== 'expenses' && (
         <div className={`glass-card flex justify-between items-center ${styles.cardHeader}`}>
-          <button
-            onClick={() => setIsListSelectorOpen(true)}
-            className={`flex items-center ${styles.listSelectorBtn}`}
-          >
-            <div className={`flex flex-col ${styles.listSelectorTextContainer}`}>
-              <span className={styles.listSelectorSub}>{t('list.currentList', 'Lista Atual')}</span>
-              <span className={styles.listSelectorName}>
-                {selectedListName}
-              </span>
-            </div>
-            <svg className={styles.chevronIcon} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-            </svg>
-          </button>
+          <div className={`flex flex-col ${styles.listSelectorTextContainer}`}>
+            <span className={styles.listSelectorSub}>{t('list.currentList')}</span>
+            <span className={styles.listSelectorName}>{scopeName ?? t('checklist.filterAll')}</span>
+          </div>
           <CoShoppersBadge activeCoShoppers={activeCoShoppers} />
         </div>
       )}
 
       {activeTab === 'list' && (
         <ShoppingChecklist
-          filteredItems={filteredItems}
-          shoppingModeItems={filteredItems}
+          listItems={pendingItems}
+          shoppingModeItems={itemsInScope}
           loading={loading}
-          allTags={allTags}
-          selectedTag={selectedTag}
-          onTagChange={setSelectedTag}
+          tags={tags}
+          scopeTagId={scopeTagId}
+          rootIdOfScope={rootIdOfScope}
+          subtags={subtagsOfScope}
+          onScopeChange={setScopeTagId}
+          scopeName={scopeName ?? t('checklist.filterAll')}
+          hasScopeChoice={hasScopeChoice}
+          hasCoShoppers={Object.keys(activeCoShoppers).length > 0}
           onToggleCheck={handleToggleCheck}
           onDeleteItem={handleDeleteItem}
           profileId={profileId}
-          selectedListName={selectedListName}
-          onReload={loadShoppingList}
+          onReload={() => { loadShoppingList(); loadTags(); }}
           onFinishShoppingFromMode={handleFinishShopping}
         />
       )}
@@ -216,7 +193,7 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
         <PurchaseHistory
           groupedPurchases={groupedPurchases}
           profileId={profileId}
-          selectedListName={selectedListName}
+          selectedListName={scopeName ?? ''}
           onDeleteItem={handleDeleteItem}
           onReload={loadShoppingList}
         />
@@ -225,97 +202,6 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
       {activeTab === 'expenses' && (
         <ExpensesReport profileId={profileId} />
       )}
-
-      <Modal
-        isOpen={isListSelectorOpen}
-        onClose={() => setIsListSelectorOpen(false)}
-        title="Selecionar Lista"
-      >
-        <div className={`flex flex-col ${styles.modalBody}`}>
-          <Button
-            variant={selectedListName === 'Geral' ? 'primary' : 'ghost'}
-            onClick={() => { setSelectedListName('Geral'); setIsListSelectorOpen(false); }}
-            className={styles.fullWidthLeftBtn}
-          >
-            {t('list.general', 'Geral')}
-          </Button>
-          {customListNames.map(name => (
-            <div key={name} className={`flex ${styles.flexRowGap}`}>
-              <Button
-                variant={selectedListName === name ? 'primary' : 'ghost'}
-                onClick={() => { setSelectedListName(name); setIsListSelectorOpen(false); }}
-                className={styles.flex1LeftBtn}
-              >
-                {name}
-              </Button>
-              <Button
-                variant="danger"
-                onClick={() => removeCustomListName(name)}
-                className={styles.noFlexPaddingBtn}
-              >
-                ✕
-              </Button>
-            </div>
-          ))}
-          <div className={styles.divider} />
-          <Button
-            variant="ghost"
-            onClick={() => { setIsListSelectorOpen(false); setIsNewListModalOpen(true); }}
-            className={styles.centerAccentBtn}
-          >
-            + {t('list.newList', 'Nova Lista')}
-          </Button>
-        </div>
-      </Modal>
-
-      <Modal isOpen={isNewListModalOpen} onClose={() => setIsNewListModalOpen(false)} title={t('list.createList')} maxWidth={400}>
-        <div className="flex flex-col gap-sm">
-          <div>
-            <label className="form-label">{t('list.listName')}</label>
-            <input
-              type="text"
-              placeholder={t('list.listNamePlaceholder')}
-              value={newListName}
-              onChange={(e) => setNewListName(e.target.value)}
-              className={styles.modalInput}
-              required
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  if (newListName.trim()) {
-                    const nameVal = newListName.trim();
-                    addCustomListName(nameVal);
-                    setSelectedListName(nameVal);
-                    setNewListName('');
-                    setIsNewListModalOpen(false);
-                  }
-                }
-              }}
-            />
-          </div>
-          <div className={`flex gap-md ${styles.modalActions}`}>
-            <Button variant="secondary" className={styles.flex1} onClick={() => setIsNewListModalOpen(false)}>{t('common:action.cancel')}</Button>
-            <Button
-              variant="primary"
-              className={styles.flex1}
-              onClick={() => {
-                if (newListName.trim()) {
-                  const nameVal = newListName.trim();
-                  addCustomListName(nameVal);
-                  setSelectedListName(nameVal);
-                  setNewListName('');
-                  setIsNewListModalOpen(false);
-                }
-              }}
-            >
-              {t('list.createAndActivate')}
-            </Button>
-          </div>
-        </div>
-      </Modal>
-
-      {/* "Finalizar compras" vive APENAS no modo compras (Start Shopping → overlay). Na tela de
-          lista ele não faz sentido: finalizar apaga a lista inteira e só o que foi marcado vai
-          para a dispensa — ação fácil de disparar sem querer aqui. */}
     </div>
   );
 }

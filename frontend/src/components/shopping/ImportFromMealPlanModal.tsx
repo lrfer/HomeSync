@@ -10,7 +10,8 @@ interface ImportFromMealPlanModalProps {
   isOpen: boolean;
   onClose: () => void;
   profileId?: string | null;
-  selectedListName: string;
+  /** Escopo atual — o lote importado cai no mesmo caminho de tag em que a pessoa está. */
+  scopeTagId: string | null;
   onSuccess: () => void;
 }
 
@@ -18,7 +19,7 @@ export const ImportFromMealPlanModal: React.FC<ImportFromMealPlanModalProps> = (
   isOpen,
   onClose,
   profileId,
-  selectedListName,
+  scopeTagId,
   onSuccess
 }) => {
   const { t } = useTranslation(['shopping', 'common']);
@@ -46,8 +47,9 @@ export const ImportFromMealPlanModal: React.FC<ImportFromMealPlanModalProps> = (
       await shoppingApi.createBatch(raw.map(x => ({
         name: x.name, quantity: x.needed, unit: x.unit,
         price: x.estimatedCost > 0 ? x.estimatedCost / x.needed : null,
-        isChecked: false, tags: ['alimentação', 'planejado'],
-        profileId: profileId || undefined, listName: selectedListName,
+        isChecked: false, tags: [],
+        profileId: profileId || undefined, listName: 'Geral',
+        tagId: scopeTagId ?? undefined,
       })));
       onSuccess();
       alert(t('list.importSuccess'));

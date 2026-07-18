@@ -1,6 +1,7 @@
 import { HubConnectionBuilder, HubConnection, HttpTransportType, LogLevel } from '@microsoft/signalr';
 import { getApiBase } from './api';
 import { tryRefreshToken } from './api/authRefresh';
+import { ShoppingChangeNotification } from '../types';
 
 let connection: HubConnection | null = null;
 
@@ -47,7 +48,15 @@ export function startSyncConnection(familyId: string, onUpdate: (type: 'pantry' 
   connection = newConnection;
 
   newConnection.on('PantryUpdated', () => { onUpdate('pantry'); });
-  newConnection.on('ShoppingUpdated', () => { onUpdate('shopping'); });
+  // O payload é opcional: instâncias antigas do backend mandavam o evento seco. Ele carrega
+  // quem mexeu e o quê — é o que permite ao modo compras marcar como "fantasma" (D8) o item que
+  // outro comprador acabou de finalizar, em vez de fazê-lo sumir da tela sem explicação.
+  newConnection.on('ShoppingUpdated', (change?: ShoppingChangeNotification) => {
+    if (change) {
+      window.dispatchEvent(new CustomEvent('signalr-shopping-change', { detail: change }));
+    }
+    onUpdate('shopping');
+  });
   newConnection.on('UserPresenceUpdated', (userId: string, userName: string, isShoppingPage: boolean) => {
     window.dispatchEvent(new CustomEvent('signalr-user-presence', {
       detail: { userId, userName, isShoppingPage }

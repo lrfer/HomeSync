@@ -1,78 +1,65 @@
-import { useState, useEffect } from 'react';
-import { ShoppingItem } from '../../types';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import { ShoppingItem, Tag } from '../../types';
 import { Modal } from '../Modal';
 import { Button } from '../ui';
 import { useTranslation } from 'react-i18next';
-import { useShoppingOverlay } from '../../hooks/useShoppingOverlay';
+import { useShoppingOverlay, OverlayRow } from '../../hooks/useShoppingOverlay';
 
 interface ShoppingModeOverlayProps {
-  filteredItems: ShoppingItem[];
-  selectedListName: string;
-  onReload: () => void;
-  onToggleCheck: (item: ShoppingItem) => Promise<void>;
-  onFinishShoppingFromMode: (checkedIds: Set<string>, onSuccess: () => void) => void;
+  /** Itens do escopo, incluindo os já marcados por qualquer comprador. */
+  items: ShoppingItem[];
+  scopeName: string;
+  /** Subtags do escopo — definem os gavetões. Vazio ⇒ lista plana. */
+  subtags: Tag[];
+  /** Alguém mais está comprando agora? Se sim, "Remover não marcados" não é oferecido. */
+  hasCoShoppers: boolean;
+  onToggleCheck: (item: ShoppingItem, isChecked: boolean) => Promise<void>;
+  onFinishShoppingFromMode: (checkedIds: Set<string>, removeUnchecked: boolean, onSuccess: () => void) => void;
   onExitMode: () => void;
 }
 
-function getItemTags(item: ShoppingItem): string[] {
-  return item.tags?.length ? item.tags : ['geral'];
-}
+const NO_SUBTAG = '__none__';
 
-function getUniqueTags(items: ShoppingItem[]): string[] {
-  const set = new Set<string>();
-  items.forEach(i => getItemTags(i).forEach(t => set.add(t)));
-  return Array.from(set);
-}
-
-function getDrawerItems(
-  items: ShoppingItem[],
-  tag: string,
-  checkedIds: Set<string>,
-): { item: ShoppingItem; isPrimary: boolean; isLocallyChecked: boolean }[] {
-  const forTag = items.filter(i => getItemTags(i).includes(tag));
-  const uncheckedPrimary = forTag
-    .filter(i => !checkedIds.has(i.id ?? '') && getItemTags(i)[0] === tag)
-    .map(i => ({ item: i, isPrimary: true, isLocallyChecked: false }));
-  const uncheckedSecondary = forTag
-    .filter(i => !checkedIds.has(i.id ?? '') && getItemTags(i)[0] !== tag)
-    .map(i => ({ item: i, isPrimary: false, isLocallyChecked: false }));
-  const checked = forTag
-    .filter(i => checkedIds.has(i.id ?? ''))
-    .map(i => ({ item: i, isPrimary: getItemTags(i)[0] === tag, isLocallyChecked: true }));
-  return [...uncheckedPrimary, ...uncheckedSecondary, ...checked];
-}
-
-function ShoppingModeItem({
-  item,
-  isLocallyChecked,
-  isPrimary,
-  onTap
-}: {
-  item: ShoppingItem;
-  isLocallyChecked: boolean;
-  isPrimary: boolean;
-  onTap: () => void;
-}) {
+function ShoppingModeItem({ row, onTap, isPending }: { row: OverlayRow; onTap: () => void; isPending: boolean }) {
   const { t } = useTranslation('shopping');
+  const { item, isChecked, isGhost, ghostBy } = row;
+  const dimmed = isChecked || isGhost;
+
   return (
     <div
-      onClick={onTap}
-      className="u-flex u-items-center u-justify-between" style={{ padding: '12px 16px', borderBottom: '1px solid var(--border-color)', background: isLocallyChecked ? 'var(--bg-secondary)' : 'var(--bg-primary)', opacity: isLocallyChecked ? 0.6 : 1, transition: 'all 0.2s ease', cursor: 'pointer', userSelect: 'none' }}
+      onClick={isGhost ? undefined : onTap}
+      className="u-flex u-items-center u-justify-between"
+      style={{
+        padding: '12px 16px',
+        borderBottom: '1px solid var(--border-color)',
+        background: dimmed ? 'var(--bg-secondary)' : 'var(--bg-primary)',
+        opacity: isGhost ? 0.45 : dimmed ? 0.6 : 1,
+        transition: 'all 0.2s ease',
+        // D8: o fantasma é histórico da sessão, não algo em que se possa tocar.
+        cursor: isGhost ? 'default' : 'pointer',
+        pointerEvents: isGhost ? 'none' : undefined,
+        userSelect: 'none',
+      }}
     >
       <div className="u-flex u-items-center u-gap-3">
         <div style={{
           width: 24, height: 24, borderRadius: '50%',
-          border: `2px solid ${isLocallyChecked ? 'var(--success)' : 'var(--border-color)'}`,
+          border: `2px solid ${dimmed ? 'var(--success)' : 'var(--border-color)'}`,
           display: 'flex', alignItems: 'center', justifyContent: 'center',
-          background: isLocallyChecked ? 'var(--success)' : 'transparent',
+          background: dimmed ? 'var(--success)' : 'transparent',
         }}>
-          {isLocallyChecked && <span className="u-color-fff u-font-size-12px">✓</span>}
+          {isPending ? <span className="u-color-fff u-font-size-12px">…</span>
+            : dimmed && <span className="u-color-fff u-font-size-12px">✓</span>}
         </div>
         <div className="u-flex u-flex-direction-column">
-          <span className="u-font-medium u-text-base" style={{ textDecoration: isLocallyChecked ? 'line-through' : 'none' }}>
+          <span className="u-font-medium u-text-base" style={{ textDecoration: dimmed ? 'line-through' : 'none' }}>
             {item.name}
           </span>
-          {!isPrimary && <span className="u-text-secondary u-font-size-0-72rem">{t('mode.alsoIn')} {getItemTags(item).join(', ')}</span>}
+          {isGhost && (
+            <span className="u-text-secondary u-font-size-0-72rem">
+              {ghostBy ? t('mode.finishedBy', { name: ghostBy }) : t('mode.finishedByOther')}
+            </span>
+          )}
         </div>
       </div>
       <div className="u-font-semibold u-text-secondary">
@@ -83,28 +70,22 @@ function ShoppingModeItem({
 }
 
 function ShoppingDrawer({
-  tag,
-  items,
-  checkedIds,
-  isOpen,
-  onToggle,
-  onTap,
+  title, rows, isOpen, onToggle, onTap, pendingIds,
 }: {
-  tag: string;
-  items: ShoppingItem[];
-  checkedIds: Set<string>;
+  title: string;
+  rows: OverlayRow[];
   isOpen: boolean;
   onToggle: () => void;
-  onTap: (id: string) => void;
+  onTap: (item: ShoppingItem) => void;
+  pendingIds: Set<string>;
 }) {
-  const rows = getDrawerItems(items, tag, checkedIds);
   if (rows.length === 0) return null;
-  const doneInGroup = rows.filter(r => r.isLocallyChecked).length;
+  const doneInGroup = rows.filter(r => r.isChecked || r.isGhost).length;
 
   return (
     <div className="shopping-drawer">
       <div className="shopping-drawer-header" onClick={onToggle}>
-        <span>{tag}</span>
+        <span>{title}</span>
         <div className="u-flex u-items-center u-gap-2">
           {doneInGroup > 0 ? (
             <span className="u-font-semibold u-font-size-0-72rem u-color-success">
@@ -119,13 +100,12 @@ function ShoppingDrawer({
 
       {isOpen && (
         <div className="shopping-drawer-body">
-          {rows.map(({ item, isPrimary, isLocallyChecked }) => (
+          {rows.map(row => (
             <ShoppingModeItem
-              key={`${item.id}-${tag}`}
-              item={item}
-              isLocallyChecked={isLocallyChecked}
-              isPrimary={isPrimary}
-              onTap={() => onTap(item.id!)}
+              key={row.item.id}
+              row={row}
+              isPending={pendingIds.has(row.item.id ?? '')}
+              onTap={() => onTap(row.item)}
             />
           ))}
         </div>
@@ -135,24 +115,36 @@ function ShoppingDrawer({
 }
 
 export function ShoppingModeOverlay({
-  filteredItems,
-  selectedListName,
-  onReload,
+  items,
+  scopeName,
+  subtags,
+  hasCoShoppers,
   onToggleCheck,
   onFinishShoppingFromMode,
-  onExitMode
+  onExitMode,
 }: ShoppingModeOverlayProps) {
   const { t } = useTranslation(['shopping', 'common']);
 
   const [openDrawers, setOpenDrawers] = useState<Record<string, boolean>>({});
-  const isDrawerOpen = (tag: string) => openDrawers[tag] !== false;
-  const toggleDrawer = (tag: string) =>
-    setOpenDrawers(prev => ({ ...prev, [tag]: !isDrawerOpen(tag) }));
+  const [showFinishModal, setShowFinishModal] = useState(false);
+  const isDrawerOpen = (key: string) => openDrawers[key] !== false;
+  const toggleDrawer = (key: string) =>
+    setOpenDrawers(prev => ({ ...prev, [key]: !isDrawerOpen(key) }));
+
+  // A escolha do modal precisa chegar ao `finish` sem recriar o callback a cada render.
+  // Declarado ANTES do hook: o callback abaixo o lê no momento da chamada.
+  const removeUncheckedRef = useRef(false);
 
   const {
-    checkedIds, showExitModal, setShowExitModal, markingBought,
-    handleShoppingTap, handleExitPress, handleConfirmExit, finish,
-  } = useShoppingOverlay({ filteredItems, onToggleCheck, onFinishShoppingFromMode, onReload, onExitMode });
+    rows, checkedIds, uncheckedCount, pendingIds,
+    handleShoppingTap, handleExitPress, finish,
+  } = useShoppingOverlay({
+    items,
+    onToggleCheck,
+    onFinishShoppingFromMode: (ids, onSuccess) =>
+      onFinishShoppingFromMode(ids, removeUncheckedRef.current, onSuccess),
+    onExitMode,
+  });
 
   useEffect(() => {
     const scrollY = window.scrollY;
@@ -170,18 +162,51 @@ export function ShoppingModeOverlay({
     };
   }, []);
 
+  /**
+   * Escopo = principal ⇒ um gavetão por subtag (+ "Sem subtag"). Escopo = subtag ⇒ lista plana.
+   * Nunca mais de 2 níveis, então não há recursão aqui.
+   */
+  const drawers = useMemo(() => {
+    if (subtags.length === 0) return null;
+    const byTagId = new Map<string, OverlayRow[]>();
+    rows.forEach(row => {
+      const key = row.item.tagId && subtags.some(s => s.id === row.item.tagId) ? row.item.tagId : NO_SUBTAG;
+      const bucket = byTagId.get(key);
+      if (bucket) bucket.push(row); else byTagId.set(key, [row]);
+    });
+
+    const result = subtags
+      .map(sub => ({ key: sub.id, title: sub.name, rows: byTagId.get(sub.id) ?? [] }))
+      .filter(d => d.rows.length > 0);
+
+    const loose = byTagId.get(NO_SUBTAG);
+    if (loose?.length) result.push({ key: NO_SUBTAG, title: t('mode.noSubtag'), rows: loose });
+    return result;
+  }, [rows, subtags, t]);
+
   const checkedCount = checkedIds.size;
-  const tags = getUniqueTags(filteredItems);
+  const total = rows.length;
+
+  const openFinish = () => {
+    removeUncheckedRef.current = false;
+    setShowFinishModal(true);
+  };
+
+  const confirmFinish = (removeUnchecked: boolean) => {
+    removeUncheckedRef.current = removeUnchecked;
+    setShowFinishModal(false);
+    finish();
+  };
 
   return (
     <div className="shopping-mode">
       <div className="shopping-mode-header">
         <div className="u-flex-1 u-min-width-0 u-padding-right-8px">
           <div className="u-font-weight-700 u-font-size-1-05rem u-overflow-hidden u-text-overflow-ellipsis u-white-space-nowrap">
-            🛒 {selectedListName}
+            🛒 {scopeName}
           </div>
           <div className="u-text-secondary u-flex u-font-size-0-72rem u-margin-top-1 u-flex-direction-column u-gap-2px">
-            <span>{t('mode.boughtCount', { checked: checkedCount, total: filteredItems.length })}</span>
+            <span>{t('mode.boughtCount', { checked: checkedCount, total })}</span>
             {checkedCount > 0 && (
               <span className="u-text-secondary u-font-style-italic u-font-size-0-65rem">
                 {t('mode.doubleTapHint')}
@@ -194,61 +219,91 @@ export function ShoppingModeOverlay({
           size="sm"
           className="u-white-space-nowrap u-flex-shrink-0 u-height-28px"
           onClick={handleExitPress}
-          disabled={markingBought}
         >
-          {markingBought ? '...' : t('mode.exit')}
+          {t('mode.exit')}
         </Button>
       </div>
 
       <div className="u-height-3 u-background-bg-secondary u-flex-shrink-0">
         <div style={{
           height: '100%',
-          width: `${filteredItems.length > 0 ? (checkedCount / filteredItems.length) * 100 : 0}%`,
+          width: `${total > 0 ? (checkedCount / total) * 100 : 0}%`,
           background: 'var(--gradient-accent)',
           transition: 'width 0.3s ease',
         }} />
       </div>
 
       <div className="shopping-mode-body">
-        {filteredItems.length === 0 ? (
+        {rows.length === 0 ? (
           <div className="empty-state"><div className="empty-state-icon">🛒</div><p>{t('list.empty')}</p></div>
-        ) : (
-          tags.map(tag => (
+        ) : drawers ? (
+          drawers.map(d => (
             <ShoppingDrawer
-              key={tag}
-              tag={tag}
-              items={filteredItems}
-              checkedIds={checkedIds}
-              isOpen={isDrawerOpen(tag)}
-              onToggle={() => toggleDrawer(tag)}
+              key={d.key}
+              title={d.title}
+              rows={d.rows}
+              isOpen={isDrawerOpen(d.key)}
+              onToggle={() => toggleDrawer(d.key)}
               onTap={handleShoppingTap}
+              pendingIds={pendingIds}
+            />
+          ))
+        ) : (
+          rows.map(row => (
+            <ShoppingModeItem
+              key={row.item.id}
+              row={row}
+              isPending={pendingIds.has(row.item.id ?? '')}
+              onTap={() => handleShoppingTap(row.item)}
             />
           ))
         )}
       </div>
 
       <Modal
-        isOpen={showExitModal}
-        onClose={() => setShowExitModal(false)}
-        title={t('mode.exitModalTitle')}
+        isOpen={showFinishModal}
+        onClose={() => setShowFinishModal(false)}
+        title={t('finishModal.title')}
         center
       >
-        <p className="u-mb-sm" dangerouslySetInnerHTML={{ __html: t('mode.exitModalMarked', { count: checkedIds.size }) }} />
-        <p className="u-text-sm u-text-secondary u-mb-md">
-          {t('mode.exitModalAsk')}
-        </p>
-        <div className="flex gap-md">
-          <Button variant="secondary" className="u-flex-1" onClick={() => handleConfirmExit(false)}>
-            {t('mode.exitModalNo')}
-          </Button>
-          <Button variant="primary" className="u-flex-1" onClick={() => handleConfirmExit(true)}>
-            {t('mode.exitModalYes')}
-          </Button>
-        </div>
+        <p className="u-mb-sm" dangerouslySetInnerHTML={{ __html: t('mode.exitModalMarked', { count: checkedCount }) }} />
+        {uncheckedCount > 0 ? (
+          <>
+            <p className="u-text-sm u-text-secondary u-mb-md">
+              {t('finishModal.pendingMessage', { count: uncheckedCount })}
+            </p>
+            <div className="flex flex-col gap-sm">
+              {/* Manter é o padrão: apagar o que ninguém comprou faz a pessoa perder a lista. */}
+              <Button variant="primary" onClick={() => confirmFinish(false)}>
+                {t('finishModal.keepUnchecked')}
+              </Button>
+              {!hasCoShoppers && (
+                <Button variant="danger" onClick={() => confirmFinish(true)}>
+                  {t('finishModal.removeUnchecked')}
+                </Button>
+              )}
+              {hasCoShoppers && (
+                <p className="u-text-sm u-text-secondary">{t('finishModal.coShopperWarning')}</p>
+              )}
+              <Button variant="secondary" onClick={() => setShowFinishModal(false)}>
+                {t('common:action.cancel')}
+              </Button>
+            </div>
+          </>
+        ) : (
+          <div className="flex gap-md">
+            <Button variant="secondary" className="u-flex-1" onClick={() => setShowFinishModal(false)}>
+              {t('common:action.cancel')}
+            </Button>
+            <Button variant="primary" className="u-flex-1" onClick={() => confirmFinish(false)}>
+              {t('list.finishList')}
+            </Button>
+          </div>
+        )}
       </Modal>
 
       <div className="u-p-md u-flex u-background-bg-secondary u-border-top-1px-solid-border-color u-gap-8px u-flex-shrink-0">
-        <Button variant="primary" size="lg" onClick={finish} disabled={markingBought} className="u-flex-1">
+        <Button variant="primary" size="lg" onClick={openFinish} className="u-flex-1">
           {t('list.finishList')}
         </Button>
       </div>

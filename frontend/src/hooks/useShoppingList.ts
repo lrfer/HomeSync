@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
-import { shoppingApi, recipesApi } from '../services/api';
+import { useState, useEffect, useCallback } from 'react';
+import { shoppingApi } from '../services/api';
 import { ShoppingItem, User } from '../types';
 import { isOnline, getLocalShopping, setLocalShopping } from '../services/offlineSync';
 import { sendPresenceNotification } from '../services/signalr';
@@ -8,23 +8,9 @@ import { syncShoppingWidgetData } from '../services/widgetSync';
 export function useShoppingList(profileId: string | null) {
   const [items, setItems] = useState<ShoppingItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [allTags, setAllTags] = useState<string[]>([]);
-  const [selectedListName, setSelectedListName] = useState('Geral');
-  
-  const [customListNames, setCustomListNames] = useState<string[]>(() => {
-    try {
-      const saved = localStorage.getItem('customListNames');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
 
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [activeCoShoppers, setActiveCoShoppers] = useState<Record<string, { userName: string; timestamp: number }>>({});
-  // R20-F8: tags de receita carregadas UMA vez — antes, cada evento realtime `ShoppingUpdated`
-  // (co-shopping) refazia recipesApi.getAll() só para recalcular tags.
-  const recipeTagsRef = useRef<string[]>([]);
 
   useEffect(() => {
     try {
@@ -34,10 +20,6 @@ export function useShoppingList(profileId: string | null) {
       console.error(e);
     }
   }, []);
-
-  useEffect(() => {
-    localStorage.setItem('customListNames', JSON.stringify(customListNames));
-  }, [customListNames]);
 
   // Co-shopping real-time presence
   useEffect(() => {
@@ -107,11 +89,6 @@ export function useShoppingList(profileId: string | null) {
         setItems(data || []);
       }
 
-      const tags = new Set<string>();
-      data.forEach(item => { item.tags?.forEach(t => tags.add(t)); });
-      recipeTagsRef.current.forEach(t => tags.add(t)); // tags de receita já carregadas (F8)
-
-      setAllTags(Array.from(tags));
       syncShoppingWidgetData(data).catch(() => {});
     } catch (err) {
       console.error('Erro ao carregar lista de compras:', err);
@@ -123,22 +100,6 @@ export function useShoppingList(profileId: string | null) {
     if (!options?.silent) setLoading(false);
   }, []);
 
-  // Tags de receita carregadas uma única vez (não a cada reload de compras — F8). Uma nova receita
-  // criada nesta sessão entra em allTags no próximo reload de compras; recarregar tudo por evento
-  // realtime não se justifica.
-  useEffect(() => {
-    let cancelled = false;
-    if (!isOnline()) return;
-    recipesApi.getAll()
-      .then(recipes => {
-        if (cancelled) return;
-        recipeTagsRef.current = Array.from(new Set(recipes.flatMap(r => r.tags ?? [])));
-        setAllTags(prev => Array.from(new Set([...prev, ...recipeTagsRef.current])));
-      })
-      .catch(e => console.error('Erro ao carregar tags de receitas:', e));
-    return () => { cancelled = true; };
-  }, []);
-
   useEffect(() => {
     loadShoppingList();
     // Refresh de fundo: sem esqueleto (evita o pisca-pisca ao receber o próprio broadcast).
@@ -147,28 +108,9 @@ export function useShoppingList(profileId: string | null) {
     return () => window.removeEventListener('shopping-sync-updated', handleSync);
   }, [loadShoppingList]);
 
-  const addCustomListName = useCallback((name: string) => {
-    if (name && !customListNames.includes(name) && name !== 'Geral') {
-      setCustomListNames(prev => [...prev, name]);
-    }
-  }, [customListNames]);
-
-  const removeCustomListName = useCallback((name: string) => {
-    setCustomListNames(prev => prev.filter(n => n !== name));
-    if (selectedListName === name) {
-      setSelectedListName('Geral');
-    }
-  }, [selectedListName]);
-
   return {
     items,
     loading,
-    allTags,
-    selectedListName,
-    setSelectedListName,
-    customListNames,
-    addCustomListName,
-    removeCustomListName,
     activeCoShoppers,
     loadShoppingList,
     setLoading,

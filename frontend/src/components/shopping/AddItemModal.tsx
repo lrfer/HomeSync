@@ -12,7 +12,8 @@ interface AddItemModalProps {
   isOpen: boolean;
   onClose: () => void;
   profileId?: string | null;
-  selectedListName: string;
+  /** Escopo atual — o item novo herda o caminho de tag em que a pessoa já está. */
+  scopeTagId: string | null;
   onSuccess: () => void;
 }
 
@@ -20,7 +21,7 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({
   isOpen,
   onClose,
   profileId,
-  selectedListName,
+  scopeTagId,
   onSuccess
 }) => {
   const { t } = useTranslation(['shopping', 'common']);
@@ -32,7 +33,8 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({
   const [quantity, setQuantity] = useState('1');
   const [unit, setUnit] = useState('un');
   const [price, setPrice] = useState('');
-  const [tagsInput, setTagsInput] = useState('geral');
+  // Caminho de tag digitado inline ("mercado/carne"); vazio = herda o escopo atual (Fase 5.4).
+  const [tagPath, setTagPath] = useState('');
   const [lastPriceHint, setLastPriceHint] = useState<number | null>(null);
   const [showFinancialDetails, setShowFinancialDetails] = useState(false);
   const [showCategory, setShowCategory] = useState(false);
@@ -47,14 +49,17 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({
       unit,
       price: price ? parseFloat(String(price).replace(',', '.')) : null,
       isChecked: false,
-      tags: tagsInput ? tagsInput.split(',').map(t => t.trim().toLowerCase()).filter(Boolean) : ['geral'],
+      tags: [],
       profileId: profileId || undefined,
-      listName: selectedListName,
+      listName: 'Geral',
+      // Caminho digitado tem precedência; sem ele, o item cai no escopo atual (ou na Geral).
+      tagPath: tagPath.trim() || undefined,
+      tagId: tagPath.trim() ? undefined : scopeTagId ?? undefined,
     };
     try {
       await shoppingApi.create(payload);
       alert(t('list.addItemSuccess'));
-      setName(''); setQuantity('1'); setUnit('un'); setPrice('');
+      setName(''); setQuantity('1'); setUnit('un'); setPrice(''); setTagPath('');
       setLastPriceHint(null); setShowFinancialDetails(false); setShowCategory(false);
       onSuccess();
     } catch (error) {
@@ -107,22 +112,31 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({
           onClick={() => setShowCategory(v => !v)}
           className="btn btn-secondary u-flex u-justify-between u-items-center"
         >
-          <span>{t('newItemModal.tags')}<strong className="u-text-transform-capitalize">{tagsInput}</strong></span>
+          <span>{t('newItemModal.tags')}<strong className="u-text-transform-capitalize">{tagPath || t('newItemModal.inheritsScope')}</strong></span>
           <span className="u-text-secondary u-font-size-0-7rem">{showCategory ? '▲' : '▼'}</span>
         </button>
         {showCategory && (
-          <div className="u-flex u-flex-wrap u-gap-1 u-padding-4px-0">
-            {['Hortifruti', 'Açougue', 'Laticínios', 'Limpeza', 'Mercearia', 'Padaria', 'Outros'].map(c => (
-              <Chip
-                key={c}
-                variant="option"
-                selected={tagsInput.toLowerCase() === c.toLowerCase()}
-                type="button"
-                onClick={() => { setTagsInput(c.toLowerCase()); setShowCategory(false); }}
-              >
-                {c}
-              </Chip>
-            ))}
+          <div className="u-flex u-flex-col u-gap-1 u-padding-4px-0">
+            {/* Texto livre: "mercado/carne" cria os dois níveis. Nunca bloqueia o Adicionar. */}
+            <input
+              type="text"
+              value={tagPath}
+              onChange={e => setTagPath(e.target.value)}
+              placeholder={t('newItemModal.tagPathPlaceholder')}
+            />
+            <div className="u-flex u-flex-wrap u-gap-1">
+              {['Hortifruti', 'Açougue', 'Laticínios', 'Limpeza', 'Mercearia', 'Padaria'].map(c => (
+                <Chip
+                  key={c}
+                  variant="option"
+                  selected={tagPath.toLowerCase() === c.toLowerCase()}
+                  type="button"
+                  onClick={() => { setTagPath(c.toLowerCase()); setShowCategory(false); }}
+                >
+                  {c}
+                </Chip>
+              ))}
+            </div>
           </div>
         )}
         <Button

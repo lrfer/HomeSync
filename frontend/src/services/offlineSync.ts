@@ -1,5 +1,5 @@
 import * as dbQueue from './indexedDbQueue';
-import { Recipe, PantryItem, ShoppingItem } from '../types';
+import { Recipe, PantryItem, ShoppingItem, Tag } from '../types';
 
 export type SyncAction = dbQueue.SyncAction;
 
@@ -60,6 +60,14 @@ export async function setLocalShopping(data: ShoppingItem[]): Promise<void> {
   // Let's create an object store for shopping if not exists or let's use a generic key-value or just add it to database
   // Actually, let's store shopping items in a 'shopping' store. Let's make sure indexedDbQueue handles it
   return await dbQueue.setCacheData('shopping', data);
+}
+
+export async function getLocalTags(): Promise<Tag[]> {
+  return await dbQueue.getCacheData('tags') as Tag[];
+}
+
+export async function setLocalTags(data: Tag[]): Promise<void> {
+  await dbQueue.setCacheData('tags', data);
 }
 
 // === Detecção de Conexão e Sincronização Automática ===

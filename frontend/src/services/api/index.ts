@@ -5,5 +5,6 @@ export { pantryApi } from './pantryApi';
 export { dietApi } from './dietApi';
 export { mealPlanApi } from './mealPlanApi';
 export { shoppingApi } from './shoppingApi';
+export { tagsApi } from './tagsApi';
 export { profilesApi } from './profilesApi';
 export { authApi } from './authApi';

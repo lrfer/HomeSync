@@ -7,11 +7,14 @@ export interface SyncAction {
 }
 
 const DB_NAME = 'homesync_offline_db';
-const DB_VERSION = 1;
+// v2 acrescenta o store de tags: a lista de compras passou a ser agrupada por tag do servidor
+// (antes as listas viviam no localStorage), então offline precisa da árvore em cache.
+const DB_VERSION = 2;
 const QUEUE_STORE = 'sync_queue';
 const RECIPES_STORE = 'recipes';
 const PANTRY_STORE = 'pantry';
 const SHOPPING_STORE = 'shopping';
+const TAGS_STORE = 'tags';
 
 function openDB(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -31,6 +34,9 @@ function openDB(): Promise<IDBDatabase> {
       }
       if (!db.objectStoreNames.contains(SHOPPING_STORE)) {
         db.createObjectStore(SHOPPING_STORE, { keyPath: 'id' });
+      }
+      if (!db.objectStoreNames.contains(TAGS_STORE)) {
+        db.createObjectStore(TAGS_STORE, { keyPath: 'id' });
       }
     };
   });

@@ -9,8 +9,21 @@ jest.mock('../../services/api/shoppingApi', () => ({
     create: jest.fn(),
     update: jest.fn(),
     delete: jest.fn(),
+    finish: jest.fn(() => Promise.resolve()),
     clearPurchased: jest.fn(),
     getSuggestions: jest.fn(() => Promise.resolve([])),
+  }
+}));
+
+jest.mock('../../services/api/tagsApi', () => ({
+  tagsApi: {
+    // Perfil sem configuração: só a "Geral", sem subtags → entra direto, sem seletor de escopo.
+    getTree: jest.fn(() => Promise.resolve([
+      { id: 'tag-geral', name: 'Geral', parentId: null, scope: 'shopping', usageFrequency: 0, itemCount: 1, children: [] },
+    ])),
+    create: jest.fn(),
+    rename: jest.fn(),
+    delete: jest.fn(),
   }
 }));
 
@@ -45,6 +58,8 @@ jest.mock('../../services/offlineSync', () => ({
   isOnline: jest.fn(() => true),
   setLocalShopping: jest.fn(),
   getLocalShopping: jest.fn(),
+  setLocalTags: jest.fn(),
+  getLocalTags: jest.fn(() => Promise.resolve([])),
 }));
 
 jest.mock('../../services/widgetSync', () => ({
@@ -55,84 +70,83 @@ jest.mock('../../services/signalr', () => ({
   sendPresenceNotification: jest.fn(() => Promise.resolve()),
 }));
 
+const mockItem = {
+  id: 'item1',
+  name: 'Milk',
+  quantity: 1,
+  unit: 'un',
+  isChecked: false,
+  profileId: 'prof1',
+  tagId: 'tag-geral',
+};
 
+function renderPage() {
+  return render(
+    <SnackbarProvider>
+      <ShoppingListPage profileId="prof1" />
+    </SnackbarProvider>
+  );
+}
 
 describe('ShoppingListPage', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    window.scrollTo = jest.fn();
   });
 
-  it('aplica update otimista ao marcar item, sem recarregar a lista (R2-F1)', async () => {
-    const mockItem = {
-      id: 'item1',
-      name: 'Milk',
-      quantity: 1,
-      unit: 'un',
-      isChecked: false,
-      profileId: 'prof1'
-    };
-
+  it('persiste a marcação NO TOQUE, sem esperar a saída do modo compras (D6)', async () => {
     (shoppingApi.getAll as jest.Mock).mockResolvedValue([mockItem]);
-    (shoppingApi.update as jest.Mock).mockResolvedValue({ ...mockItem, isChecked: true });
+    (shoppingApi.update as jest.Mock).mockResolvedValue(undefined);
 
-    render(
-        <SnackbarProvider>
-          <ShoppingListPage profileId="prof1" />
-        </SnackbarProvider>
-    );
+    renderPage();
 
-    // Carga inicial: getAll chamado uma vez na montagem
     await waitFor(() => expect(screen.getByText('Milk')).toBeInTheDocument());
     expect(shoppingApi.getAll).toHaveBeenCalledTimes(1);
 
-    // A lista NÃO expõe checkbox: marcar é exclusivo do modo compras (Start Shopping). Antes
-    // havia dois mecanismos paralelos de marcar como comprado que não conversavam entre si.
+    // A lista NÃO expõe checkbox: marcar é exclusivo do modo compras (Start Shopping).
     expect(screen.queryByRole('checkbox')).toBeNull();
 
-    // Entra no modo compras e marca o item lá (toque no card).
     fireEvent.click(screen.getByText(/checklist\.startShopping/));
     fireEvent.click(await screen.findByText('Milk'));
 
-    // Sair com itens marcados pergunta se devem virar comprados.
-    fireEvent.click(screen.getByText(/mode\.exit/));
-    fireEvent.click(await screen.findByText(/mode\.exitModalYes/));
-
-    // Só então o servidor é chamado — update otimista aplicado ao confirmar.
+    // Antes a marcação ficava só na memória do dispositivo até sair — o outro comprador não
+    // enxergava nada. Agora vai ao servidor no ato, que é o que destrava o co-op.
     await waitFor(() => expect(shoppingApi.update).toHaveBeenCalledTimes(1));
     expect(shoppingApi.update).toHaveBeenCalledWith('item1', expect.objectContaining({ isChecked: true }));
   });
 
   it('faz rollback do item ao falhar o update (R2-F1)', async () => {
-    const mockItem = {
-      id: 'item1',
-      name: 'Milk',
-      quantity: 1,
-      unit: 'un',
-      isChecked: false,
-      profileId: 'prof1'
-    };
-
     (shoppingApi.getAll as jest.Mock).mockResolvedValue([mockItem]);
     (shoppingApi.update as jest.Mock).mockRejectedValue(new Error('boom'));
 
-    render(
-        <SnackbarProvider>
-          <ShoppingListPage profileId="prof1" />
-        </SnackbarProvider>
-    );
+    renderPage();
 
     await waitFor(() => expect(screen.getByText('Milk')).toBeInTheDocument());
 
-    // Marca pelo modo compras (único caminho) e confirma ao sair.
     fireEvent.click(screen.getByText(/checklist\.startShopping/));
     fireEvent.click(await screen.findByText('Milk'));
-    fireEvent.click(screen.getByText(/mode\.exit/));
-    fireEvent.click(await screen.findByText(/mode\.exitModalYes/));
 
-    // O erro é exibido (app converte alert em snackbar)
     await waitFor(() => expect(screen.getByText(/list\.updateError/)).toBeInTheDocument());
-
-    // Após a falha, o item continua pendente na lista (rollback do update otimista)
     expect(screen.getByText('Milk')).toBeInTheDocument();
+  });
+
+  it('finalizar manda só os marcados e NÃO remove os pendentes por padrão (D7)', async () => {
+    const outro = { ...mockItem, id: 'item2', name: 'Bread' };
+    (shoppingApi.getAll as jest.Mock).mockResolvedValue([mockItem, outro]);
+    (shoppingApi.update as jest.Mock).mockResolvedValue(undefined);
+
+    renderPage();
+    await waitFor(() => expect(screen.getByText('Milk')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByText(/checklist\.startShopping/));
+    fireEvent.click(await screen.findByText('Milk'));
+    await waitFor(() => expect(shoppingApi.update).toHaveBeenCalled());
+
+    fireEvent.click(screen.getByText(/list\.finishList/));
+    // Com pendentes, o modal pergunta — e "Manter na lista" é a opção padrão.
+    fireEvent.click(await screen.findByText(/finishModal\.keepUnchecked/));
+
+    await waitFor(() => expect(shoppingApi.finish).toHaveBeenCalledTimes(1));
+    expect(shoppingApi.finish).toHaveBeenCalledWith(null, ['item1'], false);
   });
 });

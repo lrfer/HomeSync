@@ -59,8 +59,34 @@ export interface ShoppingItemDto {
   listName: string;
   checkedAt?: string | null;
   createdAt?: string;
+  /** Caminho único do item na árvore de tags — a subtag, ou a principal se não houver subtag. */
+  tagId?: string | null;
+  /** Só de ENTRADA: caminho digitado ("mercado/carne"). O backend resolve em `tagId`. */
+  tagPath?: string;
 }
 export type ShoppingItem = ShoppingItemDto;
+
+/** Tag de 2 níveis: principal (`parentId` nulo) → subtag. Em compras, a principal É a lista. */
+export interface TagDto {
+  id: string;
+  name: string;
+  parentId?: string | null;
+  scope: string;
+  usageFrequency: number;
+  /** Itens ativos na tag; numa principal já soma o ramo inteiro. */
+  itemCount: number;
+  children: TagDto[];
+}
+export type Tag = TagDto;
+
+/** Detalhe do evento realtime `ShoppingUpdated`. */
+export interface ShoppingChangeNotification {
+  action: 'created' | 'updated' | 'deleted' | 'cleared' | 'finished' | 'tags';
+  itemId?: string | null;
+  userId?: string | null;
+  userName?: string | null;
+  scopeTagId?: string | null;
+}
 
 export interface AlternativeIngredientDto {
   name: string;

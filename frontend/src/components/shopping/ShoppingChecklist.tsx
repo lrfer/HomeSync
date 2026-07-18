@@ -1,14 +1,10 @@
 import { useState, memo } from 'react';
-import { shoppingApi, mealPlanApi } from '../../services/api';
-import { ShoppingItem } from '../../types';
-import { useSnackbar } from '../../context/SnackbarContext';
-import { showMessage } from '../../utils/showMessage';
-import { AutocompleteInput } from '../AutocompleteInput';
-import { Modal } from '../Modal';
-import { Button, Chip } from '../ui';
+import { ShoppingItem, Tag } from '../../types';
+import { Button } from '../ui';
 import { useTranslation } from 'react-i18next';
 import { formatCurrency } from '../../i18n/format';
 import { ShoppingModeOverlay } from './ShoppingModeOverlay';
+import { TagScopeBar } from './TagScopeBar';
 import { AddItemModal } from './AddItemModal';
 import { ImportFromMealPlanModal } from './ImportFromMealPlanModal';
 
@@ -17,9 +13,11 @@ import { ImportFromMealPlanModal } from './ImportFromMealPlanModal';
 // como comprado que não conversavam entre si.
 const ShoppingListItem = memo(({
   item,
+  tagLabel,
   onDeleteItem
 }: {
   item: ShoppingItem,
+  tagLabel?: string,
   onDeleteItem: (id: string) => void
 }) => {
   const { t } = useTranslation(['shopping', 'common']);
@@ -29,11 +27,9 @@ const ShoppingListItem = memo(({
         <div>
           <span className="u-font-semibold u-text-transform-capitalize">{item.name}</span>
           <span className="u-text-secondary u-text-base u-margin-left-8">({item.quantity} {item.unit})</span>
-          {item.tags && item.tags.length > 0 && (
+          {tagLabel && (
             <div className="u-flex u-mt-1 u-gap-4">
-              {item.tags.map(tag => (
-                <span key={tag} className="tag"># {tag}</span>
-              ))}
+              <span className="tag"># {tagLabel}</span>
             </div>
           )}
         </div>
@@ -52,55 +48,70 @@ const ShoppingListItem = memo(({
 
 interface ShoppingChecklistProps {
   /** Itens da LISTA — o que ainda falta comprar (a lista não marca; quem marca é o modo compras). */
-  filteredItems: ShoppingItem[];
-  /** Itens do MODO COMPRAS (overlay) — mesma origem, mantido explícito para não reacoplar. */
+  listItems: ShoppingItem[];
+  /** Itens do MODO COMPRAS — inclui os já marcados, que ficam riscados para os dois compradores. */
   shoppingModeItems: ShoppingItem[];
   loading: boolean;
-  allTags: string[];
-  selectedTag: string;
-  onTagChange: (tag: string) => void;
-  onToggleCheck: (item: ShoppingItem) => void;
+  tags: Tag[];
+  scopeTagId: string | null;
+  rootIdOfScope: string | null;
+  subtags: Tag[];
+  scopeName: string;
+  /** Sem subtags e com uma principal só, não há escolha a fazer: entra direto na compra. */
+  hasScopeChoice: boolean;
+  hasCoShoppers: boolean;
+  onScopeChange: (tagId: string | null) => void;
+  onToggleCheck: (item: ShoppingItem, isChecked: boolean) => Promise<void>;
   onDeleteItem: (id: string) => void;
   profileId: string | null;
-  selectedListName: string;
   onReload: () => void;
-  onFinishShoppingFromMode: (checkedIds: Set<string>, onSuccess: () => void) => void;
+  onFinishShoppingFromMode: (checkedIds: Set<string>, removeUnchecked: boolean, onSuccess: () => void) => void;
 }
 
 export const ShoppingChecklist = memo(function ShoppingChecklist({
-  filteredItems,
+  listItems,
   shoppingModeItems,
   loading,
-  allTags,
-  selectedTag,
-  onTagChange,
+  tags,
+  scopeTagId,
+  rootIdOfScope,
+  subtags,
+  scopeName,
+  hasScopeChoice,
+  hasCoShoppers,
+  onScopeChange,
   onToggleCheck,
   onDeleteItem,
   profileId,
-  selectedListName,
   onReload,
   onFinishShoppingFromMode,
 }: ShoppingChecklistProps) {
-  const { showSnackbar } = useSnackbar();
   const { t } = useTranslation(['shopping', 'common']);
-  const alert = (msg: string) => showMessage(showSnackbar, msg);
 
   const [isShoppingMode, setIsShoppingMode] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
 
+  const tagNameById = new Map<string, string>();
+  tags.forEach(root => {
+    tagNameById.set(root.id, root.name);
+    root.children?.forEach(child => tagNameById.set(child.id, `${root.name}/${child.name}`));
+  });
+
   // ── SHOPPING MODE ─────────────────────────────────────────────────────────
   if (isShoppingMode) {
     return (
       <ShoppingModeOverlay
-        filteredItems={shoppingModeItems}
-        selectedListName={selectedListName}
-        onReload={onReload}
-        onToggleCheck={async (item) => onToggleCheck(item)}
-        onFinishShoppingFromMode={(checkedIds, onSuccess) => onFinishShoppingFromMode(checkedIds, () => {
-          onSuccess();
-          setIsShoppingMode(false);
-        })}
+        items={shoppingModeItems}
+        scopeName={scopeName}
+        subtags={subtags}
+        hasCoShoppers={hasCoShoppers}
+        onToggleCheck={onToggleCheck}
+        onFinishShoppingFromMode={(checkedIds, removeUnchecked, onSuccess) =>
+          onFinishShoppingFromMode(checkedIds, removeUnchecked, () => {
+            onSuccess();
+            setIsShoppingMode(false);
+          })}
         onExitMode={() => setIsShoppingMode(false)}
       />
     );
@@ -109,19 +120,18 @@ export const ShoppingChecklist = memo(function ShoppingChecklist({
   // ── NORMAL MODE ───────────────────────────────────────────────────────────
   return (
     <div>
-      {/* Tag filter + action buttons */}
-      <div className="flex justify-between items-center u-mb-md u-flex-wrap u-gap-sm">
-        <div className="flex gap-xs u-overflow-x-auto u-padding-bottom-4 u-max-width-100 u-scrollbar-width-none">
-          <Chip variant="filter" selected={!selectedTag} onClick={() => onTagChange('')}>
-            {t('checklist.filterAll')}
-          </Chip>
-          {allTags.map(tag => (
-            <Chip key={tag} variant="filter" selected={selectedTag === tag} onClick={() => onTagChange(tag)}>
-              {tag}
-            </Chip>
-          ))}
-        </div>
+      {/* Faixa de escopo: só aparece quando há de fato o que escolher (Fase 5.1). */}
+      {hasScopeChoice && (
+        <TagScopeBar
+          tags={tags}
+          scopeTagId={scopeTagId}
+          rootIdOfScope={rootIdOfScope}
+          subtags={subtags}
+          onSelect={onScopeChange}
+        />
+      )}
 
+      <div className="flex justify-between items-center u-mb-md u-flex-wrap u-gap-sm">
         <div className="flex gap-xs u-w-full u-flex u-flex-wrap u-gap-8px">
           <Button variant="secondary" className="u-flex-1 u-white-space-nowrap" onClick={() => setIsImportModalOpen(true)}>
             {t('checklist.importWeek')}
@@ -137,12 +147,13 @@ export const ShoppingChecklist = memo(function ShoppingChecklist({
 
       {loading ? (
         <div className="skeleton u-w-full u-height-300" />
-      ) : filteredItems.length > 0 ? (
+      ) : listItems.length > 0 ? (
         <div className="flex flex-col gap-sm">
-          {filteredItems.map(item => (
+          {listItems.map(item => (
             <ShoppingListItem
               key={item.id}
               item={item}
+              tagLabel={item.tagId ? tagNameById.get(item.tagId) : undefined}
               onDeleteItem={onDeleteItem}
             />
           ))}
@@ -158,7 +169,7 @@ export const ShoppingChecklist = memo(function ShoppingChecklist({
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         profileId={profileId}
-        selectedListName={selectedListName}
+        scopeTagId={scopeTagId}
         onSuccess={() => {
           setIsModalOpen(false);
           onReload();
@@ -169,7 +180,7 @@ export const ShoppingChecklist = memo(function ShoppingChecklist({
         isOpen={isImportModalOpen}
         onClose={() => setIsImportModalOpen(false)}
         profileId={profileId}
-        selectedListName={selectedListName}
+        scopeTagId={scopeTagId}
         onSuccess={() => {
           setIsImportModalOpen(false);
           onReload();

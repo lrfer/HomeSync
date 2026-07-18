@@ -1,4 +1,4 @@
-import { getLocalRecipes, setLocalRecipes, getLocalPantry, setLocalPantry, getLocalShopping, setLocalShopping, addToSyncQueue, removeQueuedActionsByTempId } from '../offlineSync';
+import { getLocalRecipes, setLocalRecipes, getLocalPantry, setLocalPantry, getLocalShopping, setLocalShopping, getLocalTags, addToSyncQueue, removeQueuedActionsByTempId } from '../offlineSync';
 import i18n from '../../i18n';
 
 // DELETE offline de um item temporário (nunca sincronizado): remove do cache e cancela o CREATE
@@ -235,6 +235,12 @@ export async function getOfflineFallback<T>(endpoint: string): Promise<T> {
     if (segments.length === 1) {
       return await getLocalShopping() as any;
     }
+  }
+
+  // A lista de compras agora é agrupada pela árvore de tags do servidor; sem este cache a tela
+  // inteira quebraria offline (antes as "listas" viviam no localStorage do próprio dispositivo).
+  if (module === 'tags' && segments.length === 1) {
+    return await getLocalTags() as any;
   }
 
   // Ações de leitura sem cache fiel (suggestions, expenses, search...): erro explícito —

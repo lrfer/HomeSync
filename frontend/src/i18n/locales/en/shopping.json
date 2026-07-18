@@ -46,9 +46,12 @@
   },
   "finishModal": {
     "title": "Finish shopping list?",
-    "message": "Do you really want to finish shopping? All checked items will leave the list and enter the pantry. The remaining items will be deleted.",
+    "message": "Checked items go to the pantry. Anything left unchecked stays on the list.",
     "pendingTitle": "Finish with pending items?",
-    "pendingMessage": "{{count}} item(s) were not marked as bought. Finishing clears the list and those items will be DISCARDED (they will not go to the pantry). Finish anyway?"
+    "pendingMessage": "{{count}} item(s) were not checked. What should happen to them?",
+    "keepUnchecked": "Keep on the list",
+    "removeUnchecked": "Remove from the list",
+    "coShopperWarning": "Someone else is shopping right now — unchecked items will be kept."
   },
   "mode": {
     "alsoIn": "Also in:",
@@ -60,7 +63,10 @@
     "exitModalMarked_other": "You marked <strong>{{count}}</strong> items as bought.",
     "exitModalAsk": "Do you want to register purchases and restock the pantry?",
     "exitModalNo": "Don't register",
-    "exitModalYes": "✓ Register"
+    "exitModalYes": "✓ Register",
+    "finishedBy": "Finished by {{name}}",
+    "finishedByOther": "Finished by another shopper",
+    "noSubtag": "No subtag"
   },
   "newItemModal": {
     "title": "New Item",
@@ -69,7 +75,9 @@
     "tags": "Tags: ",
     "showPrice": "＋ Add price (optional)",
     "hidePrice": "− Hide price",
-    "pricePlaceholder": "Ex: 5.50"
+    "pricePlaceholder": "Ex: 5.50",
+    "inheritsScope": "inherits current scope",
+    "tagPathPlaceholder": "e.g. market/meat"
   },
   "importModal": {
     "title": "📅 Import Weekly List",
@@ -129,5 +137,8 @@
     "confirmBtn": "Confirm Import",
     "description": "Take a photo of your shopping receipt or select an image file to automatically extract items and prices using Gemini.",
     "takePhotoBtn": "📷 Take Photo / Select Image"
+  },
+  "scope": {
+    "wholeBranch": "All"
   }
 }

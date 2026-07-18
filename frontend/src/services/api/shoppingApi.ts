@@ -37,6 +37,10 @@ export const shoppingApi = {
     estimatedPrice: number | null;
     unit: string;
   }[]> => request(`/shopping/smart-suggestions?limit=${limit}`),
-  finish: (listName: string, checkedIds: string[]): Promise<void> =>
-    request('/shopping/finish', { method: 'POST', body: { listName, checkedIds } }),
+  /**
+   * Finaliza a compra do escopo. `scopeTagId` nulo = lista inteira.
+   * `removeUnchecked` é opt-in: por padrão o que não foi marcado PERMANECE na lista (D7).
+   */
+  finish: (scopeTagId: string | null, checkedIds: string[], removeUnchecked = false): Promise<void> =>
+    request('/shopping/finish', { method: 'POST', body: { scopeTagId, checkedIds, removeUnchecked } }),
 };
