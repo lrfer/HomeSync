@@ -1,7 +1,7 @@
 import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { AuthCard } from './components/auth/AuthCard';
-import { BrowserRouter, Routes, Route, useNavigate, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, useNavigate, useLocation, Navigate } from 'react-router-dom';
 import Layout from './components/Layout';
 import { SnackbarProvider, useSnackbar } from './context/SnackbarContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -147,6 +147,7 @@ function AppContent() {
             } />
           </Route>
           <Route path="cooking/:id" element={<CookingMode />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
     </BrowserRouter>

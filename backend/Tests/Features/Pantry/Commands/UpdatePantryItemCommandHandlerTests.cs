@@ -53,4 +53,20 @@ public class UpdatePantryItemCommandHandlerTests
 
         _repoMock.Verify(r => r.Update("item-xyz", item), Times.Once);
     }
+
+    [Fact]
+    public async Task Handle_DevePreservarCreatedAtExistente()
+    {
+        _contextMock.Setup(c => c.ActiveProfileId).Returns("profile-1");
+        var dataCriacao = new DateTime(2025, 01, 01, 10, 0, 0, DateTimeKind.Utc);
+        
+        var existing = new PantryItem { Name = "Arroz Antigo", CreatedAt = dataCriacao };
+        _repoMock.Setup(r => r.GetByIdAsync("item-xyz", It.IsAny<CancellationToken>())).ReturnsAsync(existing);
+
+        var item = new PantryItem { Name = "Óleo", CreatedAt = default };
+
+        await _sut.HandleAsync(new UpdatePantryItemCommand("item-xyz", item));
+
+        item.CreatedAt.Should().Be(dataCriacao);
+    }
 }

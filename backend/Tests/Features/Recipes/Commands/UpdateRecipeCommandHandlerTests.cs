@@ -66,4 +66,20 @@ public class UpdateRecipeCommandHandlerTests
 
         _repoMock.Verify(r => r.Update("recipe-abc", recipe), Times.Once);
     }
+
+    [Fact]
+    public async Task Handle_DevePreservarCreatedAtExistente()
+    {
+        _contextMock.Setup(c => c.ActiveProfileId).Returns("profile-1");
+        var dataCriacao = new DateTime(2025, 01, 01, 10, 0, 0, DateTimeKind.Utc);
+        
+        var existing = new Recipe { Title = "Sopa Antiga", CreatedAt = dataCriacao };
+        _repoMock.Setup(r => r.GetByIdAsync("recipe-abc", It.IsAny<CancellationToken>())).ReturnsAsync(existing);
+
+        var recipe = new Recipe { Title = "Sopa", CreatedAt = default };
+
+        await _sut.HandleAsync(new UpdateRecipeCommand("recipe-abc", recipe));
+
+        recipe.CreatedAt.Should().Be(dataCriacao);
+    }
 }

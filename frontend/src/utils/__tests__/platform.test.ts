@@ -40,9 +40,9 @@ describe('isNative', () => {
     expect(isNative()).toBe(true);
   });
 
-  it('retorna true quando Capacitor existe mas getPlatform está ausente', () => {
+  it('retorna false quando Capacitor existe mas getPlatform está ausente', () => {
     (window as any).Capacitor = {};
-    expect(isNative()).toBe(true);
+    expect(isNative()).toBe(false);
   });
 });
 

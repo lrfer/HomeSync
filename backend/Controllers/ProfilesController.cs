@@ -55,7 +55,7 @@ public class ProfilesController : BaseApiController
     {
         // Query escopada por dono (fecha o IDOR de leitura cross-família — R17-S1).
         var profile = await _mediator.QueryAsync(new GetOwnedProfileByIdQuery(id));
-        return OkMapOrNotFound<UserProfileDto>(profile, $"Perfil com ID '{id}' não foi encontrado.");
+        return OkMapOrNotFound<UserProfileDto>(profile, "error.profileNotFound");
     }
 
     /// <summary>

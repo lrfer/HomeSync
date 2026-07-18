@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
@@ -35,16 +35,16 @@ namespace HomeSync.Api.backend.Migrations
                     GROUP BY ""ProfileId"", ""Name""
                     HAVING COUNT(*) > 1
                 ) agg
-                JOIN LATERAL (
-                    SELECT ""Id""
-                    FROM ""PurchaseHistories"" inner_ph
-                    WHERE inner_ph.""ProfileId"" IS NOT DISTINCT FROM agg.""ProfileId""
-                      AND inner_ph.""Name"" = agg.""Name""
-                    ORDER BY ""LastBoughtAt"" DESC
-                    LIMIT 1
-                ) keep ON ph.""Id"" = keep.""Id""
                 WHERE ph.""ProfileId"" IS NOT DISTINCT FROM agg.""ProfileId""
-                  AND ph.""Name"" = agg.""Name"";
+                  AND ph.""Name"" = agg.""Name""
+                  AND ph.""Id"" = (
+                      SELECT ""Id""
+                      FROM ""PurchaseHistories"" inner_ph
+                      WHERE inner_ph.""ProfileId"" IS NOT DISTINCT FROM agg.""ProfileId""
+                        AND inner_ph.""Name"" = agg.""Name""
+                      ORDER BY ""LastBoughtAt"" DESC
+                      LIMIT 1
+                  );
 
                 DELETE FROM ""PurchaseHistories""
                 WHERE ""Id"" IN (

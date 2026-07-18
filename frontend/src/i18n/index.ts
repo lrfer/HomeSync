@@ -45,38 +45,36 @@ const resources = {
   },
 };
 
-const initI18n = async () => {
-  let initialLng = 'pt-BR';
+i18n
+  .use(LanguageDetector)
+  .use(initReactI18next)
+  .init({
+    resources,
+    lng: 'pt-BR', // Fallback inicial síncrono para evitar flash de chaves
+    fallbackLng: 'pt-BR',
+    ns: ['common', 'shopping', 'pantry', 'diet', 'recipes', 'settings', 'dashboard', 'auth'],
+    defaultNS: 'common',
+    interpolation: {
+      escapeValue: false,
+    },
+  });
 
+const detectAndSetLanguage = async () => {
   try {
     const { value } = await Preferences.get({ key: 'lang' });
     if (value) {
-      initialLng = value;
+      i18n.changeLanguage(value);
     } else {
       const { value: languageCode } = await Device.getLanguageCode();
       if (languageCode && languageCode.startsWith('en')) {
-        initialLng = 'en';
+        i18n.changeLanguage('en');
       }
     }
   } catch (err) {
     console.warn('Could not determine language preference or device language', err);
   }
-
-  await i18n
-    .use(LanguageDetector)
-    .use(initReactI18next)
-    .init({
-      resources,
-      lng: initialLng,
-      fallbackLng: 'pt-BR',
-      ns: ['common'],
-      defaultNS: 'common',
-      interpolation: {
-        escapeValue: false, // React já faz escape contra XSS
-      },
-    });
 };
 
-initI18n();
+detectAndSetLanguage();
 
 export default i18n;

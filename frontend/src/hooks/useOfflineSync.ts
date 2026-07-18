@@ -2,6 +2,18 @@ import { useState, useEffect } from 'react';
 import { setupOnlineListener, syncOfflineData, getSyncQueue } from '../services/offlineSync';
 import { recipesApi, pantryApi, shoppingApi } from '../services/api';
 
+const syncCallbacks = {
+  createRecipe: recipesApi.create,
+  updateRecipe: recipesApi.update,
+  deleteRecipe: recipesApi.delete,
+  createPantryItem: pantryApi.create,
+  updatePantryItem: pantryApi.update,
+  deletePantryItem: pantryApi.delete,
+  createShoppingItem: shoppingApi.create,
+  updateShoppingItem: shoppingApi.update,
+  deleteShoppingItem: shoppingApi.delete
+};
+
 export function useOfflineSync(showSnackbar: (msg: string, type: 'success' | 'error' | 'info' | 'warning') => void) {
   const [isOnline, setIsOnline] = useState(navigator.onLine);
 
@@ -13,17 +25,7 @@ export function useOfflineSync(showSnackbar: (msg: string, type: 'success' | 'er
         // R20-F7: só recarregar as telas se havia mesmo alterações pendentes — sem fila, a
         // reconexão disparava 3 GETs completos (incluindo getAll de receitas) à toa.
         const hadPending = (await getSyncQueue()).length > 0;
-        const success = await syncOfflineData({
-          createRecipe: recipesApi.create,
-          updateRecipe: recipesApi.update,
-          deleteRecipe: recipesApi.delete,
-          createPantryItem: pantryApi.create,
-          updatePantryItem: pantryApi.update,
-          deletePantryItem: pantryApi.delete,
-          createShoppingItem: shoppingApi.create,
-          updateShoppingItem: shoppingApi.update,
-          deleteShoppingItem: shoppingApi.delete
-        });
+        const success = await syncOfflineData(syncCallbacks);
         if (success && hadPending) {
           window.dispatchEvent(new Event('pantry-sync-updated'));
           window.dispatchEvent(new Event('recipes-sync-updated'));
@@ -62,17 +64,7 @@ export function useOfflineSync(showSnackbar: (msg: string, type: 'success' | 'er
           return;
         }
 
-        const success = await syncOfflineData({
-          createRecipe: recipesApi.create,
-          updateRecipe: recipesApi.update,
-          deleteRecipe: recipesApi.delete,
-          createPantryItem: pantryApi.create,
-          updatePantryItem: pantryApi.update,
-          deletePantryItem: pantryApi.delete,
-          createShoppingItem: shoppingApi.create,
-          updateShoppingItem: shoppingApi.update,
-          deleteShoppingItem: shoppingApi.delete
-        }, true);
+        const success = await syncOfflineData(syncCallbacks, true);
         if (success) {
           showSnackbar('Dados sincronizados com sucesso!', 'success');
           window.dispatchEvent(new Event('pantry-sync-updated'));

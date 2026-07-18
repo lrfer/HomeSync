@@ -83,6 +83,7 @@ namespace Microsoft.Extensions.DependencyInjection
         {
             services.Configure<HomeSync.Api.Services.UnitConverterService.DensityConfig>(configuration);
             services.Configure<HomeSync.Api.Services.Implementations.SmtpEmailService.SmtpSettings>(configuration.GetSection("Email"));
+            services.AddHttpClient("GitHub");
 
             var redisConn = configuration.GetConnectionString("Redis");
             if (!string.IsNullOrEmpty(redisConn))

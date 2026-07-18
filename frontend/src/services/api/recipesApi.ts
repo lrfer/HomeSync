@@ -3,7 +3,7 @@ import { request } from './core';
 
 export const recipesApi = {
   getAll: (): Promise<Recipe[]> =>
-    request('/recipes'),
+    request('/recipes').then((res: any) => res.items || res),
   getById: (id: string): Promise<Recipe> => request(`/recipes/${id}`),
   search: (q: string): Promise<Recipe[]> =>
     request(`/recipes/search?q=${encodeURIComponent(q)}`),

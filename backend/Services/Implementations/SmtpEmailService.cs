@@ -90,7 +90,8 @@ public class SmtpEmailService : IEmailService
         var socketOptions = useSsl ? SecureSocketOptions.Auto : SecureSocketOptions.None;
 
         var retryPolicy = Policy
-            .Handle<Exception>()
+            .Handle<SmtpCommandException>()
+            .Or<System.IO.IOException>()
             .WaitAndRetryAsync(3, retryAttempt => TimeSpan.FromSeconds(Math.Pow(2, retryAttempt)),
                 (exception, timeSpan, retryCount, context) =>
                 {

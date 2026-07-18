@@ -92,6 +92,29 @@
     "invalidOrExpiredToken": "Invalid or expired token.",
     "offlineActionUnavailable": "This action is not available in offline mode. Connect and try again.",
     "aiServiceUnavailable": "The AI assistant is currently unavailable. Please try again shortly.",
-    "invalidImageFile": "Invalid image file. Send a photo in JPEG, PNG or WebP format."
+    "invalidImageFile": "Invalid image file. Send a photo in JPEG, PNG or WebP format.",
+    "concurrencyConflict": "A concurrency conflict occurred. Please try again.",
+    "invalidCredentials": "Incorrect email or password.",
+    "emailAlreadyRegistered": "This email is already in use.",
+    "familyNotFound": "Family not found.",
+    "invalidFamilyCode": "Invalid family code.",
+    "refreshTokenReuseDetected": "Session reuse detected. For security, please log in again.",
+    "badRequest": "Invalid request. Please check the submitted data.",
+    "unauthorized": "Unauthorized. Please log in to access this resource.",
+    "forbidden": "Access forbidden. You don't have permission.",
+    "methodNotAllowed": "Method not allowed.",
+    "internalServerError": "An internal server error occurred.",
+    "userNotFoundOrInactive": "User not found or inactive.",
+    "accessDeniedProfileNotBelong": "This profile does not belong to your account or family.",
+    "validation": "Data validation error."
+  },
+  "success": {
+    "sessionEnded": "Session ended successfully.",
+    "allLogsDeleted": "All logs have been deleted.",
+    "passwordResetInstructionsSent": "Password recovery instructions sent to your email.",
+    "passwordResetSuccess": "Your password has been successfully reset.",
+    "passwordChanged": "Password changed successfully.",
+    "twoFactorActivated": "Two-factor authentication successfully activated.",
+    "twoFactorDeactivated": "Two-factor authentication disabled."
   }
 }

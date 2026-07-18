@@ -251,6 +251,11 @@ export async function request<T = any>(endpoint: string, options: CustomRequestI
 
   if (!response.ok) {
     if (response.status === 401) {
+      const cleanEndpoint = endpoint.split('?')[0].toLowerCase();
+      if (cleanEndpoint === '/auth/login' || cleanEndpoint === '/auth/verify-totp' || cleanEndpoint === '/auth/login-basic' || cleanEndpoint === '/auth/register') {
+        throw await mapErrorResponse(response, endpoint, method);
+      }
+
       const retryResponse = await handleAuthRefresh(apiBase, url, config);
       if (retryResponse && retryResponse.ok) {
         if (retryResponse.status === 204) return null as any;

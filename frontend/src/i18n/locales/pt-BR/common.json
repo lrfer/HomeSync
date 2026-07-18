@@ -92,6 +92,29 @@
     "invalidOrExpiredToken": "Token inválido ou expirado.",
     "offlineActionUnavailable": "Esta ação não está disponível no modo offline. Conecte-se e tente novamente.",
     "aiServiceUnavailable": "O assistente de IA está indisponível no momento. Tente novamente em instantes.",
-    "invalidImageFile": "Arquivo de imagem inválido. Envie uma foto em JPEG, PNG ou WebP."
+    "invalidImageFile": "Arquivo de imagem inválido. Envie uma foto em JPEG, PNG ou WebP.",
+    "concurrencyConflict": "Ocorreu um conflito de concorrência. Tente novamente.",
+    "invalidCredentials": "E-mail ou senha incorretos.",
+    "emailAlreadyRegistered": "Este e-mail já está em uso.",
+    "familyNotFound": "Família não encontrada.",
+    "invalidFamilyCode": "Código de família inválido.",
+    "refreshTokenReuseDetected": "Reuso de sessão detectado. Por segurança, faça login novamente.",
+    "badRequest": "Requisição inválida. Verifique os dados enviados.",
+    "unauthorized": "Não autorizado. Faça login para acessar este recurso.",
+    "forbidden": "Acesso proibido. Você não tem permissão.",
+    "methodNotAllowed": "Método não permitido.",
+    "internalServerError": "Ocorreu um erro interno no servidor.",
+    "userNotFoundOrInactive": "Usuário não encontrado ou inativo.",
+    "accessDeniedProfileNotBelong": "Este perfil não pertence à sua conta ou família.",
+    "validation": "Erro de validação dos dados."
+  },
+  "success": {
+    "sessionEnded": "Sessão encerrada com sucesso.",
+    "allLogsDeleted": "Todos os logs foram apagados.",
+    "passwordResetInstructionsSent": "Instruções de recuperação enviadas para o seu e-mail.",
+    "passwordResetSuccess": "Sua senha foi redefinida com sucesso.",
+    "passwordChanged": "Senha alterada com sucesso.",
+    "twoFactorActivated": "Autenticação em duas etapas ativada com sucesso.",
+    "twoFactorDeactivated": "Autenticação em duas etapas desativada."
   }
 }

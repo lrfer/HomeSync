@@ -51,9 +51,12 @@ public class GlobalExceptionMiddleware
             try
             {
                 var request = context.Request;
-                var userId = context.User?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value 
-                    ?? request.Headers["X-User-Id"].ToString() 
-                    ?? request.Query["requestingUserId"].ToString();
+                var userId = context.User?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                if (string.IsNullOrEmpty(userId) && _env.IsDevelopment())
+                {
+                    userId = request.Headers["X-User-Id"].ToString();
+                    if (string.IsNullOrEmpty(userId)) userId = request.Query["requestingUserId"].ToString();
+                }
                 
                 await mediator.SendAsync(new HomeSync.Api.Features.SystemLogs.LogExceptionCommand(
                     ex, 
@@ -102,12 +105,12 @@ public class GlobalExceptionMiddleware
         context.Response.ContentType = "application/problem+json";
         string friendlyMessage = context.Response.StatusCode switch
         {
-            400 => "Requisição inválida. Por favor, verifique os dados enviados.",
-            401 => "Não autorizado. Você precisa fazer login para acessar este recurso.",
-            403 => "Acesso proibido. Você não tem permissão para acessar este recurso.",
-            404 => "Nenhum dado encontrado para a solicitação realizada.",
-            405 => "Método HTTP não permitido.",
-            _ => "Ocorreu um erro ao processar a requisição."
+            400 => "error.badRequest",
+            401 => "error.unauthorized",
+            403 => "error.forbidden",
+            404 => "error.notFound",
+            405 => "error.methodNotAllowed",
+            _ => "error.internalServerError"
         };
 
         string title = context.Response.StatusCode switch

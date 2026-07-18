@@ -50,7 +50,7 @@ export async function checkPantryExpiryNotifications(days = 3): Promise<void> {
         : `${expiring.length} itens na dispensa vencem em ${days} dias`;
     const body = expiring
       .slice(0, 4)
-      .map((i: any) => i.name)
+      .map((i: {name: string}) => i.name)
       .join(', ') + (expiring.length > 4 ? '...' : '');
 
     if (isNative()) {

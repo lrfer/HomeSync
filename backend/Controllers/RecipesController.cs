@@ -74,7 +74,7 @@ public class RecipesController : BaseApiController
     public async Task<ActionResult<RecipeDto>> GetById(string id)
     {
         var recipe = await Mediator.QueryAsync(new GetRecipeByIdQuery(id));
-        return OkMapOrNotFound<RecipeDto>(recipe, $"Receita culinária com ID '{id}' não foi encontrada.");
+        return OkMapOrNotFound<RecipeDto>(recipe, "error.recipeNotFound");
     }
 
     /// <summary>

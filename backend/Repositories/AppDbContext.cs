@@ -93,30 +93,30 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<Recipe>().Property(r => r.Description).HasMaxLength(2000);
         modelBuilder.Entity<SystemLog>().Property(s => s.Message).HasMaxLength(4000);
 
-        modelBuilder.Entity<User>().Property(x => x.Version).IsRowVersion();
+        modelBuilder.Entity<User>().Property(x => x.Version).IsRowVersion().HasColumnName("xmin");
         modelBuilder.Entity<User>().Property(u => u.Email).HasColumnType("citext");
         modelBuilder.Entity<User>().HasIndex(u => u.Email).IsUnique();
-        modelBuilder.Entity<Family>().Property(x => x.Version).IsRowVersion();
-        modelBuilder.Entity<FamilyAuditLog>().Property(x => x.Version).IsRowVersion();
-        modelBuilder.Entity<PantryItem>().Property(x => x.Version).IsRowVersion();
-        modelBuilder.Entity<Recipe>().Property(x => x.Version).IsRowVersion();
-        modelBuilder.Entity<ShoppingItem>().Property(x => x.Version).IsRowVersion();
-        modelBuilder.Entity<DietLog>().Property(x => x.Version).IsRowVersion();
+        modelBuilder.Entity<Family>().Property(x => x.Version).IsRowVersion().HasColumnName("xmin");
+        modelBuilder.Entity<FamilyAuditLog>().Property(x => x.Version).IsRowVersion().HasColumnName("xmin");
+        modelBuilder.Entity<PantryItem>().Property(x => x.Version).IsRowVersion().HasColumnName("xmin");
+        modelBuilder.Entity<Recipe>().Property(x => x.Version).IsRowVersion().HasColumnName("xmin");
+        modelBuilder.Entity<ShoppingItem>().Property(x => x.Version).IsRowVersion().HasColumnName("xmin");
+        modelBuilder.Entity<DietLog>().Property(x => x.Version).IsRowVersion().HasColumnName("xmin");
 
         // Dinheiro em decimal com precisão explícita (numeric(12,2)) — R17 nit double->decimal.
         modelBuilder.Entity<PantryItem>().Property(p => p.Price).HasPrecision(12, 2);
         modelBuilder.Entity<ShoppingItem>().Property(s => s.Price).HasPrecision(12, 2);
-        modelBuilder.Entity<MealPlan>().Property(x => x.Version).IsRowVersion();
-        modelBuilder.Entity<UserProfile>().Property(x => x.Version).IsRowVersion();
-        modelBuilder.Entity<SystemLog>().Property(x => x.Version).IsRowVersion();
-        modelBuilder.Entity<GlobalProduct>().Property(x => x.Version).IsRowVersion();
+        modelBuilder.Entity<MealPlan>().Property(x => x.Version).IsRowVersion().HasColumnName("xmin");
+        modelBuilder.Entity<UserProfile>().Property(x => x.Version).IsRowVersion().HasColumnName("xmin");
+        modelBuilder.Entity<SystemLog>().Property(x => x.Version).IsRowVersion().HasColumnName("xmin");
+        modelBuilder.Entity<GlobalProduct>().Property(x => x.Version).IsRowVersion().HasColumnName("xmin");
         modelBuilder.Entity<GlobalProduct>().HasIndex(gp => gp.Barcode).IsUnique();
-        modelBuilder.Entity<PurchaseHistory>().Property(x => x.Version).IsRowVersion();
-        modelBuilder.Entity<RefreshToken>().Property(x => x.Version).IsRowVersion();
+        modelBuilder.Entity<PurchaseHistory>().Property(x => x.Version).IsRowVersion().HasColumnName("xmin");
+        modelBuilder.Entity<RefreshToken>().Property(x => x.Version).IsRowVersion().HasColumnName("xmin");
         modelBuilder.Entity<RefreshToken>().HasIndex(rt => rt.Token).IsUnique();
         modelBuilder.Entity<RefreshToken>().HasIndex(rt => rt.UserId);
 
-        modelBuilder.Entity<PasswordResetToken>().Property(x => x.Version).IsRowVersion();
+        modelBuilder.Entity<PasswordResetToken>().Property(x => x.Version).IsRowVersion().HasColumnName("xmin");
         modelBuilder.Entity<PasswordResetToken>().HasIndex(t => t.TokenHash).IsUnique();
         modelBuilder.Entity<PasswordResetToken>().HasIndex(t => t.UserId);
 
@@ -132,7 +132,7 @@ public class AppDbContext : DbContext
         // GetDietLogsByRange contava o dia em dobro. O índice único torna o INSERT perdedor um
         // conflito, tratado como upsert idempotente no writer.
         modelBuilder.Entity<DietLog>().HasIndex(d => new { d.ProfileId, d.Date }).IsUnique();
-        modelBuilder.Entity<MealPlan>().HasIndex(m => m.ProfileId);
+        modelBuilder.Entity<MealPlan>().HasIndex(m => new { m.ProfileId, m.WeekStartDate }).IsUnique();
         modelBuilder.Entity<User>().HasIndex(u => u.FamilyId);
 
         // R20-B4/T2: PurchaseHistory é (ProfileId, Name) único, case-insensitive via citext — o

@@ -13,9 +13,10 @@ export const isCapacitor = (): boolean =>
  * Retorna `true` quando o app está rodando como app nativo (Capacitor instalado
  * e a plataforma não é 'web', ou seja, é Android ou iOS).
  */
-export const isNative = (): boolean =>
-  !!(window as any).Capacitor &&
-  (window as any).Capacitor.getPlatform?.() !== 'web';
+export const isNative = (): boolean => {
+  const platform = (window as any).Capacitor?.getPlatform?.();
+  return platform === 'ios' || platform === 'android';
+};
 
 /** Retorna o nome da plataforma atual: 'android', 'ios' ou 'web'. */
 export const getPlatform = (): 'android' | 'ios' | 'web' =>

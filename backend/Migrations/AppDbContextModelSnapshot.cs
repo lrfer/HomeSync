@@ -217,7 +217,8 @@ namespace HomeSync.Api.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ProfileId");
+                    b.HasIndex("ProfileId", "WeekStartDate")
+                        .IsUnique();
 
                     b.ToTable("MealPlans");
                 });

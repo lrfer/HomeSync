@@ -56,6 +56,21 @@ public class UpdateShoppingItemCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_IsCheckedNaoMuda_RecebendoCheckedAtNulo_PreservaExistingCheckedAt()
+    {
+        var dtChecked = new DateTime(2025, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+        var existing = new ShoppingItem { Id = "item-1", Name = "Leite", IsChecked = true, CheckedAt = dtChecked };
+        _repoMock.Setup(r => r.GetByIdAsync("item-1", It.IsAny<CancellationToken>())).ReturnsAsync(existing);
+        var sut = CreateSut();
+        
+        var dto = new ShoppingItem { Name = "Leite", IsChecked = true, CheckedAt = null };
+
+        await sut.HandleAsync(new UpdateShoppingItemCommand("item-1", dto));
+
+        dto.CheckedAt.Should().Be(dtChecked);
+    }
+
+    [Fact]
     public async Task Handle_IsCheckedSemAlteracao_ChamaUpdateAsync()
     {
         var existing = new ShoppingItem { Id = "item-1", IsChecked = true };

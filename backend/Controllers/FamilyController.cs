@@ -126,7 +126,7 @@ public class FamilyController : BaseApiController
     {
 
         var family = await _mediator.QueryAsync(new GetFamilyByIdQuery(familyId));
-        return OkMapOrNotFound<FamilyDto>(family, "Família não encontrada.");
+        return OkMapOrNotFound<FamilyDto>(family, "error.familyNotFound");
     }
 
     /// <summary>

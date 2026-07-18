@@ -58,6 +58,11 @@ public class UpdatePantryItemCommandHandler : ICommandHandler<UpdatePantryItemCo
         var item = command.Item;
         item.ProfileId = _userContext.ActiveProfileId;
         item.UpdatedAt = DateTime.UtcNow;
+        var existing = await _pantryRepository.GetByIdAsync(command.Id, cancellationToken);
+        if (existing != null)
+        {
+            item.CreatedAt = existing.CreatedAt;
+        }
         _pantryRepository.Update(command.Id, item);
     }
 }

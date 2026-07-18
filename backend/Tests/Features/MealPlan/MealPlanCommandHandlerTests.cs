@@ -89,6 +89,25 @@ public class MealPlanCommandHandlerTests
         resultado.ProfileId.Should().Be("profile-abc");
     }
 
+    [Fact]
+    public async Task Upsert_DevePreservarCreatedAtExistente()
+    {
+        _contextMock.Setup(c => c.ActiveProfileId).Returns("profile-abc");
+        var dataCriacao = new DateTime(2025, 01, 01, 10, 0, 0, DateTimeKind.Utc);
+        
+        var existing = new MealPlanModel { WeekStartDate = DateTime.UtcNow, CreatedAt = dataCriacao };
+        _repoMock
+            .Setup(r => r.FindOneAsync(It.IsAny<System.Linq.Expressions.Expression<Func<MealPlanModel, bool>>>()))
+            .ReturnsAsync(existing);
+
+        var sut = new UpsertMealPlanCommandHandler(new MealPlanWriter(_repoMock.Object, _contextMock.Object));
+        var plano = new MealPlanModel { WeekStartDate = DateTime.UtcNow, CreatedAt = default };
+
+        var resultado = await sut.HandleAsync(new UpsertMealPlanCommand(plano));
+
+        resultado.CreatedAt.Should().Be(dataCriacao);
+    }
+
     // ──── DeleteMealPlanCommandHandler ────
 
     [Fact]

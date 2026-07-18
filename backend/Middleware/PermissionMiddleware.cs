@@ -52,7 +52,7 @@ public class PermissionMiddleware
                     // Se o usuário não existir mais no banco
                     context.Response.StatusCode = StatusCodes.Status401Unauthorized;
                     context.Response.ContentType = "application/json";
-                    await context.Response.WriteAsJsonAsync(new { message = "Usuário não encontrado ou inativo." });
+                    await context.Response.WriteAsJsonAsync(new { message = "error.userNotFoundOrInactive" });
                     return;
                 }
             }
@@ -85,7 +85,7 @@ public class PermissionMiddleware
                 {
                     context.Response.StatusCode = StatusCodes.Status403Forbidden;
                     context.Response.ContentType = "application/json";
-                    await context.Response.WriteAsJsonAsync(new { message = "Acesso negado: este perfil não pertence à sua conta ou família." });
+                    await context.Response.WriteAsJsonAsync(new { message = "error.accessDeniedProfileNotBelong" });
                     return;
                 }
             }

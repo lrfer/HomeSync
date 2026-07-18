@@ -44,6 +44,7 @@ public class MealPlanWriter : IMealPlanWriter
         if (existing != null)
         {
             plan.Id = existing.Id;
+            plan.CreatedAt = existing.CreatedAt;
             _mealPlanRepository.Update(existing.Id!, plan);
         }
         else

@@ -219,10 +219,12 @@ public class GetDbTablesQueryHandler : IQueryHandler<GetDbTablesQuery, List<stri
 public class GetGitHubIssuesQueryHandler : IQueryHandler<GetGitHubIssuesQuery, object>
 {
     private readonly IConfiguration _configuration;
+    private readonly IHttpClientFactory _httpClientFactory;
 
-    public GetGitHubIssuesQueryHandler(IConfiguration configuration)
+    public GetGitHubIssuesQueryHandler(IConfiguration configuration, IHttpClientFactory httpClientFactory)
     {
         _configuration = configuration;
+        _httpClientFactory = httpClientFactory;
     }
 
     public async Task<object> HandleAsync(GetGitHubIssuesQuery query, CancellationToken cancellationToken = default)
@@ -260,7 +262,7 @@ public class GetGitHubIssuesQueryHandler : IQueryHandler<GetGitHubIssuesQuery, o
             };
         }
 
-        using var httpClient = new HttpClient();
+        var httpClient = _httpClientFactory.CreateClient("GitHub");
         httpClient.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", githubToken);
         httpClient.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
         httpClient.DefaultRequestHeaders.Add("User-Agent", "HomeSync-Api");
@@ -280,10 +282,12 @@ public class GetGitHubIssuesQueryHandler : IQueryHandler<GetGitHubIssuesQuery, o
 public class GetGitHubIssueTimelineQueryHandler : IQueryHandler<GetGitHubIssueTimelineQuery, object>
 {
     private readonly IConfiguration _configuration;
+    private readonly IHttpClientFactory _httpClientFactory;
 
-    public GetGitHubIssueTimelineQueryHandler(IConfiguration configuration)
+    public GetGitHubIssueTimelineQueryHandler(IConfiguration configuration, IHttpClientFactory httpClientFactory)
     {
         _configuration = configuration;
+        _httpClientFactory = httpClientFactory;
     }
 
     public async Task<object> HandleAsync(GetGitHubIssueTimelineQuery query, CancellationToken cancellationToken = default)
@@ -311,7 +315,7 @@ public class GetGitHubIssueTimelineQueryHandler : IQueryHandler<GetGitHubIssueTi
             return new List<object>();
         }
 
-        using var httpClient = new HttpClient();
+        var httpClient = _httpClientFactory.CreateClient("GitHub");
         httpClient.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", githubToken);
         httpClient.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
         httpClient.DefaultRequestHeaders.Add("User-Agent", "HomeSync-Api");
@@ -331,10 +335,12 @@ public class GetGitHubIssueTimelineQueryHandler : IQueryHandler<GetGitHubIssueTi
 public class GetGitHubIssueCommentsQueryHandler : IQueryHandler<GetGitHubIssueCommentsQuery, object>
 {
     private readonly IConfiguration _configuration;
+    private readonly IHttpClientFactory _httpClientFactory;
 
-    public GetGitHubIssueCommentsQueryHandler(IConfiguration configuration)
+    public GetGitHubIssueCommentsQueryHandler(IConfiguration configuration, IHttpClientFactory httpClientFactory)
     {
         _configuration = configuration;
+        _httpClientFactory = httpClientFactory;
     }
 
     public async Task<object> HandleAsync(GetGitHubIssueCommentsQuery query, CancellationToken cancellationToken = default)
@@ -362,7 +368,7 @@ public class GetGitHubIssueCommentsQueryHandler : IQueryHandler<GetGitHubIssueCo
             };
         }
 
-        using var httpClient = new HttpClient();
+        var httpClient = _httpClientFactory.CreateClient("GitHub");
         httpClient.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", githubToken);
         httpClient.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
         httpClient.DefaultRequestHeaders.Add("User-Agent", "HomeSync-Api");

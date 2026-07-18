@@ -49,6 +49,8 @@ public class UpdateShoppingItemCommandHandler : ICommandHandler<UpdateShoppingIt
             }
             else
             {
+                item.IsChecked = existing.IsChecked;
+                item.CheckedAt = existing.CheckedAt;
                 _domainEventDispatcher.Publish(new ShoppingItemEditedEvent(item.Name, fId, userId, userName));
             }
         }

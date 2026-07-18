@@ -131,7 +131,7 @@ builder.Services.AddCors(options =>
         {
             // Em produção, lê origens permitidas da configuração
             var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() 
-                ?? new[] { "http://localhost:5173", "http://localhost:3000" }; // fallback seguro local
+                ?? Array.Empty<string>();
             policy.WithOrigins(allowedOrigins)
                   .AllowAnyMethod()
                   .AllowAnyHeader()

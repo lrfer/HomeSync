@@ -13,10 +13,12 @@ public record CreateGitHubIssueCommentCommand(int IssueNumber, string Body) : IC
 public class CreateGitHubIssueCommentCommandHandler : ICommandHandler<CreateGitHubIssueCommentCommand, object>
 {
     private readonly IConfiguration _configuration;
+    private readonly IHttpClientFactory _httpClientFactory;
 
-    public CreateGitHubIssueCommentCommandHandler(IConfiguration configuration)
+    public CreateGitHubIssueCommentCommandHandler(IConfiguration configuration, IHttpClientFactory httpClientFactory)
     {
         _configuration = configuration;
+        _httpClientFactory = httpClientFactory;
     }
 
     public async Task<object> HandleAsync(CreateGitHubIssueCommentCommand command, CancellationToken cancellationToken = default)
@@ -38,7 +40,7 @@ public class CreateGitHubIssueCommentCommandHandler : ICommandHandler<CreateGitH
             };
         }
 
-        using var httpClient = new HttpClient();
+        var httpClient = _httpClientFactory.CreateClient("GitHub");
         httpClient.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", githubToken);
         httpClient.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
         httpClient.DefaultRequestHeaders.Add("User-Agent", "HomeSync-Api");
