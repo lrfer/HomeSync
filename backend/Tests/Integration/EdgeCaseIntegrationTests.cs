@@ -178,23 +178,113 @@ public class EdgeCaseIntegrationTests
     // ─────────────────────────────────────────────────────────────
 
     [Fact]
-    public async Task FinishShoppingList_AbasteceDispensaEEsvaziaLista()
+    public async Task FinishShoppingList_AbasteceDispensaERemoveOsMarcados()
     {
         var profileId = $"finish-{Guid.NewGuid()}";
         await using var sp = IntegrationServiceProvider.Build(_fixture, profileId, out _);
         var bus = sp.GetRequiredService<IMediatorBus>();
 
-        var i1 = await bus.SendAsync(new CreateShoppingItemCommand(new ShoppingItem { Name = "Feijão", Quantity = 2, Unit = "kg", ListName = "Geral" }));
-        var i2 = await bus.SendAsync(new CreateShoppingItemCommand(new ShoppingItem { Name = "Óleo", Quantity = 1, Unit = "un", ListName = "Geral" }));
+        var i1 = await bus.SendAsync(new CreateShoppingItemCommand(new ShoppingItem { Name = "Feijão", Quantity = 2, Unit = "kg" }));
+        var i2 = await bus.SendAsync(new CreateShoppingItemCommand(new ShoppingItem { Name = "Óleo", Quantity = 1, Unit = "un" }));
 
-        await bus.SendAsync(new FinishShoppingListCommand("Geral", new List<string> { i1.Id!, i2.Id! }));
+        await bus.SendAsync(new FinishShoppingListCommand(null, new List<string> { i1.Id!, i2.Id! }));
 
         await using var verify = _fixture.CreateDbContext();
         var pantry = await verify.PantryItems.Where(p => p.ProfileId == profileId).ToListAsync();
         var shopping = await verify.ShoppingItems.Where(s => s.ProfileId == profileId).ToListAsync();
 
         pantry.Select(p => p.Name).Should().BeEquivalentTo(new[] { "Feijão", "Óleo" });
-        shopping.Should().BeEmpty("a lista é esvaziada após a finalização");
+        shopping.Should().BeEmpty("todos os itens tinham sido marcados");
+    }
+
+    [Fact]
+    public async Task FinishShoppingList_NaoMarcado_PERMANECE_naLista()
+    {
+        var profileId = $"finish-keep-{Guid.NewGuid()}";
+        await using var sp = IntegrationServiceProvider.Build(_fixture, profileId, out _);
+        var bus = sp.GetRequiredService<IMediatorBus>();
+
+        var comprado = await bus.SendAsync(new CreateShoppingItemCommand(new ShoppingItem { Name = "Feijão", Quantity = 2, Unit = "kg" }));
+        var esquecido = await bus.SendAsync(new CreateShoppingItemCommand(new ShoppingItem { Name = "Óleo", Quantity = 1, Unit = "un" }));
+
+        await bus.SendAsync(new FinishShoppingListCommand(null, new List<string> { comprado.Id! }));
+
+        await using var verify = _fixture.CreateDbContext();
+        var shopping = await verify.ShoppingItems.Where(s => s.ProfileId == profileId).ToListAsync();
+        var pantry = await verify.PantryItems.Where(p => p.ProfileId == profileId).ToListAsync();
+
+        // D7 — revisão do comportamento antigo, que apagava a lista inteira e fazia o usuário
+        // perder o que ainda não tinha comprado.
+        shopping.Select(s => s.Id).Should().BeEquivalentTo(new[] { esquecido.Id });
+        pantry.Should().ContainSingle().Which.Name.Should().Be("Feijão");
+    }
+
+    [Fact]
+    public async Task FinishShoppingList_ComRemoveUnchecked_LimpaOEscopo()
+    {
+        var profileId = $"finish-drop-{Guid.NewGuid()}";
+        await using var sp = IntegrationServiceProvider.Build(_fixture, profileId, out _);
+        var bus = sp.GetRequiredService<IMediatorBus>();
+
+        var comprado = await bus.SendAsync(new CreateShoppingItemCommand(new ShoppingItem { Name = "Feijão", Quantity = 2, Unit = "kg" }));
+        await bus.SendAsync(new CreateShoppingItemCommand(new ShoppingItem { Name = "Óleo", Quantity = 1, Unit = "un" }));
+
+        await bus.SendAsync(new FinishShoppingListCommand(null, new List<string> { comprado.Id! }, RemoveUnchecked: true));
+
+        await using var verify = _fixture.CreateDbContext();
+        var shopping = await verify.ShoppingItems.Where(s => s.ProfileId == profileId).ToListAsync();
+        shopping.Should().BeEmpty("o usuário pediu explicitamente para remover os não marcados");
+    }
+
+    [Fact]
+    public async Task FinishShoppingList_Escopado_NaoTocaItensDeOutraTag()
+    {
+        var profileId = $"finish-scope-{Guid.NewGuid()}";
+        await using var sp = IntegrationServiceProvider.Build(_fixture, profileId, out _);
+        var bus = sp.GetRequiredService<IMediatorBus>();
+        var tagService = sp.GetRequiredService<ITagService>();
+
+        var mercado = await tagService.ResolvePathAsync("mercado", profileId);
+        var mercadoCarne = await tagService.ResolvePathAsync("mercado/carne", profileId);
+        var farmacia = await tagService.ResolvePathAsync("farmácia", profileId);
+        await sp.GetRequiredService<IUnitOfWork>().CommitAsync();
+
+        var naSubtag = await bus.SendAsync(new CreateShoppingItemCommand(new ShoppingItem { Name = "Picanha", Quantity = 1, Unit = "kg", TagId = mercadoCarne.Id }));
+        var naPrincipal = await bus.SendAsync(new CreateShoppingItemCommand(new ShoppingItem { Name = "Arroz", Quantity = 1, Unit = "kg", TagId = mercado.Id }));
+        var foraDoEscopo = await bus.SendAsync(new CreateShoppingItemCommand(new ShoppingItem { Name = "Dipirona", Quantity = 1, Unit = "un", TagId = farmacia.Id }));
+
+        // Escopo = a principal "mercado" → cobre a si mesma e a subtag, mas não a farmácia.
+        await bus.SendAsync(new FinishShoppingListCommand(
+            mercado.Id, new List<string> { naSubtag.Id!, naPrincipal.Id!, foraDoEscopo.Id! }));
+
+        await using var verify = _fixture.CreateDbContext();
+        var shopping = await verify.ShoppingItems.Where(s => s.ProfileId == profileId).ToListAsync();
+        var pantry = await verify.PantryItems.Where(p => p.ProfileId == profileId).ToListAsync();
+
+        shopping.Select(s => s.Name).Should().BeEquivalentTo(new[] { "Dipirona" },
+            "item fora do escopo não é finalizado nem mesmo se o id vier no payload");
+        pantry.Select(p => p.Name).Should().BeEquivalentTo(new[] { "Picanha", "Arroz" });
+    }
+
+    [Fact]
+    public async Task FinishShoppingList_IdFantasma_NaoDuplicaNaDispensa()
+    {
+        var profileId = $"finish-ghost-{Guid.NewGuid()}";
+        await using var sp = IntegrationServiceProvider.Build(_fixture, profileId, out _);
+        var bus = sp.GetRequiredService<IMediatorBus>();
+
+        var item = await bus.SendAsync(new CreateShoppingItemCommand(new ShoppingItem { Name = "Feijão", Quantity = 2, Unit = "kg" }));
+
+        // Comprador A finaliza primeiro.
+        await bus.SendAsync(new FinishShoppingListCommand(null, new List<string> { item.Id! }));
+        // Comprador B ainda tem o item na tela (fantasma, D8) e finaliza com o mesmo id.
+        await bus.SendAsync(new FinishShoppingListCommand(null, new List<string> { item.Id! }));
+
+        await using var verify = _fixture.CreateDbContext();
+        var pantry = await verify.PantryItems.Where(p => p.ProfileId == profileId).ToListAsync();
+
+        pantry.Should().ContainSingle().Which.Quantity.Should().Be(2,
+            "o id já não existe na lista — o segundo finish o ignora em vez de reabastecer de novo");
     }
 
     [Fact]
@@ -211,9 +301,9 @@ public class EdgeCaseIntegrationTests
 
         await using var sp = IntegrationServiceProvider.Build(_fixture, profileId, out _);
         var bus = sp.GetRequiredService<IMediatorBus>();
-        var item = await bus.SendAsync(new CreateShoppingItemCommand(new ShoppingItem { Name = "arroz", Quantity = 50, Unit = "g", ListName = "Geral" }));
+        var item = await bus.SendAsync(new CreateShoppingItemCommand(new ShoppingItem { Name = "arroz", Quantity = 50, Unit = "g" }));
 
-        await bus.SendAsync(new FinishShoppingListCommand("Geral", new List<string> { item.Id! }));
+        await bus.SendAsync(new FinishShoppingListCommand(null, new List<string> { item.Id! }));
 
         await using var verify = _fixture.CreateDbContext();
         var pantry = await verify.PantryItems.Where(p => p.ProfileId == profileId).ToListAsync();

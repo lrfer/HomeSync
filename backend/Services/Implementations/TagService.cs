@@ -17,10 +17,21 @@ public class TagService : ITagService
 
     private readonly IRepository<Tag> _tags;
 
+    /// <summary>
+    /// Tags criadas neste escopo de requisição e ainda NÃO commitadas. O repositório consulta o
+    /// banco, que não enxerga o que está apenas no ChangeTracker: sem isto, resolver
+    /// "mercado" e depois "mercado/carne" na mesma transação criava DUAS principais "mercado" e
+    /// o commit estourava no índice único.
+    /// </summary>
+    private readonly Dictionary<string, Tag> _pendingByKey = new();
+
     public TagService(IRepository<Tag> tags)
     {
         _tags = tags;
     }
+
+    private static string PendingKey(string profileId, string scope, string? parentId, string name) =>
+        $"{profileId}|{scope}|{parentId ?? string.Empty}|{name.ToLowerInvariant()}";
 
     public async Task<Tag> EnsureDefaultTagAsync(string profileId, string scope = TagScopes.Shopping, CancellationToken cancellationToken = default)
     {
@@ -96,6 +107,9 @@ public class TagService : ITagService
             throw new BadRequestException("error.tagNameRequired");
         }
 
+        var key = PendingKey(profileId, scope, parentId, clean);
+        if (_pendingByKey.TryGetValue(key, out var pending)) return pending;
+
         var siblings = await _tags.FindAsync(
             t => t.ProfileId == profileId && t.Scope == scope && t.ParentId == parentId,
             cancellationToken);
@@ -115,6 +129,7 @@ public class TagService : ITagService
         };
 
         await _tags.CreateAsync(tag, cancellationToken);
+        _pendingByKey[key] = tag;
         return tag;
     }
 }

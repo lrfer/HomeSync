@@ -1,4 +1,4 @@
-using FluentValidation;
+﻿using FluentValidation;
 using HomeSync.Api.DTOs.Requests;
 using HomeSync.Api.DTOs.Responses;
 using HomeSync.Api.Hubs;
@@ -43,13 +43,23 @@ public class ShoppingController : BaseApiController
         _ocrSanitizerService = ocrSanitizerService;
     }
 
-    private async Task BroadcastChangeAsync()
+    /// <summary>
+    /// Avisa o grupo do perfil. O argumento é novo: sem ele o cliente não conseguia distinguir
+    /// "item finalizado por outro comprador" (fantasma, D8) de "item que sumiu".
+    /// </summary>
+    private async Task BroadcastChangeAsync(string action = "updated", string? itemId = null, string? scopeTagId = null)
     {
         var groupName = _userContext.ActiveProfileId;
-        if (!string.IsNullOrEmpty(groupName))
+        if (string.IsNullOrEmpty(groupName)) return;
+
+        await _hubContext.Clients.Group(groupName).SendAsync("ShoppingUpdated", new ShoppingChangeNotification
         {
-            await _hubContext.Clients.Group(groupName).SendAsync("ShoppingUpdated");
-        }
+            Action = action,
+            ItemId = itemId,
+            ScopeTagId = scopeTagId,
+            UserId = _userContext.UserId,
+            UserName = _userContext.UserName ?? _userContext.UserEmail,
+        });
     }
 
     /// <summary>
@@ -82,7 +92,7 @@ public class ShoppingController : BaseApiController
         var item = Mapper.Map<ShoppingItem>(itemDto);
         var created = await _mediator.SendAsync(new CreateShoppingItemCommand(item, itemDto.TagPath));
 
-        await BroadcastChangeAsync();
+        await BroadcastChangeAsync("created", created.Id);
 
         return CreatedAtAction(nameof(GetAll), new { }, Mapper.Map<ShoppingItemDto>(created));
     }
@@ -108,7 +118,7 @@ public class ShoppingController : BaseApiController
         var items = Mapper.Map<List<ShoppingItem>>(itemDtos);
         await _mediator.SendAsync(new CreateShoppingItemsBatchCommand(items, itemDtos[0].TagPath));
 
-        await BroadcastChangeAsync();
+        await BroadcastChangeAsync("created");
 
         return NoContent();
     }
@@ -181,7 +191,7 @@ public class ShoppingController : BaseApiController
         item.Id = id;
         await _mediator.SendAsync(new UpdateShoppingItemCommand(id, item, itemDto.TagPath));
 
-        await BroadcastChangeAsync();
+        await BroadcastChangeAsync("updated", id);
 
         return NoContent();
     }
@@ -207,7 +217,7 @@ public class ShoppingController : BaseApiController
 
         await _mediator.SendAsync(new DeleteShoppingItemCommand(id));
 
-        await BroadcastChangeAsync();
+        await BroadcastChangeAsync("deleted", id);
 
         return NoContent();
     }
@@ -223,15 +233,16 @@ public class ShoppingController : BaseApiController
     public async Task<IActionResult> ClearCompleted()
     {
         await _mediator.SendAsync(new ClearCompletedShoppingItemsCommand());
-        await BroadcastChangeAsync();
+        await BroadcastChangeAsync("cleared");
         return NoContent();
     }
 
     /// <summary>
-    /// Finaliza a lista de compras: abastece a dispensa com os itens marcados e remove todos os itens da lista.
+    /// Finaliza a compra: abastece a dispensa com os itens marcados e os remove da lista.
     /// Operação atômica — dispensa e lista são atualizadas na mesma transação.
+    /// O que não foi marcado PERMANECE na lista, salvo pedido explícito (D7).
     /// </summary>
-    /// <param name="request">Nome da lista e IDs dos itens marcados como comprados.</param>
+    /// <param name="request">Escopo (tag), IDs marcados e o que fazer com os não marcados.</param>
     /// <response code="204">Lista finalizada e dispensa abastecida com sucesso.</response>
     /// <response code="401">Usuário não autenticado.</response>
     [HttpPost("finish")]
@@ -239,8 +250,8 @@ public class ShoppingController : BaseApiController
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> FinishShoppingList(FinishShoppingListRequest request)
     {
-        await _mediator.SendAsync(new FinishShoppingListCommand(request.ListName, request.CheckedIds));
-        await BroadcastChangeAsync();
+        await _mediator.SendAsync(new FinishShoppingListCommand(request.ScopeTagId, request.CheckedIds, request.RemoveUnchecked));
+        await BroadcastChangeAsync("finished", scopeTagId: request.ScopeTagId);
         return NoContent();
     }
 

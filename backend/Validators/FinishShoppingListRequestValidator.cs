@@ -8,8 +8,8 @@ public class FinishShoppingListRequestValidator : AbstractValidator<FinishShoppi
 {
     public FinishShoppingListRequestValidator()
     {
-        RuleFor(x => x.ListName)
-            .MaximumLength(100).WithMessage("O nome da lista não pode passar de 100 caracteres.");
+        RuleFor(x => x.ScopeTagId)
+            .MaximumLength(255).WithMessage("O escopo informado é inválido.");
 
         RuleFor(x => x.CheckedIds)
             .Must(ids => ids == null || ids.Count <= 1000)

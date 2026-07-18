@@ -32,10 +32,14 @@ public class TagsController : BaseApiController
     private async Task BroadcastChangeAsync()
     {
         var groupName = _userContext.ActiveProfileId;
-        if (!string.IsNullOrEmpty(groupName))
+        if (string.IsNullOrEmpty(groupName)) return;
+
+        await _hubContext.Clients.Group(groupName).SendAsync("ShoppingUpdated", new ShoppingChangeNotification
         {
-            await _hubContext.Clients.Group(groupName).SendAsync("ShoppingUpdated");
-        }
+            Action = "tags",
+            UserId = _userContext.UserId,
+            UserName = _userContext.UserName ?? _userContext.UserEmail,
+        });
     }
 
     /// <summary>

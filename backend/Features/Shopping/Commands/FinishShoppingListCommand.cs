@@ -12,44 +12,75 @@ using HomeSync.Api.Services;
 
 namespace HomeSync.Api.Features.Shopping;
 
-public record FinishShoppingListCommand(string ListName, IReadOnlyList<string> CheckedIds) : ICommand;
+/// <summary>
+/// Finaliza uma compra: abastece a dispensa com os itens marcados e os remove da lista.
+/// </summary>
+/// <param name="ScopeTagId">
+/// Escopo da compra. Uma tag principal cobre a si mesma e suas subtags; uma subtag cobre só ela.
+/// Nulo = a lista inteira do perfil. Itens FORA do escopo não são tocados — é o que permite duas
+/// pessoas fecharem compras diferentes ao mesmo tempo.
+/// </param>
+/// <param name="CheckedIds">Itens marcados como comprados.</param>
+/// <param name="RemoveUnchecked">
+/// D7: por padrão o que NÃO foi marcado PERMANECE na lista (antes, finalizar apagava tudo e
+/// levava junto o que ninguém comprou). Só some se o usuário pedir explicitamente.
+/// </param>
+public record FinishShoppingListCommand(
+    string? ScopeTagId,
+    IReadOnlyList<string> CheckedIds,
+    bool RemoveUnchecked = false) : ICommand;
 
 public class FinishShoppingListCommandHandler : ICommandHandler<FinishShoppingListCommand>
 {
     private readonly IRepository<ShoppingItem> _shoppingItemRepository;
     private readonly IRepository<PantryItem> _pantryRepository;
+    private readonly IRepository<Tag> _tagRepository;
     private readonly IDomainEventDispatcher _domainEventDispatcher;
+    private readonly ITagService _tagService;
     private readonly IUserContext _userContext;
 
     public FinishShoppingListCommandHandler(
         IRepository<ShoppingItem> shoppingItemRepository,
         IRepository<PantryItem> pantryRepository,
+        IRepository<Tag> tagRepository,
         IDomainEventDispatcher domainEventDispatcher,
+        ITagService tagService,
         IUserContext userContext)
     {
         _shoppingItemRepository = shoppingItemRepository;
         _pantryRepository = pantryRepository;
+        _tagRepository = tagRepository;
         _domainEventDispatcher = domainEventDispatcher;
+        _tagService = tagService;
         _userContext = userContext;
     }
 
     public async Task HandleAsync(FinishShoppingListCommand command, CancellationToken cancellationToken = default)
     {
         var profileId = _userContext.ActiveProfileId;
-        var listName = string.IsNullOrEmpty(command.ListName) ? "Geral" : command.ListName;
 
-        var allListItems = await _shoppingItemRepository.FindAsync(s =>
-            s.ProfileId == profileId &&
-            (s.ListName == listName || (listName == "Geral" && (s.ListName == null || s.ListName == ""))));
+        List<ShoppingItem> itemsInScope;
+        if (string.IsNullOrEmpty(command.ScopeTagId))
+        {
+            itemsInScope = await _shoppingItemRepository.FindAsync(s => s.ProfileId == profileId, cancellationToken);
+        }
+        else
+        {
+            var scopeIds = await _tagService.ExpandScopeAsync(command.ScopeTagId, cancellationToken);
+            itemsInScope = await _shoppingItemRepository.FindAsync(
+                s => s.ProfileId == profileId && s.TagId != null && scopeIds.Contains(s.TagId), cancellationToken);
+        }
 
+        // Ids que não estão mais na lista são ignorados em silêncio: são os "fantasmas" (D8) de
+        // itens que outro comprador já finalizou. Reabastecer por eles duplicaria na dispensa.
         var checkedSet = new HashSet<string>(command.CheckedIds);
-        var checkedItems = allListItems.Where(s => s.Id != null && checkedSet.Contains(s.Id)).ToList();
+        var checkedItems = itemsInScope.Where(s => s.Id != null && checkedSet.Contains(s.Id)).ToList();
 
         foreach (var shoppingItem in checkedItems)
         {
             var nameLower = shoppingItem.Name.Trim().ToLowerInvariant();
             var existing = await _pantryRepository.FindOneAsync(p =>
-                p.ProfileId == profileId && p.Name.ToLower().Trim() == nameLower);
+                p.ProfileId == profileId && p.Name.ToLower().Trim() == nameLower, cancellationToken);
 
             if (existing != null)
             {
@@ -73,18 +104,35 @@ public class FinishShoppingListCommandHandler : ICommandHandler<FinishShoppingLi
                     CreatedAt = DateTime.UtcNow,
                     UpdatedAt = DateTime.UtcNow,
                 };
-                await _pantryRepository.CreateAsync(newPantryItem);
+                await _pantryRepository.CreateAsync(newPantryItem, cancellationToken);
             }
         }
 
-        await _shoppingItemRepository.DeleteManyAsync(s =>
-            s.ProfileId == profileId &&
-            (s.ListName == listName || (listName == "Geral" && (s.ListName == null || s.ListName == ""))));
+        // D7: só os marcados saem. O delete é por Id — nunca por escopo — para que um item
+        // criado por outro comprador DEPOIS desta sessão começar não seja levado junto.
+        var idsToDelete = checkedItems.Select(s => s.Id!).ToList();
+        if (command.RemoveUnchecked)
+        {
+            idsToDelete.AddRange(itemsInScope.Where(s => s.Id != null && !checkedSet.Contains(s.Id)).Select(s => s.Id!));
+        }
+
+        if (idsToDelete.Count > 0)
+        {
+            await _shoppingItemRepository.DeleteManyAsync(s => s.Id != null && idsToDelete.Contains(s.Id), cancellationToken);
+        }
 
         var fId = _userContext.FamilyId ?? _userContext.UserId;
         var userId = _userContext.UserId;
         var userName = _userContext.UserName ?? _userContext.UserEmail ?? "Usuário";
+        // O log de auditoria mostra o NOME do escopo ("Mercado"), não o id da tag.
+        var scopeName = Tag.DefaultName;
+        if (!string.IsNullOrEmpty(command.ScopeTagId))
+        {
+            var scopeTag = await _tagRepository.GetByIdReadOnlyAsync(command.ScopeTagId, cancellationToken);
+            if (scopeTag != null) scopeName = scopeTag.Name;
+        }
+
         _domainEventDispatcher.Publish(new ShoppingListFinishedEvent(
-            listName, checkedItems.Count, allListItems.Count, fId, userId, userName));
+            scopeName, checkedItems.Count, itemsInScope.Count, fId, userId, userName));
     }
 }
