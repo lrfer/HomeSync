@@ -1,7 +1,8 @@
-using FluentAssertions;
+﻿using FluentAssertions;
 using HomeSync.Api.Architecture.Events;
 using HomeSync.Api.DomainEvents;
 using HomeSync.Api.Features.Shopping;
+using HomeSync.Api.Features.Shopping.Services;
 using HomeSync.Api.Models;
 using HomeSync.Api.Repositories;
 using HomeSync.Api.Services;
@@ -14,6 +15,7 @@ public class CreateShoppingItemCommandHandlerTests
     private readonly Mock<IRepository<ShoppingItem>> _repoMock = new();
     private readonly Mock<IDomainEventDispatcher> _dispatcherMock = new();
     private readonly Mock<IUserContext> _contextMock = new();
+    private readonly Mock<IShoppingTagResolver> _tagResolverMock = new();
     private readonly CreateShoppingItemCommandHandler _sut;
 
     public CreateShoppingItemCommandHandlerTests()
@@ -21,7 +23,7 @@ public class CreateShoppingItemCommandHandlerTests
         _repoMock
             .Setup(r => r.CreateAsync(It.IsAny<ShoppingItem>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((ShoppingItem s, CancellationToken ct) => s);
-        _sut = new CreateShoppingItemCommandHandler(_repoMock.Object, _dispatcherMock.Object, _contextMock.Object);
+        _sut = new CreateShoppingItemCommandHandler(_repoMock.Object, _dispatcherMock.Object, _tagResolverMock.Object, _contextMock.Object);
     }
 
     [Fact]

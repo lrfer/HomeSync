@@ -40,6 +40,8 @@ public static class IntegrationServiceProvider
         services.AddScoped<HomeSync.Api.Features.Auth.Services.IFamilyAdminTransferService, HomeSync.Api.Features.Auth.Services.FamilyAdminTransferService>();
         services.AddScoped<HomeSync.Api.Features.Diet.Services.IDietLogWriter, HomeSync.Api.Features.Diet.Services.DietLogWriter>();
         services.AddScoped<HomeSync.Api.Features.MealPlan.Services.IMealPlanWriter, HomeSync.Api.Features.MealPlan.Services.MealPlanWriter>();
+        services.AddScoped<ITagService, TagService>();
+        services.AddScoped<HomeSync.Api.Features.Shopping.Services.IShoppingTagResolver, HomeSync.Api.Features.Shopping.Services.ShoppingTagResolver>();
 
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();
         services.AddScoped<IMediatorBus, MediatorBus>();

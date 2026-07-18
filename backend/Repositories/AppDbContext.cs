@@ -57,6 +57,7 @@ public class AppDbContext : DbContext
     public DbSet<SystemLog> SystemLogs { get; set; } = null!;
     public DbSet<GlobalProduct> GlobalProducts { get; set; } = null!;
     public DbSet<PurchaseHistory> PurchaseHistories { get; set; } = null!;
+    public DbSet<Tag> Tags { get; set; } = null!;
     public DbSet<RefreshToken> RefreshTokens { get; set; } = null!;
     public DbSet<PasswordResetToken> PasswordResetTokens { get; set; } = null!;
 
@@ -141,6 +142,37 @@ public class AppDbContext : DbContext
         // commit, que o BackgroundEventProcessor reexecuta (R20-B5) → re-lê e incrementa.
         modelBuilder.Entity<PurchaseHistory>().Property(p => p.Name).HasColumnType("citext");
         modelBuilder.Entity<PurchaseHistory>().HasIndex(p => new { p.ProfileId, p.Name }).IsUnique();
+
+        // --- Tags em 2 níveis (D2/D5) ---
+        // A unicidade é case-insensitive (citext) e depende do PAI. Como no Postgres NULLs são
+        // distintos entre si, um índice único sobre (ProfileId, Scope, ParentId, Name) NÃO
+        // impediria duas principais "Geral" no mesmo perfil (ambas com ParentId NULL). Por isso
+        // são DOIS índices parciais complementares — um por nível.
+        modelBuilder.Entity<Tag>().Property(x => x.Version).IsRowVersion().HasColumnName("xmin");
+        modelBuilder.Entity<Tag>().Property(t => t.Name).HasColumnType("citext");
+        modelBuilder.Entity<Tag>()
+            .HasIndex(t => new { t.ProfileId, t.Scope, t.Name }, "IX_Tags_Profile_Scope_Name_Root")
+            .IsUnique()
+            .HasFilter("\"ParentId\" IS NULL");
+        modelBuilder.Entity<Tag>()
+            .HasIndex(t => new { t.ProfileId, t.Scope, t.ParentId, t.Name }, "IX_Tags_Profile_Scope_Parent_Name")
+            .IsUnique()
+            .HasFilter("\"ParentId\" IS NOT NULL");
+        // Apagar uma principal apaga as subtags (os itens são realocados no handler antes disso).
+        modelBuilder.Entity<Tag>()
+            .HasOne<Tag>()
+            .WithMany()
+            .HasForeignKey(t => t.ParentId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // Item órfão de tag cai na "Geral" (D4) — o handler de exclusão faz a realocação; o
+        // SetNull é a rede de segurança para exclusões fora do caminho feliz.
+        modelBuilder.Entity<ShoppingItem>()
+            .HasOne<Tag>()
+            .WithMany()
+            .HasForeignKey(s => s.TagId)
+            .OnDelete(DeleteBehavior.SetNull);
+        modelBuilder.Entity<ShoppingItem>().HasIndex(s => s.TagId);
 
         // --- JSON Value Converters + Comparers ---
         // Converters serializam para texto; comparers garantem change tracking correto em coleções.

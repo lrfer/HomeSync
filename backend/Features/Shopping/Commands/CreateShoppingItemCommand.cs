@@ -6,25 +6,33 @@ using HomeSync.Api.Models;
 using HomeSync.Api.Repositories;
 using HomeSync.Api.DomainEvents;
 using HomeSync.Api.Architecture.Events;
+using HomeSync.Api.Features.Shopping.Services;
 using HomeSync.Api.Services;
 
 namespace HomeSync.Api.Features.Shopping;
 
-public record CreateShoppingItemCommand(ShoppingItem Item) : ICommand<ShoppingItem>;
+/// <summary>
+/// <paramref name="TagPath"/> é o caminho digitado no cadastro ("mercado/carne"); os níveis que
+/// faltarem são criados. Ignorado quando o item já traz um <c>TagId</c> válido do perfil.
+/// </summary>
+public record CreateShoppingItemCommand(ShoppingItem Item, string? TagPath = null) : ICommand<ShoppingItem>;
 
 public class CreateShoppingItemCommandHandler : ICommandHandler<CreateShoppingItemCommand, ShoppingItem>
 {
     private readonly IRepository<ShoppingItem> _shoppingItemRepository;
     private readonly IDomainEventDispatcher _domainEventDispatcher;
+    private readonly IShoppingTagResolver _tagResolver;
     private readonly IUserContext _userContext;
 
     public CreateShoppingItemCommandHandler(
         IRepository<ShoppingItem> shoppingItemRepository,
         IDomainEventDispatcher domainEventDispatcher,
+        IShoppingTagResolver tagResolver,
         IUserContext userContext)
     {
         _shoppingItemRepository = shoppingItemRepository;
         _domainEventDispatcher = domainEventDispatcher;
+        _tagResolver = tagResolver;
         _userContext = userContext;
     }
 
@@ -38,6 +46,8 @@ public class CreateShoppingItemCommandHandler : ICommandHandler<CreateShoppingIt
         // gastos/histórico de preço (que filtram por IsChecked && CheckedAt).
         item.IsChecked = false;
         item.CheckedAt = null;
+        // Todo item tem exatamente um caminho de tag (D3); sem caminho informado, cai na "Geral" (D4).
+        item.TagId = await _tagResolver.ResolveForItemAsync(item.TagId, command.TagPath, cancellationToken);
         await _shoppingItemRepository.CreateAsync(item);
 
         var profileId = _userContext.FamilyId ?? _userContext.UserId;

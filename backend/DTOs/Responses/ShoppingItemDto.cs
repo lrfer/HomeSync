@@ -54,6 +54,18 @@ public class ShoppingItemDto
     public string ListName { get; set; } = "Geral";
 
     /// <summary>
+    /// Caminho único do item na árvore de tags (subtag, ou principal quando não há subtag).
+    /// Sucessor de <see cref="ListName"/>/<see cref="Tags"/>.
+    /// </summary>
+    public string? TagId { get; set; }
+
+    /// <summary>
+    /// Caminho de tags digitado no cadastro ("mercado/carne"). Só de ENTRADA: o backend resolve
+    /// para <see cref="TagId"/>, criando os níveis que faltarem, e nunca devolve valor aqui.
+    /// </summary>
+    public string? TagPath { get; set; }
+
+    /// <summary>
     /// Data e hora em que o item foi marcado como comprado (opcional).
     /// </summary>
     public DateTime? CheckedAt { get; set; }

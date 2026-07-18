@@ -80,7 +80,7 @@ public class ShoppingController : BaseApiController
     public async Task<ActionResult<ShoppingItemDto>> Create(ShoppingItemDto itemDto)
     {
         var item = Mapper.Map<ShoppingItem>(itemDto);
-        var created = await _mediator.SendAsync(new CreateShoppingItemCommand(item));
+        var created = await _mediator.SendAsync(new CreateShoppingItemCommand(item, itemDto.TagPath));
 
         await BroadcastChangeAsync();
 
@@ -106,7 +106,7 @@ public class ShoppingController : BaseApiController
         }
 
         var items = Mapper.Map<List<ShoppingItem>>(itemDtos);
-        await _mediator.SendAsync(new CreateShoppingItemsBatchCommand(items));
+        await _mediator.SendAsync(new CreateShoppingItemsBatchCommand(items, itemDtos[0].TagPath));
 
         await BroadcastChangeAsync();
 
@@ -179,7 +179,7 @@ public class ShoppingController : BaseApiController
 
         var item = Mapper.Map<ShoppingItem>(itemDto);
         item.Id = id;
-        await _mediator.SendAsync(new UpdateShoppingItemCommand(id, item));
+        await _mediator.SendAsync(new UpdateShoppingItemCommand(id, item, itemDto.TagPath));
 
         await BroadcastChangeAsync();
 

@@ -10,7 +10,13 @@ public class MappingProfile : Profile
     public MappingProfile()
     {
         CreateMap<PantryItem, PantryItemDto>().ReverseMap();
-        CreateMap<ShoppingItem, ShoppingItemDto>().ReverseMap();
+        // TagPath é só de ENTRADA (o controller o resolve em TagId) — não existe na entidade.
+        CreateMap<ShoppingItem, ShoppingItemDto>()
+            .ForMember(d => d.TagPath, o => o.Ignore())
+            .ReverseMap();
+        CreateMap<Tag, TagDto>()
+            .ForMember(d => d.ItemCount, o => o.Ignore())
+            .ForMember(d => d.Children, o => o.Ignore());
         CreateMap<Recipe, RecipeDto>().ReverseMap();
         CreateMap<User, UserDto>().ReverseMap();
         CreateMap<Family, FamilyDto>().ReverseMap();

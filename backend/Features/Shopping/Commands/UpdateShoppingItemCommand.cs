@@ -5,25 +5,29 @@ using HomeSync.Api.Models;
 using HomeSync.Api.Repositories;
 using HomeSync.Api.DomainEvents;
 using HomeSync.Api.Architecture.Events;
+using HomeSync.Api.Features.Shopping.Services;
 using HomeSync.Api.Services;
 
 namespace HomeSync.Api.Features.Shopping;
 
-public record UpdateShoppingItemCommand(string Id, ShoppingItem Item) : ICommand;
+public record UpdateShoppingItemCommand(string Id, ShoppingItem Item, string? TagPath = null) : ICommand;
 
 public class UpdateShoppingItemCommandHandler : ICommandHandler<UpdateShoppingItemCommand>
 {
     private readonly IRepository<ShoppingItem> _shoppingItemRepository;
     private readonly IDomainEventDispatcher _domainEventDispatcher;
+    private readonly IShoppingTagResolver _tagResolver;
     private readonly IUserContext _userContext;
 
     public UpdateShoppingItemCommandHandler(
         IRepository<ShoppingItem> shoppingItemRepository,
         IDomainEventDispatcher domainEventDispatcher,
+        IShoppingTagResolver tagResolver,
         IUserContext userContext)
     {
         _shoppingItemRepository = shoppingItemRepository;
         _domainEventDispatcher = domainEventDispatcher;
+        _tagResolver = tagResolver;
         _userContext = userContext;
     }
 
@@ -39,6 +43,12 @@ public class UpdateShoppingItemCommandHandler : ICommandHandler<UpdateShoppingIt
 
         if (existing != null)
         {
+            // Um PUT parcial (o cliente marca o item mandando o DTO sem TagId) não pode
+            // desenraizar o item da árvore — sem caminho novo, o atual permanece.
+            item.TagId = !string.IsNullOrEmpty(item.TagId) || !string.IsNullOrEmpty(command.TagPath)
+                ? await _tagResolver.ResolveForItemAsync(item.TagId, command.TagPath, cancellationToken)
+                : existing.TagId;
+
             if (existing.IsChecked != item.IsChecked)
             {
                 existing.ToggleChecked(item.IsChecked);

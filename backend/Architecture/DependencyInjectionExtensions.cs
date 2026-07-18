@@ -123,6 +123,8 @@ namespace Microsoft.Extensions.DependencyInjection
             services.AddSingleton<ITokenService, TokenService>();
             services.AddSingleton<IUnitConverterService, UnitConverterService>();
             services.AddScoped<IOcrSanitizerService, OcrSanitizerService>();
+            services.AddScoped<ITagService, TagService>();
+            services.AddScoped<HomeSync.Api.Features.Shopping.Services.IShoppingTagResolver, HomeSync.Api.Features.Shopping.Services.ShoppingTagResolver>();
 
             // Nutrição
             services.AddScoped<HomeSync.Api.Services.NutritionProviders.INutritionProvider, HomeSync.Api.Services.NutritionProviders.LocalCatalogProvider>();

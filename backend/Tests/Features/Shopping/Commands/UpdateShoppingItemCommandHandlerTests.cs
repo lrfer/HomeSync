@@ -1,7 +1,8 @@
-using FluentAssertions;
+﻿using FluentAssertions;
 using HomeSync.Api.Architecture.Events;
 using HomeSync.Api.DomainEvents;
 using HomeSync.Api.Features.Shopping;
+using HomeSync.Api.Features.Shopping.Services;
 using HomeSync.Api.Models;
 using HomeSync.Api.Repositories;
 using HomeSync.Api.Services;
@@ -15,6 +16,7 @@ public class UpdateShoppingItemCommandHandlerTests
     private readonly Mock<IRepository<ShoppingItem>> _repoMock = new();
     private readonly Mock<IDomainEventDispatcher> _dispatcherMock = new();
     private readonly Mock<IUserContext> _contextMock = new();
+    private readonly Mock<IShoppingTagResolver> _tagResolverMock = new();
 
     public UpdateShoppingItemCommandHandlerTests()
     {
@@ -24,7 +26,7 @@ public class UpdateShoppingItemCommandHandlerTests
     }
 
     private UpdateShoppingItemCommandHandler CreateSut() =>
-        new(_repoMock.Object, _dispatcherMock.Object, _contextMock.Object);
+        new(_repoMock.Object, _dispatcherMock.Object, _tagResolverMock.Object, _contextMock.Object);
 
     [Fact]
     public async Task Handle_ItemNaoEncontrado_NaoPublicaEvento_ChamaUpdateAsync()
