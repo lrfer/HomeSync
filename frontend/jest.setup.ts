@@ -1,5 +1,11 @@
 /// <reference types="jest" />
 import '@testing-library/jest-dom';
+import { TextEncoder, TextDecoder } from 'node:util';
+
+// jsdom não expõe TextEncoder/TextDecoder, exigidos pelo react-router (v7).
+if (typeof global.TextEncoder === 'undefined') {
+  Object.assign(global, { TextEncoder, TextDecoder });
+}
 
 const localStorageMock = (() => {
   let store: Record<string, string> = {};

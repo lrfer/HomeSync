@@ -77,6 +77,10 @@ export function DietAddEntryForm({
   const inputType = watch('inputType');
   const selectedRecipeId = watch('selectedRecipeId');
   const selectedPantryId = watch('selectedPantryId');
+  // Fora do modo manual os campos são preenchidos pela receita/dispensa e ficam
+  // desabilitados. O `disabled` nativo isenta da validação do HTML, mas NÃO da do
+  // react-hook-form — exigir aqui trava o submit em silêncio (item sem macros).
+  const isManual = inputType === 'manual';
 
   useEffect(() => {
     if (prefillValues) {
@@ -232,18 +236,18 @@ export function DietAddEntryForm({
         )}
         <div>
           <label className="form-label">{t('form.nameLabel')}</label>
-          <input type="text" placeholder={t('form.namePlaceholder')} {...register('name', { required: true })} disabled={inputType !== 'manual'} />
+          <input type="text" placeholder={t('form.namePlaceholder')} {...register('name', { required: isManual })} disabled={!isManual} />
         </div>
         <div className="grid grid-3 u-gap-sm">
           <div><label className="form-label">{t('form.qtyLabel')}</label><input type="number" step="any" placeholder="100" {...register('quantity', { required: true })} /></div>
-          <div><label className="form-label">{t('form.unitLabel')}</label><input type="text" {...register('unit', { required: true })} disabled={inputType !== 'manual'} /></div>
+          <div><label className="form-label">{t('form.unitLabel')}</label><input type="text" {...register('unit', { required: isManual })} disabled={!isManual} /></div>
           <div><label className="form-label">{t('form.timeLabel')}</label><input type="time" {...register('hour', { required: true })} /></div>
         </div>
         <div className="grid grid-4 u-gap-xs">
-          <div><label className="form-label u-text-xs">{t('form.kcal')}</label><input type="number" step="any" {...register('calories', { required: true })} disabled={inputType !== 'manual'} /></div>
-          <div><label className="form-label u-text-xs">{t('form.carbs')}</label><input type="number" step="any" {...register('carbs', { required: true })} disabled={inputType !== 'manual'} /></div>
-          <div><label className="form-label u-text-xs">{t('form.proteins')}</label><input type="number" step="any" {...register('proteins', { required: true })} disabled={inputType !== 'manual'} /></div>
-          <div><label className="form-label u-text-xs">{t('form.fats')}</label><input type="number" step="any" {...register('fats', { required: true })} disabled={inputType !== 'manual'} /></div>
+          <div><label className="form-label u-text-xs">{t('form.kcal')}</label><input type="number" step="any" {...register('calories', { required: isManual })} disabled={!isManual} /></div>
+          <div><label className="form-label u-text-xs">{t('form.carbs')}</label><input type="number" step="any" {...register('carbs', { required: isManual })} disabled={!isManual} /></div>
+          <div><label className="form-label u-text-xs">{t('form.proteins')}</label><input type="number" step="any" {...register('proteins', { required: isManual })} disabled={!isManual} /></div>
+          <div><label className="form-label u-text-xs">{t('form.fats')}</label><input type="number" step="any" {...register('fats', { required: isManual })} disabled={!isManual} /></div>
         </div>
         {inputType === 'dispensa' && (
           <label className="u-flex u-items-center u-gap-2 u-text-base u-cursor-pointer u-margin-top-5">
