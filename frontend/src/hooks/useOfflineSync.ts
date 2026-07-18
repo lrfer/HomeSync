@@ -18,31 +18,22 @@ export function useOfflineSync(showSnackbar: (msg: string, type: 'success' | 'er
   const [isOnline, setIsOnline] = useState(navigator.onLine);
 
   useEffect(() => {
-    // Reconexão é silenciosa: sincroniza em segundo plano e o status fica só na bolinha do header.
-    const removeOnlineListener = setupOnlineListener(async () => {
-      setIsOnline(true);
+    let cancelled = false;
+
+    /**
+     * Drena a fila pendente e recarrega as telas se algo foi sincronizado.
+     * Chamado nos TRÊS gatilhos possíveis de "dá para sincronizar agora":
+     *  1. a REDE voltou (evento `online`);
+     *  2. o app ABRIU já online com fila de uma sessão anterior;
+     *  3. o BACKEND voltou (heartbeat) — a rede nunca caiu, então o evento `online` não dispara.
+     * Sem o (3), um item criado enquanto a API estava fora ficava preso com id `temp_`
+     * indefinidamente, e editá-lo mandava esse id ao servidor (400).
+     */
+    const drainPendingQueue = async (context: string) => {
+      if (!navigator.onLine) return;
       try {
         // R20-F7: só recarregar as telas se havia mesmo alterações pendentes — sem fila, a
         // reconexão disparava 3 GETs completos (incluindo getAll de receitas) à toa.
-        const hadPending = (await getSyncQueue()).length > 0;
-        const success = await syncOfflineData(syncCallbacks);
-        if (success && hadPending) {
-          window.dispatchEvent(new Event('pantry-sync-updated'));
-          window.dispatchEvent(new Event('recipes-sync-updated'));
-          window.dispatchEvent(new Event('shopping-sync-updated'));
-        }
-      } catch (err) {
-        console.error('Falha ao sincronizar dados offline:', err);
-      }
-    });
-
-    // Fila pendente de uma sessão ANTERIOR: o listener acima só dispara na TRANSIÇÃO
-    // offline→online. Um app que abre já online nunca drenava, então itens criados offline
-    // ficavam presos com id `temp_` e qualquer edição sobre eles ia parar no servidor (400).
-    let cancelled = false;
-    (async () => {
-      if (!navigator.onLine) return;
-      try {
         if ((await getSyncQueue()).length === 0) return;
         const success = await syncOfflineData(syncCallbacks);
         if (success && !cancelled) {
@@ -51,9 +42,22 @@ export function useOfflineSync(showSnackbar: (msg: string, type: 'success' | 'er
           window.dispatchEvent(new Event('shopping-sync-updated'));
         }
       } catch (err) {
-        console.error('Falha ao drenar a fila offline pendente na abertura:', err);
+        console.error(`Falha ao sincronizar dados offline (${context}):`, err);
       }
-    })();
+    };
+
+    // (1) Rede voltou — silencioso: o status fica só na bolinha do header.
+    const removeOnlineListener = setupOnlineListener(() => {
+      setIsOnline(true);
+      void drainPendingQueue('rede voltou');
+    });
+
+    // (2) App abriu já online com fila pendente de sessão anterior.
+    void drainPendingQueue('abertura');
+
+    // (3) Backend voltou (detectado pelo heartbeat) com a rede sempre de pé.
+    const handleBackendRecovered = () => { void drainPendingQueue('backend voltou'); };
+    window.addEventListener('backend-recovered', handleBackendRecovered);
 
     // R20-F5: alterações offline descartadas por erro permanente (4xx) avisam o usuário —
     // antes sumiam só com um console.warn.
@@ -109,6 +113,7 @@ export function useOfflineSync(showSnackbar: (msg: string, type: 'success' | 'er
       window.removeEventListener('trigger-manual-sync', handleManualSync);
       window.removeEventListener('offline', handleOffline);
       window.removeEventListener('offline-actions-discarded', handleDiscarded);
+      window.removeEventListener('backend-recovered', handleBackendRecovered);
     };
   }, [showSnackbar]);
 
