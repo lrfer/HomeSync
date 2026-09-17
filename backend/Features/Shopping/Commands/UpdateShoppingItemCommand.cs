@@ -34,7 +34,7 @@ public class UpdateShoppingItemCommandHandler : ICommandHandler<UpdateShoppingIt
     public async Task HandleAsync(UpdateShoppingItemCommand command, CancellationToken cancellationToken = default)
     {
         var item = command.Item;
-        item.ProfileId = _userContext.ActiveProfileId;
+        item.ProfileId = _userContext.GetRequiredActiveProfileId();
         var existing = await _shoppingItemRepository.GetByIdAsync(command.Id);
 
         var fId = _userContext.FamilyId ?? _userContext.UserId;
@@ -43,6 +43,10 @@ public class UpdateShoppingItemCommandHandler : ICommandHandler<UpdateShoppingIt
 
         if (existing != null)
         {
+            // Autoria é de quem CRIOU: editar não transfere. O DTO não carrega o campo, então sem
+            // isto o Map traz null e o item perde o autor a cada edição.
+            item.CreatedByUserId = existing.CreatedByUserId;
+
             // Um PUT parcial (o cliente marca o item mandando o DTO sem TagId) não pode
             // desenraizar o item da árvore — sem caminho novo, o atual permanece.
             item.TagId = !string.IsNullOrEmpty(item.TagId) || !string.IsNullOrEmpty(command.TagPath)
@@ -55,7 +59,7 @@ public class UpdateShoppingItemCommandHandler : ICommandHandler<UpdateShoppingIt
                 item.IsChecked = existing.IsChecked;
                 item.CheckedAt = existing.CheckedAt;
                 _domainEventDispatcher.Publish(new ShoppingItemCheckedEvent(
-                    item.Name, item.IsChecked, _userContext.ActiveProfileId, fId, userId, userName));
+                    item.Name, item.IsChecked, _userContext.GetRequiredActiveProfileId(), fId, userId, userName));
             }
             else
             {

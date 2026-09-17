@@ -61,7 +61,7 @@ public class FinishShoppingListCommandHandler : ICommandHandler<FinishShoppingLi
 
     public async Task HandleAsync(FinishShoppingListCommand command, CancellationToken cancellationToken = default)
     {
-        var profileId = _userContext.ActiveProfileId;
+        var profileId = _userContext.GetRequiredActiveProfileId();
 
         List<ShoppingItem> itemsInScope;
         if (string.IsNullOrEmpty(command.ScopeTagId))
@@ -70,6 +70,20 @@ public class FinishShoppingListCommandHandler : ICommandHandler<FinishShoppingLi
         }
         else
         {
+            // R22-B6: o escopo vem do cliente e não era validado aqui, enquanto RecordPurchase
+            // (o comando irmão) já lançava Forbidden para tag de outro perfil. Não era explorável
+            // — os itens são filtrados por ProfileId de qualquer forma — mas a assimetria entre
+            // dois caminhos que fazem a mesma coisa é como um dos dois acaba errado depois.
+            var requestedScopeTag = await _tagRepository.GetByIdReadOnlyAsync(command.ScopeTagId, cancellationToken);
+            if (requestedScopeTag == null)
+            {
+                throw new Exceptions.NotFoundException("error.tagNotFound");
+            }
+            if (requestedScopeTag.ProfileId != profileId)
+            {
+                throw new Exceptions.ForbiddenException("error.accessDeniedNotYourProfile");
+            }
+
             var scopeIds = await _tagService.ExpandScopeAsync(command.ScopeTagId, cancellationToken);
             itemsInScope = await _shoppingItemRepository.FindAsync(
                 s => s.ProfileId == profileId && s.TagId != null && scopeIds.Contains(s.TagId), cancellationToken);

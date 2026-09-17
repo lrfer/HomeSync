@@ -10,11 +10,11 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 #nullable disable
 
-namespace HomeSync.Api.backend.Migrations
+namespace HomeSync.Api.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20260704013251_PriceToDecimal")]
-    partial class PriceToDecimal
+    [Migration("20260917015226_InitialCreate")]
+    partial class InitialCreate
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -64,6 +64,9 @@ namespace HomeSync.Api.backend.Migrations
                         .HasColumnName("xmin");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ProfileId", "Date")
+                        .IsUnique();
 
                     b.ToTable("DietLogs");
                 });
@@ -216,6 +219,9 @@ namespace HomeSync.Api.backend.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ProfileId", "WeekStartDate")
+                        .IsUnique();
 
                     b.ToTable("MealPlans");
                 });
@@ -513,6 +519,10 @@ namespace HomeSync.Api.backend.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("CreatedByUserId")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
                     b.Property<DateTime?>("ExpirationDate")
                         .HasColumnType("timestamp with time zone");
 
@@ -562,6 +572,8 @@ namespace HomeSync.Api.backend.Migrations
                         .HasColumnName("xmin");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ProfileId");
 
                     b.ToTable("PantryItems");
                 });
@@ -619,7 +631,7 @@ namespace HomeSync.Api.backend.Migrations
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("character varying(255)");
+                        .HasColumnType("citext");
 
                     b.Property<string>("ProfileId")
                         .HasMaxLength(255)
@@ -636,7 +648,59 @@ namespace HomeSync.Api.backend.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ProfileId", "Name")
+                        .IsUnique();
+
                     b.ToTable("PurchaseHistories");
+                });
+
+            modelBuilder.Entity("HomeSync.Api.Models.PurchaseRecord", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<string>("FinishedByUserId")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<string>("FinishedByUserName")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<string>("Items")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("ProfileId")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<DateTime>("PurchasedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ScopeName")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<string>("ScopeTagId")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<double>("TotalSpent")
+                        .HasColumnType("double precision");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProfileId", "PurchasedAt");
+
+                    b.ToTable("PurchaseRecords");
                 });
 
             modelBuilder.Entity("HomeSync.Api.Models.Recipe", b =>
@@ -652,6 +716,10 @@ namespace HomeSync.Api.backend.Migrations
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedByUserId")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
 
                     b.Property<string>("Description")
                         .IsRequired()
@@ -706,6 +774,8 @@ namespace HomeSync.Api.backend.Migrations
                         .HasColumnName("xmin");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ProfileId");
 
                     b.ToTable("Recipes");
                 });
@@ -763,6 +833,10 @@ namespace HomeSync.Api.backend.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("CreatedByUserId")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
                     b.Property<bool>("IsChecked")
                         .HasColumnType("boolean");
 
@@ -787,6 +861,10 @@ namespace HomeSync.Api.backend.Migrations
                     b.Property<double>("Quantity")
                         .HasColumnType("double precision");
 
+                    b.Property<string>("TagId")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
                     b.PrimitiveCollection<List<string>>("Tags")
                         .IsRequired()
                         .HasColumnType("text[]");
@@ -803,6 +881,10 @@ namespace HomeSync.Api.backend.Migrations
                         .HasColumnName("xmin");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("TagId");
+
+                    b.HasIndex("ProfileId", "IsChecked", "CheckedAt");
 
                     b.ToTable("ShoppingItems");
                 });
@@ -870,6 +952,61 @@ namespace HomeSync.Api.backend.Migrations
                     b.ToTable("SystemLogs");
                 });
 
+            modelBuilder.Entity("HomeSync.Api.Models.Tag", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedByUserId")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("citext");
+
+                    b.Property<string>("ParentId")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<string>("ProfileId")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<string>("Scope")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<int>("UsageFrequency")
+                        .HasColumnType("integer");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ParentId");
+
+                    b.HasIndex(new[] { "ProfileId", "Scope", "Name" }, "IX_Tags_Profile_Scope_Name_Root")
+                        .IsUnique()
+                        .HasFilter("\"ParentId\" IS NULL");
+
+                    b.HasIndex(new[] { "ProfileId", "Scope", "ParentId", "Name" }, "IX_Tags_Profile_Scope_Parent_Name")
+                        .IsUnique()
+                        .HasFilter("\"ParentId\" IS NOT NULL");
+
+                    b.ToTable("Tags");
+                });
+
             modelBuilder.Entity("HomeSync.Api.Models.User", b =>
                 {
                     b.Property<string>("Id")
@@ -925,6 +1062,8 @@ namespace HomeSync.Api.backend.Migrations
                     b.HasIndex("Email")
                         .IsUnique();
 
+                    b.HasIndex("FamilyId");
+
                     b.ToTable("Users");
                 });
 
@@ -947,10 +1086,6 @@ namespace HomeSync.Api.backend.Migrations
                         .HasColumnType("character varying(255)");
 
                     b.Property<string>("OwnerId")
-                        .HasMaxLength(255)
-                        .HasColumnType("character varying(255)");
-
-                    b.Property<string>("ReadOnlyPin")
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)");
 
@@ -983,6 +1118,22 @@ namespace HomeSync.Api.backend.Migrations
                         .IsRequired();
 
                     b.Navigation("BaseIngredient");
+                });
+
+            modelBuilder.Entity("HomeSync.Api.Models.ShoppingItem", b =>
+                {
+                    b.HasOne("HomeSync.Api.Models.Tag", null)
+                        .WithMany()
+                        .HasForeignKey("TagId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("HomeSync.Api.Models.Tag", b =>
+                {
+                    b.HasOne("HomeSync.Api.Models.Tag", null)
+                        .WithMany()
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.Cascade);
                 });
 
             modelBuilder.Entity("HomeSync.Api.Models.Nutrition.BaseIngredient", b =>

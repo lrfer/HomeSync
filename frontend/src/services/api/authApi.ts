@@ -28,14 +28,29 @@ export const authApi = {
     }
     return res;
   },
-  loginBasic: async (email: string, name: string | null, password?: string | null, familyCode?: string | null): Promise<User> => {
-    const res = await request<{ user: User, token: string, refreshToken?: string }>('/auth/login-basic', { method: 'POST', body: { email, name, password, familyCode } });
+  /**
+   * R22-F2: existia no backend (`POST /auth/reset-password`) e NADA no front chamava — não havia
+   * nem rota `/reset-password`, então o link do e-mail caía na tela de login e o token se perdia.
+   * Recuperação de conta era um beco sem saída.
+   */
+  resetPassword: async (token: string, newPassword: string): Promise<{ message: string }> => {
+    const res = await request<{ message: string }>('/auth/reset-password', { method: 'POST', body: { token, newPassword } });
     if (!res) {
-      throw new Error('Não foi possível realizar o acesso. O servidor está offline ou inacessível.');
+      throw new Error('Não foi possível redefinir a senha. O servidor não respondeu.');
     }
-    if (res.token) localStorage.setItem('jwtToken', res.token);
-    if (res.refreshToken) localStorage.setItem('refreshToken', res.refreshToken);
-    return res.user;
+    return res;
+  },
+  /**
+   * R22-S5: o endpoint existe e revoga o refresh token, mas o front nunca chamava — "sair"
+   * apagava o localStorage e deixava um refresh token VÁLIDO POR 30 DIAS no servidor.
+   * Best-effort: se a rede falhar, o logout local acontece de qualquer forma.
+   */
+  logout: async (refreshToken: string): Promise<void> => {
+    try {
+      await request('/auth/logout', { method: 'POST', body: { refreshToken } });
+    } catch {
+      /* sessão local é encerrada mesmo sem confirmação do servidor */
+    }
   },
   googleLogin: async (idToken: string, email: string, name: string): Promise<User> => {
     const res = await request<{ user: User, token: string, refreshToken?: string }>('/auth/google-login', { method: 'POST', body: { idToken, email, name } });

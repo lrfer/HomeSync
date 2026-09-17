@@ -4,6 +4,25 @@ export interface SyncAction {
   id?: string;
   data?: any;
   timestamp?: number;
+  /**
+   * Usuário que originou a alteração.
+   *
+   * R22-S6: a fila não sabia de quem era. Como `useOfflineSync` drena no boot ANTES do guard de
+   * `currentUser`, uma alteração pendente do usuário A era reenviada com o token de B — gravando
+   * o dado de um na família do outro. Limpar tudo no logout resolveria o vazamento mas jogaria
+   * fora o trabalho offline de A; com o dono marcado, a ação espera A voltar e nunca sobe como B.
+   */
+  ownerUserId?: string;
+}
+
+/** Id do usuário logado no momento, para carimbar/filtrar a fila. */
+export function currentOwnerUserId(): string | undefined {
+  try {
+    const raw = localStorage.getItem('currentUser');
+    return raw ? (JSON.parse(raw).id as string | undefined) : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 const DB_NAME = 'homesync_offline_db';
@@ -88,7 +107,11 @@ export async function addToSyncQueue(action: SyncAction): Promise<void> {
     return new Promise((resolve, reject) => {
       const transaction = db.transaction(QUEUE_STORE, 'readwrite');
       const store = transaction.objectStore(QUEUE_STORE);
-      const request = store.add({ ...action, timestamp: Date.now() });
+      const request = store.add({
+        ...action,
+        ownerUserId: action.ownerUserId ?? currentOwnerUserId(),
+        timestamp: Date.now()
+      });
       request.onerror = () => reject(request.error);
       request.onsuccess = () => resolve();
     });

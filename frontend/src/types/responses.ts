@@ -299,7 +299,6 @@ export interface UserProfileDto {
   id?: string;
   name: string;
   avatarUrl?: string | null;
-  readOnlyPin?: string | null;
   ownerId?: string | null;
   createdAt?: string;
 }

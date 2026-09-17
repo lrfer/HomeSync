@@ -15,6 +15,27 @@ export async function addToSyncQueue(action: SyncAction): Promise<void> {
   window.dispatchEvent(new Event('offline-queue-changed'));
 }
 
+/**
+ * Apaga TUDO que o dispositivo guarda da sessão: fila de mutações pendentes e os caches offline
+ * (receitas, despensa, compras, tags).
+ *
+ * R22-S6: o logout limpava só o localStorage e os caches em memória. O IndexedDB ficava intacto,
+ * então (a) a despensa/lista/receitas da família anterior seguiam legíveis no aparelho depois de
+ * sair, e (b) a fila pendente era drenada no próximo boot COM O TOKEN DO PRÓXIMO USUÁRIO —
+ * `useOfflineSync` roda antes do guard de `currentUser` —, escrevendo os dados de um na família
+ * do outro. Em app de cozinha compartilhada (tablet da casa) esse é o caminho mais provável de
+ * vazamento real.
+ */
+export async function clearAllOfflineData(): Promise<void> {
+  await Promise.all([
+    dbQueue.clearSyncQueue(),
+    dbQueue.setCacheData('recipes', []),
+    dbQueue.setCacheData('pantry', []),
+    dbQueue.setCacheData('shopping', []),
+    dbQueue.setCacheData('tags', [])
+  ]);
+}
+
 export async function clearSyncQueue(): Promise<void> {
   await dbQueue.clearSyncQueue();
   window.dispatchEvent(new Event('offline-queue-changed'));
@@ -164,7 +185,15 @@ export async function syncOfflineData(apiCallbacks: ApiCallbacks, force: boolean
 
   syncInProgress = true;
   try {
-    const queue = await getSyncQueue();
+    const storedQueue = await getSyncQueue();
+
+    // R22-S6: só reenvia o que pertence a QUEM ESTÁ LOGADO AGORA. A drenagem roda no boot, antes
+    // do guard de `currentUser`, então sem este filtro a alteração pendente do usuário anterior
+    // subia com o token do atual — gravando o dado de um na família do outro. Ação sem dono é
+    // legada (enfileirada antes deste campo existir) e segue o comportamento antigo.
+    const ownerUserId = dbQueue.currentOwnerUserId();
+    const queue = storedQueue.filter(a => !a.ownerUserId || a.ownerUserId === ownerUserId);
+
     if (queue.length === 0) {
       syncRetryCount = 0;
       return true;

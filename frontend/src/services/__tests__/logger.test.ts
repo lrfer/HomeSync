@@ -45,7 +45,11 @@ describe('sendLog', () => {
   it('adiciona ao array existente ao enfileirar', async () => {
     const existing: ClientLog[] = [{ level: 'Warning', source: 'Frontend-Web', message: 'Anterior' }];
     (global.fetch as jest.Mock).mockRejectedValueOnce(new Error('Network error'));
-    (localStorage.getItem as jest.Mock).mockReturnValueOnce(JSON.stringify(existing));
+    // R22-F1: o envio passou a ler também o jwtToken (para atribuir o log ao usuário), então
+    // mockReturnValueOnce seria consumido pela chamada errada. Mock por CHAVE é à prova disso.
+    (localStorage.getItem as jest.Mock).mockImplementation((key: string) =>
+      key === 'offline_logs' ? JSON.stringify(existing) : null
+    );
 
     await sendLog(mockLog);
 
@@ -207,7 +211,12 @@ describe('setupGlobalErrorHandlers — callbacks dos eventos', () => {
     expect(body.stackTrace).toBe('foo.js:5:10');
   });
 
-  it('error listener lê userId e email do localStorage', () => {
+  /**
+   * R22-S14: o log carregava o e-mail do usuário em TODO erro e ele ia parar em texto plano na
+   * tabela de logs lida pelo painel admin. O userId basta para correlacionar. O teste agora
+   * garante que o e-mail NÃO vai junto.
+   */
+  it('error listener envia userId mas NÃO envia o e-mail do usuário', () => {
     (global.fetch as jest.Mock).mockResolvedValue({ ok: true });
     const user = { id: 'u42', email: 'user@test.com' };
     (localStorage.getItem as jest.Mock).mockImplementation((key: string) => {
@@ -219,7 +228,23 @@ describe('setupGlobalErrorHandlers — callbacks dos eventos', () => {
 
     const body = JSON.parse((global.fetch as jest.Mock).mock.calls[0][1].body);
     expect(body.userId).toBe('u42');
-    expect(body.userEmail).toBe('user@test.com');
+    expect(body.userEmail).toBeUndefined();
+  });
+
+  /**
+   * R22-F1: o header Authorization não era enviado e o endpoint exigia auth → 401 em toda
+   * chamada, e como 401 RESOLVE o fetch, o log sumia sem deixar rastro.
+   */
+  it('envia o Authorization quando há sessão', () => {
+    (global.fetch as jest.Mock).mockResolvedValue({ ok: true });
+    (localStorage.getItem as jest.Mock).mockImplementation((key: string) =>
+      key === 'jwtToken' ? 'token-abc' : null
+    );
+
+    window.dispatchEvent(new ErrorEvent('error', { message: 'Erro qualquer' }));
+
+    const headers = (global.fetch as jest.Mock).mock.calls[0][1].headers;
+    expect(headers['Authorization']).toBe('Bearer token-abc');
   });
 
   it('unhandledrejection listener envia log com mensagem da rejeição (Error)', () => {

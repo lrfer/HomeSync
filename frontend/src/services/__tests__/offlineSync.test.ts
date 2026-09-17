@@ -20,6 +20,16 @@ jest.mock('../indexedDbQueue', () => {
     __setStore: (name: string, items: any[]) => { stores[name] = items.map(i => ({ ...i })); },
     __getStore: (name: string) => stores[name] ?? [],
     __resetStores: () => { stores = {}; },
+    // R22-S6: a fila passou a carimbar o dono da ação para nunca reenviar alteração de um
+    // usuário sob o token de outro. O mock espelha o módulo real.
+    currentOwnerUserId: jest.fn(() => {
+      try {
+        const raw = localStorage.getItem('currentUser');
+        return raw ? JSON.parse(raw).id : undefined;
+      } catch {
+        return undefined;
+      }
+    }),
     getSyncQueue: jest.fn(async () => [...queue]),
     addToSyncQueue: jest.fn(async (action: SyncAction) => {
       queue.push({ ...action, dbId: nextDbId++, timestamp: Date.now() });

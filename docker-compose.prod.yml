@@ -27,6 +27,15 @@ services:
     environment:
       # Fecha o bloqueador #1: NÃO rodar em Development em produção.
       - ASPNETCORE_ENVIRONMENT=Production
+      # R22-S3: redundante por segurança. DevAuthOptions.ThrowIfEnabledOutsideDevelopment já
+      # DERRUBA a aplicação na inicialização se qualquer um destes vier true fora de Development —
+      # um .env de produção que herdou uma flag de dev falha alto em vez de subir inseguro.
+      - DevAuth__AllowHeaderIdentity=false
+      - DevAuth__AllowAnonymousSeed=false
+      - DevAuth__AllowArbitraryActiveProfile=false
+      # Proxy TLS confiável à frente. Sem isto o default é só loopback (fail-closed) e o
+      # X-Forwarded-For do seu proxy é ignorado, colapsando o rate-limit por IP.
+      - ForwardedHeaders__KnownNetworks__0=${TRUSTED_PROXY_NETWORK:-172.16.0.0/12}
       - ConnectionStrings__DefaultConnection=Host=db;Database=${POSTGRES_DB:-HomeSyncDb};Username=${POSTGRES_USER:?};Password=${POSTGRES_PASSWORD:?}
       - ConnectionStrings__Redis=redis:6379,password=${REDIS_PASSWORD:?}
       - Jwt__Secret=${JWT_SECRET:?defina JWT_SECRET aleatório com >=32 chars no .env}

@@ -10,6 +10,15 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react()],
+    // R22: testar no celular exigia ngrok porque o dev server só escutava em localhost — e expor
+    // o backend por túnel público era justamente o que transformava os atalhos de Development
+    // (identidade por header, seed anônimo) em bypass de auth alcançável pela internet.
+    // `host: true` escuta em 0.0.0.0, então o celular abre direto pelo IP da máquina na LAN
+    // (http://192.168.x.x:5173) sem túnel nenhum. Ver "Testar no celular" no README.
+    server: {
+      host: true,
+      port: 5173,
+    },
     define: {
       'process.env.VITE_API_BASE_URL': JSON.stringify(apiBaseUrl),
       'import.meta.env.VITE_API_BASE_URL': JSON.stringify(apiBaseUrl),

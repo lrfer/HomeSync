@@ -19,14 +19,14 @@ namespace HomeSync.Api.Controllers;
 public class SeedController : BaseApiController
 {
     private readonly IMediatorBus _mediator;
-    private readonly IWebHostEnvironment _environment;
+    private readonly Architecture.Security.DevAuthOptions _devAuth;
 
     public SeedController(
         IMediatorBus mediator,
-        IWebHostEnvironment environment)
+        Microsoft.Extensions.Options.IOptions<Architecture.Security.DevAuthOptions> devAuth)
     {
         _mediator = mediator;
-        _environment = environment;
+        _devAuth = devAuth.Value;
     }
 
     /// <summary>
@@ -38,8 +38,10 @@ public class SeedController : BaseApiController
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> Seed()
     {
-        // Segurança avançada: Seeding é bloqueado em produção a menos que o solicitante seja um SystemAdmin logado
-        if (!_environment.IsDevelopment() && !User.IsInRole(Roles.SystemAdmin))
+        // R22-S4: o seed ESCREVE no banco. Antes qualquer um chamava anonimamente em Development —
+        // e como o docker-compose base roda em Development atrás do túnel ngrok, isso era escrita
+        // anônima vinda da internet. Agora anônimo exige a flag opt-in; caso contrário, SystemAdmin.
+        if (!_devAuth.AllowAnonymousSeed && !User.IsInRole(Roles.SystemAdmin))
             throw new Exceptions.ForbiddenException("error.seedingNotAllowed");
 
         // 1. Criar Perfil de Exemplo se não houver
@@ -49,8 +51,7 @@ public class SeedController : BaseApiController
         {
             userProfile = new UserProfile
             {
-                Name = "Chef Luiz",
-                ReadOnlyPin = "1234"
+                Name = "Chef Luiz"
             };
             userProfile = await _mediator.SendAsync(new CreateProfileCommand(userProfile));
         }

@@ -40,8 +40,23 @@ public class Recipe : IEntity
     /// <summary>URL ou base64 da imagem da receita.</summary>
     public string? ImageUrl { get; set; }
 
-    /// <summary>ID do perfil/usuário dono da receita.</summary>
+    /// <summary>
+    /// Fronteira de INQUILINATO: a casa a que esta receita pertence (FamilyId, ou o UserId de quem
+    /// ainda não está em família). Não é "o dono pessoa" — ver <see cref="CreatedByUserId"/>.
+    /// </summary>
     public string? ProfileId { get; set; }
+
+    /// <summary>
+    /// AUTORIA: quem criou. Anulável de propósito — vira null quando a pessoa exclui a conta, e a
+    /// receita segue com a família.
+    ///
+    /// R22: <see cref="ProfileId"/> acumulava os dois papéis ("perfil/usuário dono"), que têm
+    /// tempos de vida diferentes: inquilinato precisa ser estável, autoria precisa ser
+    /// transferível. Por serem a mesma coluna, não dava para transferir a posse sem mover a
+    /// fronteira de segurança — e era isso que fazia receita pré-família sumir na exclusão de
+    /// conta. É o mesmo padrão que <c>PurchaseRecord</c> já usava (ProfileId + FinishedByUserId).
+    /// </summary>
+    public string? CreatedByUserId { get; set; }
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;

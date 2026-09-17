@@ -1,15 +1,24 @@
 using System.Security.Claims;
 using FluentAssertions;
+using HomeSync.Api.Architecture.Security;
 using HomeSync.Api.Services;
 using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using Moq;
 
 namespace HomeSync.Api.Tests.Services;
 
 public class UserContextTests
 {
-    private static UserContext CriarContexto(ClaimsPrincipal? principal = null, string? activeProfileIdHeader = null, string env = "Production")
+    /// <summary>
+    /// R22-S3: os atalhos de dev deixaram de depender de <c>IHostEnvironment</c> e passaram a ser
+    /// flags explícitas (<see cref="DevAuthOptions"/>). O default aqui é TUDO desligado — o mesmo
+    /// que a aplicação usa, inclusive em Development.
+    /// </summary>
+    private static UserContext CriarContexto(
+        ClaimsPrincipal? principal = null,
+        string? activeProfileIdHeader = null,
+        DevAuthOptions? devAuth = null)
     {
         var httpContext = new DefaultHttpContext();
 
@@ -22,10 +31,7 @@ public class UserContextTests
         var accessor = new Mock<IHttpContextAccessor>();
         accessor.Setup(a => a.HttpContext).Returns(httpContext);
 
-        var environment = new Mock<IHostEnvironment>();
-        environment.Setup(e => e.EnvironmentName).Returns(env);
-
-        return new UserContext(accessor.Object, environment.Object);
+        return new UserContext(accessor.Object, Options.Create(devAuth ?? new DevAuthOptions()));
     }
 
     private static ClaimsPrincipal PrincipalCom(params Claim[] claims)
@@ -140,14 +146,60 @@ public class UserContextTests
     }
 
     [Fact]
-    public void ActiveProfileId_HeaderArbitrarioEmDevelopment_EhHonrado()
+    public void ActiveProfileId_HeaderArbitrarioComFlagLigada_EhHonrado()
     {
         var principal = PrincipalCom(
             new Claim(ClaimTypes.NameIdentifier, "user-123"),
             new Claim("FamilyId", "family-456"));
-        var sut = CriarContexto(principal, activeProfileIdHeader: "profile-custom", env: "Development");
+        var sut = CriarContexto(
+            principal,
+            activeProfileIdHeader: "profile-custom",
+            devAuth: new DevAuthOptions { AllowArbitraryActiveProfile = true });
 
         sut.ActiveProfileId.Should().Be("profile-custom");
+    }
+
+    /// <summary>
+    /// R22-S3: o teste que garante a correção — estar em Development não basta mais. Sem a flag
+    /// explícita, um X-Active-Profile-Id de outra família é ignorado e cai no perfil real.
+    /// </summary>
+    [Fact]
+    public void ActiveProfileId_HeaderArbitrarioSemFlag_EhIgnorado()
+    {
+        var principal = PrincipalCom(
+            new Claim(ClaimTypes.NameIdentifier, "user-123"),
+            new Claim("FamilyId", "family-456"));
+        var sut = CriarContexto(principal, activeProfileIdHeader: "familia-da-vitima");
+
+        sut.ActiveProfileId.Should().Be("family-456");
+    }
+
+    [Fact]
+    public void UserId_HeaderXUserIdSemFlag_EhIgnorado()
+    {
+        var httpContext = new DefaultHttpContext();
+        httpContext.Request.Headers["X-User-Id"] = "user-falsificado";
+        var accessor = new Mock<IHttpContextAccessor>();
+        accessor.Setup(a => a.HttpContext).Returns(httpContext);
+
+        var sut = new UserContext(accessor.Object, Options.Create(new DevAuthOptions()));
+
+        sut.UserId.Should().BeNull();
+    }
+
+    [Fact]
+    public void UserId_HeaderXUserIdComFlagLigada_EhAceito()
+    {
+        var httpContext = new DefaultHttpContext();
+        httpContext.Request.Headers["X-User-Id"] = "user-de-teste";
+        var accessor = new Mock<IHttpContextAccessor>();
+        accessor.Setup(a => a.HttpContext).Returns(httpContext);
+
+        var sut = new UserContext(
+            accessor.Object,
+            Options.Create(new DevAuthOptions { AllowHeaderIdentity = true }));
+
+        sut.UserId.Should().Be("user-de-teste");
     }
 
     [Fact]

@@ -1,18 +1,19 @@
 using System.Security.Claims;
+using HomeSync.Api.Architecture.Security;
 using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 
 namespace HomeSync.Api.Services;
 
 public class UserContext : IUserContext
 {
     private readonly IHttpContextAccessor _httpContextAccessor;
-    private readonly IHostEnvironment _env;
+    private readonly DevAuthOptions _devAuth;
 
-    public UserContext(IHttpContextAccessor httpContextAccessor, IHostEnvironment env)
+    public UserContext(IHttpContextAccessor httpContextAccessor, IOptions<DevAuthOptions> devAuth)
     {
         _httpContextAccessor = httpContextAccessor;
-        _env = env;
+        _devAuth = devAuth.Value;
     }
 
     private ClaimsPrincipal? User => _httpContextAccessor.HttpContext?.User;
@@ -24,8 +25,9 @@ public class UserContext : IUserContext
             var id = User?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             if (!string.IsNullOrEmpty(id)) return id;
 
-            // Permitir cabeçalhos e query string apenas em ambiente de Desenvolvimento/Teste local
-            if (_env.IsDevelopment())
+            // Identidade por header/query: atalho de desenvolvimento OPT-IN (DevAuth:AllowHeaderIdentity).
+            // Antes bastava ASPNETCORE_ENVIRONMENT=Development — o default do docker-compose base.
+            if (_devAuth.AllowHeaderIdentity)
             {
                 var httpContext = _httpContextAccessor.HttpContext;
                 if (httpContext != null)
@@ -44,7 +46,7 @@ public class UserContext : IUserContext
             return null;
         }
     }
-    
+
     public string? FamilyId
     {
         get
@@ -52,8 +54,7 @@ public class UserContext : IUserContext
             var famId = User?.FindFirst("FamilyId")?.Value;
             if (!string.IsNullOrEmpty(famId)) return famId;
 
-            // Permitir cabeçalhos apenas em ambiente de Desenvolvimento
-            if (_env.IsDevelopment())
+            if (_devAuth.AllowHeaderIdentity)
             {
                 var httpContext = _httpContextAccessor.HttpContext;
                 if (httpContext != null)
@@ -78,8 +79,7 @@ public class UserContext : IUserContext
             var role = User?.FindFirst(ClaimTypes.Role)?.Value;
             if (!string.IsNullOrEmpty(role)) return role;
 
-            // Permitir cabeçalhos apenas em ambiente de Desenvolvimento
-            if (_env.IsDevelopment())
+            if (_devAuth.AllowHeaderIdentity)
             {
                 var httpContext = _httpContextAccessor.HttpContext;
                 if (httpContext != null)
@@ -111,12 +111,11 @@ public class UserContext : IUserContext
                 // R19-SEC: header/query é escolhido pelo CLIENTE — só é honrado se corresponder
                 // a um perfil que o usuário autenticado de fato possui (seu UserId ou FamilyId).
                 // Antes, qualquer usuário autenticado podia ler/escrever dados de OUTRA família
-                // enviando X-Active-Profile-Id arbitrário (IDOR). Exceções: Development
-                // (seed/testes locais) e SystemAdmin (acesso global por mandato — SeedController
-                // em produção seta o header para o perfil sendo populado).
+                // enviando X-Active-Profile-Id arbitrário (IDOR). Exceções: SystemAdmin (acesso
+                // global por mandato) e o atalho opt-in DevAuth:AllowArbitraryActiveProfile.
                 if (!string.IsNullOrEmpty(requestedProfileId))
                 {
-                    bool allowed = _env.IsDevelopment()
+                    bool allowed = _devAuth.AllowArbitraryActiveProfile
                         || requestedProfileId == UserId
                         || requestedProfileId == FamilyId
                         || Role == HomeSync.Api.Models.Roles.SystemAdmin;
@@ -137,4 +136,3 @@ public class UserContext : IUserContext
         }
     }
 }
-

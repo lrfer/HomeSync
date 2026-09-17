@@ -81,6 +81,9 @@ public class CqrsPipelineIntegrationTests
         // Espelha a DI de produção (DependencyInjectionExtensions).
         services.AddScoped<HomeSync.Api.Features.Recipes.Services.IRecipeAvailabilityCalculator, HomeSync.Api.Features.Recipes.Services.RecipeAvailabilityCalculator>();
         services.AddScoped<HomeSync.Api.Features.Auth.Services.IFamilyAdminTransferService, HomeSync.Api.Features.Auth.Services.FamilyAdminTransferService>();
+        // R22: migração de ativos compartilhados entre casas (JoinFamily / DeleteUserAccount).
+        services.AddScoped<HomeSync.Api.Features.Auth.Services.IHouseholdDataMigrationService, HomeSync.Api.Features.Auth.Services.HouseholdDataMigrationService>();
+        services.AddScoped<HomeSync.Api.Features.Auth.Services.ILoginAttemptTracker, HomeSync.Api.Features.Auth.Services.LoginAttemptTracker>();
         services.AddScoped<HomeSync.Api.Features.Diet.Services.IDietLogWriter, HomeSync.Api.Features.Diet.Services.DietLogWriter>();
         services.AddScoped<HomeSync.Api.Features.MealPlan.Services.IMealPlanWriter, HomeSync.Api.Features.MealPlan.Services.MealPlanWriter>();
         services.AddScoped<ITagService, TagService>();
@@ -846,6 +849,77 @@ public class CqrsPipelineIntegrationTests
             (await ctx.PantryItems.AnyAsync(p => p.Id == pantryItem.Id)).Should().BeFalse("pantry items should be cascade-deleted");
             (await ctx.ShoppingItems.AnyAsync(s => s.Id == shoppingItem.Id)).Should().BeFalse("shopping items should be cascade-deleted");
             (await ctx.DietLogs.AnyAsync(d => d.Id == dietLog.Id)).Should().BeFalse("diet logs should be cascade-deleted");
+        }
+    }
+
+    /// <summary>
+    /// R22: o comportamento que mudou. Receita criada por um membro ANTES de entrar na família
+    /// tinha ProfileId = UserId. Ao entrar, sumia da tela (as queries passam a filtrar por
+    /// FamilyId) e, ao excluir a conta, era APAGADA — o "minhas receitas sumiram".
+    ///
+    /// Agora: entrar na família migra o dado solo para a casa, e excluir a conta deixa o
+    /// patrimônio compartilhado com ela, apenas anonimizando a autoria. O diário alimentar, por
+    /// ser dado pessoal, continua sendo apagado.
+    /// </summary>
+    [Fact]
+    public async Task DeleteUserAccount_ComFamilia_TransfereAtivosCompartilhadosEApagaDadoPessoal()
+    {
+        // 1. Usuário cria conta SOLO e já produz dados (ProfileId = UserId).
+        string userId;
+        {
+            await using var spInit = BuildTestServiceProvider($"init-{Guid.NewGuid()}");
+            var busInit = spInit.GetRequiredService<IMediatorBus>();
+            var novo = await busInit.SendAsync(new CreateUserCommand(
+                $"solo-{Guid.NewGuid()}@test.com", "Solo", "senha123", null));
+            userId = novo.Id!;
+        }
+
+        await using var spSolo = BuildTestServiceProvider(userId);
+        var busSolo = spSolo.GetRequiredService<IMediatorBus>();
+
+        var receitaSolo = await busSolo.SendAsync(new HomeSync.Api.Features.Recipes.CreateRecipeCommand(
+            new Recipe { Title = "Bolo da Vó", Servings = 4 }));
+        var dietLog = await busSolo.SendAsync(new UpsertDietLogCommand(new DietLog
+        {
+            Date = DateTime.SpecifyKind(DateTime.UtcNow.Date, DateTimeKind.Utc),
+            Entries = new List<DietEntry>
+            {
+                new DietEntry { Title = "Café", Quantity = 100, Unit = "g", Macros = new Macros { Calories = 50 } }
+            }
+        }));
+
+        // 2. Uma família existe e o usuário entra nela.
+        var dono = await busSolo.SendAsync(new CreateUserCommand(
+            $"dono-{Guid.NewGuid()}@test.com", "Dono", "senha123", null));
+        var family = await busSolo.SendAsync(new CreateFamilyCommand("Casa R22", dono.Id!));
+
+        (await busSolo.SendAsync(new JoinFamilyCommand(userId, family.FamilyCode))).Should().BeTrue();
+
+        // A receita solo acompanhou a pessoa para dentro da casa em vez de virar órfã.
+        using (var scope = spSolo.CreateScope())
+        {
+            var ctx = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var receitaDb = await ctx.Recipes.AsNoTracking().FirstAsync(r => r.Id == receitaSolo.Id);
+            receitaDb.ProfileId.Should().Be(family.Id, "dado solo migra para a família ao entrar");
+            receitaDb.CreatedByUserId.Should().Be(userId, "a autoria é preservada enquanto a conta existe");
+        }
+
+        // 3. O usuário exclui a conta.
+        await busSolo.SendAsync(new DeleteUserAccountCommand(userId));
+
+        using (var scope = spSolo.CreateScope())
+        {
+            var ctx = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+            (await ctx.Users.AnyAsync(u => u.Id == userId)).Should().BeFalse();
+
+            var receitaDb = await ctx.Recipes.AsNoTracking().FirstOrDefaultAsync(r => r.Id == receitaSolo.Id);
+            receitaDb.Should().NotBeNull("a receita é patrimônio da casa e não pode sumir com a conta");
+            receitaDb!.ProfileId.Should().Be(family.Id);
+            receitaDb.CreatedByUserId.Should().BeNull("a autoria é anonimizada na exclusão");
+
+            (await ctx.DietLogs.AnyAsync(d => d.Id == dietLog.Id))
+                .Should().BeFalse("diário alimentar é dado pessoal e continua sendo apagado");
         }
     }
 

@@ -19,10 +19,5 @@ public class UserProfileDto
     /// URL para o avatar ou ícone do perfil (opcional).
     /// </summary>
     public string? AvatarUrl { get; set; }
-
-    /// <summary>
-    /// PIN de acesso para o modo de visualização somente leitura (opcional).
-    /// </summary>
-    public string? ReadOnlyPin { get; set; }
 }
 

@@ -50,16 +50,39 @@ static string ClientPartitionKey(HttpContext httpContext) =>
     ?? httpContext.Request.Headers["X-Forwarded-For"].FirstOrDefault()
     ?? "unknown";
 
+static RateLimitPartition<string> FixedWindowByClient(HttpContext httpContext, int permitLimit, TimeSpan window) =>
+    RateLimitPartition.GetFixedWindowLimiter(ClientPartitionKey(httpContext), _ => new FixedWindowRateLimiterOptions
+    {
+        Window = window,
+        PermitLimit = permitLimit,
+        QueueLimit = 0,
+        QueueProcessingOrder = QueueProcessingOrder.OldestFirst
+    });
+
 builder.Services.AddRateLimiter(options =>
 {
-    options.AddPolicy("LoginPolicy", httpContext =>
-        RateLimitPartition.GetFixedWindowLimiter(ClientPartitionKey(httpContext), _ => new FixedWindowRateLimiterOptions
-        {
-            Window = TimeSpan.FromMinutes(1),
-            PermitLimit = 10,
-            QueueLimit = 0,
-            QueueProcessingOrder = QueueProcessingOrder.OldestFirst
-        }));
+    // R22-T1: antes TODO endpoint de /auth dividia um único balde de 10/min por IP. Isso
+    // misturava orçamentos com perfis de uso opostos: refresh/logout legítimos (vários por
+    // sessão, várias abas) consumiam o mesmo saldo do brute-force de senha, então o usuário
+    // honesto tomava 429 no refresh e era deslogado, enquanto 10 tentativas/min de senha
+    // seguiam liberadas. Agora cada fluxo tem o seu, dimensionado pelo risco.
+
+    // Adivinhação de senha/TOTP: o mais restrito.
+    options.AddPolicy("LoginPolicy", httpContext => FixedWindowByClient(httpContext, 10, TimeSpan.FromMinutes(1)));
+
+    // Criação de conta: anônima e sem convite — limita cadastro em massa.
+    options.AddPolicy("RegisterPolicy", httpContext => FixedWindowByClient(httpContext, 5, TimeSpan.FromHours(1)));
+
+    // Rotação de token: alto volume legítimo, risco baixo (exige refresh token válido).
+    options.AddPolicy("TokenPolicy", httpContext => FixedWindowByClient(httpContext, 60, TimeSpan.FromMinutes(1)));
+
+    // Recuperação de senha: cada acerto dispara um e-mail — limita uso como canhão de spam.
+    options.AddPolicy("PasswordResetPolicy", httpContext => FixedWindowByClient(httpContext, 5, TimeSpan.FromMinutes(15)));
+
+    // R22-T3: OCR é POST multimodal PAGO ao Gemini (com 3 retries). Sem limite, um membro
+    // autenticado amplificava custo à vontade.
+    options.AddPolicy("OcrPolicy", httpContext => FixedWindowByClient(httpContext, 12, TimeSpan.FromMinutes(1)));
+
     options.AddPolicy("LogsClientPolicy", httpContext =>
         RateLimitPartition.GetFixedWindowLimiter(ClientPartitionKey(httpContext), _ => new FixedWindowRateLimiterOptions
         {
@@ -152,9 +175,47 @@ var forwardedOptions = new ForwardedHeadersOptions
 {
     ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
 };
-forwardedOptions.KnownIPNetworks.Clear();
-forwardedOptions.KnownProxies.Clear();
+
+// R22-S10: confiar em QUALQUER origem (KnownProxies vazio) só é seguro se a API for inalcançável
+// direto — mas o docker-compose base publica 5000:8080 e o próprio .prod.yml admite não conseguir
+// remover essa porta. Exposta direto, X-Forwarded-For vira spoof livre e o rate-limit por IP cai.
+// Agora a lista de proxies confiáveis vem da configuração; o modo "confia em todos" continua
+// possível, mas precisa ser pedido explicitamente.
+var trustedProxies = builder.Configuration.GetSection("ForwardedHeaders:KnownProxies").Get<string[]>() ?? Array.Empty<string>();
+var trustedNetworks = builder.Configuration.GetSection("ForwardedHeaders:KnownNetworks").Get<string[]>() ?? Array.Empty<string>();
+var trustAnyProxy = builder.Configuration.GetValue<bool>("ForwardedHeaders:TrustAnyProxy");
+
+if (trustAnyProxy)
+{
+    forwardedOptions.KnownIPNetworks.Clear();
+    forwardedOptions.KnownProxies.Clear();
+}
+else if (trustedProxies.Length > 0 || trustedNetworks.Length > 0)
+{
+    forwardedOptions.KnownIPNetworks.Clear();
+    forwardedOptions.KnownProxies.Clear();
+    foreach (var proxy in trustedProxies)
+    {
+        if (System.Net.IPAddress.TryParse(proxy, out var ip)) forwardedOptions.KnownProxies.Add(ip);
+    }
+    foreach (var network in trustedNetworks)
+    {
+        // Formato CIDR, ex.: "172.16.0.0/12" (rede padrão do Docker).
+        var parts = network.Split('/', 2);
+        if (parts.Length == 2 && System.Net.IPAddress.TryParse(parts[0], out var prefix) && int.TryParse(parts[1], out var length))
+        {
+            forwardedOptions.KnownIPNetworks.Add(new System.Net.IPNetwork(prefix, length));
+        }
+    }
+}
+// Sem configuração: mantém o default do ASP.NET (só loopback), que é o fail-closed.
+
 app.UseForwardedHeaders(forwardedOptions);
+
+// R22-S3: rede de segurança — atalho de auth de dev ligado fora de Development derruba o app
+// na inicialização em vez de subir inseguro em silêncio.
+app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<HomeSync.Api.Architecture.Security.DevAuthOptions>>()
+    .Value.ThrowIfEnabledOutsideDevelopment(app.Environment);
 
 // === Inicializar PostgreSQL ===
 await app.InitializeDatabaseAsync();

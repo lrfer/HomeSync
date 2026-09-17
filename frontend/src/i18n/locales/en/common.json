@@ -134,14 +134,20 @@
       "brandRequired": "Brand is required.",
       "brandTooLong": "The brand is too long.",
       "barcodeRequired": "Barcode is required.",
-      "barcodeInvalidFormat": "Invalid barcode format."
+      "barcodeInvalidFormat": "Invalid barcode format.",
+      "quantityMustBePositive": "Quantity must be greater than zero.",
+      "servingsMustBePositive": "Servings must be greater than zero.",
+      "invalidRole": "Invalid role.",
+      "invalidTab": "Unknown tab permission.",
+      "invalidLogLevel": "Invalid log level."
     },
     "tagNotFound": "Tag not found.",
     "tagMaxTwoLevels": "Tags have at most 2 levels (main tag and subtag).",
     "tagNameRequired": "Please enter a tag name.",
     "tagAlreadyExists": "A tag with that name already exists at this level.",
     "cannotDeleteDefaultTag": "The \"General\" tag cannot be removed — it is where untagged items go.",
-    "profileRequired": "No active profile selected."
+    "profileRequired": "No active profile selected.",
+    "tooManyLoginAttempts": "Too many login attempts. Wait a few minutes and try again."
   },
   "success": {
     "sessionEnded": "Session ended successfully.",

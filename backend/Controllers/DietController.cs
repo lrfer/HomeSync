@@ -125,6 +125,8 @@ public class DietController : BaseApiController
     /// <response code="200">Dados nutricionais extraídos com sucesso.</response>
     /// <response code="400">Nenhum arquivo enviado ou inválido.</response>
     [HttpPost("ocr-nutrition")]
+    [RequestSizeLimit(Models.ApiLimits.MaxOcrFileSize)]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("OcrPolicy")]
     [ProducesResponseType(typeof(NutritionOcrResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> OcrNutrition(IFormFile file, CancellationToken cancellationToken)

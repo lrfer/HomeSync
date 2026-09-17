@@ -58,15 +58,18 @@ public class GetRecipeByIdQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ActiveProfileIdVazio_RetornaReceitaSemVerificacao()
+    /// <summary>
+    /// R22-S16: garantia o FAIL-OPEN — perfil ativo vazio devolvia receita de qualquer família.
+    /// </summary>
+    public async Task Handle_ActiveProfileIdVazio_LancaForbidden()
     {
         var recipe = new Recipe { Id = "r-1", Title = "Risoto", ProfileId = "qualquer-perfil" };
 
         _contextMock.Setup(c => c.ActiveProfileId).Returns(string.Empty);
         _repoMock.Setup(r => r.GetByIdAsync("r-1")).ReturnsAsync(recipe);
 
-        var result = await _sut.HandleAsync(new GetRecipeByIdQuery("r-1"));
+        var act = async () => await _sut.HandleAsync(new GetRecipeByIdQuery("r-1"));
 
-        result.Should().NotBeNull();
+        await act.Should().ThrowAsync<HomeSync.Api.Exceptions.ForbiddenException>();
     }
 }

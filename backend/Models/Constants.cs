@@ -21,12 +21,23 @@ public static class AllowedTabs
     public const string RemoveMember = "remove_member";
 }
 
+public static class ApiLimits
+{
+    /// <summary>
+    /// Teto do upload de OCR. R22-S12: só o endpoint de cupom fiscal tinha limite; despensa e
+    /// dieta liam o arquivo inteiro num MemoryStream ANTES de validar a assinatura e mandavam
+    /// ao Gemini. Vale para os três.
+    /// </summary>
+    public const long MaxOcrFileSize = 10_000_000; // 10 MB
+}
+
 public static class CacheKeys
 {
     public static string GetUserPermissionsKey(string userId) => $"UserPerms_{userId}";
     public static string GetProfileOwnerKey(string profileId) => $"profile_owner_{profileId}";
     public static string GetTotpPendingKey(string pendingToken) => $"totp_pending:{pendingToken}";
     public static string GetTotpSetupKey(string userId) => $"totp_setup:{userId}";
+    public static string GetLoginAttemptsKey(string email) => $"login_attempts:{email}";
 
     // Lock distribuído de migração (usado pelo ConnectionMultiplexer direto, fora do InstanceName "HomeSync_").
     public const string MigrationLock = "homesync_migration_lock";

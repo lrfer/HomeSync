@@ -22,7 +22,7 @@ namespace HomeSync.Api.Controllers;
 [Authorize(Policy = "RequiresShopping")]
 public class ShoppingController : BaseApiController
 {
-    private const long MaxOcrFileSize = 10_000_000; // 10MB
+    private const long MaxOcrFileSize = Models.ApiLimits.MaxOcrFileSize;
     private readonly IMediatorBus _mediator;
     private readonly IHubContext<SyncHub> _hubContext;
     private readonly IAiAssistantService _iaService;
@@ -439,6 +439,7 @@ public class ShoppingController : BaseApiController
     /// <response code="401">Usuário não autenticado.</response>
     [HttpPost("parse-receipt-ocr")]
     [RequestSizeLimit(MaxOcrFileSize)]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("OcrPolicy")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -468,7 +469,7 @@ public class ShoppingController : BaseApiController
         var sanitizedItems = new List<DTOs.Responses.NfceItem>();
         double total = 0;
 
-        var profileId = _userContext.ActiveProfileId;
+        var profileId = _userContext.GetRequiredActiveProfileId();
 
         foreach (var item in parsedItems)
         {

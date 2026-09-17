@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { User } from '../types';
 import { clearApiCaches } from '../services/api/core';
+import { authApi } from '../services/api';
+import { clearAllOfflineData } from '../services/offlineSync';
 
 // =====================================================================
 // Tipos
@@ -137,12 +139,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const logout = useCallback(() => {
+    // R22-S5: revoga o refresh token no servidor ANTES de descartá-lo localmente. Sem isto ele
+    // seguia válido por 30 dias e "sair" não encerrava nada de fato.
+    const refreshToken = localStorage.getItem('refreshToken');
+    if (refreshToken) {
+      void authApi.logout(refreshToken);
+    }
+
     localStorage.removeItem('currentUser');
     localStorage.removeItem('activeProfileId');
     localStorage.removeItem('jwtToken');
     localStorage.removeItem('jwtToken:refreshedAt');
     localStorage.removeItem('refreshToken');
     clearApiCaches();
+
+    // R22-S6: o IndexedDB (caches offline + fila de mutações) sobrevivia ao logout. Encerrar
+    // sessão é UMA operação: os três armazenamentos saem juntos.
+    void clearAllOfflineData();
+
     setCurrentUserState(null);
     setActiveProfileState(null);
   }, []);

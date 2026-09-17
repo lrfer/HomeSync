@@ -25,9 +25,12 @@ public class TagService : ITagService
     /// </summary>
     private readonly Dictionary<string, Tag> _pendingByKey = new();
 
-    public TagService(IRepository<Tag> tags)
+    private readonly IUserContext _userContext;
+
+    public TagService(IRepository<Tag> tags, IUserContext userContext)
     {
         _tags = tags;
+        _userContext = userContext;
     }
 
     private static string PendingKey(string profileId, string scope, string? parentId, string name) =>
@@ -123,6 +126,7 @@ public class TagService : ITagService
             Name = clean,
             ParentId = parentId,
             ProfileId = profileId,
+            CreatedByUserId = _userContext.UserId,
             Scope = scope,
             UsageFrequency = 0,
             CreatedAt = DateTime.UtcNow,

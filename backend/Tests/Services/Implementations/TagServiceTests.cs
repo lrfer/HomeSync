@@ -33,7 +33,9 @@ public class TagServiceTests
             .Setup(r => r.GetByIdReadOnlyAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((string id, CancellationToken _) => _stored.FirstOrDefault(t => t.Id == id));
 
-        _sut = new TagService(_repoMock.Object);
+        var userContextMock = new Mock<HomeSync.Api.Services.IUserContext>();
+        userContextMock.Setup(u => u.UserId).Returns("user-1");
+        _sut = new TagService(_repoMock.Object, userContextMock.Object);
     }
 
     [Fact]

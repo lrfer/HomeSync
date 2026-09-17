@@ -29,13 +29,21 @@ public class CookRecipeCommandHandler : ICommandHandler<CookRecipeCommand, List<
 
     public async Task<List<string>> HandleAsync(CookRecipeCommand command, CancellationToken cancellationToken = default)
     {
+        // R22-B3: `servings` vinha do query string sem validação. Negativo era neutralizado mais
+        // à frente pelo guard `deductQty > 0` do handler do evento (nenhuma baixa), mas o log de
+        // auditoria registrava "cozinhou a receita X (-5 porções)" — histórico sujo sem efeito.
+        if (command.Servings <= 0)
+        {
+            throw new Exceptions.BadRequestException("error.validation.servingsMustBePositive");
+        }
+
         var recipe = await _mediator.QueryAsync(new GetRecipeByIdQuery(command.RecipeId), cancellationToken);
         if (recipe is null)
         {
             throw new Exceptions.NotFoundException("error.recipeNotFound");
         }
 
-        var profileId = _userContext.ActiveProfileId;
+        var profileId = _userContext.GetRequiredActiveProfileId();
         var userId = _userContext.UserId;
         var userName = _userContext.UserName ?? _userContext.UserEmail ?? "Usuário";
 

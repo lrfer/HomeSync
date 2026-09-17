@@ -32,7 +32,8 @@ public class CreateRecipeCommandHandler : ICommandHandler<CreateRecipeCommand, R
     public async Task<Recipe> HandleAsync(CreateRecipeCommand command, CancellationToken cancellationToken = default)
     {
         var recipe = command.Recipe;
-        recipe.ProfileId = _userContext.ActiveProfileId;
+        recipe.ProfileId = _userContext.GetRequiredActiveProfileId();
+        recipe.CreatedByUserId = _userContext.UserId;
         recipe.RecalculateMacrosFromIngredients();
         await _recipeRepository.CreateAsync(recipe);
         return recipe;
@@ -52,14 +53,26 @@ public class UpdateRecipeCommandHandler : ICommandHandler<UpdateRecipeCommand>
 
     public async Task HandleAsync(UpdateRecipeCommand command, CancellationToken cancellationToken = default)
     {
-        var recipe = command.Recipe;
-        recipe.ProfileId = _userContext.ActiveProfileId;
-        recipe.RecalculateMacrosFromIngredients();
+        var profileId = _userContext.GetRequiredActiveProfileId();
         var existing = await _recipeRepository.GetByIdAsync(command.Id, cancellationToken);
-        if (existing != null)
+
+        // R22-B5: checagem de dono no domínio, não só no controller.
+        if (existing == null)
         {
-            recipe.CreatedAt = existing.CreatedAt;
+            throw new Exceptions.NotFoundException("error.recipeNotFound");
         }
+        if (existing.ProfileId != profileId)
+        {
+            throw new Exceptions.ForbiddenException("error.accessDeniedNotYourProfile");
+        }
+
+        var recipe = command.Recipe;
+        recipe.ProfileId = profileId;
+        // Autoria é de quem CRIOU: editar não transfere. O DTO não carrega CreatedByUserId, então
+        // sem isto o Map traria null e a receita perderia o autor a cada edição.
+        recipe.CreatedByUserId = existing.CreatedByUserId;
+        recipe.CreatedAt = existing.CreatedAt;
+        recipe.RecalculateMacrosFromIngredients();
         _recipeRepository.Update(command.Id, recipe);
     }
 }

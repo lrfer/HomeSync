@@ -43,7 +43,11 @@ public class Tag : IEntity
     /// </summary>
     public string? ParentId { get; set; }
 
+    /// <summary>Fronteira de INQUILINATO: a casa a que esta tag pertence. Ver Recipe.ProfileId.</summary>
     public string? ProfileId { get; set; }
+
+    /// <summary>AUTORIA: quem criou. Vira null na exclusão de conta; a tag fica com a família.</summary>
+    public string? CreatedByUserId { get; set; }
 
     /// <summary>Um de <see cref="TagScopes"/>.</summary>
     public string Scope { get; set; } = TagScopes.Shopping;

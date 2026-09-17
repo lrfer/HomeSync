@@ -134,14 +134,20 @@
       "brandRequired": "A marca é obrigatória.",
       "brandTooLong": "A marca é muito longa.",
       "barcodeRequired": "O código de barras é obrigatório.",
-      "barcodeInvalidFormat": "O formato do código de barras é inválido."
+      "barcodeInvalidFormat": "O formato do código de barras é inválido.",
+      "quantityMustBePositive": "A quantidade deve ser maior que zero.",
+      "servingsMustBePositive": "O número de porções deve ser maior que zero.",
+      "invalidRole": "Cargo inválido.",
+      "invalidTab": "Permissão de aba desconhecida.",
+      "invalidLogLevel": "Nível de log inválido."
     },
     "tagNotFound": "Tag não encontrada.",
     "tagMaxTwoLevels": "As tags têm no máximo 2 níveis (principal e subtag).",
     "tagNameRequired": "Informe o nome da tag.",
     "tagAlreadyExists": "Já existe uma tag com esse nome nesse nível.",
     "cannotDeleteDefaultTag": "A tag \"Geral\" não pode ser removida — é o destino dos itens sem tag.",
-    "profileRequired": "Nenhum perfil ativo selecionado."
+    "profileRequired": "Nenhum perfil ativo selecionado.",
+    "tooManyLoginAttempts": "Muitas tentativas de login. Aguarde alguns minutos e tente novamente."
   },
   "success": {
     "sessionEnded": "Sessão encerrada com sucesso.",

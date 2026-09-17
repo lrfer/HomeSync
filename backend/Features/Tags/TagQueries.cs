@@ -37,7 +37,7 @@ public class GetTagTreeQueryHandler : IQueryHandler<GetTagTreeQuery, List<TagDto
 
     public async Task<List<TagDto>> HandleAsync(GetTagTreeQuery query, CancellationToken cancellationToken = default)
     {
-        var profileId = _userContext.ActiveProfileId;
+        var profileId = _userContext.GetRequiredActiveProfileId();
         if (string.IsNullOrEmpty(profileId)) return new List<TagDto>();
 
         var scope = TagScopes.IsValid(query.Scope) ? query.Scope : TagScopes.Shopping;

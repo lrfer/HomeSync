@@ -29,10 +29,10 @@ public class ClearCompletedShoppingItemsCommandHandler : ICommandHandler<ClearCo
 
     public async Task HandleAsync(ClearCompletedShoppingItemsCommand command, CancellationToken cancellationToken = default)
     {
-        var profileId = _userContext.ActiveProfileId;
+        var profileId = _userContext.GetRequiredActiveProfileId();
         await _shoppingItemRepository.DeleteManyAsync(s =>
             s.IsChecked == true &&
-            (string.IsNullOrEmpty(profileId) || s.ProfileId == profileId));
+            s.ProfileId == profileId);
 
         var fId = _userContext.FamilyId ?? _userContext.UserId;
         var userId = _userContext.UserId;

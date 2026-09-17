@@ -14,6 +14,7 @@ public class JoinFamilyCommandHandlerTests
     private readonly Mock<IRepository<Family>> _familyRepoMock = new();
     private readonly Mock<IRepository<User>> _userRepoMock = new();
     private readonly Mock<IFamilyAdminTransferService> _transferMock = new();
+    private readonly Mock<IHouseholdDataMigrationService> _dataMigrationMock = new();
     private readonly JoinFamilyCommandHandler _sut;
 
     public JoinFamilyCommandHandlerTests()
@@ -21,7 +22,11 @@ public class JoinFamilyCommandHandlerTests
         _userRepoMock
             .Setup(r => r.Update(It.IsAny<string>(), It.IsAny<User>()));
 
-        _sut = new JoinFamilyCommandHandler(_familyRepoMock.Object, _userRepoMock.Object, _transferMock.Object);
+        _sut = new JoinFamilyCommandHandler(
+            _familyRepoMock.Object,
+            _userRepoMock.Object,
+            _transferMock.Object,
+            _dataMigrationMock.Object);
     }
 
     private void FamilyExists(Family family) =>

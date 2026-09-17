@@ -1,25 +1,19 @@
 import { useState, useEffect, useCallback } from 'react';
 import { shoppingApi } from '../services/api';
-import { ShoppingItem, User } from '../types';
+import { ShoppingItem } from '../types';
 import { isOnline, getLocalShopping, setLocalShopping } from '../services/offlineSync';
 import { sendPresenceNotification } from '../services/signalr';
 import { syncShoppingWidgetData } from '../services/widgetSync';
+import { useAuth } from '../context/AuthContext';
 
 export function useShoppingList(profileId: string | null) {
   const [items, setItems] = useState<ShoppingItem[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  // Fonte única do usuário: o AuthContext (antes este hook relia o localStorage por conta própria
+  // e podia divergir do resto do app depois de uma troca de permissões).
+  const { currentUser } = useAuth();
   const [activeCoShoppers, setActiveCoShoppers] = useState<Record<string, { userName: string; timestamp: number }>>({});
-
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem('currentUser');
-      if (saved) setCurrentUser(JSON.parse(saved));
-    } catch (e) {
-      console.error(e);
-    }
-  }, []);
 
   // Co-shopping real-time presence
   useEffect(() => {

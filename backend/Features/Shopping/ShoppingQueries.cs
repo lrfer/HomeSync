@@ -61,9 +61,9 @@ public class GetShoppingItemsQueryHandler : IQueryHandler<GetShoppingItemsQuery,
 
     public async Task<List<ShoppingItem>> HandleAsync(GetShoppingItemsQuery query, CancellationToken cancellationToken = default)
     {
-        var profileId = _userContext.ActiveProfileId;
+        var profileId = _userContext.GetRequiredActiveProfileId();
         var items = await _shoppingItemRepository.FindReadOnlyAsync(s => 
-            string.IsNullOrEmpty(profileId) || s.ProfileId == profileId, cancellationToken);
+            s.ProfileId == profileId, cancellationToken);
         return items.OrderBy(s => s.IsChecked).ThenByDescending(s => s.CreatedAt).ToList();
     }
 }
@@ -84,8 +84,8 @@ public class GetShoppingItemByIdQueryHandler : IQueryHandler<GetShoppingItemById
         var item = await _shoppingItemRepository.GetByIdAsync(query.Id, cancellationToken);
         if (item == null) return null;
 
-        var profileId = _userContext.ActiveProfileId;
-        if (!string.IsNullOrEmpty(profileId) && item.ProfileId != profileId)
+        var profileId = _userContext.GetRequiredActiveProfileId();
+        if (item.ProfileId != profileId)
         {
             throw new Exceptions.ForbiddenException("error.accessDeniedNotYourProfile");
         }
@@ -112,14 +112,14 @@ public class GetLastShoppingItemPriceQueryHandler : IQueryHandler<GetLastShoppin
 
     public async Task<decimal?> HandleAsync(GetLastShoppingItemPriceQuery query, CancellationToken cancellationToken = default)
     {
-        var profileId = _userContext.ActiveProfileId;
+        var profileId = _userContext.GetRequiredActiveProfileId();
         var cleanName = query.Name.ToLowerInvariant().Trim();
 
         var shoppingItems = await _shoppingItemRepository.FindReadOnlyAsync(s => 
             s.Name.ToLower() == cleanName && 
             s.Price != null && 
             s.IsChecked == true && 
-            (string.IsNullOrEmpty(profileId) || s.ProfileId == profileId), cancellationToken);
+            s.ProfileId == profileId, cancellationToken);
         
         var lastShopping = shoppingItems.OrderByDescending(s => s.CheckedAt).FirstOrDefault();
         if (lastShopping != null) return lastShopping.Price;
@@ -127,7 +127,7 @@ public class GetLastShoppingItemPriceQueryHandler : IQueryHandler<GetLastShoppin
         var pantryItems = await _pantryItemRepository.FindReadOnlyAsync(p => 
             p.Name.ToLower() == cleanName && 
             p.Price != null && 
-            (string.IsNullOrEmpty(profileId) || p.ProfileId == profileId), cancellationToken);
+            p.ProfileId == profileId, cancellationToken);
 
         var lastPantry = pantryItems.OrderByDescending(p => p.UpdatedAt).FirstOrDefault();
         return lastPantry?.Price;
@@ -151,14 +151,14 @@ public class GetShoppingExpensesQueryHandler : IQueryHandler<GetShoppingExpenses
 
     public async Task<ExpensesResult> HandleAsync(GetShoppingExpensesQuery query, CancellationToken cancellationToken = default)
     {
-        var profileId = _userContext.ActiveProfileId;
+        var profileId = _userContext.GetRequiredActiveProfileId();
         var start = DateTime.SpecifyKind(query.From.Date, DateTimeKind.Utc);
         var end = DateTime.SpecifyKind(query.To.Date.AddDays(1).AddTicks(-1), DateTimeKind.Utc);
 
         var records = await _purchaseRecordRepository.FindReadOnlyAsync(r =>
             r.PurchasedAt >= start &&
             r.PurchasedAt <= end &&
-            (string.IsNullOrEmpty(profileId) || r.ProfileId == profileId), cancellationToken);
+            r.ProfileId == profileId, cancellationToken);
 
         var sorted = records.OrderByDescending(r => r.PurchasedAt).ToList();
         var total = sorted.Sum(r => r.TotalSpent);
@@ -184,14 +184,14 @@ public class GetPurchaseRecordsQueryHandler : IQueryHandler<GetPurchaseRecordsQu
 
     public async Task<List<PurchaseRecord>> HandleAsync(GetPurchaseRecordsQuery query, CancellationToken cancellationToken = default)
     {
-        var profileId = _userContext.ActiveProfileId;
+        var profileId = _userContext.GetRequiredActiveProfileId();
         var start = DateTime.SpecifyKind(query.From.Date, DateTimeKind.Utc);
         var end = DateTime.SpecifyKind(query.To.Date.AddDays(1).AddTicks(-1), DateTimeKind.Utc);
 
         var records = await _purchaseRecordRepository.FindReadOnlyAsync(r =>
             r.PurchasedAt >= start &&
             r.PurchasedAt <= end &&
-            (string.IsNullOrEmpty(profileId) || r.ProfileId == profileId), cancellationToken);
+            r.ProfileId == profileId, cancellationToken);
 
         return records.OrderByDescending(r => r.PurchasedAt).ToList();
     }
@@ -238,7 +238,7 @@ public class GetShoppingSuggestionsQueryHandler : IQueryHandler<GetShoppingSugge
         }
 
         var queryClean = query.Query.Trim().ToLowerInvariant();
-        var activeProfileId = _userContext.ActiveProfileId;
+        var activeProfileId = _userContext.GetRequiredActiveProfileId();
 
         // Estrutura para rastrear pontuações de relevância
         var scores = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
@@ -425,7 +425,7 @@ public class GetSmartShoppingSuggestionsQueryHandler
     public async Task<List<SmartShoppingSuggestionDto>> HandleAsync(
         GetSmartShoppingSuggestionsQuery query, CancellationToken cancellationToken = default)
     {
-        var profileId = _userContext.ActiveProfileId;
+        var profileId = _userContext.GetRequiredActiveProfileId();
         var now = DateTime.UtcNow;
 
         // 1. Buscar histórico de compras do perfil
@@ -500,14 +500,14 @@ public class GetMonthlyExpensesQueryHandler
     public async Task<List<MonthlyExpenseDto>> HandleAsync(
         GetMonthlyExpensesQuery query, CancellationToken cancellationToken = default)
     {
-        var profileId = _userContext.ActiveProfileId;
+        var profileId = _userContext.GetRequiredActiveProfileId();
         var months = Math.Clamp(query.Months, 1, 24);
         var cutoff = DateTime.UtcNow.AddMonths(-months + 1);
         var startOfCutoff = new DateTime(cutoff.Year, cutoff.Month, 1, 0, 0, 0, DateTimeKind.Utc);
 
         var records = await _purchaseRecordRepo.FindReadOnlyAsync(r =>
             r.PurchasedAt >= startOfCutoff &&
-            (string.IsNullOrEmpty(profileId) || r.ProfileId == profileId), cancellationToken);
+            r.ProfileId == profileId, cancellationToken);
 
         // Construir série completa dos últimos N meses (incluindo meses sem compras = 0)
         var now = DateTime.UtcNow;

@@ -2,7 +2,7 @@
 
 O **HomeSync** é uma plataforma moderna e integrada de gestão residencial voltada para famílias. O ecossistema permite organizar rotinas diárias, planejar refeições (receitas e dietas), controlar a despensa de alimentos, gerenciar listas de compras coletivas e monitorar a integridade geral do sistema através de um painel de administração integrado.
 
-> **Status:** 4 fases do Plano de Melhorias concluídas (segurança, JWT/auth, migrações EF Core, features avançadas). Em andamento: refatoração de code smells — veja `PLANO_CODE_SMELLS.md`.
+> **Status:** 4 fases do Plano de Melhorias concluídas (segurança, JWT/auth, migrações EF Core, features avançadas). Contexto, convenções do front (design system) e decisões de backend estão em `CLAUDE.md`; auditorias históricas em `docs/`.
 
 ---
 
@@ -217,10 +217,16 @@ Abaixo estão listados todos os endpoints da API estruturados por componente:
 * **`GET /api/v1/shopping`**: Retorna os itens ativos na lista de compras.
 * **`POST /api/v1/shopping`**: Adiciona um item à lista de compras.
 * **`POST /api/v1/shopping/batch`**: Adiciona múltiplos itens de compras em lote (utilizado na importação de lista).
-* **`PUT /api/v1/shopping/{id}`**: Edita um item de compra (marca como comprado/recebido ou desmarca).
+* **`PUT /api/v1/shopping/{id}`**: Edita um item de compra (nome, quantidade, preço, categoria).
+* **`PATCH /api/v1/shopping/{id}/check`**: Marca/desmarca um item como comprado sem tocar nos demais campos (usado pelo modo compras).
 * **`DELETE /api/v1/shopping/{id}`**: Exclui um item da lista de compras.
-* **`GET /api/v1/shopping/last-price`**: Retorna o último preço praticado para um produto baseado no histórico de compras.
-* **`GET /api/v1/shopping/expenses`**: Consolida as compras feitas num período para fins de controle de gastos.
+* **`POST /api/v1/shopping/finish`**: Finaliza a compra do escopo: abastece a dispensa com os marcados, grava o registro de compra e remove os marcados da lista.
+* **`GET /api/v1/shopping/suggested-price`**: Retorna o último preço praticado para um produto baseado no histórico de compras.
+* **`GET /api/v1/shopping/suggestions`** e **`GET /api/v1/shopping/smart-suggestions`**: Autocompletar de nomes e sugestões de recompra por frequência/recência.
+* **`GET /api/v1/shopping/expenses`** e **`GET /api/v1/shopping/expenses/monthly`**: Gastos do período (a partir dos registros de compra) e série mensal para o gráfico.
+* **`GET /api/v1/shopping/purchases`**: Registros de compra concluídos no período (aba Compras Realizadas).
+* **`POST /api/v1/shopping/purchases`**: Registra uma compra fora da lista (nota fiscal/OCR ou manual): abastece a dispensa e grava o registro na mesma transação.
+* **`PUT /api/v1/shopping/purchases/{id}/items`**: Conciliação com a nota: substitui as linhas do registro e ajusta a dispensa pela diferença.
 * **`DELETE /api/v1/shopping/completed`**: Remove em lote todos os itens que já foram marcados como comprados.
 * **`GET /api/v1/shopping/family/logs`**: Retorna o log de atividades recentes e auditoria dos familiares (restrito à própria família via `[FamilyAccessFilter]`).
 * **`POST /api/v1/shopping/parse-receipt-ocr`**: Analisa a imagem de um cupom fiscal via OCR (Gemini), extrai produtos e preços e calcula o total gasto de forma inteligente.
@@ -335,7 +341,7 @@ HomeSync/
 ├── tools/                     # Utilitários de dev one-off (ver tools/README.md)
 ├── docs/                      # Auditorias e planos históricos
 ├── docker-compose.yml         # Orquestração de serviços
-├── PLANO_DE_REFATORACAO_2026-06-19.md  # Plano de refatoração ativo (fases R1–R8)
+├── CLAUDE.md                  # Contexto, convenções do front e decisões de backend
 ├── COMO_EXECUTAR.md           # Guia de execução
 └── README.md                  # Este arquivo
 ```
@@ -344,7 +350,7 @@ HomeSync/
 
 ## 🤝 Contribuindo
 
-1. Consulte `PLANO_DE_REFATORACAO_2026-06-19.md` para o plano de refatoração em andamento.
+1. Leia `CLAUDE.md`: convenções do design system do front (Dialog, FormField, ActionRow, NumberInput, tokens) e decisões do fluxo de compras.
 2. Siga os padrões CQRS e Repository no backend.
 3. Use FluentValidation para validar requisições.
 4. Adicione ownership checks (injetar `IUserContext` e comparar contra `FamilyId ?? UserId`).

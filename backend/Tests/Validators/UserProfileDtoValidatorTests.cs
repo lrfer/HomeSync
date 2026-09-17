@@ -53,13 +53,12 @@ public class UserProfileDtoValidatorTests
     }
 
     [Fact]
-    public async Task Validate_DtoComAvatarEPin_DevePassar()
+    public async Task Validate_DtoComAvatar_DevePassar()
     {
         var dto = new UserProfileDto
         {
             Name = "Maria",
-            AvatarUrl = "https://example.com/avatar.png",
-            ReadOnlyPin = "1234"
+            AvatarUrl = "https://example.com/avatar.png"
         };
 
         var result = await _sut.ValidateAsync(dto);

@@ -30,7 +30,7 @@ public class MealPlanWriter : IMealPlanWriter
 
     public async Task<Models.MealPlan> UpsertAsync(Models.MealPlan plan, CancellationToken cancellationToken = default)
     {
-        var profileId = _userContext.ActiveProfileId;
+        var profileId = _userContext.GetRequiredActiveProfileId();
         plan.ProfileId = profileId;
         plan.WeekStartDate = DateTime.SpecifyKind(plan.WeekStartDate.Date, DateTimeKind.Utc);
         var start = plan.WeekStartDate;
@@ -39,7 +39,7 @@ public class MealPlanWriter : IMealPlanWriter
         var existing = await _mealPlanRepository.FindOneAsync(m =>
             m.WeekStartDate >= start &&
             m.WeekStartDate < end &&
-            (string.IsNullOrEmpty(profileId) || m.ProfileId == profileId));
+            m.ProfileId == profileId);
 
         if (existing != null)
         {

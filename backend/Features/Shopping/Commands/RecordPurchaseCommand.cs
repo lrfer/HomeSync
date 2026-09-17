@@ -62,7 +62,7 @@ public class RecordPurchaseCommandHandler : ICommandHandler<RecordPurchaseComman
             throw new BadRequestException("error.noItemSent");
         }
 
-        var profileId = _userContext.ActiveProfileId;
+        var profileId = _userContext.GetRequiredActiveProfileId();
 
         var scopeName = Tag.DefaultName;
         if (!string.IsNullOrEmpty(command.ScopeTagId))

@@ -166,6 +166,15 @@ public class PantryController : BaseApiController
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Deduct(string id, [FromQuery] double quantity)
     {
+        // R22-B1: query param sem validação. Negativo chegava em PantryItem.DeductQuantity, que
+        // lança ArgumentException → o middleware global classificava como erro não tratado e
+        // devolvia 500, gravando uma linha na tabela de logs a cada chamada. É entrada inválida
+        // do cliente: 400, sem log.
+        if (double.IsNaN(quantity) || double.IsInfinity(quantity) || quantity <= 0)
+        {
+            throw new Exceptions.BadRequestException("error.validation.quantityMustBePositive");
+        }
+
         var existing = await _mediator.QueryAsync(new GetPantryItemByIdQuery(id));
         if (existing is null)
         {
@@ -212,6 +221,8 @@ public class PantryController : BaseApiController
     /// <response code="400">Nenhum arquivo enviado ou inválido.</response>
     /// <response code="401">Usuário não autenticado.</response>
     [HttpPost("parse-product-ocr")]
+    [RequestSizeLimit(ApiLimits.MaxOcrFileSize)]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("OcrPolicy")]
     [ProducesResponseType(typeof(PantryOcrResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -269,7 +280,7 @@ public class PantryController : BaseApiController
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> Crowdsource(CrowdsourceProductRequest request, CancellationToken cancellationToken)
     {
-        var profileId = _userContext.ActiveProfileId;
+        var profileId = _userContext.GetRequiredActiveProfileId();
         if (string.IsNullOrEmpty(profileId))
         {
             throw new Exceptions.BadRequestException("error.activeProfileNotIdentified");

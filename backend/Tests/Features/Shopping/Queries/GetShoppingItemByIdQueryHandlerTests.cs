@@ -57,16 +57,21 @@ public class GetShoppingItemByIdQueryHandlerTests
         result.Should().BeNull();
     }
 
+    /// <summary>
+    /// R22-S16: este teste garantia o comportamento FAIL-OPEN — sem perfil ativo, o item de
+    /// qualquer família era devolvido sem checagem de dono. Era a vulnerabilidade documentada como
+    /// contrato. Agora escopo ausente é falha, não curinga.
+    /// </summary>
     [Fact]
-    public async Task Handle_SemActiveProfileId_RetornaSemVerificacao()
+    public async Task Handle_SemActiveProfileId_LancaForbidden()
     {
         var item = new ShoppingItem { Id = "s-1", Name = "Manteiga", ProfileId = "qualquer-perfil" };
 
         _contextMock.Setup(c => c.ActiveProfileId).Returns(string.Empty);
         _repoMock.Setup(r => r.GetByIdAsync("s-1")).ReturnsAsync(item);
 
-        var result = await _sut.HandleAsync(new GetShoppingItemByIdQuery("s-1"));
+        var act = async () => await _sut.HandleAsync(new GetShoppingItemByIdQuery("s-1"));
 
-        result.Should().NotBeNull();
+        await act.Should().ThrowAsync<HomeSync.Api.Exceptions.ForbiddenException>();
     }
 }
