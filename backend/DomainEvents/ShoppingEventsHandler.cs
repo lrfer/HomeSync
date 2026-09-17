@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 using HomeSync.Api.Architecture.Events;
@@ -14,8 +15,12 @@ public class ShoppingEventsHandler :
     IDomainEventHandler<ShoppingItemEditedEvent>,
     IDomainEventHandler<ShoppingItemDeletedEvent>,
     IDomainEventHandler<ShoppingItemsClearedEvent>,
-    IDomainEventHandler<ShoppingItemsBatchImportedEvent>
+    IDomainEventHandler<ShoppingItemsBatchImportedEvent>,
+    IDomainEventHandler<ShoppingListFinishedEvent>,
+    IDomainEventHandler<PurchaseRecordedEvent>
 {
+    private static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
+
     private readonly IRepository<FamilyAuditLog> _auditLogRepository;
     private readonly ILogger<ShoppingEventsHandler> _logger;
 
@@ -65,4 +70,13 @@ public class ShoppingEventsHandler :
 
     public Task HandleAsync(ShoppingItemsBatchImportedEvent ev, CancellationToken ct = default) =>
         LogAsync(ev.ProfileId, ev.UserId, ev.UserName, $"adicionou {ev.Count} itens via importação");
+
+    // Antes o evento de finalização era publicado mas ninguém o tratava: fechar a compra não
+    // deixava rastro no histórico da família.
+    public Task HandleAsync(ShoppingListFinishedEvent ev, CancellationToken ct = default) =>
+        LogAsync(ev.ProfileId, ev.UserId, ev.UserName, $"finalizou a compra '{ev.ListName}' ({ev.CheckedCount} de {ev.TotalCount} itens)");
+
+    public Task HandleAsync(PurchaseRecordedEvent ev, CancellationToken ct = default) =>
+        LogAsync(ev.ProfileId, ev.UserId, ev.UserName,
+            $"registrou uma compra em '{ev.ScopeName}' ({ev.ItemCount} itens, R$ {ev.TotalSpent.ToString("N2", PtBr)})");
 }

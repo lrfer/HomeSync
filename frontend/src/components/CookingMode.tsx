@@ -9,6 +9,7 @@ import { useSwipeGesture } from '../hooks/useSwipeGesture';
 import { useSpeechCommands } from '../hooks/useSpeechCommands';
 import { CookingModeCarousel } from './recipes/CookingModeCarousel';
 import { CookingTimerControls } from './recipes/CookingTimerControls';
+import { Button, Dialog } from './ui';
 import styles from './recipes/CookingMode.module.css';
 import { useTranslation } from 'react-i18next';
 
@@ -115,28 +116,40 @@ export default function CookingMode() {
 
   return (
     <div className={styles.container}>
-
-      {showExitDialog && (
-        <div className={styles.overlay} onClick={() => setShowExitDialog(false)}>
-          <div className={styles.dialog} onClick={e => e.stopPropagation()}>
-            <div className={styles.dialogIcon}>🍳</div>
-            <h3 className={styles.dialogTitle}>{t('cooking.exitTitle')}</h3>
-            <p className={styles.dialogText}>{t('cooking.exitMsg')}</p>
-            <div className={styles.dialogActions}>
-              <button className={styles.dialogBtnCancel} onClick={() => setShowExitDialog(false)}>
-                {t('cooking.exitCancelBtn')}
-              </button>
-              <button className={styles.dialogBtnConfirm} onClick={handleExit}>
-                {t('cooking.exitConfirmBtn')}
-              </button>
-            </div>
+      <Dialog
+        open={showExitDialog}
+        onClose={() => setShowExitDialog(false)}
+        title={t('cooking.exitTitle')}
+        variant="center"
+        size="sm"
+        showClose={false}
+        centeredText
+        footer={
+          <div className="stack">
+            <Button variant="primary" onClick={() => setShowExitDialog(false)}>
+              {t('cooking.exitCancelBtn')}
+            </Button>
+            <Button variant="danger" onClick={handleExit}>
+              {t('cooking.exitConfirmBtn')}
+            </Button>
           </div>
-        </div>
-      )}
+        }
+      >
+        <div className="text-2xl mb-sm" aria-hidden="true">🍳</div>
+        <p className="text-secondary text-base m-0">{t('cooking.exitMsg')}</p>
+      </Dialog>
 
       <header className={styles.header}>
         <h2 className={styles.headerTitle}>🍳 {recipe.title}</h2>
-        <button className={styles.exitBtn} onClick={() => setShowExitDialog(true)}>✕</button>
+        <Button
+          variant="secondary"
+          size="sm"
+          className="btn-icon"
+          onClick={() => setShowExitDialog(true)}
+          aria-label={t('cooking.exitConfirmBtn')}
+        >
+          ✕
+        </Button>
       </header>
 
       {hasSteps && (
@@ -144,11 +157,11 @@ export default function CookingMode() {
           {recipe.steps.map((_, i) => (
             <div
               key={i}
-              className={styles.stepDot}
-              style={{
-                width: i === currentStepIndex ? 20 : 6,
-                background: i === currentStepIndex ? '#FF6B35' : i < currentStepIndex ? '#22c55e' : 'rgba(255,255,255,0.2)',
-              }}
+              className={[
+                styles.stepDot,
+                i === currentStepIndex ? styles.stepDotCurrent : '',
+                i < currentStepIndex ? styles.stepDotDone : '',
+              ].filter(Boolean).join(' ')}
             />
           ))}
         </div>
@@ -161,7 +174,6 @@ export default function CookingMode() {
         timerActive={timerActive}
         timerSeconds={timerSeconds}
         initialTimerSeconds={initialTimerSeconds}
-        styles={styles}
         handleTouchStart={handleTouchStart}
         handleTouchEnd={handleTouchEnd}
       />
@@ -173,57 +185,50 @@ export default function CookingMode() {
           toggleTimer={toggleTimer}
           resetTimer={resetTimer}
           addTime={addTime}
-          styles={styles}
         />
 
         <div className={styles.navRow}>
-          <button
-            className={styles.navBtn} style={{ opacity: currentStepIndex === 0 ? 0.35 : 1  }}
+          <Button
+            variant="secondary"
+            className={styles.navBtn}
             disabled={currentStepIndex === 0}
             onClick={goPrev}
           >
             {t('cooking.prevBtn')}
-          </button>
+          </Button>
 
           <div className={styles.navCenter}>
-            <button
-              className={styles.navIconBtn}
-              style={{
-                background: voiceCommandsActive ? '#22c55e' : 'var(--bg-primary)',
-                color: '#fff',
-                borderColor: voiceCommandsActive ? '#22c55e' : 'var(--border-color)',
-                position: 'relative'
-              }}
+            <Button
+              variant="secondary"
+              className={`btn-icon ${voiceCommandsActive ? styles.btnOn : ''}`}
               onClick={toggleVoiceCommands}
               title={t('cooking.voiceTitle')}
+              aria-label={t('cooking.voiceTitle')}
+              aria-pressed={voiceCommandsActive}
             >
               {voiceCommandsActive ? '🎙️' : '🔇'}
-            </button>
+            </Button>
 
-            <button
-              className={styles.navIconBtn} style={{ background: isScreenActive ? '#FF6B35' : 'var(--bg-primary)'  }}
+            <Button
+              variant="secondary"
+              className={`btn-icon ${isScreenActive ? styles.btnAccent : ''}`}
               onClick={toggleWakeLock}
               title={t('cooking.wakeTitle')}
+              aria-label={t('cooking.wakeTitle')}
+              aria-pressed={isScreenActive}
             >
               {isScreenActive ? '💡' : '💤'}
-            </button>
+            </Button>
           </div>
 
           {isLastStep ? (
-            <button
-              className={styles.navBtn} style={{ background: '#22c55e', color: '#fff', borderColor: '#22c55e'  }}
-              onClick={handleFinishCooking}
-            >
+            <Button variant="success" className={styles.navBtn} onClick={handleFinishCooking}>
               {t('cooking.finishBtn')}
-            </button>
+            </Button>
           ) : (
-            <button
-              className={styles.navBtn} style={{ background: '#FF6B35', color: '#fff', borderColor: '#FF6B35'  }}
-              disabled={!hasSteps}
-              onClick={goNext}
-            >
+            <Button variant="primary" className={styles.navBtn} disabled={!hasSteps} onClick={goNext}>
               {t('cooking.nextBtn')}
-            </button>
+            </Button>
           )}
         </div>
       </div>

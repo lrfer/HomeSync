@@ -11,11 +11,12 @@ import { startOfMonthString, toLocalDateString } from '../../utils/localDate';
 
 interface PurchaseHistoryProps {
   profileId: string | null;
-  selectedListName: string;
+  /** Escopo (tag) atual — a compra registrada por nota entra nele. */
+  scopeTagId: string | null;
   onReload: () => void;
 }
 
-export function PurchaseHistory({ profileId, selectedListName, onReload }: PurchaseHistoryProps) {
+export function PurchaseHistory({ profileId, scopeTagId, onReload }: PurchaseHistoryProps) {
   const navigate = useNavigate();
   const { t } = useTranslation(['shopping', 'common']);
 
@@ -134,9 +135,8 @@ export function PurchaseHistory({ profileId, selectedListName, onReload }: Purch
       <NfceImportModal
         isOpen={isNfceModalOpen}
         onClose={() => setIsNfceModalOpen(false)}
-        profileId={profileId}
-        selectedListName={selectedListName}
-        onReload={onReload}
+        scopeTagId={scopeTagId}
+        onReload={() => { onReload(); if (showHistory) loadPurchases(); }}
       />
     </div>
   );

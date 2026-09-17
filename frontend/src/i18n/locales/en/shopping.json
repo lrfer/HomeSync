@@ -161,6 +161,7 @@
     "cancelBtn": "Cancel",
     "confirmBtn": "Confirm all",
     "saving": "Saving...",
-    "notImplemented": "Saving the reconciliation is not available yet — nothing was changed."
+    "success": "Receipt reconciled: the purchase was updated with the receipt values.",
+    "error": "Error reconciling receipt: "
   }
 }

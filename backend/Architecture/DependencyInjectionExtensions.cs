@@ -44,6 +44,8 @@ namespace Microsoft.Extensions.DependencyInjection
             services.AddHostedService<BackgroundEventProcessor>();
             services.AddScoped<IMediatorBus, MediatorBus>();
             services.AddScoped<IUnitOfWork, EfUnitOfWork>();
+            // Ações que só rodam após o commit do escopo do evento (ex.: broadcast SignalR).
+            services.AddScoped<IPostCommitQueue, PostCommitQueue>();
 
             // Handlers
             services.AddScoped<ShoppingEventsHandler>();
@@ -54,7 +56,10 @@ namespace Microsoft.Extensions.DependencyInjection
             services.AddScoped<IDomainEventHandler<ShoppingItemDeletedEvent>>(sp => sp.GetRequiredService<ShoppingEventsHandler>());
             services.AddScoped<IDomainEventHandler<ShoppingItemsClearedEvent>>(sp => sp.GetRequiredService<ShoppingEventsHandler>());
             services.AddScoped<IDomainEventHandler<ShoppingItemsBatchImportedEvent>>(sp => sp.GetRequiredService<ShoppingEventsHandler>());
-            services.AddScoped<IDomainEventHandler<ShoppingItemCheckedEvent>, ShoppingItemCheckedBusinessHandler>();
+            services.AddScoped<IDomainEventHandler<ShoppingListFinishedEvent>>(sp => sp.GetRequiredService<ShoppingEventsHandler>());
+            services.AddScoped<IDomainEventHandler<PurchaseRecordedEvent>>(sp => sp.GetRequiredService<ShoppingEventsHandler>());
+            // Histórico de recompra: só o que foi de fato COMPRADO (finalização/nota), não cada marcação.
+            services.AddScoped<IDomainEventHandler<ShoppingItemsPurchasedEvent>, ShoppingItemsPurchasedHandler>();
 
             // Automatic registration of CQRS Handlers (optimized single pass)
             var assembly = typeof(DependencyInjectionExtensions).Assembly;
@@ -125,6 +130,7 @@ namespace Microsoft.Extensions.DependencyInjection
             services.AddScoped<IOcrSanitizerService, OcrSanitizerService>();
             services.AddScoped<ITagService, TagService>();
             services.AddScoped<HomeSync.Api.Features.Shopping.Services.IShoppingTagResolver, HomeSync.Api.Features.Shopping.Services.ShoppingTagResolver>();
+            services.AddScoped<HomeSync.Api.Features.Shopping.Services.IPantryRestockService, HomeSync.Api.Features.Shopping.Services.PantryRestockService>();
 
             // Nutrição
             services.AddScoped<HomeSync.Api.Services.NutritionProviders.INutritionProvider, HomeSync.Api.Services.NutritionProviders.LocalCatalogProvider>();

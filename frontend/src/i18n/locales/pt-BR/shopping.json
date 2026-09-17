@@ -161,6 +161,7 @@
     "cancelBtn": "Cancelar",
     "confirmBtn": "Confirmar tudo",
     "saving": "Salvando...",
-    "notImplemented": "A gravação da conciliação ainda não está disponível — nada foi alterado."
+    "success": "Nota fiscal conciliada: a compra foi atualizada com os valores da nota.",
+    "error": "Erro ao conciliar nota: "
   }
 }

@@ -181,6 +181,70 @@ public class ShoppingController : BaseApiController
     }
 
     /// <summary>
+    /// Registra uma compra que NÃO passou pela lista (nota fiscal lida por OCR ou lançamento
+    /// manual): abastece a despensa e grava o registro de compra na mesma transação. Os itens
+    /// entram como "fora da lista" na aba Gastos.
+    /// </summary>
+    /// <param name="request">Escopo, data e linhas da compra.</param>
+    /// <response code="201">Compra registrada e despensa abastecida.</response>
+    /// <response code="400">Nenhum item ou dados inválidos.</response>
+    /// <response code="401">Usuário não autenticado.</response>
+    [HttpPost("purchases")]
+    [ProducesResponseType(typeof(PurchaseRecordDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<PurchaseRecordDto>> RecordPurchase(RecordPurchaseRequest request)
+    {
+        var lines = request.Items
+            .Select(i => new RecordPurchaseLine(i.Name, i.Quantity, i.Unit, i.Price, i.PantryType))
+            .ToList();
+
+        var record = await _mediator.SendAsync(new RecordPurchaseCommand(request.ScopeTagId, request.PurchasedAt, lines, request.Source));
+
+        await BroadcastChangeAsync("finished", scopeTagId: request.ScopeTagId);
+        await BroadcastPantryChangeAsync();
+
+        return CreatedAtAction(nameof(GetPurchases), new { }, Mapper.Map<PurchaseRecordDto>(record));
+    }
+
+    /// <summary>
+    /// Substitui as linhas de uma compra registrada pelo resultado da conciliação com a nota
+    /// fiscal. Lista vazia apaga o registro. O total é recalculado no servidor.
+    /// </summary>
+    /// <param name="id">ID do registro de compra.</param>
+    /// <param name="request">Linhas finais.</param>
+    /// <response code="204">Compra atualizada.</response>
+    /// <response code="401">Usuário não autenticado.</response>
+    /// <response code="404">Registro não encontrado.</response>
+    [HttpPut("purchases/{id}/items")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ReplacePurchaseItems(string id, ReplacePurchaseRecordItemsRequest request)
+    {
+        var items = request.Items.Select(i => new PurchaseRecordItem
+        {
+            Name = i.Name,
+            Quantity = i.Quantity,
+            Unit = i.Unit,
+            Price = i.Price,
+            WasPlanned = i.WasPlanned ?? true,
+            SourceShoppingItemId = i.SourceShoppingItemId,
+        }).ToList();
+
+        await _mediator.SendAsync(new ReplacePurchaseRecordItemsCommand(id, items));
+        return NoContent();
+    }
+
+    private async Task BroadcastPantryChangeAsync()
+    {
+        var groupName = _userContext.ActiveProfileId;
+        if (string.IsNullOrEmpty(groupName)) return;
+        await _hubContext.Clients.Group(groupName).SendAsync("PantryUpdated");
+    }
+
+    /// <summary>
     /// Atualiza um item existente na lista de compras (ex: marcar como comprado/isChecked).
     /// </summary>
     /// <param name="id">ID do item de compras.</param>
@@ -205,6 +269,29 @@ public class ShoppingController : BaseApiController
         var item = Mapper.Map<ShoppingItem>(itemDto);
         item.Id = id;
         await _mediator.SendAsync(new UpdateShoppingItemCommand(id, item, itemDto.TagPath));
+
+        await BroadcastChangeAsync("updated", id);
+
+        return NoContent();
+    }
+
+    /// <summary>
+    /// Marca ou desmarca um item como comprado, sem tocar nos demais campos. É o que o modo
+    /// compras usa a cada toque: o PUT completo sobrescrevia preço/categoria editados por outro
+    /// comprador com a cópia local (last-write-wins do item inteiro).
+    /// </summary>
+    /// <param name="id">ID do item de compras.</param>
+    /// <param name="request">Novo estado de marcação.</param>
+    /// <response code="204">Marcação atualizada.</response>
+    /// <response code="401">Usuário não autenticado.</response>
+    /// <response code="404">Item não encontrado.</response>
+    [HttpPatch("{id}/check")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> SetChecked(string id, SetCheckedRequest request)
+    {
+        await _mediator.SendAsync(new SetShoppingItemCheckedCommand(id, request.IsChecked));
 
         await BroadcastChangeAsync("updated", id);
 

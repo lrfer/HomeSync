@@ -178,7 +178,6 @@ public class BackgroundEventProcessor : BackgroundService
             {
                 var unitOfWork = scope.ServiceProvider.GetRequiredService<HomeSync.Api.Architecture.CQRS.IUnitOfWork>();
                 await unitOfWork.CommitAsync(cancellationToken);
-                return; // sucesso
             }
             catch (Exception ex)
             {
@@ -190,7 +189,24 @@ public class BackgroundEventProcessor : BackgroundService
                 _logger.LogWarning(ex, "Falha ao comitar o evento {EventName} (tentativa {Attempt}/{Max}); retentando...", eventType.Name, attempt, MaxCommitAttempts);
                 try { await Task.Delay(200 * attempt, cancellationToken); }
                 catch (OperationCanceledException) { /* shutdown durante o retry */ }
+                continue;
             }
+
+            // Commit feito: só agora as ações pós-commit (ex.: broadcast "PantryUpdated") podem
+            // rodar — antes disso o cliente recarregaria dados ainda não gravados.
+            var postCommit = scope.ServiceProvider.GetService<IPostCommitQueue>();
+            if (postCommit != null)
+            {
+                try
+                {
+                    await postCommit.DrainAsync();
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Falha em ação pós-commit do evento {EventName}", eventType.Name);
+                }
+            }
+            return;
         }
     }
 }

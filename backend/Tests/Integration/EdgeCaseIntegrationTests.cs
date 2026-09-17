@@ -34,32 +34,32 @@ public class EdgeCaseIntegrationTests
         _fixture = fixture;
     }
 
-    private ShoppingItemCheckedBusinessHandler CreateCheckedHandler(AppDbContext ctx) =>
-        new(new SqlRepository<PurchaseHistory>(ctx), ctx, NullLogger<ShoppingItemCheckedBusinessHandler>.Instance);
+    private ShoppingItemsPurchasedHandler CreatePurchasedHandler(AppDbContext ctx) =>
+        new(new SqlRepository<PurchaseHistory>(ctx), ctx, NullLogger<ShoppingItemsPurchasedHandler>.Instance);
 
-    private static ShoppingItemCheckedEvent Checked(string name, string profileId) =>
-        new(name, true, profileId, profileId, "user-1", "Ana");
+    private static ShoppingItemsPurchasedEvent Purchased(string name, string profileId) =>
+        new(new List<string> { name }, profileId, "user-1");
 
     // ─────────────────────────────────────────────────────────────
     //  PurchaseHistory — citext + índice único + handler (R20-B4)
     // ─────────────────────────────────────────────────────────────
 
     [Fact]
-    public async Task PurchaseHistory_CheckInMesmoItemCasingDiferente_IncrementaMesmaLinha_NaoDuplica()
+    public async Task PurchaseHistory_CompraMesmoItemCasingDiferente_IncrementaMesmaLinha_NaoDuplica()
     {
         var profileId = $"ph-inc-{Guid.NewGuid()}";
 
-        // 1º check-in "Café" (contexto próprio, commit ao final — o handler não comita, R20-B6)
+        // 1ª compra "Café" (contexto próprio, commit ao final — o handler não comita, R20-B6)
         await using (var ctx1 = _fixture.CreateDbContext())
         {
-            await CreateCheckedHandler(ctx1).HandleAsync(Checked("Café", profileId));
+            await CreatePurchasedHandler(ctx1).HandleAsync(Purchased("Café", profileId));
             await ctx1.SaveChangesAsync();
         }
 
-        // 2º check-in "café" (casing diferente), contexto NOVO → FindOne consulta o banco (não o cache).
+        // 2ª compra "café" (casing diferente), contexto NOVO → FindOne consulta o banco (não o cache).
         await using (var ctx2 = _fixture.CreateDbContext())
         {
-            await CreateCheckedHandler(ctx2).HandleAsync(Checked("café", profileId));
+            await CreatePurchasedHandler(ctx2).HandleAsync(Purchased("café", profileId));
             await ctx2.SaveChangesAsync();
         }
 

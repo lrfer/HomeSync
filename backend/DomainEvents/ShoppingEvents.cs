@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using HomeSync.Api.Architecture.Events;
 
 namespace HomeSync.Api.DomainEvents;
@@ -110,6 +111,52 @@ public class ShoppingItemsBatchImportedEvent : IDomainEvent
     public ShoppingItemsBatchImportedEvent(int count, string? profileId, string? userId, string userName)
     {
         Count = count;
+        ProfileId = profileId;
+        UserId = userId;
+        UserName = userName;
+        OccurredOn = DateTime.UtcNow;
+    }
+}
+
+/// <summary>
+/// Itens que de fato foram COMPRADOS (finalização da lista ou registro de nota). É o que alimenta
+/// o histórico de recompra — antes ele era incrementado a cada marcação, então marcar/desmarcar
+/// um item três vezes contava como três compras e distorcia as sugestões inteligentes.
+/// </summary>
+public class ShoppingItemsPurchasedEvent : IDomainEvent
+{
+    public IReadOnlyList<string> ItemNames { get; }
+    public string? ActiveProfileId { get; }
+    public string? UserId { get; }
+    public DateTime OccurredOn { get; }
+
+    public ShoppingItemsPurchasedEvent(IReadOnlyList<string> itemNames, string? activeProfileId, string? userId)
+    {
+        ItemNames = itemNames;
+        ActiveProfileId = activeProfileId;
+        UserId = userId;
+        OccurredOn = DateTime.UtcNow;
+    }
+}
+
+/// <summary>Compra registrada fora da lista (nota fiscal/OCR ou manual) — só auditoria.</summary>
+public class PurchaseRecordedEvent : IDomainEvent
+{
+    public string ScopeName { get; }
+    public int ItemCount { get; }
+    public double TotalSpent { get; }
+    public string? Source { get; }
+    public string? ProfileId { get; }
+    public string? UserId { get; }
+    public string UserName { get; }
+    public DateTime OccurredOn { get; }
+
+    public PurchaseRecordedEvent(string scopeName, int itemCount, double totalSpent, string? source, string? profileId, string? userId, string userName)
+    {
+        ScopeName = scopeName;
+        ItemCount = itemCount;
+        TotalSpent = totalSpent;
+        Source = source;
         ProfileId = profileId;
         UserId = userId;
         UserName = userName;

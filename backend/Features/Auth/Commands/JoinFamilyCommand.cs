@@ -1,17 +1,9 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 using HomeSync.Api.Architecture.CQRS;
+using HomeSync.Api.Features.Auth.Services;
 using HomeSync.Api.Models;
 using HomeSync.Api.Repositories;
-using HomeSync.Api.DTOs.Requests;
-using HomeSync.Api.Services;
-using Microsoft.Extensions.Caching.Memory;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Logging;
 
 namespace HomeSync.Api.Features.Auth.Commands;
 
@@ -21,11 +13,16 @@ public class JoinFamilyCommandHandler : ICommandHandler<JoinFamilyCommand, bool>
 {
     private readonly IRepository<Family> _familyRepository;
     private readonly IRepository<User> _userRepository;
+    private readonly IFamilyAdminTransferService _transferService;
 
-    public JoinFamilyCommandHandler(IRepository<Family> familyRepository, IRepository<User> userRepository)
+    public JoinFamilyCommandHandler(
+        IRepository<Family> familyRepository,
+        IRepository<User> userRepository,
+        IFamilyAdminTransferService transferService)
     {
         _familyRepository = familyRepository;
         _userRepository = userRepository;
+        _transferService = transferService;
     }
 
     public async Task<bool> HandleAsync(JoinFamilyCommand command, CancellationToken cancellationToken = default)
@@ -37,8 +34,21 @@ public class JoinFamilyCommandHandler : ICommandHandler<JoinFamilyCommand, bool>
         var user = await _userRepository.GetByIdAsync(command.UserId);
         if (user == null) return false;
 
+        // Já está nesta família: nada a fazer (e não rebaixa o admin para membro).
+        if (user.FamilyId == family.Id) return true;
+
+        // Trocar de família = sair da anterior. Se era o admin de lá, a família antiga ficava
+        // sem administrador (só LeaveFamily fazia a transferência).
+        if (!string.IsNullOrEmpty(user.FamilyId) && user.Role == Roles.FamilyAdmin)
+        {
+            await _transferService.HandleAsync(user.Id!, user.FamilyId, cancellationToken);
+        }
+
         user.FamilyId = family.Id;
-        user.Role = Roles.Member;
+        if (user.Role != Roles.SystemAdmin)
+        {
+            user.Role = Roles.Member;
+        }
         _userRepository.Update(command.UserId, user);
         return true;
     }

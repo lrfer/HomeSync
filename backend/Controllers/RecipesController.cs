@@ -249,13 +249,10 @@ public class RecipesController : BaseApiController
         {
             var command = new HomeSync.Api.Commands.CookRecipeCommand(id, servings);
             var actionsLog = await Mediator.SendAsync(command);
-            
-            var profileId = _userContext.ActiveProfileId;
-            if (!string.IsNullOrEmpty(profileId))
-            {
-                await _hubContext.Clients.Group(profileId).SendAsync("PantryUpdated");
-            }
 
+            // A baixa acontece no handler do evento em background; é ELE quem avisa "PantryUpdated"
+            // depois do commit (via IPostCommitQueue). Avisar aqui fazia o cliente recarregar a
+            // despensa antes da dedução. A lista retornada é a PREVISÃO de baixa.
             return Ok(new { success = true, deducted = actionsLog });
         }
         catch (KeyNotFoundException ex)

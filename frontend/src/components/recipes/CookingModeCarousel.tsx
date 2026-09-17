@@ -1,6 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { CookingTimerCircle } from './CookingTimerCircle';
+import styles from './CookingMode.module.css';
 
 interface CookingModeCarouselProps {
   currentStepIndex: number;
@@ -9,7 +10,6 @@ interface CookingModeCarouselProps {
   timerActive: boolean;
   timerSeconds: number;
   initialTimerSeconds: number;
-  styles: Record<string, string>;
   handleTouchStart: (e: React.TouchEvent) => void;
   handleTouchEnd: (e: React.TouchEvent) => void;
 }
@@ -21,7 +21,6 @@ export function CookingModeCarousel({
   timerActive,
   timerSeconds,
   initialTimerSeconds,
-  styles,
   handleTouchStart,
   handleTouchEnd
 }: CookingModeCarouselProps) {
@@ -38,17 +37,15 @@ export function CookingModeCarousel({
       </span>
       <p className={styles.stepText}>{currentStepText}</p>
 
-      {/* Swipe hint */}
       <div className={styles.swipeHint}>
         {t('cooking.swipeHint')}
       </div>
 
-      {/* Timer circular display - starts FULL orange, drains as time passes */}
+      {/* Anel do timer: começa cheio e esvazia com o tempo */}
       <CookingTimerCircle
         timerActive={timerActive}
         timerSeconds={timerSeconds}
         initialTimerSeconds={initialTimerSeconds}
-        styles={styles}
       />
     </div>
   );

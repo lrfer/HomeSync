@@ -75,23 +75,37 @@ removido. Regras para código novo:
   `toISOString().split('T')[0]`.
 - Textos sempre via i18n (`frontend/src/i18n/locales/{pt-BR,en}`). O lint avisa strings literais.
 
-## Pendências conhecidas (backend, ainda não corrigidas)
+## Decisões de backend (fluxo de compras) — corrigido em 2026-09-16
 
-Levantadas em 2026-09-16, em ordem de impacto:
+Nove pendências foram fechadas nessa data. O que ficou como regra:
 
-1. Importar nota fiscal (`NfceImportModal`) cria itens de compra com `isChecked: true`, mas
-   `CreateShoppingItemCommand` zera a flag e não gera `PurchaseRecord` → a nota não entra em Gastos.
-   Precisa de um endpoint que crie o registro de compra e abasteça a despensa na mesma transação.
-2. Conciliar nota (`ReceiptReconciliationPage`) não tem endpoint; a tela hoje só avisa.
-3. `PUT /shopping/{id}` substitui o item inteiro com a cópia do cliente (last-write-wins entre
-   compradores). Ideal: `PATCH …/check` só com `isChecked`.
-4. `FinishShoppingListCommand` soma quantidades na despensa sem converter unidade (500 g + 1 kg)
-   e cria tudo como tipo `Food`. `UnitConverterService` já existe.
-5. `RecipesController.Cook` emite `PantryUpdated` antes do handler em background dar a baixa.
-6. `RecipeAvailabilityCalculator` compara quantidades sem conversão de unidade.
-7. `ShoppingItemCheckedBusinessHandler` incrementa `TimesBought` a cada marcação, não por compra.
-8. `JoinFamilyCommand` não transfere admin da família antiga.
-9. Unidades: lista usa `un`, despensa e receitas usam `unidade`.
+- **Marcar item** vai por `PATCH /shopping/{id}/check` (`SetShoppingItemCheckedCommand`), nunca
+  pelo PUT completo: o PUT sobrescrevia preço/categoria editados por outro comprador.
+- **Compra fora da lista** (nota fiscal/OCR, manual) vai por `POST /shopping/purchases`
+  (`RecordPurchaseCommand`): abastece a despensa e grava o `PurchaseRecord` na mesma transação,
+  itens com `WasPlanned=false`. Nunca criar `ShoppingItem` "já marcado" (o servidor zera a flag).
+- **Conciliação da nota** vai por `PUT /shopping/purchases/{id}/items`
+  (`ReplacePurchaseRecordItemsCommand`); lista vazia apaga o registro. A despensa acompanha a
+  diferença entre as linhas antigas e novas (`IPantryRestockService.RestockAsync`/`DeductAsync`).
+- **Reabastecer a despensa** só via `IPantryRestockService` (`Features/Shopping/Services`): mescla
+  por nome, converte unidade quando o item já existe em outra, normaliza unidade
+  (`PantryRestockService.NormalizeUnit`: `un` → `unidade`, `l` → `L`) e usa tipo por tag
+  (`PantryTypeHeuristics`: "limpeza" → Cleaning, "higiene" → Hygiene).
+- **Histórico de recompra** (`PurchaseHistory`) só cresce com `ShoppingItemsPurchasedEvent`
+  (finalização/nota), tratado por `ShoppingItemsPurchasedHandler`. Não reagir a marcação.
+- **Broadcast após commit**: handler de evento em background que precisa avisar o SignalR usa
+  `IPostCommitQueue.Enqueue(...)`; o `BackgroundEventProcessor` drena a fila depois do commit.
+  Ex.: `RecipeCookedEventHandler` manda `PantryUpdated` só depois da baixa persistida.
+- `RecipeAvailabilityCalculator` converte unidade (recebe `IUnitConverterService`; tem ctor sem
+  parâmetros para testes). `JoinFamilyCommand` transfere o admin da família antiga antes de trocar.
+- Testes de integração (`Tests/Integration/IntegrationServiceProvider.cs`) espelham a DI
+  manualmente: ao criar serviço novo consumido por handler, registrar lá também.
 
-Front: `CookingMode` ainda usa CSS próprio (`CookingMode.module.css` / `.styles.ts`) e não foi
-migrado para o design system.
+Essas alterações de backend foram escritas SEM compilar (sem SDK na máquina). Primeiro passo ao
+ter `dotnet`: `cd backend; dotnet build; dotnet test`.
+
+## Pendências conhecidas
+
+Nenhuma em aberto em 2026-09-16. O modo cozinha (`components/CookingMode.tsx` +
+`recipes/CookingMode.module.css`) mantém um CSS module por ser tela cheia fora do Layout, mas
+todo valor vem dos tokens e os botões usam `Button`/`Chip`/`Dialog` — não reintroduzir cores fixas.

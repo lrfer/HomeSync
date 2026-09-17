@@ -42,6 +42,10 @@ public static class IntegrationServiceProvider
         services.AddScoped<HomeSync.Api.Features.MealPlan.Services.IMealPlanWriter, HomeSync.Api.Features.MealPlan.Services.MealPlanWriter>();
         services.AddScoped<ITagService, TagService>();
         services.AddScoped<HomeSync.Api.Features.Shopping.Services.IShoppingTagResolver, HomeSync.Api.Features.Shopping.Services.ShoppingTagResolver>();
+        services.AddScoped<HomeSync.Api.Features.Shopping.Services.IPantryRestockService, HomeSync.Api.Features.Shopping.Services.PantryRestockService>();
+        services.AddOptions();
+        services.Configure<UnitConverterService.DensityConfig>(_ => { });
+        services.AddSingleton<IUnitConverterService, UnitConverterService>();
 
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();
         services.AddScoped<IMediatorBus, MediatorBus>();

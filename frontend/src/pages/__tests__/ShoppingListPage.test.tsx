@@ -8,6 +8,7 @@ jest.mock('../../services/api/shoppingApi', () => ({
     getAll: jest.fn(),
     create: jest.fn(),
     update: jest.fn(),
+    setChecked: jest.fn(),
     delete: jest.fn(),
     finish: jest.fn(() => Promise.resolve()),
     clearPurchased: jest.fn(),
@@ -98,7 +99,7 @@ describe('ShoppingListPage', () => {
 
   it('persiste a marcação NO TOQUE, sem esperar a saída do modo compras (D6)', async () => {
     (shoppingApi.getAll as jest.Mock).mockResolvedValue([mockItem]);
-    (shoppingApi.update as jest.Mock).mockResolvedValue(undefined);
+    (shoppingApi.setChecked as jest.Mock).mockResolvedValue(undefined);
 
     renderPage();
 
@@ -112,14 +113,16 @@ describe('ShoppingListPage', () => {
     fireEvent.click(await screen.findByText('Milk'));
 
     // Antes a marcação ficava só na memória do dispositivo até sair — o outro comprador não
-    // enxergava nada. Agora vai ao servidor no ato, que é o que destrava o co-op.
-    await waitFor(() => expect(shoppingApi.update).toHaveBeenCalledTimes(1));
-    expect(shoppingApi.update).toHaveBeenCalledWith('item1', expect.objectContaining({ isChecked: true }));
+    // enxergava nada. Agora vai ao servidor no ato, por PATCH só da flag (o PUT completo
+    // sobrescrevia preço/categoria editados pelo outro comprador).
+    await waitFor(() => expect(shoppingApi.setChecked).toHaveBeenCalledTimes(1));
+    expect(shoppingApi.setChecked).toHaveBeenCalledWith('item1', true);
+    expect(shoppingApi.update).not.toHaveBeenCalled();
   });
 
-  it('faz rollback do item ao falhar o update (R2-F1)', async () => {
+  it('faz rollback do item ao falhar a marcação (R2-F1)', async () => {
     (shoppingApi.getAll as jest.Mock).mockResolvedValue([mockItem]);
-    (shoppingApi.update as jest.Mock).mockRejectedValue(new Error('boom'));
+    (shoppingApi.setChecked as jest.Mock).mockRejectedValue(new Error('boom'));
 
     renderPage();
 
@@ -135,14 +138,14 @@ describe('ShoppingListPage', () => {
   it('finalizar manda só os marcados e NÃO remove os pendentes por padrão (D7)', async () => {
     const outro = { ...mockItem, id: 'item2', name: 'Bread' };
     (shoppingApi.getAll as jest.Mock).mockResolvedValue([mockItem, outro]);
-    (shoppingApi.update as jest.Mock).mockResolvedValue(undefined);
+    (shoppingApi.setChecked as jest.Mock).mockResolvedValue(undefined);
 
     renderPage();
     await waitFor(() => expect(screen.getByText('Milk')).toBeInTheDocument());
 
     fireEvent.click(screen.getByText(/checklist\.startShopping/));
     fireEvent.click(await screen.findByText('Milk'));
-    await waitFor(() => expect(shoppingApi.update).toHaveBeenCalled());
+    await waitFor(() => expect(shoppingApi.setChecked).toHaveBeenCalled());
 
     fireEvent.click(screen.getByText(/list\.finishList/));
     // Com pendentes, o modal pergunta — e "Manter na lista" é a opção padrão.

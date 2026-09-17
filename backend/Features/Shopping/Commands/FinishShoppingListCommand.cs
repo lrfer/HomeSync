@@ -8,6 +8,7 @@ using HomeSync.Api.Models;
 using HomeSync.Api.Repositories;
 using HomeSync.Api.DomainEvents;
 using HomeSync.Api.Architecture.Events;
+using HomeSync.Api.Features.Shopping.Services;
 using HomeSync.Api.Services;
 
 namespace HomeSync.Api.Features.Shopping;
@@ -33,26 +34,26 @@ public record FinishShoppingListCommand(
 public class FinishShoppingListCommandHandler : ICommandHandler<FinishShoppingListCommand>
 {
     private readonly IRepository<ShoppingItem> _shoppingItemRepository;
-    private readonly IRepository<PantryItem> _pantryRepository;
     private readonly IRepository<Tag> _tagRepository;
     private readonly IRepository<PurchaseRecord> _purchaseRecordRepository;
+    private readonly IPantryRestockService _pantryRestock;
     private readonly IDomainEventDispatcher _domainEventDispatcher;
     private readonly ITagService _tagService;
     private readonly IUserContext _userContext;
 
     public FinishShoppingListCommandHandler(
         IRepository<ShoppingItem> shoppingItemRepository,
-        IRepository<PantryItem> pantryRepository,
         IRepository<Tag> tagRepository,
         IRepository<PurchaseRecord> purchaseRecordRepository,
+        IPantryRestockService pantryRestock,
         IDomainEventDispatcher domainEventDispatcher,
         ITagService tagService,
         IUserContext userContext)
     {
         _shoppingItemRepository = shoppingItemRepository;
-        _pantryRepository = pantryRepository;
         _tagRepository = tagRepository;
         _purchaseRecordRepository = purchaseRecordRepository;
+        _pantryRestock = pantryRestock;
         _domainEventDispatcher = domainEventDispatcher;
         _tagService = tagService;
         _userContext = userContext;
@@ -79,44 +80,31 @@ public class FinishShoppingListCommandHandler : ICommandHandler<FinishShoppingLi
         var checkedSet = new HashSet<string>(command.CheckedIds);
         var checkedItems = itemsInScope.Where(s => s.Id != null && checkedSet.Contains(s.Id)).ToList();
 
-        foreach (var shoppingItem in checkedItems)
-        {
-            var nameLower = shoppingItem.Name.Trim().ToLowerInvariant();
-            var existing = await _pantryRepository.FindOneAsync(p =>
-                p.ProfileId == profileId && p.Name.ToLower().Trim() == nameLower, cancellationToken);
+        // Nome das tags do perfil (id → nome, com o pai): decide o TIPO do item na despensa
+        // ("Limpeza" → Cleaning) e o nome do escopo no registro de compra.
+        var tags = await _tagRepository.FindReadOnlyAsync(
+            t => t.ProfileId == profileId && t.Scope == TagScopes.Shopping, cancellationToken);
+        var tagById = tags.Where(t => t.Id != null).ToDictionary(t => t.Id!, t => t);
 
-            if (existing != null)
+        var restockLines = checkedItems.Select(item =>
+        {
+            var tagNames = new List<string?>();
+            if (item.TagId != null && tagById.TryGetValue(item.TagId, out var tag))
             {
-                existing.Quantity += shoppingItem.Quantity;
-                if (shoppingItem.Price.HasValue && shoppingItem.Price > 0)
-                    existing.Price = shoppingItem.Price;
-                existing.UpdatedAt = DateTime.UtcNow;
-                _pantryRepository.Update(existing.Id!, existing);
+                tagNames.Add(tag.Name);
+                if (tag.ParentId != null && tagById.TryGetValue(tag.ParentId, out var parent))
+                    tagNames.Add(parent.Name);
             }
-            else
-            {
-                var newPantryItem = new PantryItem
-                {
-                    Id = Guid.NewGuid().ToString(),
-                    Name = shoppingItem.Name.Trim(),
-                    Quantity = shoppingItem.Quantity,
-                    Unit = shoppingItem.Unit,
-                    Price = shoppingItem.Price,
-                    ProfileId = profileId,
-                    ExpirationDate = null,
-                    CreatedAt = DateTime.UtcNow,
-                    UpdatedAt = DateTime.UtcNow,
-                };
-                await _pantryRepository.CreateAsync(newPantryItem, cancellationToken);
-            }
-        }
+            return new RestockLine(item.Name, item.Quantity, item.Unit, item.Price, PantryTypeHeuristics.FromTagNames(tagNames));
+        }).ToList();
+
+        await _pantryRestock.RestockAsync(profileId, restockLines, cancellationToken);
 
         // O log de auditoria e o registro de compra mostram o NOME do escopo, não o id da tag.
         var scopeName = Tag.DefaultName;
-        if (!string.IsNullOrEmpty(command.ScopeTagId))
+        if (!string.IsNullOrEmpty(command.ScopeTagId) && tagById.TryGetValue(command.ScopeTagId, out var scopeTag))
         {
-            var scopeTag = await _tagRepository.GetByIdReadOnlyAsync(command.ScopeTagId, cancellationToken);
-            if (scopeTag != null) scopeName = scopeTag.Name;
+            scopeName = scopeTag.Name;
         }
 
         // Registro de compra ANTES do delete: é dele que a aba Gastos passa a viver. Antes os
@@ -163,6 +151,14 @@ public class FinishShoppingListCommandHandler : ICommandHandler<FinishShoppingLi
         var fId = _userContext.FamilyId ?? _userContext.UserId;
         var userId = _userContext.UserId;
         var userName = _userContext.UserName ?? _userContext.UserEmail ?? "Usuário";
+
+        if (checkedItems.Count > 0)
+        {
+            // Histórico de recompra: conta só o que foi COMPRADO, uma vez por finalização.
+            _domainEventDispatcher.Publish(new ShoppingItemsPurchasedEvent(
+                checkedItems.Select(i => i.Name).ToList(), profileId, userId));
+        }
+
         _domainEventDispatcher.Publish(new ShoppingListFinishedEvent(
             scopeName, checkedItems.Count, itemsInScope.Count, fId, userId, userName));
     }

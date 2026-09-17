@@ -33,6 +33,7 @@ export default function ReceiptReconciliationPage() {
   } = useReceiptReconciliation(record);
 
   const [ocrLoading, setOcrLoading] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   if (!record) {
     return (
@@ -66,10 +67,39 @@ export default function ReceiptReconciliationPage() {
     e.target.value = '';
   }
 
-  // A gravação da conciliação depende de um endpoint que ainda não existe no backend.
-  // Antes esta tela mostrava "conciliada com sucesso" sem salvar nada — agora avisa.
-  function confirmReconciliation() {
-    showSnackbar(t('reconcile.notImplemented'), 'warning');
+  /**
+   * Substitui as linhas da compra pelo que a nota diz:
+   * - perfeito / aceito → quantidade e preço LIDOS da nota;
+   * - atenção não aceito → mantém o esperado (a pessoa não confirmou a leitura);
+   * - extra → entra como item fora da lista;
+   * - ausente → sai do registro (não foi comprado).
+   * O servidor ajusta a despensa pela diferença entre o registro antigo e o novo (baixa do que
+   * sumiu ou diminuiu, reforço do que apareceu ou aumentou).
+   */
+  async function confirmReconciliation() {
+    if (!record?.id) return;
+    const items = reconciledList.flatMap(item => {
+      switch (item.status) {
+        case 'perfect':
+          return [{ name: item.name, quantity: item.ocrQuantity ?? item.expectedQuantity ?? 0, unit: item.unit, price: item.ocrPrice ?? item.expectedPrice ?? null, wasPlanned: true }];
+        case 'attention':
+          return [{ name: item.name, quantity: item.expectedQuantity ?? 0, unit: item.unit, price: item.expectedPrice ?? null, wasPlanned: true }];
+        case 'extra':
+          return [{ name: item.name, quantity: item.ocrQuantity ?? 0, unit: item.unit, price: item.ocrPrice ?? null, wasPlanned: false }];
+        case 'missing':
+          return [];
+      }
+    });
+
+    setIsSubmitting(true);
+    try {
+      await shoppingApi.replacePurchaseItems(record.id, { items });
+      showSnackbar(t('reconcile.success'), 'success');
+      navigate('/shoppinglist');
+    } catch (err: unknown) {
+      showSnackbar(t('reconcile.error') + (err instanceof Error ? err.message : String(err)), 'error');
+    }
+    setIsSubmitting(false);
   }
 
   const hasData = reconciledList.length > 0;
@@ -156,8 +186,10 @@ export default function ReceiptReconciliationPage() {
           </div>
 
           <ActionRow>
-            <Button variant="secondary" onClick={() => navigate(-1)}>{t('reconcile.cancelBtn')}</Button>
-            <Button variant="primary" onClick={confirmReconciliation}>{t('reconcile.confirmBtn')}</Button>
+            <Button variant="secondary" onClick={() => navigate(-1)} disabled={isSubmitting}>{t('reconcile.cancelBtn')}</Button>
+            <Button variant="primary" onClick={confirmReconciliation} disabled={isSubmitting}>
+              {isSubmitting ? t('reconcile.saving') : t('reconcile.confirmBtn')}
+            </Button>
           </ActionRow>
         </>
       )}

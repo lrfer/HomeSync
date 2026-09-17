@@ -115,6 +115,53 @@ public class RecipeAvailabilityCalculatorTests
     }
 
     [Fact]
+    public void Calculate_ConverteUnidade_ReceitaEmGramasDispensaEmQuilos()
+    {
+        // 200 g pedidos com 1 kg em estoque: antes comparava 1 >= 200 e dizia "falta".
+        var recipe = new Recipe
+        {
+            Id = "r1",
+            Title = "Feijoada",
+            Ingredients = new List<Ingredient> { new() { Name = "feijão", Quantity = 200, Unit = "g" } }
+        };
+        var pantry = new List<PantryItem> { new() { Name = "Feijão", Quantity = 1, Unit = "kg" } };
+
+        var result = _sut.Calculate(recipe, pantry);
+
+        result.IsExactMatch.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Calculate_ConverteUnidade_EstoqueInsuficienteAposConversao()
+    {
+        var recipe = new Recipe
+        {
+            Id = "r1",
+            Title = "Bolo",
+            Ingredients = new List<Ingredient> { new() { Name = "farinha", Quantity = 2, Unit = "kg" } }
+        };
+        var pantry = new List<PantryItem> { new() { Name = "farinha", Quantity = 500, Unit = "g" } };
+
+        var result = _sut.Calculate(recipe, pantry);
+
+        result.IsExactMatch.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Calculate_UnEUnidade_SaoAMesmaUnidade()
+    {
+        var recipe = new Recipe
+        {
+            Id = "r1",
+            Title = "Omelete",
+            Ingredients = new List<Ingredient> { new() { Name = "ovo", Quantity = 2, Unit = "unidade" } }
+        };
+        var pantry = new List<PantryItem> { new() { Name = "ovo", Quantity = 6, Unit = "un" } };
+
+        _sut.Calculate(recipe, pantry).IsExactMatch.Should().BeTrue();
+    }
+
+    [Fact]
     public void Calculate_DuplicatePantryNames_DoesNotThrow_AndSumsQuantities()
     {
         // Regressão: dois itens de dispensa com o mesmo nome (colisão case-insensitive) faziam o

@@ -101,6 +101,32 @@ export interface PurchaseRecordItem {
   sourceShoppingItemId?: string | null;
 }
 
+/** Linha de uma compra registrada fora da lista (POST /shopping/purchases). */
+export interface RecordPurchaseItem {
+  name: string;
+  quantity: number;
+  unit: string;
+  price?: number | null;
+  pantryType?: 'Food' | 'Hygiene' | 'Cleaning' | 'Others' | null;
+}
+
+export interface RecordPurchasePayload {
+  scopeTagId?: string | null;
+  /** ISO. Nulo = agora. */
+  purchasedAt?: string | null;
+  source?: 'receipt' | 'manual';
+  items: RecordPurchaseItem[];
+}
+
+export interface ReplacePurchaseItem extends RecordPurchaseItem {
+  wasPlanned?: boolean;
+  sourceShoppingItemId?: string | null;
+}
+
+export interface ReplacePurchaseItemsPayload {
+  items: ReplacePurchaseItem[];
+}
+
 export interface ExpensesResponse {
   totalSpent: number;
   /** Parcela gasta com itens fora da lista. */

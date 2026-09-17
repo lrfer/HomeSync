@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { shoppingApi, pantryApi } from '../../services/api';
-import { ShoppingItem, PantryItem, NfceOcrItem } from '../../types';
+import { NfceOcrItem, RecordPurchaseItem } from '../../types';
 import { useSnackbar } from '../../context/SnackbarContext';
 import { showMessage } from '../../utils/showMessage';
 import { matchPantryItem } from '../../utils/pantryMatcher';
@@ -13,9 +13,17 @@ import { toLocalDateString } from '../../utils/localDate';
 interface NfceImportModalProps {
   isOpen: boolean;
   onClose: () => void;
-  profileId: string | null;
-  selectedListName: string;
+  /** Escopo (tag) atual — a compra registrada entra nele; nulo = "Geral". */
+  scopeTagId: string | null;
   onReload: () => void;
+}
+
+/** Tipo do item na despensa deduzido das tags que o OCR atribuiu à linha. */
+function pantryTypeFromTags(tags: string[] | undefined): RecordPurchaseItem['pantryType'] {
+  const joined = (tags ?? []).join(' ').toLowerCase();
+  if (/limpeza|cleaning/.test(joined)) return 'Cleaning';
+  if (/higiene|hygiene/.test(joined)) return 'Hygiene';
+  return null;
 }
 
 /** Linha editável da nota: quantidade e preço ficam como TEXTO enquanto a pessoa edita. */
@@ -33,8 +41,7 @@ function lineTotal(it: EditableNfceItem): number {
 export function NfceImportModal({
   isOpen,
   onClose,
-  profileId,
-  selectedListName,
+  scopeTagId,
   onReload,
 }: NfceImportModalProps) {
   const { showSnackbar } = useSnackbar();
@@ -109,46 +116,22 @@ export function NfceImportModal({
 
     setIsNfceLoading(true);
     try {
-      const currentPantry = await pantryApi.getAll();
+      // Uma chamada só: o servidor abastece a despensa e grava o registro de compra na mesma
+      // transação. Antes o front criava itens de compra "já marcados" — o servidor zerava a flag,
+      // eles entravam como pendentes na lista e a nota nunca aparecia na aba Gastos.
       const importDateTime = new Date(purchaseDate + 'T12:00:00Z').toISOString();
-
-      for (const item of itemsToImport) {
-        const parsedQty = parseDecimal(item.quantity) ?? 0;
-        const parsedPrice = parseDecimal(item.price) ?? 0;
-
-        const existing = currentPantry.find(p => p.name.toLowerCase().trim() === item.name.toLowerCase().trim());
-        if (existing && existing.id) {
-          await pantryApi.update(existing.id, {
-            ...existing,
-            quantity: existing.quantity + parsedQty,
-            price: parsedPrice || existing.price,
-            updatedAt: new Date().toISOString()
-          });
-        } else {
-          const newItem: PantryItem = {
-            name: item.name,
-            quantity: parsedQty,
-            unit: item.unit,
-            price: parsedPrice || null,
-            profileId: profileId || undefined,
-            expirationDate: null
-          };
-          await pantryApi.create(newItem);
-        }
-
-        const shoppingPayload: ShoppingItem = {
-          name: item.name.toLowerCase(),
-          quantity: parsedQty,
+      await shoppingApi.recordPurchase({
+        scopeTagId,
+        purchasedAt: importDateTime,
+        source: 'receipt',
+        items: itemsToImport.map(item => ({
+          name: item.name.trim(),
+          quantity: parseDecimal(item.quantity) ?? 0,
           unit: item.unit,
-          price: parsedPrice || null,
-          isChecked: true,
-          checkedAt: importDateTime,
-          tags: item.tags?.length > 0 ? item.tags : ['geral'],
-          profileId: profileId || undefined,
-          listName: selectedListName
-        };
-        await shoppingApi.create(shoppingPayload);
-      }
+          price: parseDecimal(item.price),
+          pantryType: pantryTypeFromTags(item.tags),
+        })).filter(i => i.name && i.quantity > 0),
+      });
 
       alert(t('nfce.importSuccess'));
       handleClose();

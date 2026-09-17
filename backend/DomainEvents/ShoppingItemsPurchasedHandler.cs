@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
@@ -9,35 +10,48 @@ using HomeSync.Api.Repositories;
 
 namespace HomeSync.Api.DomainEvents;
 
-public class ShoppingItemCheckedBusinessHandler : IDomainEventHandler<ShoppingItemCheckedEvent>
+/// <summary>
+/// Alimenta o histórico de recompra (<see cref="PurchaseHistory"/>) e a frequência do catálogo a
+/// partir dos itens efetivamente COMPRADOS. Sucessor do antigo <c>ShoppingItemCheckedBusinessHandler</c>,
+/// que reagia a cada marcação: marcar/desmarcar inflava <c>TimesBought</c> sem compra nenhuma.
+/// </summary>
+public class ShoppingItemsPurchasedHandler : IDomainEventHandler<ShoppingItemsPurchasedEvent>
 {
     private readonly IRepository<PurchaseHistory> _purchaseHistoryRepository;
     private readonly AppDbContext _dbContext;
-    private readonly ILogger<ShoppingItemCheckedBusinessHandler> _logger;
+    private readonly ILogger<ShoppingItemsPurchasedHandler> _logger;
 
-    public ShoppingItemCheckedBusinessHandler(
+    public ShoppingItemsPurchasedHandler(
         IRepository<PurchaseHistory> purchaseHistoryRepository,
         AppDbContext dbContext,
-        ILogger<ShoppingItemCheckedBusinessHandler> logger)
+        ILogger<ShoppingItemsPurchasedHandler> logger)
     {
         _purchaseHistoryRepository = purchaseHistoryRepository;
         _dbContext = dbContext;
         _logger = logger;
     }
 
-    public async Task HandleAsync(ShoppingItemCheckedEvent ev, CancellationToken ct = default)
+    public async Task HandleAsync(ShoppingItemsPurchasedEvent ev, CancellationToken ct = default)
     {
-        if (!ev.IsChecked || string.IsNullOrEmpty(ev.ItemName)) return;
+        if (ev.ItemNames == null || ev.ItemNames.Count == 0) return;
 
-        var cleanName = ev.ItemName.Trim();
-        var lowerName = cleanName.ToLowerInvariant();
+        // Nomes repetidos na mesma compra ("café" e "Café") contam UMA vez — e evitam que o
+        // segundo FindOne (que consulta o banco, não o ChangeTracker) crie uma linha duplicada
+        // que estouraria o índice único (ProfileId, Name citext) no commit.
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var rawName in ev.ItemNames)
+        {
+            if (string.IsNullOrWhiteSpace(rawName)) continue;
+            var cleanName = rawName.Trim();
+            if (!seen.Add(cleanName)) continue;
 
-        await IncrementCatalogFrequencyAsync(lowerName, ct);
-        await UpdatePurchaseHistoryAsync(cleanName, ev.ActiveProfileId, ct);
+            var lowerName = cleanName.ToLowerInvariant();
+            await IncrementCatalogFrequencyAsync(lowerName, ct);
+            await UpdatePurchaseHistoryAsync(cleanName, ev.ActiveProfileId, ct);
+        }
 
         // R20-B6: o commit é feito UMA vez pelo BackgroundEventProcessor.DispatchEventAsync, no
-        // mesmo escopo/DbContext. Comitar aqui fazia flush intermediário das gravações de OUTROS
-        // handlers do mesmo evento (ex.: auditoria), quebrando a atomicidade "todos numa transação".
+        // mesmo escopo/DbContext.
     }
 
     private async Task IncrementCatalogFrequencyAsync(string lowerName, CancellationToken ct)

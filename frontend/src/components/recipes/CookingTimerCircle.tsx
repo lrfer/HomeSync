@@ -1,17 +1,15 @@
-import React from 'react';
+import styles from './CookingMode.module.css';
 
 interface CookingTimerCircleProps {
   timerActive: boolean;
   timerSeconds: number;
   initialTimerSeconds: number;
-  styles: Record<string, string>;
 }
 
 export function CookingTimerCircle({
   timerActive,
   timerSeconds,
   initialTimerSeconds,
-  styles,
 }: CookingTimerCircleProps) {
   if (!timerActive && timerSeconds === 0) return null;
 
@@ -20,25 +18,22 @@ export function CookingTimerCircle({
   const formatTime = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, '0')}`;
 
   return (
-    <div className={styles.timerCircleWrap}>
-      <svg viewBox="0 0 120 120" width="120" height="120" className="u-transform-rotate-90deg">
-        {/* Background track */}
-        <circle cx="60" cy="60" r="52" fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth="6" />
-        {/* Orange arc: starts full, drains down */}
+    <div className={styles.timerCircleWrap} role="timer" aria-live="off">
+      <svg viewBox="0 0 120 120" width="120" height="120" className={styles.timerCircleSvg}>
+        <circle cx="60" cy="60" r="52" fill="none" strokeWidth="6" className={styles.timerCircleTrack} />
         <circle
           cx="60"
           cy="60"
           r="52"
           fill="none"
-          stroke="#FF6B35"
           strokeWidth="6"
           strokeDasharray={circumference}
           strokeDashoffset={circumference * (1 - remainingRatio)}
           strokeLinecap="round"
-          className="u-transition-stroke-dashoffset-1s-linear"
+          className={styles.timerCircleArc}
         />
       </svg>
-      <div className={styles.timerCircleText} style={{ color: '#FF6B35' }}>
+      <div className={styles.timerCircleText}>
         {formatTime(timerSeconds)}
       </div>
     </div>

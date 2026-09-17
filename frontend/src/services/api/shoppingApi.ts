@@ -1,4 +1,4 @@
-import { ShoppingItem, NfceOcrResult, FamilyAuditLog, ExpensesResponse, PurchaseRecord } from '../../types';
+import { ShoppingItem, NfceOcrResult, FamilyAuditLog, ExpensesResponse, PurchaseRecord, RecordPurchasePayload, ReplacePurchaseItemsPayload } from '../../types';
 import { request, makeTimeoutSignal, OCR_TIMEOUT_MS } from './core';
 
 export const shoppingApi = {
@@ -7,6 +7,18 @@ export const shoppingApi = {
   create: (item: ShoppingItem): Promise<ShoppingItem> => request('/shopping', { method: 'POST', body: item }),
   createBatch: (items: ShoppingItem[]): Promise<void> => request('/shopping/batch', { method: 'POST', body: items }),
   update: (id: string, item: ShoppingItem): Promise<void> => request(`/shopping/${id}`, { method: 'PUT', body: item }),
+  /**
+   * Marca/desmarca sem mandar o item inteiro: o PUT com a cópia local sobrescrevia preço e
+   * categoria que outro comprador tivesse acabado de editar.
+   */
+  setChecked: (id: string, isChecked: boolean): Promise<void> =>
+    request(`/shopping/${id}/check`, { method: 'PATCH', body: { isChecked } }),
+  /** Compra fora da lista (nota fiscal/OCR ou manual): abastece a despensa e grava o registro. */
+  recordPurchase: (payload: RecordPurchasePayload): Promise<PurchaseRecord> =>
+    request('/shopping/purchases', { method: 'POST', body: payload }),
+  /** Resultado da conciliação com a nota: substitui as linhas da compra. Lista vazia apaga o registro. */
+  replacePurchaseItems: (recordId: string, payload: ReplacePurchaseItemsPayload): Promise<void> =>
+    request(`/shopping/purchases/${recordId}/items`, { method: 'PUT', body: payload }),
   delete: (id: string): Promise<void> => request(`/shopping/${id}`, { method: 'DELETE' }),
   getLastPrice: (name: string): Promise<number | null> =>
     request(`/shopping/suggested-price?name=${encodeURIComponent(name)}`),

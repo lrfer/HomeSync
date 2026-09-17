@@ -135,6 +135,19 @@ export async function handleOfflineMutation(endpoint: string, method: string, bo
       return null;
     }
     if (cleanMethod === 'PUT' && segments.length === 2) return offlineUpdate(shoppingOps, second, body);
+    // `/shopping/{id}/check` (PATCH só da flag): aplica no cache e enfileira o item COMPLETO do
+    // cache como UPDATE_SHOPPING — o replay offline continua indo por PUT.
+    if (cleanMethod === 'PATCH' && segments.length === 3 && third === 'check') {
+      const cache = await getLocalShopping();
+      const idx = cache.findIndex(s => s.id === second);
+      const isChecked = !!(body as { isChecked?: boolean } | undefined)?.isChecked;
+      if (idx !== -1) {
+        cache[idx] = { ...cache[idx], isChecked, checkedAt: isChecked ? new Date().toISOString() : null };
+        await setLocalShopping(cache);
+        await addToSyncQueue({ type: 'UPDATE_SHOPPING', id: second, data: cache[idx] });
+      }
+      return null;
+    }
     if (cleanMethod === 'DELETE' && segments.length === 2 && second === 'completed') {
       const cache = await getLocalShopping();
       await setLocalShopping(cache.filter(s => !s.isChecked));
@@ -161,7 +174,7 @@ const READ_ACTION_SEGMENTS = new Set([
   'search', 'category', 'tags', 'available',            // recipes
   'expiring', 'lookup-nutrition',                       // pantry
   'suggestions', 'smart-suggestions', 'suggested-price',
-  'expenses', 'family', 'completed', 'batch',           // shopping
+  'expenses', 'purchases', 'family', 'completed', 'batch', // shopping
 ]);
 
 export async function getOfflineFallback<T>(endpoint: string): Promise<T> {

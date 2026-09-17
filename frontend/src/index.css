@@ -53,7 +53,7 @@
   --shadow-lg: 0 8px 32px rgba(0,0,0,0.5);
   --shadow-glow: 0 0 20px rgba(139,92,246,0.3);
 
-  /* === EspaÃ§amento === */
+  /* === Espaçamento === */
   --space-xs: 4px;
   --space-sm: 8px;
   --space-md: 16px;
@@ -65,17 +65,17 @@
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-display: 'Playfair Display', Georgia, serif;
 
-  /* === TransiÃ§Ãµes === */
+  /* === Transições === */
   --transition-fast: 150ms ease;
   --transition-normal: 250ms ease;
   --transition-slow: 400ms cubic-bezier(0.4, 0, 0.2, 1);
 
-  /* === Aliases de ConveniÃªncia === */
+  /* === Aliases de Conveniência === */
   --border-color: rgba(255, 255, 255, 0.08);
   --accent-danger: #f87171;
   --accent-success: #34d399;
 
-  /* === Escala tipogrÃ¡fica (Ãºnica fonte de tamanhos de texto) === */
+  /* === Escala tipográfica (única fonte de tamanhos de texto) === */
   --text-xs: 0.75rem;
   --text-sm: 0.8125rem;
   --text-base: 0.9rem;
@@ -84,14 +84,14 @@
   --text-xl: 1.35rem;
   --text-2xl: 1.75rem;
 
-  /* === Altura padrÃ£o de controles (input, select, botÃ£o) ===
-     Todo controle de formulÃ¡rio e botÃ£o tem a MESMA altura por tamanho â€” Ã© o que
-     mantÃ©m input, select e botÃ£o alinhados quando ficam lado a lado. */
+  /* === Altura padrão de controles (input, select, botão) ===
+     Todo controle de formulário e botão tem a MESMA altura por tamanho — é o que
+     mantém input, select e botão alinhados quando ficam lado a lado. */
   --control-h-sm: 36px;
   --control-h: 44px;
   --control-h-lg: 52px;
 
-  /* SuperfÃ­cies suaves usadas em linhas de lista, realces e fundos de chip â€” trocam no tema claro. */
+  /* Superfícies suaves usadas em linhas de lista, realces e fundos de chip — trocam no tema claro. */
   --bg-soft: rgba(255, 255, 255, 0.03);
   --bg-soft-hover: rgba(255, 255, 255, 0.06);
   --accent-soft: rgba(139, 92, 246, 0.12);
@@ -207,7 +207,7 @@ body {
   gap: var(--space-sm);
 }
 
-/* === NavegaÃ§Ã£o Inferior (Mobile) / Sidebar (Desktop) === */
+/* === Navegação Inferior (Mobile) / Sidebar (Desktop) === */
 .bottom-nav {
   position: fixed;
   bottom: 0;
@@ -257,7 +257,7 @@ body {
   line-height: 1;
 }
 
-/* === ConteÃºdo Principal === */
+/* === Conteúdo Principal === */
 .main-content {
   flex: 1;
   overflow-y: auto;
@@ -394,7 +394,7 @@ button.tag {
 }
 
 /* ============================================
-   COMPONENTES: FORMULÃRIOS
+   COMPONENTES: FORMULÁRIOS
    ============================================ */
 
 .form-group {
@@ -412,7 +412,7 @@ button.tag {
 }
 
 /* Todo controle de texto tem a MESMA altura (--control-h) e a mesma fonte, para que
-   input, select e botÃ£o alinhem lado a lado em qualquer tela. */
+   input, select e botão alinhem lado a lado em qualquer tela. */
 .form-input,
 .form-select,
 input[type="text"],
@@ -518,7 +518,7 @@ textarea:focus {
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
-/* Tamanhos alternativos: sÃ³ via classe, nunca via padding solto */
+/* Tamanhos alternativos: só via classe, nunca via padding solto */
 .control-sm {
   height: var(--control-h-sm) !important;
   padding: 0 var(--space-sm) !important;
@@ -564,7 +564,7 @@ input[type="number"] {
 }
 
 /* ============================================
-   COMPONENTES: BOTÃ•ES
+   COMPONENTES: BOTÕES
    ============================================ */
 
 .btn {
@@ -668,7 +668,7 @@ input[type="number"] {
   font-size: var(--text-md);
 }
 
-/* BotÃ£o sÃ³-Ã­cone: quadrado do tamanho do controle, para alinhar com inputs ao lado */
+/* Botão só-ícone: quadrado do tamanho do controle, para alinhar com inputs ao lado */
 .btn-icon {
   width: var(--control-h);
   height: var(--control-h);
@@ -688,7 +688,7 @@ input[type="number"] {
   width: 100%;
 }
 
-/* Chip seleccionÃ¡vel: seletor de unidade, categoria etc. */
+/* Chip seleccionável: seletor de unidade, categoria etc. */
 .chip {
   display: inline-flex;
   align-items: center;
@@ -843,8 +843,8 @@ input[type="number"] {
 
 /* ============================================
    COMPONENTES: DIALOG (sheet / center / drawer)
-   Um Ãºnico componente de sobreposiÃ§Ã£o (ui/Dialog.tsx). Modal, ConfirmDialog e os drawers
-   de configuraÃ§Ãµes sÃ£o sÃ³ variantes dele â€” antes eram trÃªs CSS diferentes.
+   Um único componente de sobreposição (ui/Dialog.tsx). Modal, ConfirmDialog e os drawers
+   de configurações são só variantes dele — antes eram três CSS diferentes.
    ============================================ */
 
 .dialog-overlay {
@@ -852,9 +852,9 @@ input[type="number"] {
   inset: 0;
   background: rgba(0, 0, 0, 0.6);
   backdrop-filter: blur(4px);
-  /* Acima de .shopping-mode e .cooking-mode (ambos z-index 300): um diÃ¡logo de confirmaÃ§Ã£o
-     aberto de DENTRO desses modos de tela cheia ficava atrÃ¡s deles. DiÃ¡logo Ã© sempre a camada
-     mais alta; diÃ¡logos abertos depois ficam depois no DOM (portal) e por isso por cima. */
+  /* Acima de .shopping-mode e .cooking-mode (ambos z-index 300): um diálogo de confirmação
+     aberto de DENTRO desses modos de tela cheia ficava atrás deles. Diálogo é sempre a camada
+     mais alta; diálogos abertos depois ficam depois no DOM (portal) e por isso por cima. */
   z-index: 400;
   display: flex;
   animation: fadeIn 200ms ease;
@@ -973,7 +973,7 @@ input[type="number"] {
   text-align: center;
 }
 
-/* Enquanto um diÃ¡logo estÃ¡ aberto, a Ã¡rea rolÃ¡vel principal para de rolar por trÃ¡s. */
+/* Enquanto um diálogo está aberto, a área rolável principal para de rolar por trás. */
 body.has-dialog .main-content {
   overflow: hidden;
 }
@@ -999,55 +999,9 @@ body.has-dialog .main-content {
 }
 
 /* ============================================
-   MODO CULINÃRIA
+   MODO CULINÁRIA
    ============================================ */
 
-.cooking-mode {
-  position: fixed;
-  inset: 0;
-  background: var(--bg-primary);
-  z-index: 300;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-2xl);
-  text-align: center;
-}
-
-.cooking-mode-step {
-  font-size: 1.6rem;
-  line-height: 1.8;
-  font-weight: 400;
-  color: var(--text-primary);
-  max-width: 700px;
-}
-
-.cooking-mode-progress {
-  position: absolute;
-  top: 0;
-  left: 0;
-  height: 4px;
-  background: var(--gradient-accent);
-  transition: width var(--transition-slow);
-}
-
-.cooking-mode-controls {
-  position: absolute;
-  bottom: var(--space-2xl);
-  display: flex;
-  gap: var(--space-lg);
-}
-
-.cooking-mode-timer {
-  font-size: 3rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  background: var(--gradient-accent);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-}
 
 /* ============================================
    SHOPPING MODE (full-screen, similar to cooking mode)
@@ -1296,7 +1250,7 @@ body.has-dialog .main-content {
   opacity: 1;
 }
 
-/* Online status dot (replaces ðŸŸ¢ emoji for consistent sizing) */
+/* Online status dot (replaces 🟢 emoji for consistent sizing) */
 .online-dot {
   width: 10px;
   height: 10px;
@@ -1305,7 +1259,7 @@ body.has-dialog .main-content {
 }
 
 /* ============================================
-   UTILITÃRIOS
+   UTILITÁRIOS
    ============================================ */
 
 .section-title {
@@ -1325,11 +1279,11 @@ body.has-dialog .main-content {
 
 /* ============================================
    PRIMITIVAS DE LAYOUT (ui/PageHeader, FormField, ActionRow)
-   Substituem as classes utilitÃ¡rias com valor literal (u-font-size-0-72rem etc.),
-   que faziam cada tela inventar o prÃ³prio espaÃ§amento.
+   Substituem as classes utilitárias com valor literal (u-font-size-0-72rem etc.),
+   que faziam cada tela inventar o próprio espaçamento.
    ============================================ */
 
-/* CabeÃ§alho de pÃ¡gina: tÃ­tulo + subtÃ­tulo Ã  esquerda, aÃ§Ãµes Ã  direita; empilha no celular. */
+/* Cabeçalho de página: título + subtítulo à esquerda, ações à direita; empilha no celular. */
 .page-header {
   display: flex;
   align-items: flex-start;
@@ -1372,13 +1326,13 @@ body.has-dialog .main-content {
   flex: 1 1 140px;
 }
 
-/* Bloco de conteÃºdo com largura de leitura (formulÃ¡rios longos) */
+/* Bloco de conteúdo com largura de leitura (formulários longos) */
 .page-narrow {
   max-width: 800px;
   margin: 0 auto;
 }
 
-/* Campo de formulÃ¡rio: rÃ³tulo + controle + erro/dica, sempre com o mesmo ritmo */
+/* Campo de formulário: rótulo + controle + erro/dica, sempre com o mesmo ritmo */
 .field {
   display: flex;
   flex-direction: column;
@@ -1417,7 +1371,7 @@ body.has-dialog .main-content {
 }
 
 /* Campos lado a lado: 1 coluna no celular, N colunas a partir de 480px. minmax(0,1fr) evita
-   que um select/date com largura mÃ­nima intrÃ­nseca estoure a coluna. */
+   que um select/date com largura mínima intrínseca estoure a coluna. */
 .form-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -1433,7 +1387,7 @@ body.has-dialog .main-content {
 /* No celular, 2 colunas continuam cabendo (qtd + unidade, por exemplo) */
 .form-row--2-always { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
-/* Grupo de input: controle(s) + botÃ£o na MESMA linha, todos com a mesma altura */
+/* Grupo de input: controle(s) + botão na MESMA linha, todos com a mesma altura */
 .input-group {
   display: flex;
   align-items: stretch;
@@ -1458,8 +1412,8 @@ body.has-dialog .main-content {
   width: 88px;
 }
 
-/* Fila de botÃµes de aÃ§Ã£o: cada botÃ£o ocupa espaÃ§o igual e quebra a linha quando nÃ£o cabe.
-   Ã‰ o que impede trÃªs botÃµes de se espremerem em 375px com o texto vazando. */
+/* Fila de botões de ação: cada botão ocupa espaço igual e quebra a linha quando não cabe.
+   É o que impede três botões de se espremerem em 375px com o texto vazando. */
 .action-row {
   display: flex;
   flex-wrap: wrap;
@@ -1483,7 +1437,7 @@ body.has-dialog .main-content {
   flex-basis: 110px;
 }
 
-/* Linha de lista (item da despensa, ingrediente, log): texto encolhe, aÃ§Ãµes nÃ£o. */
+/* Linha de lista (item da despensa, ingrediente, log): texto encolhe, ações não. */
 .list-row {
   display: flex;
   align-items: center;
@@ -1540,7 +1494,7 @@ body.has-dialog .main-content {
   border-left: 4px solid var(--accent-primary);
 }
 
-/* Bloco de estatÃ­stica / mÃ©trica */
+/* Bloco de estatística / métrica */
 .stat-card {
   display: flex;
   flex-direction: column;
@@ -1605,7 +1559,7 @@ body.has-dialog .main-content {
 .progress-bar--success { background: var(--success); }
 .progress-bar--warning { background: var(--warning); }
 
-/* Rolagem horizontal de chips (filtros) sem barra visÃ­vel */
+/* Rolagem horizontal de chips (filtros) sem barra visível */
 .chip-scroller {
   display: flex;
   gap: var(--space-xs);
@@ -1636,12 +1590,12 @@ body.has-dialog .main-content {
   border-radius: 50%;
 }
 
-/* RÃ³tulo de upload que se comporta como botÃ£o primÃ¡rio */
+/* Rótulo de upload que se comporta como botão primário */
 .file-button input[type="file"] {
   display: none;
 }
 
-/* Texto utilitÃ¡rio coeso (substitui u-font-size-* e afins) */
+/* Texto utilitário coeso (substitui u-font-size-* e afins) */
 .text-xs { font-size: var(--text-xs); }
 .text-sm { font-size: var(--text-sm); }
 .text-base { font-size: var(--text-base); }
@@ -1798,7 +1752,7 @@ body.has-dialog .main-content {
     right: var(--space-xl);
   }
 
-  /* No desktop o "sheet" vira um cartÃ£o centralizado. */
+  /* No desktop o "sheet" vira um cartão centralizado. */
   .dialog-overlay--sheet {
     align-items: center;
     padding: var(--space-md);
@@ -1820,9 +1774,6 @@ body.has-dialog .main-content {
     grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
   }
 
-  .cooking-mode-step {
-    font-size: 2.2rem;
-  }
 }
 
 /* Desktop grande */
@@ -1849,7 +1800,7 @@ body.has-dialog .main-content {
 }
 
 /* ============================================
-   ANIMAÃ‡Ã•ES
+   ANIMAÇÕES
    ============================================ */
 
 @keyframes pulse-glow {
@@ -2034,7 +1985,7 @@ body.has-dialog .main-content {
 }
 
 .custom-checkbox-indicator::after {
-  content: "âœ“";
+  content: "✓";
   display: block;
 }
 
@@ -2235,7 +2186,7 @@ body.has-dialog .main-content {
   }
 }
 
-/* Phones pequenos: espaÃ§amento reduzido */
+/* Phones pequenos: espaçamento reduzido */
 @media (max-width: 479px) {
   .main-content {
     padding: var(--space-md);
@@ -2332,7 +2283,7 @@ body.has-dialog .main-content {
   filter: none;
 }
 
-/* TransiÃ§Ã£o de cores global suave */
+/* Transição de cores global suave */
 body, .glass-card, input, select, textarea, button, a {
   transition: background-color var(--transition-normal), color var(--transition-normal), border-color var(--transition-normal), box-shadow var(--transition-normal);
 }
@@ -2402,7 +2353,7 @@ body, .glass-card, input, select, textarea, button, a {
 }
 
 /* ============================================
-   SETTINGS PAGE â€” Lista e Drawer
+   SETTINGS PAGE — Lista e Drawer
    ============================================ */
 .settings-list {
   display: flex;
@@ -2543,11 +2494,10 @@ body, .glass-card, input, select, textarea, button, a {
 .u-height-200 { height: 200px !important; }
 .transition-svg-stroke { transition: stroke-dashoffset 0.8s cubic-bezier(0.4, 0, 0.2, 1) !important; }
 .grid-cards-auto { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)) !important; }
-.u-transform-rotate-90deg { transform: rotate(-90deg) !important; }
-.u-transition-stroke-dashoffset-1s-linear { transition: stroke-dashoffset 1s linear !important; }
 .u-list-style-none { list-style: none !important; }
 .u-padding-0 { padding: 0px !important; }
 .u-animation-fadein-0-4s-ease { animation: fadeIn 0.4s ease !important; }
+.animate-fade-in { animation: fadeIn 0.4s ease; }
 .bg-gradient-success-subtle { background: linear-gradient(135deg, rgba(52, 211, 153, 0.05) 0%, var(--bg-secondary) 100%) !important; }
 .u-height-300 { height: 300px !important; }
 .u-height-3 { height: 3px !important; }

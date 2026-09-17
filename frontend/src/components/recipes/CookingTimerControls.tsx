@@ -1,4 +1,5 @@
-import React from 'react';
+import { Button, Chip } from '../ui';
+import styles from './CookingMode.module.css';
 
 interface CookingTimerControlsProps {
   timerSeconds: number;
@@ -6,7 +7,6 @@ interface CookingTimerControlsProps {
   toggleTimer: () => void;
   resetTimer: () => void;
   addTime: (seconds: number) => void;
-  styles: Record<string, string>;
 }
 
 const formatTime = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, '0')}`;
@@ -17,23 +17,30 @@ export function CookingTimerControls({
   toggleTimer,
   resetTimer,
   addTime,
-  styles
 }: CookingTimerControlsProps) {
   return (
     <div className={styles.timerRow}>
       {timerSeconds > 0 ? (
         <>
-          <button className={styles.timerBtn} style={{ background: timerActive ? '#f59e0b' : '#22c55e'  }} onClick={toggleTimer}>
+          <Button
+            variant={timerActive ? 'secondary' : 'success'}
+            size="sm"
+            className="btn-icon"
+            onClick={toggleTimer}
+            aria-label={timerActive ? 'pause' : 'play'}
+          >
             {timerActive ? '⏸' : '▶'}
-          </button>
+          </Button>
           <span className={styles.timerText}>{formatTime(timerSeconds)}</span>
-          <button className={styles.timerBtn} style={{ background: '#ef4444'  }} onClick={resetTimer}>✕</button>
+          <Button variant="danger" size="sm" className="btn-icon" onClick={resetTimer} aria-label="reset">
+            ✕
+          </Button>
         </>
       ) : (
         <>
-          <span className="u-text-xs u-text-secondary u-margin-right-6">⏰</span>
+          <span className="text-xs text-secondary" aria-hidden="true">⏰</span>
           {[1, 5, 10, 15].map(m => (
-            <button key={m} className={styles.presetBtn} onClick={() => addTime(m * 60)}>{`${m}m`}</button>
+            <Chip key={m} variant="option" type="button" onClick={() => addTime(m * 60)}>{`${m}m`}</Chip>
           ))}
         </>
       )}

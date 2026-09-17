@@ -71,15 +71,19 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
     setLoading(false);
   }, [scopeTagId, t, setLoading, showSnackbar, loadShoppingList, loadTags, alert]);
 
-  /** D6: marcar persiste na hora — é o que torna o co-op real. Otimista, com rollback. */
+  /**
+   * D6: marcar persiste na hora — é o que torna o co-op real. Otimista, com rollback.
+   * Vai por PATCH só com a flag: o PUT completo levava a cópia local inteira e sobrescrevia
+   * preço/categoria que o outro comprador tivesse acabado de editar.
+   */
   const handleToggleCheck = useCallback(async (item: ShoppingItem, isChecked: boolean) => {
     if (!item.id) return;
-    const updated = { ...item, isChecked };
+    const updated = { ...item, isChecked, checkedAt: isChecked ? new Date().toISOString() : null };
 
     setItems(prev => prev.map(i => i.id === item.id ? updated : i));
 
     try {
-      await shoppingApi.update(item.id, updated);
+      await shoppingApi.setChecked(item.id, isChecked);
     } catch (error) {
       setItems(prev => prev.map(i => i.id === item.id ? item : i)); // Rollback
       const errMessage = error instanceof Error ? error.message : String(error);
@@ -175,7 +179,7 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
       {activeTab === 'purchases' && (
         <PurchaseHistory
           profileId={profileId}
-          selectedListName={scopeName ?? ''}
+          scopeTagId={scopeTagId}
           onReload={loadShoppingList}
         />
       )}
