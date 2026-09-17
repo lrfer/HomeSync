@@ -14,15 +14,18 @@ public class JoinFamilyCommandHandler : ICommandHandler<JoinFamilyCommand, bool>
     private readonly IRepository<Family> _familyRepository;
     private readonly IRepository<User> _userRepository;
     private readonly IFamilyAdminTransferService _transferService;
+    private readonly IHouseholdDataMigrationService _dataMigration;
 
     public JoinFamilyCommandHandler(
         IRepository<Family> familyRepository,
         IRepository<User> userRepository,
-        IFamilyAdminTransferService transferService)
+        IFamilyAdminTransferService transferService,
+        IHouseholdDataMigrationService dataMigration)
     {
         _familyRepository = familyRepository;
         _userRepository = userRepository;
         _transferService = transferService;
+        _dataMigration = dataMigration;
     }
 
     public async Task<bool> HandleAsync(JoinFamilyCommand command, CancellationToken cancellationToken = default)
@@ -44,12 +47,25 @@ public class JoinFamilyCommandHandler : ICommandHandler<JoinFamilyCommand, bool>
             await _transferService.HandleAsync(user.Id!, user.FamilyId, cancellationToken);
         }
 
+        // R22: o ProfileId dos dados é FamilyId ?? UserId, então entrar numa família MUDA o escopo
+        // de leitura. Sem migrar, tudo que a pessoa criou sozinha antes vira órfão invisível — e
+        // depois era apagado de vez na exclusão da conta. Os ativos compartilhados acompanham.
+        var previousProfileId = string.IsNullOrEmpty(user.FamilyId) ? user.Id! : user.FamilyId;
+
         user.FamilyId = family.Id;
         if (user.Role != Roles.SystemAdmin)
         {
             user.Role = Roles.Member;
         }
         _userRepository.Update(command.UserId, user);
+
+        // Só migra o que era PESSOAL (perfil solo). Dado de uma família anterior pertence
+        // àquela família e fica lá.
+        if (previousProfileId == user.Id)
+        {
+            await _dataMigration.MigrateAsync(previousProfileId, family.Id!, cancellationToken);
+        }
+
         return true;
     }
 }

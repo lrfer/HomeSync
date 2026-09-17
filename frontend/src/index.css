@@ -397,10 +397,6 @@ button.tag {
    COMPONENTES: FORMULÁRIOS
    ============================================ */
 
-.form-group {
-  margin-bottom: var(--space-lg);
-}
-
 .form-label {
   display: block;
   font-size: 0.85rem;
@@ -413,8 +409,6 @@ button.tag {
 
 /* Todo controle de texto tem a MESMA altura (--control-h) e a mesma fonte, para que
    input, select e botão alinhem lado a lado em qualquer tela. */
-.form-input,
-.form-select,
 input[type="text"],
 input[type="number"],
 input[type="password"],
@@ -469,7 +463,6 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   cursor: pointer;
 }
 
-.form-textarea,
 textarea {
   width: 100%;
   min-width: 0;
@@ -508,9 +501,6 @@ textarea::placeholder {
   color: var(--text-tertiary);
 }
 
-.form-input:focus,
-.form-textarea:focus,
-.form-select:focus,
 input:focus,
 select:focus,
 textarea:focus {
@@ -533,34 +523,6 @@ input::-webkit-inner-spin-button {
 }
 input[type="number"] {
   -moz-appearance: textfield;
-}
-
-/* === Tooltip === */
-.tooltip {
-  position: relative;
-}
-
-.tooltip-content {
-  position: absolute;
-  bottom: calc(100% + 8px);
-  left: 50%;
-  transform: translateX(-50%);
-  padding: var(--space-sm) var(--space-md);
-  background: var(--bg-tertiary);
-  border: var(--glass-border);
-  border-radius: var(--border-radius-sm);
-  font-size: 0.75rem;
-  color: var(--text-secondary);
-  white-space: nowrap;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--transition-fast);
-  z-index: 50;
-}
-
-.tooltip:hover .tooltip-content,
-.tooltip:focus-within .tooltip-content {
-  opacity: 1;
 }
 
 /* ============================================
@@ -1912,8 +1874,16 @@ body.has-dialog .main-content {
   border-left: 4px solid var(--info);
 }
 
+.snackbar-icon {
+  flex-shrink: 0;
+  font-size: var(--text-sm);
+  line-height: 1;
+}
+
 .snackbar-message {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .snackbar-close {

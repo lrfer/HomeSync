@@ -32,13 +32,13 @@ public class GetMealPlanByWeekQueryHandler : IQueryHandler<GetMealPlanByWeekQuer
 
     public async Task<Models.MealPlan?> HandleAsync(GetMealPlanByWeekQuery query, CancellationToken cancellationToken = default)
     {
-        var profileId = _userContext.ActiveProfileId;
+        var profileId = _userContext.GetRequiredActiveProfileId();
         var start = DateTime.SpecifyKind(query.WeekStart.Date, DateTimeKind.Utc);
         var end = DateTime.SpecifyKind(start.AddDays(7), DateTimeKind.Utc);
         return await _mealPlanRepository.FindOneAsync(m => 
             m.WeekStartDate >= start && 
             m.WeekStartDate < end && 
-            (string.IsNullOrEmpty(profileId) || m.ProfileId == profileId), cancellationToken);
+            m.ProfileId == profileId, cancellationToken);
     }
 }
 
@@ -60,13 +60,13 @@ public class GenerateMealPlanShoppingListQueryHandler : IQueryHandler<GenerateMe
 
     public async Task<List<ShoppingListPredictionDto>> HandleAsync(GenerateMealPlanShoppingListQuery query, CancellationToken cancellationToken = default)
     {
-        var profileId = _userContext.ActiveProfileId;
+        var profileId = _userContext.GetRequiredActiveProfileId();
         var start = DateTime.SpecifyKind(query.WeekStart.Date, DateTimeKind.Utc);
         var end = DateTime.SpecifyKind(start.AddDays(7), DateTimeKind.Utc);
         var plan = await _mealPlanRepository.FindOneAsync(m => 
             m.WeekStartDate >= start && 
             m.WeekStartDate < end && 
-            (string.IsNullOrEmpty(profileId) || m.ProfileId == profileId), cancellationToken);
+            m.ProfileId == profileId, cancellationToken);
 
         if (plan is null)
         {

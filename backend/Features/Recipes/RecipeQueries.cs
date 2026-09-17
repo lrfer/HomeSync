@@ -44,7 +44,7 @@ public class GetAllRecipesQueryHandler : IQueryHandler<GetAllRecipesQuery, HomeS
     public async Task<HomeSync.Api.DTOs.Responses.PagedResult<Recipe>> HandleAsync(GetAllRecipesQuery query, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var profileId = _userContext.ActiveProfileId;
+        var profileId = _userContext.GetRequiredActiveProfileId();
 
         if (query.Page == null && query.PageSize == null)
         {
@@ -98,8 +98,8 @@ public class GetRecipeByIdQueryHandler : IQueryHandler<GetRecipeByIdQuery, Recip
         var recipe = await _recipeRepository.GetByIdAsync(query.Id, cancellationToken);
         if (recipe == null) return null;
 
-        var profileId = _userContext.ActiveProfileId;
-        if (!string.IsNullOrEmpty(profileId) && recipe.ProfileId != profileId)
+        var profileId = _userContext.GetRequiredActiveProfileId();
+        if (recipe.ProfileId != profileId)
         {
             throw new Exceptions.ForbiddenException("error.accessDeniedNotYourRecipe");
         }
@@ -124,10 +124,10 @@ public class GetRecipesByIdsQueryHandler : IQueryHandler<GetRecipesByIdsQuery, L
         var ids = query.Ids.Where(id => !string.IsNullOrEmpty(id)).Distinct().ToList();
         if (ids.Count == 0) return new List<Recipe>();
 
-        var profileId = _userContext.ActiveProfileId;
+        var profileId = _userContext.GetRequiredActiveProfileId();
         return await _recipeRepository.FindReadOnlyAsync(r =>
             ids.Contains(r.Id!) &&
-            (string.IsNullOrEmpty(profileId) || r.ProfileId == profileId), cancellationToken);
+            r.ProfileId == profileId, cancellationToken);
     }
 }
 
@@ -144,7 +144,7 @@ public class SearchRecipesQueryHandler : IQueryHandler<SearchRecipesQuery, List<
 
     public async Task<List<Recipe>> HandleAsync(SearchRecipesQuery query, CancellationToken cancellationToken = default)
     {
-        var profileId = _userContext.ActiveProfileId;
+        var profileId = _userContext.GetRequiredActiveProfileId();
         return await _recipeRepository.SearchByProfileAsync(query.Query, profileId, cancellationToken);
     }
 }
@@ -162,7 +162,7 @@ public class GetRecipesByCategoryQueryHandler : IQueryHandler<GetRecipesByCatego
 
     public async Task<List<Recipe>> HandleAsync(GetRecipesByCategoryQuery query, CancellationToken cancellationToken = default)
     {
-        var profileId = _userContext.ActiveProfileId;
+        var profileId = _userContext.GetRequiredActiveProfileId();
         return await _recipeRepository.GetByCategoryAndProfileAsync(query.Category, profileId, cancellationToken);
     }
 }
@@ -180,7 +180,7 @@ public class GetRecipesByTagsQueryHandler : IQueryHandler<GetRecipesByTagsQuery,
 
     public async Task<List<Recipe>> HandleAsync(GetRecipesByTagsQuery query, CancellationToken cancellationToken = default)
     {
-        var profileId = _userContext.ActiveProfileId;
+        var profileId = _userContext.GetRequiredActiveProfileId();
         return await _recipeRepository.GetByTagsAndProfileAsync(query.Tags, profileId, cancellationToken);
     }
 }

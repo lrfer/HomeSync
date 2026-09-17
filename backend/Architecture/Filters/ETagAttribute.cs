@@ -37,11 +37,14 @@ public class ETagAttribute : ActionFilterAttribute
         base.OnActionExecuted(context);
     }
 
+    /// <summary>
+    /// R22-B8: era MD5. Não há risco de segurança aqui (é só cache-busting, não assinatura), mas
+    /// MD5 é bloqueado sob política FIPS — o processo lança em vez de degradar — e acende alerta
+    /// em scanner à toa. SHA-256 truncado em 16 bytes dá o mesmo tamanho de ETag sem nada disso.
+    /// </summary>
     private static string GenerateETag(string content)
     {
-        using var md5 = MD5.Create();
-        var hash = md5.ComputeHash(Encoding.UTF8.GetBytes(content));
-        var hex = BitConverter.ToString(hash).Replace("-", "").ToLowerInvariant();
-        return $"\"{hex}\"";
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(content));
+        return $"\"{Convert.ToHexString(hash, 0, 16).ToLowerInvariant()}\"";
     }
 }

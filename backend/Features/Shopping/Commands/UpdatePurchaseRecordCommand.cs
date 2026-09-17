@@ -13,87 +13,15 @@ using HomeSync.Api.Services;
 namespace HomeSync.Api.Features.Shopping;
 
 /// <summary>
-/// Corrige uma linha de uma compra já registrada (preço lido errado, quantidade, nome).
-/// O total do registro é recalculado a partir das linhas — nunca aceito do cliente.
-/// </summary>
-public record UpdatePurchaseRecordItemCommand(
-    string RecordId,
-    int ItemIndex,
-    string Name,
-    double Quantity,
-    string Unit,
-    decimal? Price) : ICommand;
-
-/// <summary>Remove uma linha da compra (item que não foi comprado, duplicata lida pelo OCR).</summary>
-public record DeletePurchaseRecordItemCommand(string RecordId, int ItemIndex) : ICommand;
-
-/// <summary>
 /// Substitui TODAS as linhas de uma compra pelo resultado da conciliação com a nota fiscal:
 /// quantidades/preços lidos da nota, itens extras (fora da lista) e remoção do que não estava
-/// na nota. Lista vazia apaga o registro. O total é recalculado.
+/// na nota. Lista vazia apaga o registro. O total é recalculado — nunca aceito do cliente.
 /// A despensa acompanha a diferença: o que a nota mostra a MAIS entra, o que mostra a MENOS (ou
 /// que não foi comprado) sai — a finalização já tinha abastecido pelo que a lista dizia.
+/// (Os antigos comandos de editar/apagar UMA linha por índice não tinham endpoint nem UI e
+/// foram removidos; a conciliação cobre o caso.)
 /// </summary>
 public record ReplacePurchaseRecordItemsCommand(string RecordId, IReadOnlyList<PurchaseRecordItem> Items) : ICommand;
-
-public class UpdatePurchaseRecordItemCommandHandler : ICommandHandler<UpdatePurchaseRecordItemCommand>
-{
-    private readonly IRepository<PurchaseRecord> _records;
-    private readonly IUserContext _userContext;
-
-    public UpdatePurchaseRecordItemCommandHandler(IRepository<PurchaseRecord> records, IUserContext userContext)
-    {
-        _records = records;
-        _userContext = userContext;
-    }
-
-    public async Task HandleAsync(UpdatePurchaseRecordItemCommand command, CancellationToken cancellationToken = default)
-    {
-        var record = await PurchaseRecordGuard.LoadOwnedAsync(_records, _userContext, command.RecordId, command.ItemIndex, cancellationToken);
-
-        var item = record.Items[command.ItemIndex];
-        item.Name = command.Name.Trim();
-        item.Quantity = command.Quantity;
-        item.Unit = command.Unit;
-        item.Price = command.Price;
-
-        // A lista é serializada como JSON: reatribuir garante que o EF veja a mudança.
-        record.Items = new List<PurchaseRecordItem>(record.Items);
-        record.TotalSpent = PurchaseRecordGuard.Total(record.Items);
-        _records.Update(record.Id!, record);
-    }
-}
-
-public class DeletePurchaseRecordItemCommandHandler : ICommandHandler<DeletePurchaseRecordItemCommand>
-{
-    private readonly IRepository<PurchaseRecord> _records;
-    private readonly IUserContext _userContext;
-
-    public DeletePurchaseRecordItemCommandHandler(IRepository<PurchaseRecord> records, IUserContext userContext)
-    {
-        _records = records;
-        _userContext = userContext;
-    }
-
-    public async Task HandleAsync(DeletePurchaseRecordItemCommand command, CancellationToken cancellationToken = default)
-    {
-        var record = await PurchaseRecordGuard.LoadOwnedAsync(_records, _userContext, command.RecordId, command.ItemIndex, cancellationToken);
-
-        var items = new List<PurchaseRecordItem>(record.Items);
-        items.RemoveAt(command.ItemIndex);
-
-        if (items.Count == 0)
-        {
-            // Compra sem nenhuma linha não é histórico de nada.
-            await _records.DeleteAsync(record.Id!, cancellationToken);
-            return;
-        }
-
-        record.Items = items;
-        record.TotalSpent = PurchaseRecordGuard.Total(items);
-        _records.Update(record.Id!, record);
-    }
-}
 
 public class ReplacePurchaseRecordItemsCommandHandler : ICommandHandler<ReplacePurchaseRecordItemsCommand>
 {
@@ -113,7 +41,7 @@ public class ReplacePurchaseRecordItemsCommandHandler : ICommandHandler<ReplaceP
 
     public async Task HandleAsync(ReplacePurchaseRecordItemsCommand command, CancellationToken cancellationToken = default)
     {
-        var record = await PurchaseRecordGuard.LoadOwnedAsync(_records, _userContext, command.RecordId, cancellationToken);
+        var record = await LoadOwnedAsync(command.RecordId, cancellationToken);
 
         var items = (command.Items ?? Array.Empty<PurchaseRecordItem>())
             .Where(i => !string.IsNullOrWhiteSpace(i.Name) && i.Quantity > 0)
@@ -136,9 +64,28 @@ public class ReplacePurchaseRecordItemsCommandHandler : ICommandHandler<ReplaceP
             return;
         }
 
+        // A lista é serializada como JSON: reatribuir garante que o EF veja a mudança.
         record.Items = items;
-        record.TotalSpent = PurchaseRecordGuard.Total(items);
+        record.TotalSpent = items.Sum(i => (double)(i.Price ?? 0m) * i.Quantity);
         _records.Update(record.Id!, record);
+    }
+
+    /// <summary>Carrega a compra validando o dono — o id vem do cliente.</summary>
+    private async Task<PurchaseRecord> LoadOwnedAsync(string recordId, CancellationToken cancellationToken)
+    {
+        var record = await _records.GetByIdAsync(recordId, cancellationToken);
+        if (record == null)
+        {
+            throw new NotFoundException("error.purchaseRecordNotFound");
+        }
+
+        var profileId = _userContext.GetRequiredActiveProfileId();
+        if (record.ProfileId != profileId)
+        {
+            throw new ForbiddenException("error.accessDeniedNotYourProfile");
+        }
+
+        return record;
     }
 
     /// <summary>
@@ -206,54 +153,4 @@ public class ReplacePurchaseRecordItemsCommandHandler : ICommandHandler<ReplaceP
         }
         return result;
     }
-}
-
-internal static class PurchaseRecordGuard
-{
-    /// <summary>Carrega a compra validando o dono — o id vem do cliente.</summary>
-    internal static async Task<PurchaseRecord> LoadOwnedAsync(
-        IRepository<PurchaseRecord> records,
-        IUserContext userContext,
-        string recordId,
-        CancellationToken cancellationToken)
-    {
-        var record = await records.GetByIdAsync(recordId, cancellationToken);
-        if (record == null)
-        {
-            throw new NotFoundException("error.purchaseRecordNotFound");
-        }
-
-        var profileId = userContext.ActiveProfileId;
-        if (!string.IsNullOrEmpty(profileId) && record.ProfileId != profileId)
-        {
-            throw new ForbiddenException("error.accessDeniedNotYourProfile");
-        }
-
-        return record;
-    }
-
-    /// <summary>Carrega a compra validando dono e índice — os dois vêm do cliente.</summary>
-    internal static async Task<PurchaseRecord> LoadOwnedAsync(
-        IRepository<PurchaseRecord> records,
-        IUserContext userContext,
-        string recordId,
-        int itemIndex,
-        CancellationToken cancellationToken)
-    {
-        var record = await LoadOwnedAsync(records, userContext, recordId, cancellationToken);
-
-        if (itemIndex < 0 || itemIndex >= record.Items.Count)
-        {
-            throw new BadRequestException("error.purchaseRecordItemNotFound");
-        }
-
-        return record;
-    }
-
-    /// <summary>
-    /// Price é decimal (dinheiro) e Quantity é double (medida fracionária): o total é um
-    /// agregado estimado em double, com cast explícito — mesma convenção do resto do módulo.
-    /// </summary>
-    internal static double Total(IEnumerable<PurchaseRecordItem> items) =>
-        items.Sum(i => (double)(i.Price ?? 0m) * i.Quantity);
 }

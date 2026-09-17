@@ -9,9 +9,32 @@ export interface ClientLog {
   requestPath?: string;
   requestMethod?: string;
   userId?: string;
-  userEmail?: string;
   userAgent?: string;
   deviceDetails?: string;
+}
+
+// R22-F7: a fila de logs offline só fazia push. Um período longo sem rede fazia ela crescer sem
+// teto até estourar a cota do localStorage — que é onde o jwtToken também mora, então o efeito
+// colateral era derrubar a sessão. Mantém os mais RECENTES.
+const MAX_OFFLINE_LOGS = 50;
+
+/**
+ * R22-F1: o header Authorization não era enviado (fetch cru), e `/logs/client` herdava o
+ * [Authorize] do BaseApiController → 401 em toda chamada. Como 401 RESOLVE o fetch em vez de
+ * lançar, o catch nunca rodava e o log sumia em silêncio. O endpoint agora é anônimo de
+ * propósito (crash na tela de login não tem sessão), e o token, quando existe, atribui o log
+ * ao usuário.
+ */
+function buildLogHeaders(): Record<string, string> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    'ngrok-skip-browser-warning': 'true'
+  };
+  try {
+    const token = localStorage.getItem('jwtToken');
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+  } catch { /* localStorage indisponível (modo privado): segue anônimo */ }
+  return headers;
 }
 
 function queueOfflineLog(log: ClientLog) {
@@ -19,7 +42,7 @@ function queueOfflineLog(log: ClientLog) {
     const stored = localStorage.getItem('offline_logs');
     const logs: ClientLog[] = stored ? JSON.parse(stored) : [];
     logs.push(log);
-    localStorage.setItem('offline_logs', JSON.stringify(logs));
+    localStorage.setItem('offline_logs', JSON.stringify(logs.slice(-MAX_OFFLINE_LOGS)));
   } catch (err) {
     console.error('Erro ao enfileirar log offline:', err);
   }
@@ -36,16 +59,17 @@ export async function syncOfflineLogs() {
     const apiBase = getApiBase();
     const failed: ClientLog[] = [];
 
+    const headers = buildLogHeaders();
     for (const log of logs) {
       try {
-        await fetch(`${apiBase}/logs/client`, {
+        const res = await fetch(`${apiBase}/logs/client`, {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'ngrok-skip-browser-warning': 'true'
-          },
+          headers,
           body: JSON.stringify(log)
         });
+        // Erro de servidor (5xx) é transitório → mantém para a próxima. 4xx é permanente
+        // (payload inválido): descarta, senão a fila nunca esvazia.
+        if (res.status >= 500) failed.push(log);
       } catch (err) {
         console.error('Falha ao reenviar log offline:', err);
         failed.push(log);
@@ -67,14 +91,14 @@ export async function syncOfflineLogs() {
 export async function sendLog(log: ClientLog) {
   try {
     const apiBase = getApiBase();
-    await fetch(`${apiBase}/logs/client`, {
+    const res = await fetch(`${apiBase}/logs/client`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'ngrok-skip-browser-warning': 'true'
-      },
+      headers: buildLogHeaders(),
       body: JSON.stringify(log)
     });
+    // R22-F1: um fetch que RESOLVE com status de erro não cai no catch. Antes isso fazia todo
+    // log rejeitado desaparecer sem deixar rastro; agora um 5xx vai para a fila offline.
+    if (res.status >= 500) queueOfflineLog(log);
   } catch (err) {
     console.error('Falha ao transmitir log de erro para o servidor:', err);
     queueOfflineLog(log);
@@ -91,15 +115,12 @@ export function setupGlobalErrorHandlers() {
 
   // 1. Uncaught Javascript Exceptions
   window.addEventListener('error', (event) => {
-    let userId = '';
-    let userEmail = '';
+    // R22-S14: userEmail era anexado a TODO log de erro e ia parar em texto plano na tabela de
+    // logs lida pelo painel admin. O userId basta para correlacionar sem espalhar PII.
+    let userId = "";
     try {
-      const u = localStorage.getItem('currentUser');
-      if (u) {
-        const user = JSON.parse(u);
-        userId = user.id || '';
-        userEmail = user.email || '';
-      }
+      const u = localStorage.getItem("currentUser");
+      if (u) userId = JSON.parse(u).id || "";
     } catch { /* ignore error */ }
 
     const log: ClientLog = {
@@ -108,7 +129,6 @@ export function setupGlobalErrorHandlers() {
       message: event.message || 'Erro Javascript não capturado',
       stackTrace: event.error ? event.error.stack : `${event.filename}:${event.lineno}:${event.colno}`,
       userId,
-      userEmail,
       userAgent: navigator.userAgent,
       deviceDetails
     };
@@ -118,15 +138,12 @@ export function setupGlobalErrorHandlers() {
 
   // 2. Unhandled Promise Rejections (e.g. API failures)
   window.addEventListener('unhandledrejection', (event) => {
-    let userId = '';
-    let userEmail = '';
+    // R22-S14: userEmail era anexado a TODO log de erro e ia parar em texto plano na tabela de
+    // logs lida pelo painel admin. O userId basta para correlacionar sem espalhar PII.
+    let userId = "";
     try {
-      const u = localStorage.getItem('currentUser');
-      if (u) {
-        const user = JSON.parse(u);
-        userId = user.id || '';
-        userEmail = user.email || '';
-      }
+      const u = localStorage.getItem("currentUser");
+      if (u) userId = JSON.parse(u).id || "";
     } catch { /* ignore error */ }
 
     const reason = event.reason;
@@ -139,7 +156,6 @@ export function setupGlobalErrorHandlers() {
       message: `Promessa Rejeitada: ${message}`,
       stackTrace,
       userId,
-      userEmail,
       userAgent: navigator.userAgent,
       deviceDetails
     };

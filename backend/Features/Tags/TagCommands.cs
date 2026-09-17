@@ -37,7 +37,7 @@ public class CreateTagCommandHandler : ICommandHandler<CreateTagCommand, Tag>
 
     public async Task<Tag> HandleAsync(CreateTagCommand command, CancellationToken cancellationToken = default)
     {
-        var profileId = _userContext.ActiveProfileId;
+        var profileId = _userContext.GetRequiredActiveProfileId();
         if (string.IsNullOrEmpty(profileId))
         {
             throw new BadRequestException("error.profileRequired");
@@ -96,7 +96,7 @@ public class RenameTagCommandHandler : ICommandHandler<RenameTagCommand>
         }
 
         var profileId = userContext.ActiveProfileId;
-        if (!string.IsNullOrEmpty(profileId) && tag.ProfileId != profileId)
+        if (tag.ProfileId != profileId)
         {
             throw new ForbiddenException("error.accessDeniedNotYourProfile");
         }

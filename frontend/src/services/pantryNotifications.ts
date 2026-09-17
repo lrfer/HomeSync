@@ -91,8 +91,3 @@ export async function checkPantryExpiryNotifications(days = 3): Promise<void> {
     console.error('[PantryNotif] Erro ao verificar vencimentos:', err);
   }
 }
-
-/** Reseta o throttle (útil após o usuário entrar na tela de Dispensa). */
-export function resetPantryNotifThrottle(): void {
-  localStorage.removeItem(LAST_CHECK_KEY);
-}

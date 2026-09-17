@@ -217,19 +217,25 @@ public class ExportUserDataQueryHandler : IQueryHandler<ExportUserDataQuery, obj
     private readonly IRepository<PantryItem> _pantryRepository;
     private readonly IRepository<ShoppingItem> _shoppingRepository;
     private readonly IRepository<DietLog> _dietLogRepository;
+    private readonly IRepository<PurchaseRecord> _purchaseRecordRepository;
+    private readonly IRepository<PurchaseHistory> _purchaseHistoryRepository;
 
     public ExportUserDataQueryHandler(
         IRepository<User> userRepository,
         IRepository<Recipe> recipeRepository,
         IRepository<PantryItem> pantryRepository,
         IRepository<ShoppingItem> shoppingRepository,
-        IRepository<DietLog> dietLogRepository)
+        IRepository<DietLog> dietLogRepository,
+        IRepository<PurchaseRecord> purchaseRecordRepository,
+        IRepository<PurchaseHistory> purchaseHistoryRepository)
     {
         _userRepository = userRepository;
         _recipeRepository = recipeRepository;
         _pantryRepository = pantryRepository;
         _shoppingRepository = shoppingRepository;
         _dietLogRepository = dietLogRepository;
+        _purchaseRecordRepository = purchaseRecordRepository;
+        _purchaseHistoryRepository = purchaseHistoryRepository;
     }
 
     public async Task<object> HandleAsync(ExportUserDataQuery query, CancellationToken cancellationToken = default)
@@ -244,6 +250,9 @@ public class ExportUserDataQueryHandler : IQueryHandler<ExportUserDataQuery, obj
         var pantryItems = await _pantryRepository.FindReadOnlyAsync(p => p.ProfileId == query.UserId, cancellationToken);
         var shoppingItems = await _shoppingRepository.FindReadOnlyAsync(s => s.ProfileId == query.UserId, cancellationToken);
         var dietLogs = await _dietLogRepository.FindReadOnlyAsync(d => d.ProfileId == query.UserId, cancellationToken);
+        // Portabilidade (LGPD) cobre também o histórico de compras — antes ficava de fora.
+        var purchaseRecords = await _purchaseRecordRepository.FindReadOnlyAsync(r => r.ProfileId == query.UserId, cancellationToken);
+        var purchaseHistory = await _purchaseHistoryRepository.FindReadOnlyAsync(h => h.ProfileId == query.UserId, cancellationToken);
 
         return new
         {
@@ -259,7 +268,9 @@ public class ExportUserDataQueryHandler : IQueryHandler<ExportUserDataQuery, obj
             Recipes = recipes,
             PantryItems = pantryItems,
             ShoppingItems = shoppingItems,
-            DietLogs = dietLogs
+            DietLogs = dietLogs,
+            PurchaseRecords = purchaseRecords,
+            PurchaseHistory = purchaseHistory
         };
     }
 }

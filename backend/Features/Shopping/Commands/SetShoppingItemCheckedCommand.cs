@@ -41,8 +41,8 @@ public class SetShoppingItemCheckedCommandHandler : ICommandHandler<SetShoppingI
             throw new NotFoundException("error.shoppingItemNotFound");
         }
 
-        var profileId = _userContext.ActiveProfileId;
-        if (!string.IsNullOrEmpty(profileId) && existing.ProfileId != profileId)
+        var profileId = _userContext.GetRequiredActiveProfileId();
+        if (existing.ProfileId != profileId)
         {
             throw new ForbiddenException("error.accessDeniedNotYourProfile");
         }

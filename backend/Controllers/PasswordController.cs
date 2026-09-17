@@ -30,7 +30,7 @@ public class PasswordController : BaseApiController
     /// <response code="400">E-mail inválido ou não informado.</response>
     [HttpPost("forgot-password")]
     [AllowAnonymous]
-    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("LoginPolicy")]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("PasswordResetPolicy")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequest request)
@@ -52,7 +52,7 @@ public class PasswordController : BaseApiController
     /// <response code="400">Token inválido, expirado ou senha ausente.</response>
     [HttpPost("reset-password")]
     [AllowAnonymous]
-    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("LoginPolicy")]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("PasswordResetPolicy")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordRequest request)

@@ -45,12 +45,25 @@ services:
       dockerfile: Dockerfile
     container_name: homesync-api
     ports:
+      # R22-S10: a API escuta na LAN de propósito (é o que substitui o ngrok para testar no
+      # celular — ver README). Isso é seguro porque os atalhos de auth de Development deixaram de
+      # vir junto com o ambiente e agora são opt-in explícito (DevAuth abaixo, todos false).
+      # Para fechar na máquina local apenas, troque por "127.0.0.1:5000:8080".
       - "5000:8080"
     environment:
       - ConnectionStrings__DefaultConnection=Host=db;Database=HomeSyncDb;Username=postgres;Password=postgres
       - ConnectionStrings__Redis=redis:6379,password=${REDIS_PASSWORD:-homesync_redis_dev}
       - ASPNETCORE_URLS=http://+:8080
       - ASPNETCORE_ENVIRONMENT=Development
+      # R22-S3: cada bypass de auth é uma decisão separada e começa DESLIGADO, inclusive aqui.
+      # Antes vinham todos juntos de ASPNETCORE_ENVIRONMENT=Development — e como este arquivo é
+      # o caminho de menor resistência (`docker compose up`), bastava isso para expor identidade
+      # falsa por header e seed anônimo. Ligue só o que precisar, só enquanto precisar.
+      - DevAuth__AllowHeaderIdentity=${DEV_ALLOW_HEADER_IDENTITY:-false}
+      - DevAuth__AllowAnonymousSeed=${DEV_ALLOW_ANONYMOUS_SEED:-false}
+      - DevAuth__AllowArbitraryActiveProfile=${DEV_ALLOW_ARBITRARY_PROFILE:-false}
+      # Proxy confiável: o nginx do container `frontend` na rede bridge do compose.
+      - ForwardedHeaders__KnownNetworks__0=172.16.0.0/12
       - Jwt__Secret=${JWT_SECRET}
       - AdminSeed__Email=${ADMIN_EMAIL}
       - AdminSeed__Password=${ADMIN_PASSWORD}

@@ -33,7 +33,7 @@ public class GetPantryItemsQueryHandler : IQueryHandler<GetPantryItemsQuery, Lis
 
     public async Task<List<PantryItem>> HandleAsync(GetPantryItemsQuery query, CancellationToken cancellationToken = default)
     {
-        var profileId = _userContext.ActiveProfileId;
+        var profileId = _userContext.GetRequiredActiveProfileId();
         var spec = new Repositories.Specifications.PantryItemsByProfileSpec(profileId);
         return await _pantryRepository.FindReadOnlyAsync(spec, cancellationToken);
     }
@@ -55,8 +55,8 @@ public class GetPantryItemByIdQueryHandler : IQueryHandler<GetPantryItemByIdQuer
         var item = await _pantryRepository.GetByIdAsync(query.Id, cancellationToken);
         if (item == null) return null;
 
-        var profileId = _userContext.ActiveProfileId;
-        if (!string.IsNullOrEmpty(profileId) && item.ProfileId != profileId)
+        var profileId = _userContext.GetRequiredActiveProfileId();
+        if (item.ProfileId != profileId)
         {
             throw new Exceptions.ForbiddenException("error.accessDeniedNotYourProfile");
         }
@@ -78,7 +78,7 @@ public class GetExpiringPantryItemsQueryHandler : IQueryHandler<GetExpiringPantr
 
     public async Task<List<PantryItem>> HandleAsync(GetExpiringPantryItemsQuery query, CancellationToken cancellationToken = default)
     {
-        var profileId = _userContext.ActiveProfileId;
+        var profileId = _userContext.GetRequiredActiveProfileId();
         var spec = new Repositories.Specifications.PantryItemsExpiringSpec(query.Days, profileId);
         return await _pantryRepository.FindReadOnlyAsync(spec, cancellationToken);
     }

@@ -86,6 +86,10 @@ namespace Microsoft.Extensions.DependencyInjection
 
         public static IServiceCollection AddHomeSyncServices(this IServiceCollection services, IConfiguration configuration)
         {
+            // Atalhos de auth de desenvolvimento: opt-in explícito, default false mesmo em Development.
+            services.Configure<HomeSync.Api.Architecture.Security.DevAuthOptions>(
+                configuration.GetSection(HomeSync.Api.Architecture.Security.DevAuthOptions.SectionName));
+
             services.Configure<HomeSync.Api.Services.UnitConverterService.DensityConfig>(configuration);
             services.Configure<HomeSync.Api.Services.Implementations.SmtpEmailService.SmtpSettings>(configuration.GetSection("Email"));
             services.AddHttpClient("GitHub");
@@ -125,6 +129,9 @@ namespace Microsoft.Extensions.DependencyInjection
                 .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(AppContext.BaseDirectory, "dp-keys")));
             services.AddScoped<ITotpSecretProtector, TotpSecretProtector>();
 
+            // R22-B7: expurgo periódico de refresh tokens e tokens de reset mortos.
+            services.AddHostedService<ExpiredTokenCleanupService>();
+
             services.AddSingleton<ITokenService, TokenService>();
             services.AddSingleton<IUnitConverterService, UnitConverterService>();
             services.AddScoped<IOcrSanitizerService, OcrSanitizerService>();
@@ -144,6 +151,9 @@ namespace Microsoft.Extensions.DependencyInjection
             services.AddScoped<HomeSync.Api.Features.Recipes.Services.IRecipeAvailabilityCalculator, HomeSync.Api.Features.Recipes.Services.RecipeAvailabilityCalculator>();
             // R17-B4: escritas compartilhadas (mesmo escopo/UoW) — evitam SendAsync aninhado no bus.
             services.AddScoped<HomeSync.Api.Features.Auth.Services.IFamilyAdminTransferService, HomeSync.Api.Features.Auth.Services.FamilyAdminTransferService>();
+            services.AddScoped<HomeSync.Api.Features.Auth.Services.ILoginAttemptTracker, HomeSync.Api.Features.Auth.Services.LoginAttemptTracker>();
+            // R22: migração de ativos compartilhados entre casas (entrar em família / excluir conta).
+            services.AddScoped<HomeSync.Api.Features.Auth.Services.IHouseholdDataMigrationService, HomeSync.Api.Features.Auth.Services.HouseholdDataMigrationService>();
             services.AddScoped<HomeSync.Api.Features.Diet.Services.IDietLogWriter, HomeSync.Api.Features.Diet.Services.DietLogWriter>();
             services.AddScoped<HomeSync.Api.Features.MealPlan.Services.IMealPlanWriter, HomeSync.Api.Features.MealPlan.Services.MealPlanWriter>();
             services.AddSingleton<HomeSync.Api.Architecture.Security.ISuperAdminPolicy, HomeSync.Api.Architecture.Security.SuperAdminPolicy>();

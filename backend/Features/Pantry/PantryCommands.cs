@@ -34,7 +34,8 @@ public class CreatePantryItemCommandHandler : ICommandHandler<CreatePantryItemCo
     public async Task<PantryItem> HandleAsync(CreatePantryItemCommand command, CancellationToken cancellationToken = default)
     {
         var item = command.Item;
-        item.ProfileId = _userContext.ActiveProfileId;
+        item.ProfileId = _userContext.GetRequiredActiveProfileId();
+        item.CreatedByUserId = _userContext.UserId;
         item.CreatedAt = DateTime.UtcNow;
         item.UpdatedAt = DateTime.UtcNow;
         await _pantryRepository.CreateAsync(item, cancellationToken);
@@ -55,14 +56,28 @@ public class UpdatePantryItemCommandHandler : ICommandHandler<UpdatePantryItemCo
 
     public async Task HandleAsync(UpdatePantryItemCommand command, CancellationToken cancellationToken = default)
     {
-        var item = command.Item;
-        item.ProfileId = _userContext.ActiveProfileId;
-        item.UpdatedAt = DateTime.UtcNow;
+        var profileId = _userContext.GetRequiredActiveProfileId();
         var existing = await _pantryRepository.GetByIdAsync(command.Id, cancellationToken);
-        if (existing != null)
+
+        // R22-B5: a checagem de dono vivia SÓ no controller (via GetPantryItemByIdQuery). Qualquer
+        // caller novo — outro controller, um handler de evento, um job — escrevia em item de outra
+        // família sem passar por ela. Autorização pertence ao domínio, como já é em Shopping.
+        if (existing == null)
         {
-            item.CreatedAt = existing.CreatedAt;
+            throw new Exceptions.NotFoundException("error.pantryItemNotFound");
         }
+        if (existing.ProfileId != profileId)
+        {
+            throw new Exceptions.ForbiddenException("error.accessDeniedNotYourProfile");
+        }
+
+        var item = command.Item;
+        item.ProfileId = profileId;
+        item.UpdatedAt = DateTime.UtcNow;
+        item.CreatedAt = existing.CreatedAt;
+        // Autoria é de quem CRIOU: editar não transfere. O DTO não carrega o campo, então sem isto
+        // o Map traz null e o item perde o autor a cada edição.
+        item.CreatedByUserId = existing.CreatedByUserId;
         _pantryRepository.Update(command.Id, item);
     }
 }
@@ -70,10 +85,12 @@ public class UpdatePantryItemCommandHandler : ICommandHandler<UpdatePantryItemCo
 public class DeductPantryItemQuantityCommandHandler : ICommandHandler<DeductPantryItemQuantityCommand>
 {
     private readonly IRepository<PantryItem> _pantryRepository;
+    private readonly IUserContext _userContext;
 
-    public DeductPantryItemQuantityCommandHandler(IRepository<PantryItem> pantryRepository)
+    public DeductPantryItemQuantityCommandHandler(IRepository<PantryItem> pantryRepository, IUserContext userContext)
     {
         _pantryRepository = pantryRepository;
+        _userContext = userContext;
     }
 
     public async Task HandleAsync(DeductPantryItemQuantityCommand command, CancellationToken cancellationToken = default)
@@ -87,11 +104,27 @@ public class DeductPantryItemQuantityCommandHandler : ICommandHandler<DeductPant
         // testes de unidade NÃO exercita o xmin; o conflito real é coberto pelos
         // ConcurrencyIntegrationTests (Testcontainers/Postgres).
         var item = await _pantryRepository.GetByIdAsync(command.Id, cancellationToken);
-        if (item == null || item.DeductQuantity(command.QuantityUsed) <= 0)
+        if (item == null)
         {
             return;
         }
 
+        // R22-B2/B5: a checagem antiga era `item.DeductQuantity(...) <= 0` — ela MUTAVA a entidade
+        // antes de decidir sair. Como o item vem rastreado do EF, o SaveChanges do UoW persistia
+        // a mutação mesmo no caminho que "não salva" (UpdatedAt era gravado numa baixa de zero).
+        // Agora decide ANTES de tocar no estado.
+        var profileId = _userContext.GetRequiredActiveProfileId();
+        if (item.ProfileId != profileId)
+        {
+            throw new Exceptions.ForbiddenException("error.accessDeniedNotYourProfile");
+        }
+
+        if (command.QuantityUsed <= 0 || item.Quantity <= 0)
+        {
+            return;
+        }
+
+        item.DeductQuantity(command.QuantityUsed);
         _pantryRepository.Update(command.Id, item);
     }
 }

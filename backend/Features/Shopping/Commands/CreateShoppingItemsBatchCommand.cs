@@ -41,7 +41,7 @@ public class CreateShoppingItemsBatchCommandHandler : ICommandHandler<CreateShop
     {
         var items = command.Items;
         if (items == null || items.Count == 0) return;
-        var profileId = _userContext.ActiveProfileId;
+        var profileId = _userContext.GetRequiredActiveProfileId();
         // Resolvido UMA vez para o lote: dentro do laço, cada item criaria a mesma tag de novo
         // (leitura + escrita por item) e a segunda esbarraria no índice único.
         var batchTagId = await _tagResolver.ResolveForItemAsync(null, command.TagPath, cancellationToken);
@@ -52,6 +52,7 @@ public class CreateShoppingItemsBatchCommandHandler : ICommandHandler<CreateShop
         foreach (var item in items)
         {
             item.ProfileId = profileId;
+            item.CreatedByUserId = _userContext.UserId;
             item.CreatedAt = DateTime.UtcNow;
             // R20-B7: item novo nunca nasce "comprado" (ver CreateShoppingItemCommand).
             item.IsChecked = false;

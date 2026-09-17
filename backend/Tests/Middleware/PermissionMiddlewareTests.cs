@@ -61,19 +61,6 @@ public class PermissionMiddlewareTests
     }
 
     [Fact]
-    public async Task InvokeAsync_PathLoginBasic_IgnoraVerificacao()
-    {
-        var nextCalled = false;
-        var sut = CriarMiddleware(_ => { nextCalled = true; return Task.CompletedTask; });
-        var ctx = CriarContexto("/api/auth/login-basic");
-
-        await sut.InvokeAsync(ctx, _mediatorMock.Object, NovaCache(), NovaPerms(), _userContextMock.Object);
-
-        nextCalled.Should().BeTrue();
-        _mediatorMock.VerifyNoOtherCalls();
-    }
-
-    [Fact]
     public async Task InvokeAsync_PathGoogleLogin_IgnoraVerificacao()
     {
         var nextCalled = false;

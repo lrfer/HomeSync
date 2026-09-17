@@ -2,6 +2,7 @@ import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { ChunkErrorBoundary } from './components/ChunkErrorBoundary';
 import { AuthCard } from './components/auth/AuthCard';
+import { ResetPasswordCard } from './components/auth/ResetPasswordCard';
 import { BrowserRouter, Routes, Route, useNavigate, useLocation, Navigate } from 'react-router-dom';
 import Layout from './components/Layout';
 import { SnackbarProvider, useSnackbar } from './context/SnackbarContext';
@@ -101,8 +102,18 @@ function AppContent() {
     return () => window.removeEventListener('concurrency-conflict', handleConcurrency);
   }, [showSnackbar]);
 
+  // R22-F2: o roteador precisa existir MESMO deslogado. Antes o `<BrowserRouter>` só era montado
+  // depois do login, então não havia como ter uma rota pública — e o link de redefinição de senha
+  // enviado por e-mail (`/reset-password?token=...`) caía na tela de login com o token perdido.
   if (!currentUser) {
-    return <AuthCard />;
+    return (
+      <BrowserRouter>
+        <Routes>
+          <Route path="/reset-password" element={<ResetPasswordCard />} />
+          <Route path="*" element={<AuthCard />} />
+        </Routes>
+      </BrowserRouter>
+    );
   }
 
   // Permissões de telas

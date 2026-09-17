@@ -38,9 +38,8 @@ jest.mock('react-i18next', () => ({
 
 jest.mock('../../context/AuthContext', () => ({
   useAuth: () => ({
-    user: { id: 'u1', role: 'User', allowedTabs: ['Shopping'] },
-    token: 'mock-token',
-    loading: false,
+    currentUser: { id: 'u1', name: 'Ana', email: 'ana@test.com', role: 'Member', allowedTabs: ['shopping'] },
+    activeProfile: 'prof1',
   })
 }));
 

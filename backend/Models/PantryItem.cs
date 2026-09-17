@@ -40,8 +40,11 @@ public class PantryItem : IEntity
     /// <summary>Indica se os macros são genéricos/estimados ou exatos da marca.</summary>
     public bool IsGenericMacros { get; set; }
 
-    /// <summary>ID do perfil/usuário dono deste item.</summary>
+    /// <summary>Fronteira de INQUILINATO: a casa a que este item pertence. Ver Recipe.ProfileId.</summary>
     public string? ProfileId { get; set; }
+
+    /// <summary>AUTORIA: quem criou. Vira null na exclusão de conta; o item fica com a família.</summary>
+    public string? CreatedByUserId { get; set; }
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;

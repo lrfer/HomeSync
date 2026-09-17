@@ -36,7 +36,7 @@ public class ShoppingTagResolver : IShoppingTagResolver
 
     public async Task<string?> ResolveForItemAsync(string? tagId, string? tagPath, CancellationToken cancellationToken = default)
     {
-        var profileId = _userContext.ActiveProfileId;
+        var profileId = _userContext.GetRequiredActiveProfileId();
         if (string.IsNullOrEmpty(profileId)) return null;
 
         if (!string.IsNullOrEmpty(tagId))

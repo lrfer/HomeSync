@@ -50,14 +50,18 @@ export interface CustomRequestInit extends Omit<RequestInit, 'body'> {
 }
 
 export function logApiError(level: 'Info' | 'Warning' | 'Error' | 'Fatal', message: string, endpoint: string, method: string): void {
+  // R22-F6: falha do PRÓPRIO endpoint de log não pode gerar outro log — seria amplificação
+  // (um backend instável dobrava o volume de requests) e, no limite, recursão.
+  if (endpoint.startsWith('/logs/')) return;
+
   const source: string = isCapacitor() ? 'Frontend-Mobile' : 'Frontend-Web';
+  // R22-S14: userEmail saiu — ia em texto plano para a tabela de logs do painel admin.
   let userId = '';
-  let userEmail = '';
   try {
     const u = localStorage.getItem('currentUser');
-    if (u) { const user = JSON.parse(u); userId = user.id || ''; userEmail = user.email || ''; }
+    if (u) userId = JSON.parse(u).id || '';
   } catch { /* ignore error reading from localstorage */ }
-  sendLog({ level, source, message, userId, userEmail, userAgent: navigator.userAgent, requestPath: endpoint, requestMethod: method }).catch(() => {});
+  sendLog({ level, source, message, userId, userAgent: navigator.userAgent, requestPath: endpoint, requestMethod: method }).catch(() => {});
 }
 
 export function buildHeaders(options: CustomRequestInit, token: string | null): Record<string, string> {
@@ -192,7 +196,12 @@ export function clearSessionAndLogout(): Error {
   localStorage.removeItem('activeProfileId');
   clearApiCaches();
   window.dispatchEvent(new Event('unauthorized-logout'));
-  return new Error('Sessão expirada. Por favor, faça login novamente.');
+
+  // R22-F5: este Error saía SEM `.status`, então `isPermanentError` (offlineSync) caía no
+  // fallback por substring — que procura "HTTP 4" nesta mensagem e nunca acha. Resultado: a ação
+  // que tomou 401 no replay era classificada como transitória e ficava na fila PARA SEMPRE,
+  // retentando a cada boot. Com o status anexado, ela é descartada como o 4xx que é.
+  return makeApiError('Sessão expirada. Por favor, faça login novamente.', 401);
 }
 
 export async function handleAuthRefresh(apiBase: string, url: string, config: RequestInit): Promise<Response | null> {
@@ -285,7 +294,7 @@ export async function request<T = any>(endpoint: string, options: CustomRequestI
   if (!response.ok) {
     if (response.status === 401) {
       const cleanEndpoint = endpoint.split('?')[0].toLowerCase();
-      if (cleanEndpoint === '/auth/login' || cleanEndpoint === '/auth/verify-totp' || cleanEndpoint === '/auth/login-basic' || cleanEndpoint === '/auth/register') {
+      if (cleanEndpoint === '/auth/login' || cleanEndpoint === '/auth/verify-totp' || cleanEndpoint === '/auth/register') {
         throw await mapErrorResponse(response, endpoint, method);
       }
 

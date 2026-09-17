@@ -24,7 +24,6 @@ public class PermissionMiddleware
 
         // Ignorar caminhos públicos de autenticação e documentação
         if (path.StartsWith("/swagger") ||
-            path.Contains("/auth/login-basic") ||
             path.Contains("/auth/google-login"))
         {
             await _next(context);
@@ -90,10 +89,13 @@ public class PermissionMiddleware
                 }
             }
 
-            // Injetar os cabeçalhos de permissão atualizados na resposta e expô-los via CORS
-            context.Response.Headers.Append("Access-Control-Expose-Headers", "X-User-Allowed-Tabs, X-User-Role");
-            context.Response.Headers.Append("X-User-Allowed-Tabs", string.Join(",", cachedPerms.AllowedTabs));
-            context.Response.Headers.Append("X-User-Role", cachedPerms.Role);
+            // Injetar os cabeçalhos de permissão atualizados na resposta e expô-los via CORS.
+            // R22-B9: era Append, que ACRESCENTA um segundo Access-Control-Expose-Headers ao que
+            // o CORS já emitiu (WithExposedHeaders("ETag")) — header duplicado na resposta.
+            // Atribuição direta nos três: são valores únicos, não listas acumuláveis.
+            context.Response.Headers["Access-Control-Expose-Headers"] = "ETag, X-User-Allowed-Tabs, X-User-Role";
+            context.Response.Headers["X-User-Allowed-Tabs"] = string.Join(",", cachedPerms.AllowedTabs);
+            context.Response.Headers["X-User-Role"] = cachedPerms.Role;
 
             // Armazenar no HttpContext.Items para evitar novas buscas no cache na mesma request
             context.Items["UserPermissions"] = cachedPerms;

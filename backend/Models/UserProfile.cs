@@ -15,9 +15,6 @@ public class UserProfile : IEntity
     /// <summary>URL ou base64 do avatar.</summary>
     public string? AvatarUrl { get; set; }
 
-    /// <summary>PIN de segurança para modo somente leitura (opcional).</summary>
-    public string? ReadOnlyPin { get; set; }
-
     /// <summary>ID do dono deste perfil (FamilyId se em família, UserId caso contrário).</summary>
     public string? OwnerId { get; set; }
 

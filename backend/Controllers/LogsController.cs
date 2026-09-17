@@ -26,8 +26,17 @@ public class LogsController : BaseApiController
 
     /// <summary>
     /// Grava logs enviados do frontend web ou mobile (crash reports).
+    ///
+    /// R22-F1: era o único endpoint de escrita que o cliente chamava SEM header Authorization
+    /// (<c>logger.ts</c> usa <c>fetch</c> cru), mas herdava o <c>[Authorize]</c> do
+    /// <see cref="BaseApiController"/> → 401 em toda chamada. Como um 401 RESOLVE o fetch em vez
+    /// de lançar, o catch do cliente nunca rodava e o log era descartado em silêncio: o crash
+    /// report nunca funcionou. Além disso, crash de tela de login acontece por definição sem
+    /// sessão. Agora é anônimo de propósito, contido pelo rate limit por IP e pelo teto de
+    /// tamanho do <c>CreateClientLogDtoValidator</c>; quando há token, o usuário é atribuído.
     /// </summary>
     [HttpPost("client")]
+    [AllowAnonymous]
     [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("LogsClientPolicy")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]

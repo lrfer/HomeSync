@@ -58,29 +58,32 @@ public class GetPantryItemByIdQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ActiveProfileIdVazio_RetornaItemSemVerificacao()
+    /// <summary>
+    /// R22-S16: estes dois testes garantiam o FAIL-OPEN — perfil ativo vazio/nulo devolvia item de
+    /// qualquer família sem checagem. Escopo ausente agora é 403.
+    /// </summary>
+    public async Task Handle_ActiveProfileIdVazio_LancaForbidden()
     {
-        // Sem perfil ativo (ex: SystemAdmin) — item é retornado sem ownership check
         var item = new PantryItem { Id = "item-1", Name = "Sal", ProfileId = "qualquer-perfil" };
 
         _contextMock.Setup(c => c.ActiveProfileId).Returns(string.Empty);
         _repoMock.Setup(r => r.GetByIdAsync("item-1")).ReturnsAsync(item);
 
-        var result = await _sut.HandleAsync(new GetPantryItemByIdQuery("item-1"));
+        var act = async () => await _sut.HandleAsync(new GetPantryItemByIdQuery("item-1"));
 
-        result.Should().NotBeNull();
+        await act.Should().ThrowAsync<HomeSync.Api.Exceptions.ForbiddenException>();
     }
 
     [Fact]
-    public async Task Handle_ActiveProfileIdNull_RetornaItemSemVerificacao()
+    public async Task Handle_ActiveProfileIdNull_LancaForbidden()
     {
         var item = new PantryItem { Id = "item-1", Name = "Açúcar", ProfileId = "qualquer-perfil" };
 
         _contextMock.Setup(c => c.ActiveProfileId).Returns((string?)null!);
         _repoMock.Setup(r => r.GetByIdAsync("item-1")).ReturnsAsync(item);
 
-        var result = await _sut.HandleAsync(new GetPantryItemByIdQuery("item-1"));
+        var act = async () => await _sut.HandleAsync(new GetPantryItemByIdQuery("item-1"));
 
-        result.Should().NotBeNull();
+        await act.Should().ThrowAsync<HomeSync.Api.Exceptions.ForbiddenException>();
     }
 }

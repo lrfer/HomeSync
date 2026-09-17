@@ -54,7 +54,10 @@ public class UpdateMemberRoleCommandHandler : ICommandHandler<UpdateMemberRoleCo
         }
         else if (requester.Role == Roles.FamilyAdmin)
         {
-            if (user.FamilyId != requester.FamilyId)
+            // R22-S15: a comparação sozinha (`user.FamilyId != requester.FamilyId`) PASSA quando
+            // os dois são null — um FamilyAdmin sem família podia editar privilégios de qualquer
+            // outro usuário sem família. Exigir família não-nula fecha isso.
+            if (string.IsNullOrEmpty(requester.FamilyId) || user.FamilyId != requester.FamilyId)
             {
                 throw new Exceptions.ForbiddenException("error.onlyManageOwnFamily");
             }

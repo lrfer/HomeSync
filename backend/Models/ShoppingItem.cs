@@ -13,7 +13,13 @@ public class ShoppingItem : IEntity
     public decimal? Price { get; set; }
     public bool IsChecked { get; set; }
     public List<string> Tags { get; set; } = new();
+
+    /// <summary>Fronteira de INQUILINATO: a casa a que este item pertence. Ver Recipe.ProfileId.</summary>
     public string? ProfileId { get; set; }
+
+    /// <summary>AUTORIA: quem criou. Vira null na exclusão de conta; o item fica com a família.</summary>
+    public string? CreatedByUserId { get; set; }
+
     public string ListName { get; set; } = "Geral";
 
     /// <summary>

@@ -1,53 +1,81 @@
+import { useId } from 'react';
+
 interface Props {
   size?: number;
+  /**
+   * Pinta a marca em cor sólida em vez do gradiente. Use `"currentColor"` para
+   * herdar a cor do texto ao redor — é o que mantém a marca legível sobre
+   * superfícies onde o gradiente violeta→ciano não contrasta.
+   */
+  color?: string;
+  /**
+   * Rótulo acessível. Sem ele o SVG é marcado como decorativo, que é o certo
+   * quando o nome "HomeSync" já aparece escrito ao lado.
+   */
+  title?: string;
 }
 
-export default function HomeSyncIcon({ size = 32 }: Props) {
+/**
+ * Marca HomeSync.
+ *
+ * Duas peças em rotação de 180° uma da outra: o braço de cada uma entra no
+ * vazado da haste oposta e para duas unidades antes da parede do outro lado —
+ * elas se encaixam sem nunca se tocar. O "sync" está na construção da letra,
+ * não num símbolo pendurado nela.
+ *
+ * A geometria vive numa grade de 40x41 e está centrada com folga numa caixa
+ * 44x44, para o símbolo ficar quadrado onde é usado (header, cartões de auth,
+ * ícone de app) sem distorcer.
+ */
+export default function HomeSyncIcon({ size = 32, color, title }: Props) {
+  // O id do gradiente precisa ser único por instância: duas cópias na mesma
+  // página com o mesmo id fariam a segunda referenciar o gradiente da primeira.
+  const gradientId = useId();
+  const fill = color ?? `url(#${gradientId})`;
+
   return (
     <svg
       width={size}
       height={size}
-      viewBox="0 0 100 100"
-      fill="none"
+      viewBox="0 0 44 44"
       xmlns="http://www.w3.org/2000/svg"
+      role={title ? 'img' : undefined}
+      aria-label={title}
+      aria-hidden={title ? undefined : true}
+      focusable="false"
     >
-      <defs>
-        <linearGradient id="hs-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#8b5cf6" />
-          <stop offset="100%" stopColor="#06b6d4" />
-        </linearGradient>
-        <filter id="hs-glow">
-          <feGaussianBlur stdDeviation="2.5" result="blur" />
-          <feMerge>
-            <feMergeNode in="blur" />
-            <feMergeNode in="SourceGraphic" />
-          </feMerge>
-        </filter>
-      </defs>
+      {title ? <title>{title}</title> : null}
+      {color ? null : (
+        <defs>
+          {/*
+            userSpaceOnUse é obrigatório aqui: no modo padrão (objectBoundingBox)
+            cada retângulo receberia seu próprio gradiente, e as hastes verticais
+            — de bbox estreita — sairiam chapadas.
+          */}
+          <linearGradient id={gradientId} gradientUnits="userSpaceOnUse" x1="2" y1="1.5" x2="42" y2="42.5">
+            <stop offset="0" stopColor="#8b5cf6" />
+            <stop offset="1" stopColor="#06b6d4" />
+          </linearGradient>
+        </defs>
+      )}
 
-      {/* Casa */}
-      <path
-        d="M50 18 L16 46 L24 46 L24 82 L76 82 L76 46 L84 46 Z"
-        stroke="url(#hs-grad)"
-        strokeWidth="5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        filter="url(#hs-glow)"
-      />
+      <g fill={fill} transform="translate(2 1.5)">
+        {/* peça 1 — haste esquerda + braço superior */}
+        <rect x="0" y="0" width="16" height="5" />
+        <rect x="0" y="36" width="16" height="5" />
+        <rect x="0" y="0" width="5" height="41" />
+        <rect x="11" y="0" width="5" height="22" />
+        <rect x="11" y="30" width="5" height="11" />
+        <rect x="11" y="13" width="22" height="5" />
 
-      {/* Seta cima (sync) */}
-      <path
-        d="M36 57 C36 44 48 38 58 44 L58 38 L70 50 L58 58 L58 52 C50 46 40 50 40 57 Z"
-        fill="#06b6d4"
-        filter="url(#hs-glow)"
-      />
-
-      {/* Seta baixo (sync) */}
-      <path
-        d="M64 63 C64 76 52 82 42 76 L42 82 L30 70 L42 62 L42 68 C50 74 60 70 60 63 Z"
-        fill="#8b5cf6"
-        filter="url(#hs-glow)"
-      />
+        {/* peça 2 — rotação de 180° da peça 1 em torno de (20, 20.5) */}
+        <rect x="24" y="36" width="16" height="5" />
+        <rect x="24" y="0" width="16" height="5" />
+        <rect x="35" y="0" width="5" height="41" />
+        <rect x="24" y="19" width="5" height="22" />
+        <rect x="24" y="0" width="5" height="11" />
+        <rect x="7" y="23" width="22" height="5" />
+      </g>
     </svg>
   );
 }
