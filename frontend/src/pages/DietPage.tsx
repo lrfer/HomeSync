@@ -9,6 +9,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { DietDiary } from '../components/diet/DietDiary';
 import { WeeklyMealPlan } from '../components/diet/WeeklyMealPlan';
 import { useTranslation } from 'react-i18next';
+import { toLocalDateString, startOfWeekString, parseLocalDate } from '../utils/localDate';
 
 interface DietPageProps {
   profileId: string | null;
@@ -24,16 +25,11 @@ export default function DietPage({ profileId }: DietPageProps) {
 
   // Daily log state
   const [log, setLog] = useState<DietLog | null>(null);
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(() => toLocalDateString());
   const [loading, setLoading] = useState(true);
 
   // Weekly planner state
-  const [weekStart, setWeekStart] = useState(() => {
-    const today = new Date();
-    const diff = today.getDate() - today.getDay();
-    const start = new Date(today.setDate(diff));
-    return start.toISOString().split('T')[0];
-  });
+  const [weekStart, setWeekStart] = useState(() => startOfWeekString());
   const [weeklyPlan, setWeeklyPlan] = useState<MealPlan | null>(null);
   const [plannerLoading, setPlannerLoading] = useState(false);
   const [aiGenerating, setAiGenerating] = useState(false);
@@ -44,9 +40,7 @@ export default function DietPage({ profileId }: DietPageProps) {
 
   // Sync weekStart when date changes
   useEffect(() => {
-    const d = new Date(date + 'T12:00:00Z');
-    const sunday = new Date(d.setDate(d.getDate() - d.getDay()));
-    setWeekStart(sunday.toISOString().split('T')[0]);
+    setWeekStart(startOfWeekString(parseLocalDate(date)));
   }, [date]);
 
   const loadDietLog = useCallback(async () => {
@@ -160,7 +154,7 @@ export default function DietPage({ profileId }: DietPageProps) {
     return acc;
   }, { calories: 0, carbs: 0, proteins: 0, fats: 0 }), [log]);
 
-  const activeDayIndex = useMemo(() => new Date(date + 'T12:00:00Z').getDay(), [date]);
+  const activeDayIndex = useMemo(() => parseLocalDate(date).getDay(), [date]);
   const todaysPlannedMeals = useMemo(
     () => (weeklyPlan?.entries || []).filter((x) => x.dayOfWeek === activeDayIndex),
     [weeklyPlan, activeDayIndex]

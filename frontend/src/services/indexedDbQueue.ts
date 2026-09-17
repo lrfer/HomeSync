@@ -42,11 +42,33 @@ function openDB(): Promise<IDBDatabase> {
   });
 }
 
+// Singleton: reutiliza a mesma conexão IDB em vez de abrir uma nova a cada operação.
+// Evita leak de conexões sob uso intenso (modo compras com toques rápidos, sync automático).
+let _dbInstance: IDBDatabase | null = null;
+
+async function getDb(): Promise<IDBDatabase> {
+  if (_dbInstance) {
+    // Verifica se a conexão ainda está válida (pode ter sido fechada por versionchange/close)
+    try {
+      // Tenta criar uma transação simples para validar — se falhar, reabre
+      _dbInstance.transaction(QUEUE_STORE, 'readonly');
+      return _dbInstance;
+    } catch {
+      _dbInstance = null;
+    }
+  }
+  _dbInstance = await openDB();
+  // Se o navegador fechar a conexão (ex.: upgrade em outra aba), limpa o singleton
+  _dbInstance.onclose = () => { _dbInstance = null; };
+  _dbInstance.onversionchange = () => { _dbInstance?.close(); _dbInstance = null; };
+  return _dbInstance;
+}
+
 // === Sync Queue Methods ===
 
 export async function getSyncQueue(): Promise<SyncAction[]> {
   try {
-    const db = await openDB();
+    const db = await getDb();
     return new Promise((resolve, reject) => {
       const transaction = db.transaction(QUEUE_STORE, 'readonly');
       const store = transaction.objectStore(QUEUE_STORE);
@@ -62,7 +84,7 @@ export async function getSyncQueue(): Promise<SyncAction[]> {
 
 export async function addToSyncQueue(action: SyncAction): Promise<void> {
   try {
-    const db = await openDB();
+    const db = await getDb();
     return new Promise((resolve, reject) => {
       const transaction = db.transaction(QUEUE_STORE, 'readwrite');
       const store = transaction.objectStore(QUEUE_STORE);
@@ -81,7 +103,7 @@ export async function addToSyncQueue(action: SyncAction): Promise<void> {
 export async function updateSyncAction(action: SyncAction): Promise<void> {
   if (action.dbId == null) return;
   try {
-    const db = await openDB();
+    const db = await getDb();
     return new Promise((resolve, reject) => {
       const transaction = db.transaction(QUEUE_STORE, 'readwrite');
       const store = transaction.objectStore(QUEUE_STORE);
@@ -96,7 +118,7 @@ export async function updateSyncAction(action: SyncAction): Promise<void> {
 
 export async function deleteFromSyncQueue(dbId: number): Promise<void> {
   try {
-    const db = await openDB();
+    const db = await getDb();
     return new Promise((resolve, reject) => {
       const transaction = db.transaction(QUEUE_STORE, 'readwrite');
       const store = transaction.objectStore(QUEUE_STORE);
@@ -111,7 +133,7 @@ export async function deleteFromSyncQueue(dbId: number): Promise<void> {
 
 export async function clearSyncQueue(): Promise<void> {
   try {
-    const db = await openDB();
+    const db = await getDb();
     return new Promise((resolve, reject) => {
       const transaction = db.transaction(QUEUE_STORE, 'readwrite');
       const store = transaction.objectStore(QUEUE_STORE);
@@ -128,7 +150,7 @@ export async function clearSyncQueue(): Promise<void> {
 
 export async function getCacheData(storeName: string): Promise<any[]> {
   try {
-    const db = await openDB();
+    const db = await getDb();
     return new Promise((resolve, reject) => {
       const transaction = db.transaction(storeName, 'readonly');
       const store = transaction.objectStore(storeName);
@@ -144,7 +166,7 @@ export async function getCacheData(storeName: string): Promise<any[]> {
 
 export async function setCacheData(storeName: string, items: any[]): Promise<void> {
   try {
-    const db = await openDB();
+    const db = await getDb();
     return new Promise<void>((resolve, reject) => {
       const transaction = db.transaction(storeName, 'readwrite');
       const store = transaction.objectStore(storeName);

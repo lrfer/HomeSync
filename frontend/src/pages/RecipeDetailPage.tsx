@@ -6,7 +6,7 @@ import { useSnackbar } from '../context/SnackbarContext';
 import { showMessage } from '../utils/showMessage';
 import { getErrorMessage } from '../utils/getErrorMessage';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import { Button } from '../components/ui';
+import { ActionRow, Button } from '../components/ui';
 import { useTranslation } from 'react-i18next';
 import { formatCurrency } from '../i18n/format';
 
@@ -73,10 +73,10 @@ export default function RecipeDetailPage() {
 
   if (loading) {
     return (
-      <div className="empty-state">
-        <div className="skeleton u-w-full u-mb-5 u-height-200 u-border-radius-border-radius-lg" />
-        <div className="skeleton u-mb-4 u-height-30 u-width-60" />
-        <div className="skeleton u-height-15 u-width-40 u-margin-bottom-10" />
+      <div className="stack stack--md">
+        <div className="skeleton w-full" style={{ height: 200, borderRadius: 'var(--border-radius-lg)' }} />
+        <div className="skeleton" style={{ height: 30, width: '60%' }} />
+        <div className="skeleton" style={{ height: 15, width: '40%' }} />
       </div>
     );
   }
@@ -86,7 +86,7 @@ export default function RecipeDetailPage() {
       <div className="empty-state">
         <div className="empty-state-icon">❌</div>
         <p>{t('detail.notFound')}</p>
-        <Button variant="primary" onClick={() => navigate('/')}>{t('detail.backHome')}</Button>
+        <Button variant="primary" className="mt-md" onClick={() => navigate('/')}>{t('detail.backHome')}</Button>
       </div>
     );
   }
@@ -111,91 +111,92 @@ export default function RecipeDetailPage() {
     return acc + ((ing as any).estimatedCost || 0);
   }, 0);
 
-
+  const macroCells = [
+    { value: Math.round(totalMacros.calories * factor), label: t('detail.kcal'), cls: 'text-accent' },
+    { value: `${Math.round(totalMacros.carbs * factor)}g`, label: t('detail.carbs'), cls: 'u-color-accent-secondary' },
+    { value: `${Math.round((totalMacros.proteins || 0) * factor)}g`, label: t('detail.proteins'), cls: 'text-success' },
+    { value: `${Math.round((totalMacros.fats || 0) * factor)}g`, label: t('detail.fats'), cls: '' },
+  ];
 
   return (
     <div>
-      <div className="u-mb-md">
-        <div className="flex gap-sm u-mb-sm u-flex-wrap">
-          <Button variant="secondary" className="u-flex-1 u-min-width-100px" onClick={() => navigate('/')}>
+      <div className="stack mb-lg">
+        <ActionRow>
+          <Button variant="secondary" onClick={() => navigate('/')}>
             {t('detail.back')}
           </Button>
-          <Button variant="primary" className="u-flex-1 u-min-width-150px" onClick={() => navigate(`/cooking/${recipe.id}`)}>
+          <Button variant="primary" onClick={() => navigate(`/cooking/${recipe.id}`)}>
             {t('detail.cookingMode')}
           </Button>
-          <Button variant="success" className="u-flex-2 u-min-width-200px" disabled={cookingLoading} onClick={handleDirectCook}>
+          <Button variant="success" disabled={cookingLoading} onClick={handleDirectCook}>
             {cookingLoading ? t('detail.processing') : t('detail.markCooked')}
           </Button>
-        </div>
+        </ActionRow>
         {/* Secondary actions row */}
-        <div className="flex gap-sm">
-          <Button variant="secondary" className="u-flex-1" onClick={() => navigate(`/recipe/edit/${recipe.id}`)}>
+        <ActionRow>
+          <Button variant="secondary" onClick={() => navigate(`/recipe/edit/${recipe.id}`)}>
             {t('detail.edit')}
           </Button>
-          <Button variant="danger" className="u-flex-1" onClick={() => setShowDeleteDialog(true)}>
+          <Button variant="danger" onClick={() => setShowDeleteDialog(true)}>
             {t('detail.delete')}
           </Button>
-        </div>
+        </ActionRow>
       </div>
 
-
-
       {recipe.imageUrl && (
-        <div className="u-w-full u-mb-lg u-height-300 u-overflow-hidden u-border-radius-border-radius-lg">
-          <img src={recipe.imageUrl} alt={recipe.title} className="u-w-full u-h-full u-object-fit-cover" />
+        <div className="w-full mb-lg" style={{ height: 300, overflow: 'hidden', borderRadius: 'var(--border-radius-lg)' }}>
+          <img src={recipe.imageUrl} alt={recipe.title} className="w-full" style={{ height: '100%', objectFit: 'cover' }} />
         </div>
       )}
 
       <div className="grid grid-2 u-gap-lg u-items-start">
         {/* Lado Esquerdo: Info Geral, Ingredientes e Macros */}
         <div>
-          <h1 className="u-mb-xs u-font-family-font-serif u-font-size-2-5rem">
-            {recipe.title}
-          </h1>
-          <p className="u-text-secondary u-mb-md">{recipe.description}</p>
+          <h1 className="page-title mb-xs text-wrap">{recipe.title}</h1>
+          <p className="text-secondary mb-md">{recipe.description}</p>
 
-          <div className="flex gap-sm u-mb-lg u-flex-wrap">
+          <div className="row row--wrap mb-lg">
             {recipe.prepTime > 0 && <span className="tag">{t('detail.prepTime', { time: recipe.prepTime })}</span>}
             {recipe.category && <span className="tag tag-category">{recipe.category}</span>}
-            {recipe.tags?.map(t => <span key={t} className="tag">{t}</span>)}
+            {recipe.tags?.map(tag => <span key={tag} className="tag">{tag}</span>)}
           </div>
 
           {/* Porções e Custos */}
-          <div className="glass-card u-p-md u-mb-lg">
-            <div className="flex justify-between items-center u-mb-sm">
-              <label className="u-font-semibold">{t('detail.adjustServings')}</label>
-              <div className="flex items-center gap-sm">
-                <Button variant="secondary" size="sm" className="u-min-width-0" onClick={() => setServingsInput(Math.max(1, servingsInput - 1))}>-</Button>
-                <span className="u-font-bold u-text-center u-min-width-20">{servingsInput}</span>
-                <Button variant="secondary" size="sm" className="u-min-width-0" onClick={() => setServingsInput(servingsInput + 1)}>+</Button>
+          <div className="glass-card p-md mb-lg">
+            <div className="row row--between mb-sm">
+              <label className="font-semibold">{t('detail.adjustServings')}</label>
+              <div className="row">
+                <Button variant="secondary" size="sm" className="btn-icon" onClick={() => setServingsInput(Math.max(1, servingsInput - 1))} aria-label="-">-</Button>
+                <span className="font-bold text-center" style={{ minWidth: 24 }}>{servingsInput}</span>
+                <Button variant="secondary" size="sm" className="btn-icon" onClick={() => setServingsInput(servingsInput + 1)} aria-label="+">+</Button>
               </div>
             </div>
             {totalCost > 0 && (
-              <div className="flex justify-between u-text-base u-text-secondary">
+              <div className="row row--between text-base text-secondary">
                 <span>{t('detail.totalCost')}</span>
-                <span className="u-text-success u-font-bold">{formatCurrency(totalCost * factor)}</span>
+                <span className="text-success font-bold">{formatCurrency(totalCost * factor)}</span>
               </div>
             )}
           </div>
 
           {/* Ingredientes */}
-          <div className="glass-card u-p-md u-mb-lg">
-            <h3 className="u-mb-md">{t('detail.ingredients')}</h3>
+          <div className="glass-card p-md mb-lg">
+            <h3 className="mb-md">{t('detail.ingredients')}</h3>
             <ul className="u-list-style-none u-padding-0">
               {recipe.ingredients?.map((ing, i) => (
-                <li key={i} className="u-flex u-justify-between u-padding-space-xs-0 u-border-bottom-1px-solid-border-color u-flex-direction-column">
-                  <div className="flex justify-between">
-                    <span>
+                <li key={i} className="list-row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 2 }}>
+                  <div className="row row--between">
+                    <span className="text-wrap">
                       <strong>{((ing.quantity || 0) * factor).toFixed(0)} {ing.unit || 'g'}</strong> {ing.name}
                     </span>
                     {(ing as any).estimatedCost > 0 && (
-                      <span className="u-text-sm u-text-secondary">
+                      <span className="text-sm text-secondary shrink-0">
                         {formatCurrency((ing as any).estimatedCost * factor)}
                       </span>
                     )}
                   </div>
                   {(ing as any).substitutes?.length > 0 && (
-                    <div className="u-text-sm u-text-secondary u-mt-1">
+                    <div className="text-sm text-secondary">
                       {t('detail.substitutes', { subs: (ing as any).substitutes.join(', ') })}
                     </div>
                   )}
@@ -206,44 +207,26 @@ export default function RecipeDetailPage() {
 
           {/* Macros */}
           {totalMacros.calories > 0 && (
-            <div className="glass-card u-p-md">
-              <h3 className="u-mb-md">{t('detail.nutritionInfo')}</h3>
-              <div className="u-flex u-gap-xs u-text-center">
-                <div className="u-flex-1 u-min-width-0 u-background-bg-secondary u-padding-space-xs u-border-radius-border-radius-sm">
-                  <div className="u-font-bold u-text-accent u-font-size-1-25rem">
-                    {Math.round(totalMacros.calories * factor)}
+            <div className="glass-card p-md">
+              <h3 className="mb-md">{t('detail.nutritionInfo')}</h3>
+              <div className="form-row form-row--4" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 'var(--space-xs)' }}>
+                {macroCells.map(cell => (
+                  <div key={cell.label} className="text-center p-sm" style={{ background: 'var(--bg-secondary)', borderRadius: 'var(--border-radius-sm)', minWidth: 0 }}>
+                    <div className={`font-bold text-lg ${cell.cls}`}>{cell.value}</div>
+                    <div className="text-xs text-secondary text-truncate">{cell.label}</div>
                   </div>
-                  <div className="u-text-xs u-text-secondary u-overflow-hidden u-text-overflow-ellipsis u-white-space-nowrap">{t('detail.kcal')}</div>
-                </div>
-                <div className="u-flex-1 u-min-width-0 u-background-bg-secondary u-padding-space-xs u-border-radius-border-radius-sm">
-                  <div className="u-font-bold u-font-size-1-25rem u-color-accent-secondary">
-                    {Math.round(totalMacros.carbs * factor)}g
-                  </div>
-                  <div className="u-text-xs u-text-secondary u-overflow-hidden u-text-overflow-ellipsis u-white-space-nowrap">{t('detail.carbs')}</div>
-                </div>
-                <div className="u-flex-1 u-min-width-0 u-background-bg-secondary u-padding-space-xs u-border-radius-border-radius-sm">
-                  <div className="u-font-bold u-text-success u-font-size-1-25rem">
-                    {Math.round((totalMacros.proteins || 0) * factor)}g
-                  </div>
-                  <div className="u-text-xs u-text-secondary u-overflow-hidden u-text-overflow-ellipsis u-white-space-nowrap">{t('detail.proteins')}</div>
-                </div>
-                <div className="u-flex-1 u-min-width-0 u-background-bg-secondary u-padding-space-xs u-border-radius-border-radius-sm">
-                  <div className="u-font-bold u-text-primary u-font-size-1-25rem">
-                    {Math.round((totalMacros.fats || 0) * factor)}g
-                  </div>
-                  <div className="u-text-xs u-text-secondary u-overflow-hidden u-text-overflow-ellipsis u-white-space-nowrap">{t('detail.fats')}</div>
-                </div>
+                ))}
               </div>
             </div>
           )}
         </div>
 
         {/* Lado Direito: Modo de Preparo */}
-        <div className="glass-card u-p-lg">
+        <div className="glass-card p-lg">
           <h3>{t('detail.prepMode')}</h3>
-          <ol className="u-mt-md u-padding-left-space-md">
+          <ol className="mt-md" style={{ paddingLeft: 'var(--space-md)' }}>
             {recipe.steps?.map((step, i) => (
-              <li key={i} className="u-mb-md u-line-height-1-6">
+              <li key={i} className="mb-md" style={{ lineHeight: 1.6 }}>
                 {step}
               </li>
             ))}

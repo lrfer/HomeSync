@@ -22,8 +22,8 @@ export const TagScopeBar = memo(function TagScopeBar({
   const { t } = useTranslation('shopping');
 
   return (
-    <div className="flex flex-col gap-xs u-mb-md">
-      <div className="flex gap-xs u-overflow-x-auto u-padding-bottom-4 u-max-width-100 u-scrollbar-width-none">
+    <div className="stack stack--xs mb-md">
+      <div className="chip-scroller">
         <Chip variant="filter" selected={!scopeTagId} onClick={() => onSelect(null)}>
           {t('checklist.filterAll')}
         </Chip>
@@ -40,7 +40,7 @@ export const TagScopeBar = memo(function TagScopeBar({
       </div>
 
       {subtags.length > 0 && (
-        <div className="flex gap-xs u-overflow-x-auto u-padding-bottom-4 u-max-width-100 u-scrollbar-width-none">
+        <div className="chip-scroller">
           {/* Voltar para o ramo inteiro da principal selecionada. */}
           <Chip
             variant="filter"

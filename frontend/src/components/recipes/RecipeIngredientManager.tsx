@@ -3,9 +3,10 @@ import { AutocompleteInput } from '../AutocompleteInput';
 import { conversions } from '../../services/conversions';
 import { PantryItem } from '../../types';
 import { matchPantryItem } from '../../utils/pantryMatcher';
-import { Button } from '../ui';
+import { Button, FormField, NumberInput } from '../ui';
 import { useTranslation } from 'react-i18next';
 import { formatCurrency } from '../../i18n/format';
+import { parseDecimal, formatDecimalInput } from '../../utils/number';
 
 interface RecipeIngredient {
   name: string;
@@ -24,6 +25,9 @@ interface RecipeIngredientManagerProps {
   alert: (msg: string) => void;
 }
 
+type MacroFields = { calories: string; carbs: string; proteins: string; fats: string };
+const EMPTY_MACROS: MacroFields = { calories: '', carbs: '', proteins: '', fats: '' };
+
 export function RecipeIngredientManager({
   ingredients,
   setIngredients,
@@ -35,7 +39,7 @@ export function RecipeIngredientManager({
   const [ingUnit, setIngUnit] = useState('g');
   const [ingCost, setIngCost] = useState('');
   const [ingSubs, setIngSubs] = useState('');
-  const [ingMacros, setIngMacros] = useState({ calories: 0, carbs: 0, proteins: 0, fats: 0 });
+  const [ingMacros, setIngMacros] = useState<MacroFields>(EMPTY_MACROS);
   const [showMacroForm, setShowMacroForm] = useState(false);
   const { t } = useTranslation(['recipes']);
 
@@ -45,30 +49,39 @@ export function RecipeIngredientManager({
     if (conversions[cleanName]) {
       const info = conversions[cleanName];
       setIngUnit(info.baseUnit);
-      if ((info as any).macrosPer100g) {
-        setIngMacros((info as any).macrosPer100g);
+      const m = (info as any).macrosPer100g;
+      if (m) {
+        setIngMacros({
+          calories: formatDecimalInput(m.calories),
+          carbs: formatDecimalInput(m.carbs),
+          proteins: formatDecimalInput(m.proteins),
+          fats: formatDecimalInput(m.fats),
+        });
       }
     }
   }, [ingName]);
 
+  const macrosAsNumbers = () => ({
+    calories: parseDecimal(ingMacros.calories) ?? 0,
+    carbs: parseDecimal(ingMacros.carbs) ?? 0,
+    proteins: parseDecimal(ingMacros.proteins) ?? 0,
+    fats: parseDecimal(ingMacros.fats) ?? 0,
+  });
+
   function handleAddIngredient() {
-    if (!ingName || !ingQty) {
+    const qty = parseDecimal(ingQty);
+    if (!ingName || qty === null) {
       alert(t('ingredient.validationError'));
       return;
     }
 
-    const newIng = {
+    const newIng: RecipeIngredient = {
       name: ingName.trim(),
-      quantity: parseFloat(ingQty),
+      quantity: qty,
       unit: ingUnit,
-      estimatedCost: ingCost ? parseFloat(ingCost) : 0,
+      estimatedCost: parseDecimal(ingCost) ?? 0,
       substitutes: ingSubs ? ingSubs.split(',').map(s => s.trim()).filter(Boolean) : [],
-      macros: showMacroForm ? {
-        calories: parseFloat(ingMacros.calories as any) || 0,
-        carbs: parseFloat(ingMacros.carbs as any) || 0,
-        proteins: parseFloat(ingMacros.proteins as any) || 0,
-        fats: parseFloat(ingMacros.fats as any) || 0
-      } : { ...ingMacros }
+      macros: macrosAsNumbers(),
     };
 
     setIngredients([...ingredients, newIng]);
@@ -76,7 +89,7 @@ export function RecipeIngredientManager({
     setIngQty('');
     setIngCost('');
     setIngSubs('');
-    setIngMacros({ calories: 0, carbs: 0, proteins: 0, fats: 0 });
+    setIngMacros(EMPTY_MACROS);
     setShowMacroForm(false);
   }
 
@@ -102,59 +115,57 @@ export function RecipeIngredientManager({
     return total;
   }
 
+  const hasMacros = (parseDecimal(ingMacros.calories) ?? 0) > 0;
+
   return (
-    <div className="glass-card u-p-md">
-      <h3 className="u-mb-md">{t('ingredient.title')}</h3>
+    <div className="glass-card p-md">
+      <h3 className="mb-md">{t('ingredient.title')}</h3>
 
       {ingredients.length > 0 && (
         <>
-          <ul className="u-mb-md u-list-style-none u-padding-0">
+          <ul className="mb-md u-list-style-none u-padding-0">
             {ingredients.map((ing, idx) => (
-              <li key={idx} className="flex justify-between items-center u-padding-8px-0 u-border-bottom-1px-solid-border-color">
-                <div>
+              <li key={idx} className="list-row">
+                <div className="list-row-main text-wrap">
                   <strong>{ing.quantity} {ing.unit}</strong> {ing.name}
-                  {ing.estimatedCost! > 0 && <span className="u-text-success u-margin-left-8">{t('ingredient.costVal', { cost: formatCurrency(ing.estimatedCost!) })}</span>}
-                  {ing.substitutes && ing.substitutes.length > 0 && <span className="u-text-secondary u-text-sm u-margin-left-8">{t('ingredient.subVal', { subs: ing.substitutes.join(', ') })}</span>}
+                  {ing.estimatedCost! > 0 && <span className="text-success text-sm" style={{ marginLeft: 8 }}>{t('ingredient.costVal', { cost: formatCurrency(ing.estimatedCost!) })}</span>}
+                  {ing.substitutes && ing.substitutes.length > 0 && <span className="text-secondary text-sm" style={{ marginLeft: 8 }}>{t('ingredient.subVal', { subs: ing.substitutes.join(', ') })}</span>}
                 </div>
-                <Button type="button" variant="danger" size="sm" onClick={() => handleRemoveIngredient(idx)}>✕</Button>
+                <Button type="button" variant="danger" size="sm" className="btn-icon" onClick={() => handleRemoveIngredient(idx)} aria-label="✕">✕</Button>
               </li>
             ))}
           </ul>
-          <div className="flex justify-between items-center u-font-bold u-margin-space-md-0 u-padding-10px-0 u-border-top-1px-dashed-border-color">
+          <div className="row row--between font-bold mb-md" style={{ padding: '10px 0', borderTop: '1px dashed var(--border-color)' }}>
             <span>{t('ingredient.estimatedCost')}</span>
-            <span className="u-text-success u-font-size-1-1rem">{formatCurrency(getEstimatedRecipeCost())}</span>
+            <span className="text-success text-lg">{formatCurrency(getEstimatedRecipeCost())}</span>
           </div>
         </>
       )}
 
-      <div className="flex flex-col gap-sm u-p-sm u-background-bg-secondary u-border-radius-border-radius-md">
-        <div className="grid grid-3 u-gap-sm">
-          <div>
-            <label className="form-label">{t('ingredient.nameLabel')}</label>
-            <AutocompleteInput
-              value={ingName}
-              onChange={setIngName}
-              onSelectSuggestion={(selectedName, predictedUnit) => {
-                setIngName(selectedName);
-                if (predictedUnit) {
-                  setIngUnit(predictedUnit);
-                }
-              }}
-              placeholder={t('ingredient.namePlaceholder')}
-              context="recipe"
-            />
-          </div>
-          <div>
-            <label className="form-label">{t('ingredient.qtyLabel')}</label>
-            <input
-              type="number"
+      <div className="stack p-sm" style={{ background: 'var(--bg-secondary)', borderRadius: 'var(--border-radius-md)' }}>
+        <FormField label={t('ingredient.nameLabel')}>
+          <AutocompleteInput
+            value={ingName}
+            onChange={setIngName}
+            onSelectSuggestion={(selectedName, predictedUnit) => {
+              setIngName(selectedName);
+              if (predictedUnit) {
+                setIngUnit(predictedUnit);
+              }
+            }}
+            placeholder={t('ingredient.namePlaceholder')}
+            context="recipe"
+          />
+        </FormField>
+        <div className="form-row form-row--2-always">
+          <FormField label={t('ingredient.qtyLabel')}>
+            <NumberInput
               placeholder="100"
               value={ingQty}
               onChange={(e) => setIngQty(e.target.value)}
             />
-          </div>
-          <div>
-            <label className="form-label">{t('ingredient.unitLabel')}</label>
+          </FormField>
+          <FormField label={t('ingredient.unitLabel')}>
             <select value={ingUnit} onChange={(e) => setIngUnit(e.target.value)}>
               <option value="g">{t('ingredient.unitG')}</option>
               <option value="ml">{t('ingredient.unitMl')}</option>
@@ -162,29 +173,25 @@ export function RecipeIngredientManager({
               <option value="colher de sopa">{t('ingredient.unitSpoon')}</option>
               <option value="xícara">{t('ingredient.unitCup')}</option>
             </select>
-          </div>
+          </FormField>
         </div>
 
-        <div className="grid grid-2 u-gap-sm">
-          <div>
-            <label className="form-label">{t('ingredient.costLabel')}</label>
-            <input
-              type="number"
-              step="0.01"
-              placeholder="0.00"
+        <div className="form-row form-row--2">
+          <FormField label={t('ingredient.costLabel')}>
+            <NumberInput
+              placeholder="0,00"
               value={ingCost}
               onChange={(e) => setIngCost(e.target.value)}
             />
-          </div>
-          <div>
-            <label className="form-label">{t('ingredient.subsLabel')}</label>
+          </FormField>
+          <FormField label={t('ingredient.subsLabel')}>
             <input
               type="text"
               placeholder={t('ingredient.subsPlaceholder')}
               value={ingSubs}
               onChange={(e) => setIngSubs(e.target.value)}
             />
-          </div>
+          </FormField>
         </div>
 
         {/* Macros Form */}
@@ -193,45 +200,21 @@ export function RecipeIngredientManager({
             {showMacroForm ? t('ingredient.hideMacros') : t('ingredient.editMacros')}
           </Button>
 
-          {(showMacroForm || ingMacros.calories > 0) && (
-            <div className="grid grid-4 u-gap-xs u-mt-sm">
-              <div>
-                <label className="form-label u-text-xs">{t('ingredient.kcal')}</label>
-                <input
-                  type="number"
-                  value={ingMacros.calories}
-                  onChange={(e) => setIngMacros({ ...ingMacros, calories: parseFloat(e.target.value) || 0 })}
-                />
-              </div>
-              <div>
-                <label className="form-label u-text-xs">{t('ingredient.carbs')}</label>
-                <input
-                  type="number"
-                  value={ingMacros.carbs}
-                  onChange={(e) => setIngMacros({ ...ingMacros, carbs: parseFloat(e.target.value) || 0 })}
-                />
-              </div>
-              <div>
-                <label className="form-label u-text-xs">{t('ingredient.proteins')}</label>
-                <input
-                  type="number"
-                  value={ingMacros.proteins}
-                  onChange={(e) => setIngMacros({ ...ingMacros, proteins: parseFloat(e.target.value) || 0 })}
-                />
-              </div>
-              <div>
-                <label className="form-label u-text-xs">{t('ingredient.fats')}</label>
-                <input
-                  type="number"
-                  value={ingMacros.fats}
-                  onChange={(e) => setIngMacros({ ...ingMacros, fats: parseFloat(e.target.value) || 0 })}
-                />
-              </div>
+          {(showMacroForm || hasMacros) && (
+            <div className="form-row form-row--4 mt-sm" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
+              {(['calories', 'carbs', 'proteins', 'fats'] as const).map(key => (
+                <FormField key={key} label={t(`ingredient.${key === 'calories' ? 'kcal' : key}`)}>
+                  <NumberInput
+                    value={ingMacros[key]}
+                    onChange={(e) => setIngMacros({ ...ingMacros, [key]: e.target.value })}
+                  />
+                </FormField>
+              ))}
             </div>
           )}
         </div>
 
-        <Button type="button" variant="primary" className="u-mt-xs" onClick={handleAddIngredient}>
+        <Button type="button" variant="primary" className="mt-xs" onClick={handleAddIngredient}>
           {t('ingredient.addBtn')}
         </Button>
       </div>

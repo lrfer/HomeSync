@@ -47,6 +47,8 @@ export function useShoppingOverlay({
 
   const [showExitModal, setShowExitModal] = useState(false);
   const [pendingIds, setPendingIds] = useState<Set<string>>(new Set());
+  const pendingIdsRef = useRef(pendingIds);
+  useEffect(() => { pendingIdsRef.current = pendingIds; }, [pendingIds]);
   const lastTapRef = useRef<{ id: string; time: number } | null>(null);
 
   useEffect(() => {
@@ -113,7 +115,7 @@ export function useShoppingOverlay({
 
   const handleShoppingTap = useCallback(async (item: ShoppingItem) => {
     const id = item.id;
-    if (!id || pendingIds.has(id)) return;
+    if (!id || pendingIdsRef.current.has(id)) return;
     // Fantasma (D8): o item já não existe no servidor. O `pointer-events: none` da linha é
     // aparência; a garantia tem que estar aqui, senão um toque vira um PUT que só pode dar 404.
     if (!presentIds.has(id)) return;
@@ -143,7 +145,7 @@ export function useShoppingOverlay({
     } finally {
       setPendingIds(prev => { const next = new Set(prev); next.delete(id); return next; });
     }
-  }, [onToggleCheck, pendingIds, presentIds]);
+  }, [onToggleCheck, presentIds]);
 
   // Sair não precisa mais perguntar "marcar como comprado?": a marcação já foi persistida a cada
   // toque (D6). O modal antigo existia só porque o estado era local e se perderia.

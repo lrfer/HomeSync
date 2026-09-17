@@ -14,6 +14,28 @@ interface SnackbarContextProps {
 
 const SnackbarContext = createContext<SnackbarContextProps | undefined>(undefined);
 
+const SnackbarOverlay = React.memo(({ snackbars, removeSnackbar }: { snackbars: SnackbarMessage[], removeSnackbar: (id: string) => void }) => {
+  return (
+    <div className="snackbar-container">
+      {snackbars.map((item) => (
+        <div key={item.id} className={`snackbar snackbar-${item.type}`}>
+          <span className="snackbar-icon">
+            {item.type === 'success' && '🟢'}
+            {item.type === 'error' && '🔴'}
+            {item.type === 'warning' && '🟡'}
+            {item.type === 'info' && '🔵'}
+          </span>
+          <span className="snackbar-message">{item.message}</span>
+          <button className="snackbar-close" onClick={() => removeSnackbar(item.id)}>
+            ✕
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+});
+SnackbarOverlay.displayName = 'SnackbarOverlay';
+
 export function SnackbarProvider({ children }: { children: React.ReactNode }) {
   const [snackbars, setSnackbars] = useState<SnackbarMessage[]>([]);
   const timeoutsRef = useRef<Map<string, any>>(new Map());
@@ -39,10 +61,11 @@ export function SnackbarProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    const timeouts = timeoutsRef.current;
     return () => {
       // Cleanup all timeouts on unmount
-      timeoutsRef.current.forEach(timeoutId => clearTimeout(timeoutId));
-      timeoutsRef.current.clear();
+      timeouts.forEach(timeoutId => clearTimeout(timeoutId));
+      timeouts.clear();
     };
   }, []);
 
@@ -55,27 +78,6 @@ export function SnackbarProvider({ children }: { children: React.ReactNode }) {
     </SnackbarContext.Provider>
   );
 }
-
-const SnackbarOverlay = React.memo(({ snackbars, removeSnackbar }: { snackbars: SnackbarMessage[], removeSnackbar: (id: string) => void }) => {
-  return (
-    <div className="snackbar-container">
-      {snackbars.map((item) => (
-        <div key={item.id} className={`snackbar snackbar-${item.type}`}>
-          <span className="snackbar-icon">
-            {item.type === 'success' && '🟢'}
-            {item.type === 'error' && '🔴'}
-            {item.type === 'warning' && '🟡'}
-            {item.type === 'info' && '🔵'}
-          </span>
-          <span className="snackbar-message">{item.message}</span>
-          <button className="snackbar-close" onClick={() => removeSnackbar(item.id)}>
-            ✕
-          </button>
-        </div>
-      ))}
-    </div>
-  );
-});
 
 // eslint-disable-next-line react-refresh/only-export-components -- hook coabita com o Provider neste módulo de contexto
 export function useSnackbar() {

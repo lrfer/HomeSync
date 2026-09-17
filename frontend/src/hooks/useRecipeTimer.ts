@@ -98,13 +98,17 @@ export function useRecipeTimer(recipe: Recipe | null, currentStepIndex: number) 
     stopNativeTimer();
   }, [initialTimerSeconds, stopNativeTimer]);
 
+  // R22-F2: ref para leitura atual sem stale closure em chamadas rápidas.
+  const timerSecondsRef = useRef(timerSeconds);
+  useEffect(() => { timerSecondsRef.current = timerSeconds; }, [timerSeconds]);
+
   const addTime = useCallback((secs: number) => {
     // Efeito fora do updater (R22-F2): updater deve ser puro; em StrictMode ele roda 2×
     // e iniciaria o timer nativo em duplicidade.
-    const nw = timerSeconds + secs;
+    const nw = timerSecondsRef.current + secs;
     setTimerSeconds(nw);
     if (timerActive) startNativeTimer(nw);
-  }, [timerSeconds, timerActive, startNativeTimer]);
+  }, [timerActive, startNativeTimer]);
 
   return {
     timerSeconds,

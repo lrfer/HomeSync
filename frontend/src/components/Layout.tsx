@@ -23,14 +23,14 @@ export default function Layout({ isOnline }: LayoutProps) {
   const { theme, toggleTheme } = useTheme();
   const isLight = theme === 'light';
 
-  const updateQueueCount = async () => {
+  const updateQueueCount = useCallback(async () => {
     try {
       const queue = await getSyncQueue();
       setPendingSyncCount(queue.length);
     } catch (err) {
       console.error(err);
     }
-  };
+  }, []);
 
   useEffect(() => {
     updateQueueCount();
@@ -41,7 +41,7 @@ export default function Layout({ isOnline }: LayoutProps) {
       window.removeEventListener('offline-queue-changed', updateQueueCount);
       window.removeEventListener('online', updateQueueCount);
     };
-  }, []);
+  }, [updateQueueCount]);
 
   const hasAccess = useCallback((tab: string) => {
     const allowedTabs = currentUser?.allowedTabs || ["recipes", "shopping", "pantry", "diet", "dashboard"];

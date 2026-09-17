@@ -9,6 +9,7 @@
     "tabPurchases": "🧾 Compras Realizadas",
     "tabExpenses": "📈 Controle de Gastos",
     "activeList": "📋 Lista Ativa:",
+    "currentList": "Lista atual",
     "newList": "🆕 Nova Lista",
     "selectList": "Selecionar Lista",
     "createList": "Criar Nova Lista",
@@ -140,5 +141,26 @@
   },
   "scope": {
     "wholeBranch": "Tudo"
+  },
+  "reconcile": {
+    "title": "Conciliar Nota Fiscal",
+    "back": "Voltar",
+    "notFoundTitle": "Registro não encontrado",
+    "notFoundMsg": "Abra a conciliação a partir de uma compra na aba Compras Realizadas.",
+    "intro": "Para conciliar a compra de <strong>{{date}}</strong>, envie a foto ou o arquivo do cupom fiscal.",
+    "uploadBtn": "📷 Enviar foto da nota",
+    "reading": "Lendo nota fiscal...",
+    "expectedItems": "Itens esperados: {{count}}",
+    "receiptItems": "Itens na nota: {{count}}",
+    "receiptTotal": "Total da nota",
+    "checksumWarning": "⚠️ A soma dos itens não confere com o total.",
+    "expected": "Esperado: {{qty}} {{unit}} ({{price}})",
+    "extra": "Extra: {{qty}} {{unit}} ({{price}})",
+    "read": "Lido: {{qty}} {{unit}} ({{price}})",
+    "acceptBtn": "Aceitar",
+    "cancelBtn": "Cancelar",
+    "confirmBtn": "Confirmar tudo",
+    "saving": "Salvando...",
+    "notImplemented": "A gravação da conciliação ainda não está disponível — nada foi alterado."
   }
 }

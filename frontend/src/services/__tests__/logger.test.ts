@@ -115,9 +115,10 @@ describe('syncOfflineLogs', () => {
 
   it('re-enfileira log quando reenvio falha', async () => {
     const stored: ClientLog[] = [{ level: 'Error', source: 'Frontend-Web', message: 'Erro offline' }];
-    (localStorage.getItem as jest.Mock)
-      .mockReturnValueOnce(JSON.stringify(stored)) // primeira leitura em syncOfflineLogs
-      .mockReturnValueOnce(null);                  // leitura em queueOfflineLog (após removeItem)
+    // Uma única leitura: syncOfflineLogs re-grava os que falharam com setItem direto, sem
+    // passar por queueOfflineLog. O segundo mockReturnValueOnce(null) que havia aqui nunca era
+    // consumido e "vazava" para o teste seguinte (que lia null e não enviava nada).
+    (localStorage.getItem as jest.Mock).mockReturnValueOnce(JSON.stringify(stored));
     (global.fetch as jest.Mock).mockRejectedValueOnce(new Error('Network error'));
 
     await syncOfflineLogs();

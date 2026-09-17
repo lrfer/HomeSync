@@ -28,28 +28,28 @@ export function DietMacroRings({ showMacros, totals, calorieGoal, log }: DietMac
   ];
 
   return (
-    <div className="grid grid-4 u-gap-md u-mb-lg">
+    <div className="grid grid-4 u-gap-md mb-lg" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
       {macroConfigs.map((macro, idx) => {
         const percent = Math.min(100, Math.max(0, (macro.value / macro.max) * 100));
         const radius = 38;
         const circumference = 2 * Math.PI * radius;
         const offset = circumference - (percent / 100) * circumference;
         return (
-          <div key={idx} className="glass-card u-p-md u-flex u-items-center u-justify-center u-flex-direction-column u-min-height-190px">
-            <h4 className="u-text-secondary u-margin-0-0-10px-0 u-font-size-0-82rem u-text-transform-uppercase u-letter-spacing-1px">{macro.label}</h4>
-            <div className="u-position-relative u-width-90px u-height-90px">
+          <div key={idx} className="glass-card p-md stack text-center" style={{ alignItems: 'center', gap: 6 }}>
+            <span className="stat-card-label">{macro.label}</span>
+            <div style={{ position: 'relative', width: 90, height: 90 }}>
               <svg viewBox="0 0 100 100" width="100%" height="100%">
-                <circle cx="50" cy="50" r={radius} fill="transparent" stroke="rgba(255,255,255,0.04)" strokeWidth="6" />
+                <circle cx="50" cy="50" r={radius} fill="transparent" stroke="var(--border-color)" strokeWidth="6" />
                 <circle cx="50" cy="50" r={radius} fill="transparent" stroke={macro.color} strokeWidth="6"
                   strokeDasharray={circumference} strokeDashoffset={offset} strokeLinecap="round"
                   className="transition-svg-stroke" transform="rotate(-90 50 50)" />
               </svg>
-              <div className="u-flex u-items-center u-justify-center u-position-absolute u-inset-0 u-flex-direction-column u-line-height-1">
-                <span className="u-text-base u-text-primary u-font-weight-800">{macro.value}</span>
-                <span className="u-text-tertiary u-font-size-0-65rem u-margin-top-2px">/ {macro.max}{macro.unit.trim()}</span>
+              <div className="stack" style={{ position: 'absolute', inset: 0, alignItems: 'center', justifyContent: 'center', gap: 2, lineHeight: 1 }}>
+                <span className="text-base font-bold">{macro.value}</span>
+                <span className="text-tertiary text-xs">/ {macro.max}{macro.unit.trim()}</span>
               </div>
             </div>
-            <span className="u-text-xs u-text-secondary u-font-medium u-margin-top-10px">{macro.subtext}</span>
+            <span className="text-xs text-secondary font-medium">{macro.subtext}</span>
           </div>
         );
       })}

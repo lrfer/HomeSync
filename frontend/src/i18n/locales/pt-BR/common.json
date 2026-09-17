@@ -1,13 +1,18 @@
 {
   "action": {
     "save": "Salvar",
+    "saving": "Salvando...",
     "cancel": "Cancelar",
     "delete": "Excluir",
     "edit": "Editar",
     "add": "Adicionar",
     "close": "Fechar",
     "confirm": "Confirmar",
+    "back": "Voltar",
     "logout": "Sair"
+  },
+  "validation": {
+    "required": "Campo obrigatório"
   },
   "status": {
     "loading": "Carregando...",

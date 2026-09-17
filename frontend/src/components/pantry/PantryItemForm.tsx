@@ -3,9 +3,10 @@ import { AutocompleteInput } from '../AutocompleteInput';
 import { pantryApi } from '../../services/api';
 import { PantryItem } from '../../types';
 import { useSnackbar } from '../../context/SnackbarContext';
-import { Button } from '../ui';
+import { Button, FormField, NumberInput } from '../ui';
 import { useTranslation } from 'react-i18next';
 import { useForm, Controller } from 'react-hook-form';
+import { parseDecimal, formatDecimalInput } from '../../utils/number';
 
 interface PantryItemFormProps {
   onSubmit: (item: PantryItem) => Promise<void>;
@@ -27,6 +28,8 @@ type PantryFormInputs = {
   proteins: string;
   fats: string;
 };
+
+const num = (v: string) => parseDecimal(v) ?? 0;
 
 export function PantryItemForm({ onSubmit, initialValues }: PantryItemFormProps) {
   const { showSnackbar } = useSnackbar();
@@ -63,18 +66,18 @@ export function PantryItemForm({ onSubmit, initialValues }: PantryItemFormProps)
         name: initialValues.name || '',
         barcode: initialValues.barcode || '',
         unit: initialValues.unit || 'g',
-        quantity: initialValues.quantity != null ? String(initialValues.quantity) : '',
-        price: initialValues.price != null ? String(initialValues.price) : '',
-        expirationDate: initialValues.expirationDate || '',
+        quantity: initialValues.quantity != null ? formatDecimalInput(initialValues.quantity) : '',
+        price: initialValues.price != null ? formatDecimalInput(initialValues.price) : '',
+        expirationDate: initialValues.expirationDate ? initialValues.expirationDate.slice(0, 10) : '',
         matchPatternsInput: initialValues.matchPatterns ? initialValues.matchPatterns.join(', ') : '',
         type: initialValues.type || 'Food',
         portionSize: '100',
-        calories: initialValues.macrosPer100 ? String(initialValues.macrosPer100.calories || '') : '',
-        carbs: initialValues.macrosPer100 ? String(initialValues.macrosPer100.carbs || '') : '',
-        proteins: initialValues.macrosPer100 ? String(initialValues.macrosPer100.proteins || '') : '',
-        fats: initialValues.macrosPer100 ? String(initialValues.macrosPer100.fats || '') : ''
+        calories: initialValues.macrosPer100 ? formatDecimalInput(initialValues.macrosPer100.calories) : '',
+        carbs: initialValues.macrosPer100 ? formatDecimalInput(initialValues.macrosPer100.carbs) : '',
+        proteins: initialValues.macrosPer100 ? formatDecimalInput(initialValues.macrosPer100.proteins ?? null) : '',
+        fats: initialValues.macrosPer100 ? formatDecimalInput(initialValues.macrosPer100.fats ?? null) : ''
       });
-      
+
       if (initialValues.macrosPer100) {
         setShowMacros(true);
       }
@@ -92,11 +95,11 @@ export function PantryItemForm({ onSubmit, initialValues }: PantryItemFormProps)
       const result = await pantryApi.lookupNutrition(barcodeVal, currentName);
       if (result) {
         if (result.name && !currentName) setValue('name', result.name);
-        setValue('calories', String(result.calories || ''));
-        setValue('carbs', String(result.carbs || ''));
-        setValue('proteins', String(result.proteins || ''));
-        setValue('fats', String(result.fats || ''));
-        setIsGenericMacros(result.isGeneric);
+        setValue('calories', formatDecimalInput(result.calories ?? null));
+        setValue('carbs', formatDecimalInput(result.carbs ?? null));
+        setValue('proteins', formatDecimalInput(result.proteins ?? null));
+        setValue('fats', formatDecimalInput(result.fats ?? null));
+        setIsGenericMacros(!!result.isGeneric);
         setShowMacros(true);
         if (result.source !== 'GenericFallback') {
           showSnackbar(t('form.importedMacros', { source: result.source }), 'success');
@@ -114,21 +117,21 @@ export function PantryItemForm({ onSubmit, initialValues }: PantryItemFormProps)
 
     const payload: PantryItem = {
       name: data.name.trim(),
-      quantity: parseFloat(data.quantity),
+      quantity: num(data.quantity),
       unit: data.unit,
       expirationDate: data.expirationDate || null,
-      price: data.price ? parseFloat(data.price) : null,
+      price: parseDecimal(data.price),
       barcode: data.barcode.trim() || undefined,
       matchPatterns: data.matchPatternsInput ? data.matchPatternsInput.split(',').map(x => x.trim().toLowerCase()).filter(Boolean) : [],
       type: data.type,
       macrosPer100: showMacros ? (() => {
-        const portion = parseFloat(data.portionSize) || 100;
+        const portion = num(data.portionSize) || 100;
         const factor = 100 / portion;
         return {
-          calories: Math.round((parseFloat(data.calories) || 0) * factor * 10) / 10,
-          carbs: Math.round((parseFloat(data.carbs) || 0) * factor * 10) / 10,
-          fats: Math.round((parseFloat(data.fats) || 0) * factor * 10) / 10,
-          proteins: Math.round((parseFloat(data.proteins) || 0) * factor * 10) / 10,
+          calories: Math.round(num(data.calories) * factor * 10) / 10,
+          carbs: Math.round(num(data.carbs) * factor * 10) / 10,
+          fats: Math.round(num(data.fats) * factor * 10) / 10,
+          proteins: Math.round(num(data.proteins) * factor * 10) / 10,
         };
       })() : undefined,
       isGenericMacros: data.type === 'Food' ? isGenericMacros : false
@@ -138,9 +141,12 @@ export function PantryItemForm({ onSubmit, initialValues }: PantryItemFormProps)
   }
 
   return (
-    <form onSubmit={handleSubmit(handleFormSubmit)} className="flex flex-col gap-sm u-mt-md">
-      <div>
-        <label className="form-label">{t('form.nameLabel')}</label>
+    <form onSubmit={handleSubmit(handleFormSubmit)} className="stack mt-md" noValidate>
+      <FormField
+        label={t('form.nameLabel')}
+        required
+        error={errors.name ? t('form.nameRequired', { defaultValue: t('common:validation.required') }) : undefined}
+      >
         <Controller
           name="name"
           control={control}
@@ -157,21 +163,20 @@ export function PantryItemForm({ onSubmit, initialValues }: PantryItemFormProps)
               }}
               placeholder={t('form.namePlaceholder')}
               context="pantry"
-              required
             />
           )}
         />
-        {errors.name && <span className="u-text-accent u-font-size-0-72rem">{t('form.nameRequired', { defaultValue: 'Required' })}</span>}
-      </div>
+      </FormField>
 
-      <div className="grid grid-3 u-gap-sm">
-        <div>
-          <label className="form-label">{t('form.qtyLabel')}</label>
-          <input type="number" step="any" placeholder={t('form.qtyPlaceholder')} {...register('quantity', { required: true })} />
-          {errors.quantity && <span className="u-text-accent u-font-size-0-72rem">{t('form.qtyRequired', { defaultValue: 'Required' })}</span>}
-        </div>
-        <div>
-          <label className="form-label">{t('form.unitLabel')}</label>
+      <div className="form-row form-row--3">
+        <FormField
+          label={t('form.qtyLabel')}
+          required
+          error={errors.quantity ? t('form.qtyRequired', { defaultValue: t('common:validation.required') }) : undefined}
+        >
+          <NumberInput placeholder={t('form.qtyPlaceholder')} {...register('quantity', { required: true })} />
+        </FormField>
+        <FormField label={t('form.unitLabel')}>
           <select {...register('unit')}>
             <option value="g">g</option>
             <option value="ml">ml</option>
@@ -179,38 +184,33 @@ export function PantryItemForm({ onSubmit, initialValues }: PantryItemFormProps)
             <option value="kg">kg</option>
             <option value="L">L</option>
           </select>
-        </div>
-        <div>
-          <label className="form-label">{t('form.typeLabel')}</label>
+        </FormField>
+        <FormField label={t('form.typeLabel')}>
           <select {...register('type')}>
             <option value="Food">{t('form.typeFood')}</option>
             <option value="Hygiene">{t('form.typeHygiene')}</option>
             <option value="Cleaning">{t('form.typeCleaning')}</option>
             <option value="Others">{t('form.typeOthers')}</option>
           </select>
-        </div>
+        </FormField>
       </div>
 
-      <div className="grid grid-2 u-gap-sm">
-        <div>
-          <label className="form-label">{t('form.expirationLabel')}</label>
+      <div className="form-row form-row--2">
+        <FormField label={t('form.expirationLabel')}>
           <input type="date" {...register('expirationDate')} />
-        </div>
-        <div>
-          <label className="form-label">{t('form.priceLabel')}</label>
-          <input type="number" step="0.01" placeholder={t('form.pricePlaceholder')} {...register('price')} />
-        </div>
+        </FormField>
+        <FormField label={t('form.priceLabel')}>
+          <NumberInput placeholder={t('form.pricePlaceholder')} {...register('price')} />
+        </FormField>
       </div>
 
-      <div className="grid grid-2 u-gap-sm">
-        <div>
-          <label className="form-label">{t('form.barcodeLabel')}</label>
-          <input type="text" placeholder={t('form.barcodePlaceholder')} {...register('barcode')} onBlur={handleBarcodeBlur} />
-        </div>
-        <div>
-          <label className="form-label">{t('form.keywordsLabel')}</label>
+      <div className="form-row form-row--2">
+        <FormField label={t('form.barcodeLabel')}>
+          <input type="text" inputMode="numeric" placeholder={t('form.barcodePlaceholder')} {...register('barcode')} onBlur={handleBarcodeBlur} />
+        </FormField>
+        <FormField label={t('form.keywordsLabel')}>
           <input type="text" placeholder={t('form.keywordsPlaceholder')} {...register('matchPatternsInput')} />
-        </div>
+        </FormField>
       </div>
 
       <div>
@@ -219,42 +219,29 @@ export function PantryItemForm({ onSubmit, initialValues }: PantryItemFormProps)
         </Button>
 
         {showMacros && (
-          <div className="u-mt-sm">
-            <div className="u-mb-xs">
-              <label className="form-label u-text-xs">
-                {t('form.portionLabel')}
-                <span className="u-text-secondary u-font-weight-normal u-margin-left-4">
-                  {t('form.portionNote')}
-                </span>
-              </label>
-              <input
-                type="number"
-                min="1"
-                placeholder="100"
-                {...register('portionSize')}
-                className="u-max-width-120px"
-              />
-            </div>
-            <div className="grid grid-4 u-gap-xs">
-              <div>
-                <label className="form-label u-text-xs">{t('form.kcal')}</label>
-                <input type="number" step="any" {...register('calories')} />
-              </div>
-              <div>
-                <label className="form-label u-text-xs">{t('form.carbs')}</label>
-                <input type="number" step="any" {...register('carbs')} />
-              </div>
-              <div>
-                <label className="form-label u-text-xs">{t('form.proteins')}</label>
-                <input type="number" step="any" {...register('proteins')} />
-              </div>
-              <div>
-                <label className="form-label u-text-xs">{t('form.fats')}</label>
-                <input type="number" step="any" {...register('fats')} />
-              </div>
+          <div className="stack mt-sm">
+            <FormField
+              label={t('form.portionLabel')}
+              hint={t('form.portionNote')}
+            >
+              <NumberInput placeholder="100" {...register('portionSize')} style={{ maxWidth: 160 }} />
+            </FormField>
+            <div className="form-row form-row--4" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
+              <FormField label={t('form.kcal')}>
+                <NumberInput {...register('calories')} />
+              </FormField>
+              <FormField label={t('form.carbs')}>
+                <NumberInput {...register('carbs')} />
+              </FormField>
+              <FormField label={t('form.proteins')}>
+                <NumberInput {...register('proteins')} />
+              </FormField>
+              <FormField label={t('form.fats')}>
+                <NumberInput {...register('fats')} />
+              </FormField>
             </div>
             {watchPortionSize !== '100' && watchPortionSize !== '' && (
-              <p className="u-text-accent u-mt-1 u-font-size-0-72rem">
+              <p className="notice notice--info m-0">
                 {t('form.normalizeNote', { portion: watchPortionSize, unit: watchUnit === 'unidade' ? 'un' : watchUnit })}
               </p>
             )}
@@ -262,7 +249,7 @@ export function PantryItemForm({ onSubmit, initialValues }: PantryItemFormProps)
         )}
       </div>
 
-      <Button type="submit" variant="primary" className="u-mt-xs">
+      <Button type="submit" variant="primary" className="mt-xs">
         {t('form.submitBtn')}
       </Button>
     </form>

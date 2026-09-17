@@ -11,8 +11,10 @@ import { AccountSettingsSection } from '../components/settings/AccountSettingsSe
 import { PrivacySection } from '../components/settings/PrivacySection';
 import { PreferencesSection } from '../components/settings/PreferencesSection';
 import { TagsSection } from '../components/settings/TagsSection';
-import { Button } from '../components/ui';
+import { Button, PageHeader } from '../components/ui';
 import { useTranslation } from 'react-i18next';
+
+type DrawerKey = 'family' | 'members' | 'password' | 'privacy' | 'preferences' | 'tags';
 
 export default function SettingsPage() {
   const { showSnackbar } = useSnackbar();
@@ -24,8 +26,8 @@ export default function SettingsPage() {
   const [familyLogs, setFamilyLogs] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [allUsers, setAllUsers] = useState<User[]>([]);
-  const [activeDrawer, setActiveDrawer] = useState<'family' | 'members' | 'password' | 'privacy' | 'preferences' | 'tags' | null>(null);
-  const { t } = useTranslation(['settings']);
+  const [activeDrawer, setActiveDrawer] = useState<DrawerKey | null>(null);
+  const { t } = useTranslation(['settings', 'common']);
 
   // Optional chaining: este cálculo roda antes do guard `if (!currentUser)` mais abaixo
   // (que não pode subir por causa dos hooks seguintes). App.tsx já barra `!currentUser`,
@@ -122,6 +124,17 @@ export default function SettingsPage() {
 
   if (!currentUser) return null;
 
+  const roleLabel = currentUser.role === 'SystemAdmin' ? t('roles.SysAdmin') : currentUser.role === 'FamilyAdmin' ? t('roles.FamilyAdmin') : t('roles.Member');
+
+  const menu: { key: DrawerKey; icon: string; label: string; desc: string }[] = [
+    { key: 'family', icon: '🏠', label: t('menu.family.title'), desc: currentUser.familyId ? t('menu.family.descWithId') : t('menu.family.descWithoutId') },
+    ...(currentUser.familyId ? [{ key: 'members' as const, icon: '👥', label: t('menu.members.title'), desc: t('menu.members.desc') }] : []),
+    { key: 'tags', icon: '🏷️', label: t('menu.tags.title', 'Categorias e Listas'), desc: t('menu.tags.desc', 'Gerenciar listas e subtags de compras') },
+    { key: 'password', icon: '🔒', label: t('menu.password.title'), desc: t('menu.password.desc') },
+    { key: 'privacy', icon: '🛡️', label: t('menu.privacy.title'), desc: t('menu.privacy.desc') },
+    { key: 'preferences', icon: '⚙️', label: t('menu.preferences.title'), desc: t('menu.preferences.desc') },
+  ];
+
   return (
     <div>
       {confirmState && (
@@ -134,39 +147,28 @@ export default function SettingsPage() {
         />
       )}
 
-      <h1 className="section-title">
-        <span className="text-gradient">{t('title')}</span>
-      </h1>
+      <PageHeader title={t('title')} />
 
       <div className="grid grid-2 u-gap-lg u-items-start">
         {/* Left: User card + settings list */}
-        <div className="flex flex-col gap-md">
-          <div className="glass-card u-p-md">
-            <div className="u-flex u-items-center u-gap-md">
-              <div className="u-text-3xl">👤</div>
-              <div>
-                <h3 className="u-m-0">{currentUser.name}</h3>
-                <span className="u-text-sm u-text-secondary">{currentUser.email}</span>
-                <div className="u-text-accent u-font-bold u-font-size-0-78rem u-margin-top-4px u-text-transform-uppercase">
-                  {currentUser.role === 'SystemAdmin' ? t('roles.SysAdmin') : currentUser.role === 'FamilyAdmin' ? t('roles.FamilyAdmin') : t('roles.Member')}
-                </div>
+        <div className="stack stack--md">
+          <div className="glass-card p-md">
+            <div className="row">
+              <div className="text-2xl shrink-0">👤</div>
+              <div className="grow">
+                <h3 className="m-0 text-truncate">{currentUser.name}</h3>
+                <span className="text-sm text-secondary text-truncate" style={{ display: 'block' }}>{currentUser.email}</span>
+                <span className="tag mt-xs">{roleLabel}</span>
               </div>
             </div>
-            <Button variant="danger" className="u-mt-md u-w-full" onClick={handleLogout}>
+            <Button variant="danger" className="mt-md w-full" onClick={handleLogout}>
               {t('logout')}
             </Button>
           </div>
 
           <div className="settings-list">
-            {[
-              { key: 'family' as const, icon: '🏠', label: t('menu.family.title'), desc: currentUser.familyId ? t('menu.family.descWithId') : t('menu.family.descWithoutId') },
-              ...(currentUser.familyId ? [{ key: 'members' as const, icon: '👥', label: t('menu.members.title'), desc: t('menu.members.desc') }] : []),
-              { key: 'tags' as const, icon: '🏷️', label: t('menu.tags.title', 'Categorias e Listas'), desc: t('menu.tags.desc', 'Gerenciar listas e subtags de compras') },
-              { key: 'password' as const, icon: '🔒', label: t('menu.password.title'), desc: t('menu.password.desc') },
-              { key: 'privacy' as const, icon: '🛡️', label: t('menu.privacy.title'), desc: t('menu.privacy.desc') },
-              { key: 'preferences' as const, icon: '⚙️', label: t('menu.preferences.title'), desc: t('menu.preferences.desc') },
-            ].map((item) => (
-              <div key={item.key} className="settings-item" onClick={() => setActiveDrawer(item.key)}>
+            {menu.map((item) => (
+              <button type="button" key={item.key} className="settings-item" onClick={() => setActiveDrawer(item.key)}>
                 <div className="settings-item-content">
                   <span className="settings-item-icon">{item.icon}</span>
                   <div className="settings-item-info">
@@ -174,29 +176,32 @@ export default function SettingsPage() {
                     <p>{item.desc}</p>
                   </div>
                 </div>
-                <span className="settings-item-arrow">{'\u2794'}</span>
-              </div>
+                <span className="settings-item-arrow">{'➔'}</span>
+              </button>
             ))}
           </div>
         </div>
 
         {/* Right: SystemAdmin panel */}
-        <div className="flex flex-col gap-md">
-          {currentUser.role === 'SystemAdmin' && !isCapacitor() && (
-            <div className="glass-card u-p-md u-border-1px-solid-accent-success">
-              <h3 className="u-text-success">{t('admin.title')}</h3>
-              <p className="u-text-sm u-text-secondary">{t('admin.desc')}</p>
-              <div className="u-mt-md u-max-height-400px u-overflow-y-auto">
-                {allUsers.map(user => (
-                  <div key={user.id} className="u-text-sm u-padding-6px-0 border-bottom-light">
-                    <strong>{user.name}</strong> {`(${user.email}) - ${user.role}`}
-                    <div className="u-text-xs u-text-secondary">{t('family.family')}: {user.familyId || t('admin.noFamily')}</div>
+        {currentUser.role === 'SystemAdmin' && !isCapacitor() && (
+          <div className="glass-card p-md" style={{ borderColor: 'var(--success-soft-border)' }}>
+            <h3 className="text-success">{t('admin.title')}</h3>
+            <p className="text-sm text-secondary">{t('admin.desc')}</p>
+            <div className="mt-md scroll-y max-h-400">
+              {allUsers.map(user => (
+                <div key={user.id} className="list-row">
+                  <div className="list-row-main">
+                    <div className="list-row-title">
+                      <span>{user.name}</span>
+                      <span className="tag">{user.role}</span>
+                    </div>
+                    <div className="list-row-meta">{user.email} · {t('family.family')}: {user.familyId || t('admin.noFamily')}</div>
                   </div>
-                ))}
-              </div>
+                </div>
+              ))}
             </div>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       <FamilySettingsSection

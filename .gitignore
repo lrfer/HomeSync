@@ -1,5 +1,7 @@
 # === General ===
 .DS_Store
+# Claude Code: settings.local.json é por máquina; CLAUDE.md, .claude/settings.json e launch.json são versionados
+.claude/settings.local.json
 .env
 .env.*
 # Exceção: arquivos de EXEMPLO (sem segredos) devem ser versionados

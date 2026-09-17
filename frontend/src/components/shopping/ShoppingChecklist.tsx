@@ -1,6 +1,6 @@
 import { useState, memo } from 'react';
 import { ShoppingItem, Tag } from '../../types';
-import { Button } from '../ui';
+import { ActionRow, Button } from '../ui';
 import { useTranslation } from 'react-i18next';
 import { formatCurrency } from '../../i18n/format';
 import { ShoppingModeOverlay } from './ShoppingModeOverlay';
@@ -22,25 +22,25 @@ const ShoppingListItem = memo(({
 }) => {
   const { t } = useTranslation(['shopping', 'common']);
   return (
-    <div className="glass-card flex justify-between items-center u-padding-space-sm-space-md u-border-left-4px-solid-accent-primary u-transition-all-0-2s-ease">
-      <div className="flex items-center gap-md u-flex-1">
-        <div>
-          <span className="u-font-semibold u-text-transform-capitalize">{item.name}</span>
-          <span className="u-text-secondary u-text-base u-margin-left-8">({item.quantity} {item.unit})</span>
-          {tagLabel && (
-            <div className="u-flex u-mt-1 u-gap-4">
-              <span className="tag"># {tagLabel}</span>
-            </div>
-          )}
-        </div>
-      </div>
-      <div className="flex items-center gap-md">
-        {item.price != null ? (
-          <span className="u-font-bold u-color-success">{formatCurrency(item.price)}</span>
-        ) : (
-          <span className="u-text-sm u-text-secondary u-font-style-italic">{t('checklist.payLater')}</span>
+    <div className="list-row list-row--card list-row--accent">
+      <div className="list-row-main">
+        <h4 className="list-row-title">
+          <span className="text-capitalize text-truncate">{item.name}</span>
+          <span className="text-secondary font-medium text-sm">({item.quantity} {item.unit})</span>
+        </h4>
+        {tagLabel && (
+          <div className="list-row-meta">
+            <span className="tag"># {tagLabel}</span>
+          </div>
         )}
-        <Button variant="danger" size="sm" className="u-min-width-0" onClick={() => onDeleteItem(item.id!)}>✕</Button>
+      </div>
+      <div className="list-row-actions">
+        {item.price != null ? (
+          <span className="font-bold text-success text-sm">{formatCurrency(item.price)}</span>
+        ) : (
+          <span className="text-xs text-secondary italic">{t('checklist.payLater')}</span>
+        )}
+        <Button variant="danger" size="sm" className="btn-icon" onClick={() => onDeleteItem(item.id!)} aria-label={t('common:action.delete')}>✕</Button>
       </div>
     </div>
   );
@@ -98,23 +98,41 @@ export const ShoppingChecklist = memo(function ShoppingChecklist({
     root.children?.forEach(child => tagNameById.set(child.id, `${root.name}/${child.name}`));
   });
 
+  // O modal de novo item é renderizado nos DOIS modos: antes ficava só no ramo normal, então o
+  // "+" do modo compras mudava o estado e nada aparecia na tela.
+  const addItemModal = (
+    <AddItemModal
+      isOpen={isModalOpen}
+      onClose={() => setIsModalOpen(false)}
+      profileId={profileId}
+      scopeTagId={scopeTagId}
+      onSuccess={() => {
+        setIsModalOpen(false);
+        onReload();
+      }}
+    />
+  );
+
   // ── SHOPPING MODE ─────────────────────────────────────────────────────────
   if (isShoppingMode) {
     return (
-      <ShoppingModeOverlay
-        items={shoppingModeItems}
-        scopeName={scopeName}
-        subtags={subtags}
-        hasCoShoppers={hasCoShoppers}
-        onToggleCheck={onToggleCheck}
-        onFinishShoppingFromMode={(checkedIds, removeUnchecked, onSuccess) =>
-          onFinishShoppingFromMode(checkedIds, removeUnchecked, () => {
-            onSuccess();
-            setIsShoppingMode(false);
-          })}
-        onExitMode={() => setIsShoppingMode(false)}
-        onQuickAdd={() => setIsModalOpen(true)}
-      />
+      <>
+        <ShoppingModeOverlay
+          items={shoppingModeItems}
+          scopeName={scopeName}
+          subtags={subtags}
+          hasCoShoppers={hasCoShoppers}
+          onToggleCheck={onToggleCheck}
+          onFinishShoppingFromMode={(checkedIds, removeUnchecked, onSuccess) =>
+            onFinishShoppingFromMode(checkedIds, removeUnchecked, () => {
+              onSuccess();
+              setIsShoppingMode(false);
+            })}
+          onExitMode={() => setIsShoppingMode(false)}
+          onQuickAdd={() => setIsModalOpen(true)}
+        />
+        {addItemModal}
+      </>
     );
   }
 
@@ -132,24 +150,22 @@ export const ShoppingChecklist = memo(function ShoppingChecklist({
         />
       )}
 
-      <div className="flex justify-between items-center u-mb-md u-flex-wrap u-gap-sm">
-        <div className="flex gap-xs u-w-full u-flex u-flex-wrap u-gap-8px">
-          <Button variant="secondary" className="u-flex-1 u-white-space-nowrap" onClick={() => setIsImportModalOpen(true)}>
-            {t('checklist.importWeek')}
-          </Button>
-          <Button variant="primary" className="u-flex-1 u-white-space-nowrap" onClick={() => setIsModalOpen(true)}>
-            {t('checklist.newItem')}
-          </Button>
-          <Button variant="success" className="u-flex-1 u-white-space-nowrap" onClick={() => setIsShoppingMode(true)}>
-            🛒 {t('checklist.startShopping')}
-          </Button>
-        </div>
-      </div>
+      <ActionRow className="mb-md">
+        <Button variant="secondary" onClick={() => setIsImportModalOpen(true)}>
+          {t('checklist.importWeek')}
+        </Button>
+        <Button variant="primary" onClick={() => setIsModalOpen(true)}>
+          {t('checklist.newItem')}
+        </Button>
+        <Button variant="success" onClick={() => setIsShoppingMode(true)}>
+          🛒 {t('checklist.startShopping')}
+        </Button>
+      </ActionRow>
 
       {loading ? (
-        <div className="skeleton u-w-full u-height-300" />
+        <div className="skeleton w-full u-height-300" />
       ) : listItems.length > 0 ? (
-        <div className="flex flex-col gap-sm">
+        <div className="stack">
           {listItems.map(item => (
             <ShoppingListItem
               key={item.id}
@@ -166,17 +182,7 @@ export const ShoppingChecklist = memo(function ShoppingChecklist({
         </div>
       )}
 
-      <AddItemModal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        profileId={profileId}
-        scopeTagId={scopeTagId}
-        autoMarkPurchased={isShoppingMode}
-        onSuccess={() => {
-          setIsModalOpen(false);
-          onReload();
-        }}
-      />
+      {addItemModal}
 
       <ImportFromMealPlanModal
         isOpen={isImportModalOpen}

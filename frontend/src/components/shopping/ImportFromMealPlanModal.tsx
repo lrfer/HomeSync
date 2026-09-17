@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
-import { Modal } from '../Modal';
-import { Button } from '../ui';
+import { Button, Dialog, FormField } from '../ui';
 import { useTranslation } from 'react-i18next';
 import { shoppingApi, mealPlanApi } from '../../services/api';
 import { useSnackbar } from '../../context/SnackbarContext';
 import { showMessage } from '../../utils/showMessage';
+import { startOfWeekString } from '../../utils/localDate';
 
 interface ImportFromMealPlanModalProps {
   isOpen: boolean;
@@ -26,12 +26,7 @@ export const ImportFromMealPlanModal: React.FC<ImportFromMealPlanModalProps> = (
   const { showSnackbar } = useSnackbar();
   const alert = (msg: string) => showMessage(showSnackbar, msg);
 
-  const [importDate, setImportDate] = useState(() => {
-    const today = new Date();
-    const diff = today.getDate() - today.getDay();
-    const start = new Date(today.setDate(diff));
-    return start.toISOString().split('T')[0];
-  });
+  const [importDate, setImportDate] = useState(() => startOfWeekString());
   const [importing, setImporting] = useState(false);
 
   const handleImportFromMealPlan = async () => {
@@ -40,8 +35,8 @@ export const ImportFromMealPlanModal: React.FC<ImportFromMealPlanModalProps> = (
       const raw = await mealPlanApi.getShoppingList(importDate);
       if (!raw?.length) {
         alert(t('importModal.emptyWarning'));
-        setImporting(false); 
-        onClose(); 
+        setImporting(false);
+        onClose();
         return;
       }
       await shoppingApi.createBatch(raw.map(x => ({
@@ -61,22 +56,24 @@ export const ImportFromMealPlanModal: React.FC<ImportFromMealPlanModalProps> = (
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={t('importModal.title')} center>
-      <p className="u-text-sm u-text-secondary u-mb-md">
-        {t('importModal.description')}
-      </p>
-      <div className="flex flex-col gap-md">
-        <div>
-          <label className="form-label">{t('importModal.dateLabel')}</label>
-          <input type="date" value={importDate} onChange={e => setImportDate(e.target.value)} />
-        </div>
-        <div className="flex gap-md">
-          <Button type="button" variant="secondary" className="u-flex-1" onClick={onClose}>{t('common:action.cancel')}</Button>
-          <Button type="button" variant="primary" className="u-flex-1" onClick={handleImportFromMealPlan} disabled={importing}>
+    <Dialog
+      open={isOpen}
+      onClose={onClose}
+      title={t('importModal.title')}
+      variant="center"
+      footer={
+        <div className="action-row">
+          <Button type="button" variant="secondary" onClick={onClose} disabled={importing}>{t('common:action.cancel')}</Button>
+          <Button type="button" variant="primary" onClick={handleImportFromMealPlan} disabled={importing}>
             {importing ? t('importModal.importing') : t('importModal.importBtn')}
           </Button>
         </div>
-      </div>
-    </Modal>
+      }
+    >
+      <p className="text-sm text-secondary mb-md">{t('importModal.description')}</p>
+      <FormField label={t('importModal.dateLabel')}>
+        <input type="date" value={importDate} onChange={e => setImportDate(e.target.value)} />
+      </FormField>
+    </Dialog>
   );
 };

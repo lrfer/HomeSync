@@ -1,22 +1,29 @@
 import React, { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useTranslation } from 'react-i18next';
+import { useTranslation, Trans } from 'react-i18next';
 import { useSnackbar } from '../context/SnackbarContext';
 import { PurchaseRecord } from '../types';
-import { useReceiptReconciliation } from '../hooks/useReceiptReconciliation';
+import { useReceiptReconciliation, ReconciledItem } from '../hooks/useReceiptReconciliation';
 import { shoppingApi } from '../services/api';
-import { Button } from '../components/ui';
+import { ActionRow, Button, PageHeader } from '../components/ui';
 import { formatCurrency } from '../i18n/format';
+
+const STATUS_ICON: Record<ReconciledItem['status'], string> = {
+  perfect: '✅',
+  extra: '➕',
+  missing: '➖',
+  attention: '⚠️',
+};
 
 export default function ReceiptReconciliationPage() {
   const { t } = useTranslation(['shopping', 'common']);
   const location = useLocation();
   const navigate = useNavigate();
   const { showSnackbar } = useSnackbar();
-  
+
   // The purchase record is passed via router state
-  const record = (location.state as any)?.record as PurchaseRecord | null;
-  
+  const record = (location.state as { record?: PurchaseRecord } | null)?.record ?? null;
+
   const {
     reconciledList,
     ocrTotal,
@@ -26,14 +33,16 @@ export default function ReceiptReconciliationPage() {
   } = useReceiptReconciliation(record);
 
   const [ocrLoading, setOcrLoading] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
   if (!record) {
     return (
-      <div className="u-p-lg">
-        <h1 className="section-title">Erro</h1>
-        <p>Registro de compra não encontrado.</p>
-        <Button onClick={() => navigate('/shoppinglist')}>Voltar</Button>
+      <div className="page-narrow">
+        <PageHeader title={t('reconcile.notFoundTitle')} gradient={false} />
+        <div className="empty-state">
+          <div className="empty-state-icon">🧾</div>
+          <p>{t('reconcile.notFoundMsg')}</p>
+          <Button className="mt-md" onClick={() => navigate('/shoppinglist')}>{t('reconcile.back')}</Button>
+        </div>
       </div>
     );
   }
@@ -54,110 +63,102 @@ export default function ReceiptReconciliationPage() {
       showSnackbar(t('nfce.ocrError') + (err instanceof Error ? err.message : String(err)), 'error');
     }
     setOcrLoading(false);
+    e.target.value = '';
   }
 
-  async function confirmReconciliation() {
-    setIsSubmitting(true);
-    try {
-      // NOTE: Em uma implementação completa, enviaríamos o resultado consolidado 
-      // (reconciledList) para um endpoint do backend, ex: /shopping/purchases/{record.id}/reconcile
-      // Para finalizar a Fase 6 sem adicionar endpoints, podemos simular o sucesso.
-      showSnackbar('Nota fiscal conciliada com sucesso!', 'success');
-      navigate('/shoppinglist'); // Retornar à aba de compras
-    } catch (err) {
-      showSnackbar('Erro ao conciliar nota.', 'error');
-    }
-    setIsSubmitting(false);
+  // A gravação da conciliação depende de um endpoint que ainda não existe no backend.
+  // Antes esta tela mostrava "conciliada com sucesso" sem salvar nada — agora avisa.
+  function confirmReconciliation() {
+    showSnackbar(t('reconcile.notImplemented'), 'warning');
   }
 
-  const renderItemStatusIcon = (status: string) => {
-    switch (status) {
-      case 'perfect': return <span className="u-text-success u-font-bold u-font-size-1-5rem">✅</span>;
-      case 'extra': return <span className="u-text-info u-font-bold u-font-size-1-5rem">➕</span>;
-      case 'missing': return <span className="u-text-danger u-font-bold u-font-size-1-5rem">➖</span>;
-      case 'attention': return <span className="u-text-warning u-font-bold u-font-size-1-5rem">⚠️</span>;
-      default: return null;
+  const hasData = reconciledList.length > 0;
+  const purchaseDate = new Date(record.purchasedAt).toLocaleDateString();
+
+  const describe = (item: ReconciledItem) => {
+    switch (item.status) {
+      case 'missing':
+        return t('reconcile.expected', { qty: item.expectedQuantity, unit: item.unit, price: formatCurrency(item.expectedPrice || 0) });
+      case 'extra':
+        return t('reconcile.extra', { qty: item.ocrQuantity, unit: item.unit, price: formatCurrency(item.ocrPrice || 0) });
+      case 'perfect':
+        return t('reconcile.read', { qty: item.ocrQuantity, unit: item.unit, price: formatCurrency(item.ocrPrice || 0) });
+      case 'attention':
+        return (
+          <>
+            {t('reconcile.expected', { qty: item.expectedQuantity, unit: item.unit, price: formatCurrency(item.expectedPrice || 0) })}
+            <br />
+            {t('reconcile.read', { qty: item.ocrQuantity, unit: item.unit, price: formatCurrency(item.ocrPrice || 0) })}
+          </>
+        );
     }
   };
 
-  const hasData = reconciledList.length > 0;
-
   return (
-    <div className="u-p-lg u-max-width-800 u-mx-auto">
-      <div className="flex justify-between items-center u-mb-md">
-        <h1 className="section-title u-m-0">Conciliar Nota Fiscal</h1>
-        <Button variant="secondary" onClick={() => navigate(-1)}>Voltar</Button>
-      </div>
-      
+    <div className="page-narrow">
+      <PageHeader
+        title={t('reconcile.title')}
+        actions={<Button variant="secondary" onClick={() => navigate(-1)}>{t('reconcile.back')}</Button>}
+      />
+
       {!hasData && !ocrLoading && (
-        <div className="glass-card u-p-lg flex flex-col gap-md items-center justify-center u-height-300">
-          <p className="u-text-secondary u-text-center">
-            Para iniciar a conciliação do registro de compra de <b>{new Date(record.purchasedAt).toLocaleDateString('pt-BR')}</b>, envie a foto ou arquivo do cupom fiscal.
+        <div className="glass-card p-lg stack stack--md text-center">
+          <p className="text-secondary m-0">
+            <Trans i18nKey="reconcile.intro" ns="shopping" values={{ date: purchaseDate }} components={{ strong: <strong /> }} />
           </p>
-          <label className="btn btn-primary u-cursor-pointer">
-            Fazer Upload / Tirar Foto da Nota
-            <input type="file" accept="image/*" capture="environment" onChange={handleOcrUpload} className="u-display-none" />
+          <label className="btn btn-primary btn-lg file-button">
+            {t('reconcile.uploadBtn')}
+            <input type="file" accept="image/*" capture="environment" onChange={handleOcrUpload} />
           </label>
         </div>
       )}
 
       {ocrLoading && (
-        <div className="glass-card u-p-lg flex flex-col gap-md items-center justify-center u-height-300">
-          <div className="skeleton u-width-80 u-height-80 u-border-radius-50" />
-          <span className="u-font-semibold u-text-accent">Lendo Nota Fiscal...</span>
+        <div className="glass-card p-lg loading-block">
+          <div className="skeleton loading-block-spinner" />
+          <span className="font-semibold text-accent">{t('reconcile.reading')}</span>
         </div>
       )}
 
       {hasData && (
         <>
-          <div className="glass-card u-p-md u-mb-md flex justify-between items-center">
-            <div>
-              <p className="u-m-0 u-text-sm u-text-secondary">Itens Esperados: {record.items.length}</p>
-              <p className="u-m-0 u-text-sm u-text-secondary">Itens na Nota: {reconciledList.filter(i => i.status !== 'missing').length}</p>
+          <div className="glass-card p-md mb-md row row--between row--wrap">
+            <div className="text-sm text-secondary">
+              <p className="m-0">{t('reconcile.expectedItems', { count: record.items.length })}</p>
+              <p className="m-0">{t('reconcile.receiptItems', { count: reconciledList.filter(i => i.status !== 'missing').length })}</p>
             </div>
-            <div className="u-text-right">
-              <p className="u-m-0 u-font-bold u-text-lg">Total da Nota: {formatCurrency(ocrTotal)}</p>
+            <div className="text-right">
+              <p className="m-0 text-xs text-secondary">{t('reconcile.receiptTotal')}</p>
+              <p className="m-0 font-bold text-lg">{formatCurrency(ocrTotal)}</p>
               {!checksumValid && (
-                <p className="u-m-0 u-text-xs u-text-danger">⚠️ A soma dos itens não confere com o total.</p>
+                <p className="m-0 text-xs text-danger">{t('reconcile.checksumWarning')}</p>
               )}
             </div>
           </div>
 
-          <div className="flex flex-col gap-sm u-mb-lg">
+          <div className="stack mb-lg">
             {reconciledList.map(item => (
-              <div key={item.id} className="glass-card u-p-md flex items-center justify-between">
-                <div className="flex gap-md items-center">
-                  {renderItemStatusIcon(item.status)}
-                  <div>
-                    <p className="u-m-0 u-font-bold u-text-transform-capitalize">{item.name}</p>
-                    <p className="u-m-0 u-text-sm u-text-secondary">
-                      {item.status === 'missing' && `Esperado: ${item.expectedQuantity} ${item.unit} (${formatCurrency(item.expectedPrice || 0)})`}
-                      {item.status === 'extra' && `Extra: ${item.ocrQuantity} ${item.unit} (${formatCurrency(item.ocrPrice || 0)})`}
-                      {item.status === 'perfect' && `Lido: ${item.ocrQuantity} ${item.unit} (${formatCurrency(item.ocrPrice || 0)})`}
-                      {item.status === 'attention' && (
-                        <>
-                          Esp: {item.expectedQuantity} {item.unit} ({formatCurrency(item.expectedPrice || 0)}) <br/>
-                          Lido: {item.ocrQuantity} {item.unit} ({formatCurrency(item.ocrPrice || 0)})
-                        </>
-                      )}
-                    </p>
+              <div key={item.id} className="list-row list-row--card">
+                <div className="row grow">
+                  <span className="text-xl shrink-0" aria-hidden="true">{STATUS_ICON[item.status]}</span>
+                  <div className="list-row-main">
+                    <p className="list-row-title text-capitalize">{item.name}</p>
+                    <p className="list-row-meta">{describe(item)}</p>
                   </div>
                 </div>
                 {item.status === 'attention' && (
                   <Button variant="secondary" size="sm" onClick={() => markAsAccepted(item.id)}>
-                    Aceitar
+                    {t('reconcile.acceptBtn')}
                   </Button>
                 )}
               </div>
             ))}
           </div>
 
-          <div className="flex gap-md">
-            <Button variant="secondary" className="u-flex-1" onClick={() => navigate(-1)}>Cancelar</Button>
-            <Button variant="primary" className="u-flex-1" onClick={confirmReconciliation} disabled={isSubmitting}>
-              {isSubmitting ? 'Salvando...' : 'Confirmar Tudo'}
-            </Button>
-          </div>
+          <ActionRow>
+            <Button variant="secondary" onClick={() => navigate(-1)}>{t('reconcile.cancelBtn')}</Button>
+            <Button variant="primary" onClick={confirmReconciliation}>{t('reconcile.confirmBtn')}</Button>
+          </ActionRow>
         </>
       )}
     </div>

@@ -197,7 +197,7 @@ docker ps
 ### Passo 3 — Abrir o túnel ngrok
 
 ```powershell
-C:\ngrok\ngrok.exe http 5000
+ngrok http 5000
 ```
 
 Copie a URL gerada, ex: `https://abc123.ngrok-free.app`

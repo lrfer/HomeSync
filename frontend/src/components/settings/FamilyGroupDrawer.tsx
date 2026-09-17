@@ -5,8 +5,7 @@ import { getErrorMessage } from '../../utils/getErrorMessage';
 import { useAuth } from '../../context/AuthContext';
 import { useSnackbar } from '../../context/SnackbarContext';
 import { User, Family } from '../../types';
-import { Modal } from '../Modal';
-import { Button } from '../ui';
+import { Button, Dialog, FormField } from '../ui';
 import { useTranslation } from 'react-i18next';
 import { useForm } from 'react-hook-form';
 
@@ -39,7 +38,7 @@ export function FamilyGroupDrawer({
 }: FamilyGroupDrawerProps) {
   const { showSnackbar } = useSnackbar();
   const { currentUser, setCurrentUser, setActiveProfile } = useAuth();
-  const { t } = useTranslation(['settings']);
+  const { t } = useTranslation(['settings', 'common']);
 
   const [createFamilyLoading, setCreateFamilyLoading] = useState(false);
   const [joinFamilyLoading, setJoinFamilyLoading] = useState(false);
@@ -49,9 +48,10 @@ export function FamilyGroupDrawer({
   const { register: registerCreate, handleSubmit: handleSubmitCreate, formState: { errors: errorsCreate }, setError: setErrorCreate } = useForm<CreateFamilyInputs>();
   const { register: registerJoin, handleSubmit: handleSubmitJoin, formState: { errors: errorsJoin }, setError: setErrorJoin } = useForm<JoinFamilyInputs>();
 
-  if (!isOpen || !currentUser) return null;
+  if (!currentUser) return null;
 
   const familyDisplayCode = family?.familyCode || currentUser.familyId?.substring(0, 6).toUpperCase() || '';
+  const busy = createFamilyLoading || joinFamilyLoading;
 
   async function handleCreateFamily(data: CreateFamilyInputs) {
     if (!data.familyName.trim() || createFamilyLoading) return;
@@ -121,100 +121,94 @@ export function FamilyGroupDrawer({
     }
   }
 
+  async function copyCode() {
+    try {
+      await navigator.clipboard.writeText(familyDisplayCode);
+      showSnackbar(t('family.copiedMsg'), 'success');
+    } catch {
+      showSnackbar(t('family.copyErr'), 'error');
+    }
+  }
+
+  const required = t('common:validation.required');
+
   return (
     <>
-      <div className="drawer-overlay" onClick={onClose}>
-        <div className="drawer-content" onClick={(e) => e.stopPropagation()}>
-          <div className="drawer-header">
-            <h3>{t('family.title')}</h3>
-            <button className="drawer-close" onClick={onClose}>✕</button>
+      <Dialog open={isOpen} onClose={onClose} title={t('family.title')} variant="drawer" closeLabel={t('common:action.close')}>
+        {loading ? (
+          <div className="skeleton w-full" style={{ height: 100 }} />
+        ) : currentUser.familyId ? (
+          <div className="stack stack--md">
+            <FormField label={t('family.accessCode')}>
+              <code className="family-code">{familyDisplayCode}</code>
+            </FormField>
+            <Button variant="secondary" className="w-full" onClick={copyCode}>
+              {t('family.copyBtn')}
+            </Button>
+
+            <div className="notice text-center stack stack--xs" style={{ alignItems: 'center' }}>
+              <span className="text-sm text-secondary">{t('family.scanQr')}</span>
+              <div className="qr-box">
+                <QRCodeSVG value={familyDisplayCode} size={150} bgColor="#FFFFFF" fgColor="#000000" level="H" />
+              </div>
+            </div>
+
+            <p className="text-secondary text-sm m-0">{t('family.shareMsg')}</p>
+
+            <Button variant="danger" className="w-full" onClick={() => setShowLeaveModal(true)}>
+              {t('family.leaveBtn')}
+            </Button>
           </div>
+        ) : (
+          <div className="stack stack--lg">
+            <p className="text-base text-secondary m-0">{t('family.noFamily')}</p>
 
-          {loading ? (
-            <div className="skeleton u-w-full u-height-100" />
-          ) : currentUser.familyId ? (
-            <div className="flex flex-col gap-md u-mt-sm">
-              <p><strong>{t('family.accessCode')}</strong></p>
-              <div className="u-flex u-items-center u-gap-8px">
-                <code className="u-font-bold u-text-accent u-w-full u-text-center u-font-size-1-4rem u-background-bg-secondary u-padding-6px-12px u-border-radius-border-radius-sm u-font-family-monospace">
-                  {familyDisplayCode}
-                </code>
-              </div>
-              <Button variant="secondary" className="u-w-full" onClick={async () => {
-                try {
-                  await navigator.clipboard.writeText(familyDisplayCode);
-                  showSnackbar(t('family.copiedMsg'), 'success');
-                } catch {
-                  showSnackbar(t('family.copyErr'), 'error');
-                }
-              }}>
-                {t('family.copyBtn')}
-              </Button>
-
-              <div className="u-flex u-items-center u-mt-md u-p-md u-flex-direction-column u-background-rgba-255-255-255-0-02 u-border-radius-border-radius-md u-border-1px-solid-rgba-255-255-255-0-05">
-                <span className="u-text-sm u-mb-sm u-text-secondary">{t('family.scanQr')}</span>
-                <div className="u-background-ffffff u-padding-12px u-border-radius-8px u-display-inline-block">
-                  <QRCodeSVG value={familyDisplayCode} size={150} bgColor="#FFFFFF" fgColor="#000000" level="H" />
+            <form onSubmit={handleSubmitCreate(handleCreateFamily)} noValidate>
+              <FormField label={t('family.createTitle')} error={errorsCreate.familyName ? (errorsCreate.familyName.message || required) : undefined}>
+                <div className="input-group">
+                  <input type="text" placeholder={t('family.createPlaceholder')} {...registerCreate('familyName', { required: true })} className="input-group-grow" disabled={busy} />
+                  <Button type="submit" variant="primary" disabled={busy}>{createFamilyLoading ? t('family.creatingBtn') : t('family.createBtn')}</Button>
                 </div>
-              </div>
+              </FormField>
+            </form>
 
-              <p className="u-text-secondary u-font-size-0-82rem u-line-height-1-4">
-                {t('family.shareMsg')}
-              </p>
-
-              <Button variant="danger" className="u-mt-md u-w-full" onClick={() => setShowLeaveModal(true)}>
-                {t('family.leaveBtn')}
-              </Button>
-            </div>
-          ) : (
-            <div className="flex flex-col gap-md u-mt-sm">
-              <p className="u-text-base u-text-secondary">{t('family.noFamily')}</p>
-
-              <form onSubmit={handleSubmitCreate(handleCreateFamily)} className="flex flex-col gap-xs border-top-light u-padding-top-16px">
-                <label className="form-label">{t('family.createTitle')}</label>
-                <div className="u-flex u-gap-8px">
-                  <input type="text" placeholder={t('family.createPlaceholder')} {...registerCreate('familyName', { required: true })} className="u-flex-1 u-padding-8px" disabled={createFamilyLoading || joinFamilyLoading} />
-                  <Button type="submit" variant="primary" disabled={createFamilyLoading || joinFamilyLoading}>{createFamilyLoading ? t('family.creatingBtn') : t('family.createBtn')}</Button>
+            <form onSubmit={handleSubmitJoin(handleJoinFamily)} noValidate>
+              <FormField label={t('family.joinTitle')} error={errorsJoin.familyCode ? (errorsJoin.familyCode.message || required) : undefined}>
+                <div className="input-group">
+                  <input type="text" placeholder={t('family.joinPlaceholder')} {...registerJoin('familyCode', { required: true })} className="input-group-grow" disabled={busy} style={{ textTransform: 'uppercase' }} />
+                  <Button type="submit" variant="primary" disabled={busy}>{joinFamilyLoading ? t('family.joiningBtn') : t('family.joinBtn')}</Button>
                 </div>
-                {errorsCreate.familyName && <span className="u-text-accent u-font-size-0-72rem">{errorsCreate.familyName.message || 'Required'}</span>}
-              </form>
+              </FormField>
+            </form>
+          </div>
+        )}
+      </Dialog>
 
-              <form onSubmit={handleSubmitJoin(handleJoinFamily)} className="flex flex-col gap-xs border-top-light u-padding-top-16px">
-                <label className="form-label">{t('family.joinTitle')}</label>
-                <div className="u-flex u-gap-8px">
-                  <input type="text" placeholder={t('family.joinPlaceholder')} {...registerJoin('familyCode', { required: true })} className="u-flex-1 u-padding-8px" disabled={createFamilyLoading || joinFamilyLoading} />
-                  <Button type="submit" variant="primary" disabled={createFamilyLoading || joinFamilyLoading}>{joinFamilyLoading ? t('family.joiningBtn') : t('family.joinBtn')}</Button>
-                </div>
-                {errorsJoin.familyCode && <span className="u-text-accent u-font-size-0-72rem">{errorsJoin.familyCode.message || 'Required'}</span>}
-              </form>
-            </div>
-          )}
-        </div>
-      </div>
-
-      <Modal isOpen={showLeaveModal} onClose={() => setShowLeaveModal(false)} title={t('leaveModal.title')} maxWidth={400} center zIndex={9999}>
-        <div className="u-text-center">
-          {isOnlyFamilyAdmin && members.length > 1 && (
-            <div className="u-mb-md u-background-rgba-245-158-11-0-1 u-border-1px-solid-rgba-245-158-11-0-4 u-border-radius-border-radius-md u-padding-10px-14px u-text-align-left">
-              <p className="u-m-0 u-color-f59e0b u-font-size-0-82rem u-line-height-1p5">{t('leaveModal.adminWarn')}</p>
-            </div>
-          )}
-          {isOnlyFamilyAdmin && members.length === 1 && (
-            <div className="u-mb-md u-background-rgba-239-68-68-0-1 u-border-1px-solid-rgba-239-68-68-0-4 u-border-radius-border-radius-md u-padding-10px-14px u-text-align-left">
-              <p className="u-m-0 u-color-danger u-font-size-0-82rem u-line-height-1p5">{t('leaveModal.deleteWarn')}</p>
-            </div>
-          )}
-          <p className="u-text-secondary u-mb-lg u-text-base u-line-height-1-5">
-            {t('leaveModal.desc')}
-          </p>
-          <div className="flex gap-md">
-            <Button variant="secondary" className="u-flex-1" onClick={() => setShowLeaveModal(false)} disabled={leavingLoading}>{t('leaveModal.cancelBtn')}</Button>
-            <Button variant="danger" className="u-flex-1" onClick={handleLeaveFamily} disabled={leavingLoading}>
+      <Dialog
+        open={showLeaveModal}
+        onClose={() => setShowLeaveModal(false)}
+        title={t('leaveModal.title')}
+        variant="center"
+        disableDismiss={leavingLoading}
+        footer={
+          <div className="action-row">
+            <Button variant="secondary" onClick={() => setShowLeaveModal(false)} disabled={leavingLoading}>{t('leaveModal.cancelBtn')}</Button>
+            <Button variant="danger" onClick={handleLeaveFamily} disabled={leavingLoading}>
               {leavingLoading ? t('leaveModal.leavingBtn') : t('leaveModal.confirmBtn')}
             </Button>
           </div>
+        }
+      >
+        <div className="stack stack--md">
+          {isOnlyFamilyAdmin && members.length > 1 && (
+            <div className="notice notice--warning">{t('leaveModal.adminWarn')}</div>
+          )}
+          {isOnlyFamilyAdmin && members.length === 1 && (
+            <div className="notice notice--danger">{t('leaveModal.deleteWarn')}</div>
+          )}
+          <p className="text-secondary text-base m-0">{t('leaveModal.desc')}</p>
         </div>
-      </Modal>
+      </Dialog>
     </>
   );
 }

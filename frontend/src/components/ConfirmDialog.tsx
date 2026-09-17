@@ -1,4 +1,6 @@
+import { useTranslation } from 'react-i18next';
 import { Button } from './ui';
+import { Dialog } from './ui/Dialog';
 
 interface ConfirmDialogProps {
   title: string;
@@ -9,7 +11,6 @@ interface ConfirmDialogProps {
   onConfirm: () => void;
   onCancel: () => void;
 }
-import { useTranslation } from 'react-i18next';
 
 export function ConfirmDialog({
   title,
@@ -25,22 +26,22 @@ export function ConfirmDialog({
   const finalCancelLabel = cancelLabel || t('action.cancel');
 
   return (
-    <div className="modal-overlay modal-overlay-center" onClick={onCancel}>
-      <div className="modal-content modal-content-center" onClick={e => e.stopPropagation()}>
-        <div className="modal-handle" />
-        <h3 className="u-mb-sm">{title}</h3>
-        <p className="u-text-secondary u-mb-lg u-text-base u-line-height-1p5">
-          {message}
-        </p>
-        <div className="flex gap-md">
-          <Button variant="secondary" className="u-flex-1" onClick={onCancel}>
-            {finalCancelLabel}
-          </Button>
-          <Button variant={danger ? 'danger' : 'primary'} className="u-flex-1" onClick={onConfirm}>
-            {finalConfirmLabel}
-          </Button>
+    <Dialog
+      open
+      onClose={onCancel}
+      title={title}
+      variant="center"
+      size="sm"
+      showClose={false}
+      centeredText
+      footer={
+        <div className="action-row">
+          <Button variant="secondary" onClick={onCancel}>{finalCancelLabel}</Button>
+          <Button variant={danger ? 'danger' : 'primary'} onClick={onConfirm}>{finalConfirmLabel}</Button>
         </div>
-      </div>
-    </div>
+      }
+    >
+      <p className="text-secondary text-base m-0">{message}</p>
+    </Dialog>
   );
 }

@@ -1,133 +1,32 @@
-.headerRow {
+.cardHeader {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: var(--space-md);
-  flex-wrap: wrap;
-  gap: var(--space-sm);
-}
-
-.title {
-  margin: 0;
-}
-
-.cardHeader {
   padding: var(--space-sm) var(--space-md);
   margin-bottom: var(--space-md);
   gap: var(--space-md);
   flex-wrap: wrap;
 }
 
-.listSelectorBtn {
-  flex: 1;
-  justify-content: space-between;
-  gap: 8px;
-  background: var(--bg-secondary);
-  padding: 8px 12px;
-  border-radius: var(--border-radius-md);
-  border: 1px solid var(--border-color);
-  color: var(--text-primary);
-  cursor: pointer;
-  transition: background 0.2s ease;
-}
-
-.listSelectorBtn:hover {
-  background: var(--bg-primary);
-}
-
 .listSelectorTextContainer {
+  display: flex;
+  flex-direction: column;
   align-items: flex-start;
+  min-width: 0;
+  flex: 1 1 auto;
 }
 
 .listSelectorSub {
-  font-size: 0.7rem;
+  font-size: var(--text-xs);
   color: var(--text-secondary);
 }
 
 .listSelectorName {
   font-weight: bold;
-  font-size: 0.85rem;
+  font-size: var(--text-base);
   line-height: 1.2;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.chevronIcon {
-  width: 16px;
-  height: 16px;
-  margin-left: 4px;
-  flex-shrink: 0;
-}
-
-.modalBody {
-  gap: 8px;
-  padding: 8px;
-}
-
-.fullWidthLeftBtn {
-  width: 100%;
-  justify-content: flex-start;
-}
-
-.flexRowGap {
-  gap: 8px;
-}
-
-.flex1LeftBtn {
-  flex: 1;
-  justify-content: flex-start;
-}
-
-.noFlexPaddingBtn {
-  flex: none;
-  padding: 0 14px;
-}
-
-.divider {
-  height: 1px;
-  background: var(--border-color);
-  margin: 8px 0;
-}
-
-.centerAccentBtn {
-  justify-content: center;
-  color: var(--accent-primary);
-}
-
-.modalInput {
-  width: 100%;
-  padding: 10px;
-  background: var(--bg-primary);
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius-md);
-  color: var(--text-primary);
-  outline: none;
-}
-
-.modalActions {
-  margin-top: var(--space-sm);
-}
-
-.flex1 {
-  flex: 1;
-}
-
-/* Sticky no fluxo da lista (não `fixed`): no desktop a barra flutuante estilo-mobile ficava
-   solta no meio da página. Centralizado por `margin: auto` — havia um `left: 50%` sem o
-   `translateX(-50%)` correspondente, o que empurrava o botão para a direita da tela. */
-.finishBtnWrapper {
-  position: sticky;
-  bottom: 20px;
-  z-index: 90;
-  width: 100%;
-  max-width: 480px;
-  margin: 16px auto 0;
-  transition: opacity 0.3s ease, transform 0.3s ease;
-}
-
-.finishBtn {
-  width: 100%;
-  border-radius: var(--border-radius-lg);
-  box-shadow: var(--shadow-glow);
+  max-width: 100%;
 }

@@ -1,5 +1,5 @@
 import { useState, useMemo, useCallback } from 'react';
-import { PurchaseRecord, PurchaseRecordItem, NfceOcrItem } from '../types';
+import { PurchaseRecord, NfceOcrItem } from '../types';
 
 export type ReconciledItemStatus = 'perfect' | 'extra' | 'missing' | 'attention';
 

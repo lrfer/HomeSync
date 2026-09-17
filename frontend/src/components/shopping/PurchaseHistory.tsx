@@ -1,15 +1,13 @@
-import { useState, useMemo } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { GroupedVirtuoso } from 'react-virtuoso';
 import { shoppingApi } from '../../services/api';
-import { ShoppingItem, PurchaseRecord } from '../../types';
-import { useEffect } from 'react';
-import { useSnackbar } from '../../context/SnackbarContext';
-import { showMessage } from '../../utils/showMessage';
+import { PurchaseRecord } from '../../types';
 import { NfceImportModal } from './NfceImportModal';
-import { Button } from '../ui';
+import { ActionRow, Button, FormField } from '../ui';
 import { useTranslation } from 'react-i18next';
 import { formatCurrency } from '../../i18n/format';
 import { useNavigate } from 'react-router-dom';
+import { startOfMonthString, toLocalDateString } from '../../utils/localDate';
 
 interface PurchaseHistoryProps {
   profileId: string | null;
@@ -19,21 +17,15 @@ interface PurchaseHistoryProps {
 
 export function PurchaseHistory({ profileId, selectedListName, onReload }: PurchaseHistoryProps) {
   const navigate = useNavigate();
-  const { showSnackbar } = useSnackbar();
   const { t } = useTranslation(['shopping', 'common']);
-  const alert = (msg: string) => showMessage(showSnackbar, msg);
 
   const [purchases, setPurchases] = useState<PurchaseRecord[]>([]);
   const [loading, setLoading] = useState(false);
 
-  const [fromDate, setFromDate] = useState(() => {
-    const today = new Date();
-    const startOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
-    return startOfMonth.toISOString().split('T')[0];
-  });
-  const [toDate, setToDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [fromDate, setFromDate] = useState(() => startOfMonthString());
+  const [toDate, setToDate] = useState(() => toLocalDateString());
 
-  const loadPurchases = async () => {
+  const loadPurchases = useCallback(async () => {
     setLoading(true);
     try {
       const data = await shoppingApi.getPurchases(fromDate, toDate);
@@ -42,7 +34,7 @@ export function PurchaseHistory({ profileId, selectedListName, onReload }: Purch
       console.error('Error loading purchases', err);
     }
     setLoading(false);
-  };
+  }, [fromDate, toDate]);
 
   const [isNfceModalOpen, setIsNfceModalOpen] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
@@ -51,50 +43,48 @@ export function PurchaseHistory({ profileId, selectedListName, onReload }: Purch
     if (showHistory) {
       loadPurchases();
     }
-  }, [showHistory, fromDate, toDate, profileId]);
+  }, [showHistory, loadPurchases, profileId]);
 
   return (
     <div>
-      <div className="flex gap-sm u-mb-md u-flex-wrap">
-        <Button variant="primary" className="u-flex-1 u-white-space-nowrap" onClick={() => setIsNfceModalOpen(true)}>
+      <ActionRow className="mb-md">
+        <Button variant="primary" onClick={() => setIsNfceModalOpen(true)}>
           {t('history.registerPurchase')}
         </Button>
-        <Button variant="secondary" className="u-flex-1 u-white-space-nowrap" onClick={() => setShowHistory(!showHistory)}>
+        <Button variant="secondary" onClick={() => setShowHistory(!showHistory)}>
           {showHistory ? t('history.hideHistory') : t('history.showHistory')}
         </Button>
-      </div>
+      </ActionRow>
 
       {showHistory && (
         <>
-          <div className="glass-card u-p-md u-mb-md">
-            <div className="grid grid-2 u-gap-md u-align-items-end">
-              <div>
-                <label className="form-label">{t('history.startDate', 'Data Inicial')}</label>
+          <div className="glass-card p-md mb-md">
+            <div className="form-row form-row--2">
+              <FormField label={t('history.startDate', 'Data Inicial')}>
                 <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
-              </div>
-              <div>
-                <label className="form-label">{t('history.endDate', 'Data Final')}</label>
+              </FormField>
+              <FormField label={t('history.endDate', 'Data Final')}>
                 <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} />
-              </div>
+              </FormField>
             </div>
           </div>
           {loading ? (
-             <div className="skeleton u-w-full u-height-200" />
+             <div className="skeleton w-full u-height-200" />
           ) : purchases.length > 0 ? (
-            <div className="flex flex-col gap-md" style={{ height: '600px', backgroundColor: 'var(--bg-card)' }}>
+            <div className="glass-card" style={{ height: 600, padding: 0, overflow: 'hidden' }}>
               <GroupedVirtuoso
                 groupCounts={purchases.map(r => r.items.length)}
                 groupContent={(index) => {
                   const record = purchases[index];
                   const dateStr = new Date(record.purchasedAt).toLocaleDateString('pt-BR');
                   return (
-                    <div className="flex justify-between items-center u-mb-2 border-bottom-light u-padding-bottom-8 u-padding-top-8 u-background-bg-secondary">
-                      <span className="u-font-bold u-font-size-1-05rem u-margin-left-8">📅 {dateStr} - {record.scopeName || 'Geral'}</span>
-                      <div className="flex gap-sm items-center u-margin-right-8">
+                    <div className="row row--between row--wrap p-sm" style={{ background: 'var(--bg-secondary)', borderBottom: 'var(--border-subtle)' }}>
+                      <span className="font-bold text-base text-truncate">📅 {dateStr} · {record.scopeName || 'Geral'}</span>
+                      <div className="row">
                         <Button variant="secondary" size="sm" onClick={() => navigate('/shoppinglist/reconcile', { state: { record } })}>
                           {t('history.reconcile', 'Conciliar')}
                         </Button>
-                        <span className="u-text-success u-font-bold u-font-size-1-05rem">{t('history.total')} {formatCurrency(record.totalSpent)}</span>
+                        <span className="text-success font-bold text-sm">{t('history.total')} {formatCurrency(record.totalSpent)}</span>
                       </div>
                     </div>
                   );
@@ -109,28 +99,24 @@ export function PurchaseHistory({ profileId, selectedListName, onReload }: Purch
                   if (!item) return <div />;
 
                   return (
-                    <div className="glass-card u-p-md u-mb-2">
-                        <div className="flex justify-between items-center u-padding-6px-0 border-bottom-light-subtle">
-                          <>
-                            <div>
-                              <span className="u-font-medium u-text-transform-capitalize">{item.name}</span>
-                              <span className="u-text-secondary u-margin-left-6">({item.quantity} {item.unit})</span>
-                              {!item.wasPlanned && (
-                                <span className="u-text-xs u-text-secondary u-margin-left-6">
-                                  ({t('history.unplanned', 'Fora da lista')})
-                                </span>
-                              )}
-                            </div>
-                            <div className="flex items-center gap-sm">
-                              <span className="u-text-success u-font-bold">
-                                {formatCurrency((item.price || 0) * (item.quantity || 1))}
-                                <span className="u-text-xs u-text-secondary u-font-weight-normal u-margin-left-4">
-                                  {`(${formatCurrency(item.price || 0)}/un)`}
-                                </span>
-                              </span>
-                            </div>
-                          </>
+                    <div className="list-row" style={{ padding: 'var(--space-sm) var(--space-md)' }}>
+                      <div className="list-row-main">
+                        <div className="list-row-title">
+                          <span className="text-capitalize">{item.name}</span>
+                          <span className="text-secondary font-medium text-sm">({item.quantity} {item.unit})</span>
+                          {!item.wasPlanned && (
+                            <span className="tag tag-warning">{t('history.unplanned', 'Fora da lista')}</span>
+                          )}
                         </div>
+                      </div>
+                      <div className="list-row-actions">
+                        <span className="text-success font-bold text-sm text-right">
+                          {formatCurrency((item.price || 0) * (item.quantity || 1))}
+                          <span className="text-xs text-secondary" style={{ display: 'block', fontWeight: 400 }}>
+                            {`(${formatCurrency(item.price || 0)}/un)`}
+                          </span>
+                        </span>
+                      </div>
                     </div>
                   );
                 }}

@@ -1,13 +1,18 @@
 {
   "action": {
     "save": "Save",
+    "saving": "Saving...",
     "cancel": "Cancel",
     "delete": "Delete",
     "edit": "Edit",
     "add": "Add",
     "close": "Close",
     "confirm": "Confirm",
+    "back": "Back",
     "logout": "Logout"
+  },
+  "validation": {
+    "required": "Required field"
   },
   "status": {
     "loading": "Loading...",

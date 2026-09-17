@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { shoppingApi, pantryApi } from '../services/api';
 import { PantryItem, ShoppingItem, PurchaseRecord } from '../types';
+import { getLocalPantry, getLocalShopping } from '../services/offlineSync';
 
 export interface MonthlyExpense {
   label: string;
@@ -46,8 +47,8 @@ export function useDashboardData(profileId: string | null) {
         console.error('Erro ao carregar dashboard, tentando cache local...');
         try {
           const [cachedPantry, cachedShopping] = await Promise.all([
-            pantryApi.getAll(),
-            shoppingApi.getAll(),
+            getLocalPantry(),
+            getLocalShopping(),
           ]);
           if (cancelled) return;
           setPantryItems(cachedPantry || []);

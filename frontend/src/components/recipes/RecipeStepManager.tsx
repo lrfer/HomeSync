@@ -1,5 +1,6 @@
-import React from 'react';
 import { useTranslation } from 'react-i18next';
+import { Button, FormField, NumberInput } from '../ui';
+import { parseDecimal } from '../../utils/number';
 
 interface RecipeStepManagerProps {
   steps: string[];
@@ -40,51 +41,54 @@ export function RecipeStepManager({
   }
 
   return (
-    <div className="glass-card u-p-md">
-      <h3 className="u-mb-md">{t('step.title')}</h3>
+    <div className="glass-card p-md">
+      <h3 className="mb-md">{t('step.title')}</h3>
 
-      <div className="flex flex-col gap-sm">
+      <div className="stack stack--md">
         {steps.map((step, idx) => (
-          <div key={idx} className="flex gap-sm items-start u-mb-xs">
-            <span className="u-font-bold u-margin-top-10">{idx + 1}.</span>
-            <textarea
-              rows={2}
-              className="u-flex-1"
-              placeholder={t('step.placeholder', { num: idx + 1 })}
-              value={step}
-              onChange={(e) => handleStepChange(idx, e.target.value)}
-            />
-            <div className="u-flex u-width-110 u-flex-direction-column">
-              <label className="form-label u-mb-1 u-font-size-0-65rem u-letter-spacing-0-5px">{t('step.timerLabel')}</label>
-              <input
-                type="number"
-                placeholder={t('step.timerPlaceholder')}
-                value={stepTimers[idx] !== null && stepTimers[idx] !== undefined ? Math.round(stepTimers[idx]! / 60) : ''}
-                onChange={(e) => {
-                  const mins = e.target.value ? parseFloat(e.target.value) : null;
-                  handleStepTimerChange(idx, mins !== null ? mins * 60 : null);
-                }}
-                className="u-text-sm u-text-primary u-padding-10px-12px u-background-bg-tertiary u-border-1px-solid-rgba-255-255-255-0-08 u-border-radius-border-radius-md u-outline-none u-transition-all-0-2s-ease"
-                onFocus={(e) => e.target.style.borderColor = 'var(--accent-primary)'}
-                onBlur={(e) => e.target.style.borderColor = 'rgba(255, 255, 255, 0.08)'}
-              />
-            </div>
-            <button
-              type="button"
-              className="btn btn-danger u-padding-12px-14px u-margin-top-22"
-              onClick={() => handleRemoveStep(idx)}
+          <div key={idx} className="stack stack--xs">
+            <FormField
+              label={`${idx + 1}.`}
+              labelAction={
+                <div className="row">
+                  <span className="text-xs text-secondary">{t('step.timerLabel')}</span>
+                  <NumberInput
+                    placeholder={t('step.timerPlaceholder')}
+                    className="control-sm"
+                    style={{ width: 72 }}
+                    value={stepTimers[idx] !== null && stepTimers[idx] !== undefined ? String(Math.round(stepTimers[idx]! / 60)) : ''}
+                    onChange={(e) => {
+                      const mins = parseDecimal(e.target.value);
+                      handleStepTimerChange(idx, mins !== null ? mins * 60 : null);
+                    }}
+                    aria-label={t('step.timerLabel')}
+                  />
+                  <Button
+                    type="button"
+                    variant="danger"
+                    size="sm"
+                    className="btn-icon"
+                    disabled={steps.length === 1}
+                    onClick={() => handleRemoveStep(idx)}
+                    aria-label="✕"
+                  >
+                    ✕
+                  </Button>
+                </div>
+              }
             >
-              ✕
-            </button>
+              <textarea
+                rows={2}
+                placeholder={t('step.placeholder', { num: idx + 1 })}
+                value={step}
+                onChange={(e) => handleStepChange(idx, e.target.value)}
+              />
+            </FormField>
           </div>
         ))}
-        <button
-          type="button"
-          className="btn btn-secondary"
-          onClick={handleAddStep}
-        >
+        <Button type="button" variant="secondary" onClick={handleAddStep}>
           {t('step.addBtn')}
-        </button>
+        </Button>
       </div>
     </div>
   );

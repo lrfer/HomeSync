@@ -34,7 +34,7 @@ export async function syncOfflineLogs() {
     if (logs.length === 0) return;
 
     const apiBase = getApiBase();
-    localStorage.removeItem('offline_logs');
+    const failed: ClientLog[] = [];
 
     for (const log of logs) {
       try {
@@ -48,8 +48,16 @@ export async function syncOfflineLogs() {
         });
       } catch (err) {
         console.error('Falha ao reenviar log offline:', err);
-        queueOfflineLog(log);
+        failed.push(log);
       }
+    }
+
+    // Só remove/atualiza o localStorage DEPOIS de tentar enviar todos —
+    // assim logs não enviados sobrevivem a crashs parciais.
+    if (failed.length > 0) {
+      localStorage.setItem('offline_logs', JSON.stringify(failed));
+    } else {
+      localStorage.removeItem('offline_logs');
     }
   } catch (err) {
     console.error('Erro ao sincronizar logs offline:', err);

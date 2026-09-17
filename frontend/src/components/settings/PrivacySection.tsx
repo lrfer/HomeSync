@@ -3,8 +3,7 @@ import { authApi } from '../../services/api';
 import { getErrorMessage } from '../../utils/getErrorMessage';
 import { useAuth } from '../../context/AuthContext';
 import { useSnackbar } from '../../context/SnackbarContext';
-import { Modal } from '../Modal';
-import { Button } from '../ui';
+import { Button, Dialog, FormField } from '../ui';
 import { useTranslation } from 'react-i18next';
 
 interface PrivacySectionProps {
@@ -20,7 +19,7 @@ export function PrivacySection({ isOpen, onClose }: PrivacySectionProps) {
   const [deletePasswordConfirm, setDeletePasswordConfirm] = useState('');
   const [exportBeforeDelete, setExportBeforeDelete] = useState(true);
   const [deletingLoading, setDeletingLoading] = useState(false);
-  const { t } = useTranslation(['settings']);
+  const { t } = useTranslation(['settings', 'common']);
 
   if (!currentUser) return null;
 
@@ -32,6 +31,11 @@ export function PrivacySection({ isOpen, onClose }: PrivacySectionProps) {
     } catch (err: unknown) {
       showSnackbar(t('privacy.exportErr') + getErrorMessage(err), 'error');
     }
+  }
+
+  function closeDeleteModal() {
+    setShowDeleteAccountModal(false);
+    setDeletePasswordConfirm('');
   }
 
   async function handleDeleteAccount() {
@@ -46,8 +50,7 @@ export function PrivacySection({ isOpen, onClose }: PrivacySectionProps) {
     try {
       await authApi.deleteAccount(deletePasswordConfirm);
       showSnackbar(t('privacy.deleteSuccess'), 'info');
-      setShowDeleteAccountModal(false);
-      setDeletePasswordConfirm('');
+      closeDeleteModal();
       handleLogout();
     } catch (err: unknown) {
       showSnackbar(t('privacy.deleteErr') + getErrorMessage(err), 'error');
@@ -58,69 +61,62 @@ export function PrivacySection({ isOpen, onClose }: PrivacySectionProps) {
 
   return (
     <>
-      {isOpen && (
-        <div className="drawer-overlay" onClick={onClose}>
-          <div className="drawer-content" onClick={(e) => e.stopPropagation()}>
-            <div className="drawer-header">
-              <h3>{t('privacy.title')}</h3>
-              <button className="drawer-close" onClick={onClose}>✕</button>
-            </div>
-            <div className="flex flex-col gap-md u-mt-sm">
-              <p className="u-text-secondary u-font-size-0-88rem u-line-height-1-5">
-                {t('privacy.desc')}
-              </p>
-              <div className="u-flex u-mt-sm u-flex-direction-column u-gap-12px">
-                <Button variant="secondary" className="u-w-full" onClick={handleExportData}>
-                  {t('privacy.exportBtn')}
-                </Button>
-                <Button variant="danger" className="u-w-full" onClick={() => setShowDeleteAccountModal(true)}>
-                  {t('privacy.deleteBtn')}
-                </Button>
-              </div>
-            </div>
+      <Dialog open={isOpen} onClose={onClose} title={t('privacy.title')} variant="drawer" closeLabel={t('common:action.close')}>
+        <div className="stack stack--md">
+          <p className="text-secondary text-sm m-0">{t('privacy.desc')}</p>
+          <div className="stack">
+            <Button variant="secondary" className="w-full" onClick={handleExportData}>
+              {t('privacy.exportBtn')}
+            </Button>
+            <Button variant="danger" className="w-full" onClick={() => setShowDeleteAccountModal(true)}>
+              {t('privacy.deleteBtn')}
+            </Button>
           </div>
         </div>
-      )}
+      </Dialog>
 
       {/* Delete Account Modal */}
-      <Modal isOpen={showDeleteAccountModal} onClose={() => { setShowDeleteAccountModal(false); setDeletePasswordConfirm(''); }} title={t('privacy.deleteTitle')} center zIndex={9999}>
-        <p className="u-text-secondary u-mb-md u-text-base u-line-height-1-5 u-text-align-left">
-          {t('privacy.deleteAlert')}
-        </p>
-        <ul className="u-text-secondary u-text-sm u-mb-md u-text-align-left u-padding-left-20px u-line-height-1-4">
-          <li>{t('privacy.deleteItem1')}</li>
-          <li>{t('privacy.deleteItem2')}</li>
-          <li>{t('privacy.deleteItem3')}</li>
-          {currentUser.role === 'FamilyAdmin' && <li>{t('privacy.deleteItem4')}</li>}
-        </ul>
+      <Dialog
+        open={showDeleteAccountModal}
+        onClose={closeDeleteModal}
+        title={t('privacy.deleteTitle')}
+        variant="center"
+        disableDismiss={deletingLoading}
+        footer={
+          <div className="action-row">
+            <Button variant="secondary" onClick={closeDeleteModal} disabled={deletingLoading}>{t('privacy.cancelBtn')}</Button>
+            <Button variant="danger" onClick={handleDeleteAccount} disabled={deletingLoading || !deletePasswordConfirm.trim()}>
+              {deletingLoading ? t('privacy.deletingBtn') : t('privacy.deleteConfirmBtn')}
+            </Button>
+          </div>
+        }
+      >
+        <div className="stack stack--md text-left">
+          <p className="text-secondary text-base m-0">{t('privacy.deleteAlert')}</p>
+          <ul className="text-secondary text-sm m-0" style={{ paddingLeft: 20, lineHeight: 1.5 }}>
+            <li>{t('privacy.deleteItem1')}</li>
+            <li>{t('privacy.deleteItem2')}</li>
+            <li>{t('privacy.deleteItem3')}</li>
+            {currentUser.role === 'FamilyAdmin' && <li>{t('privacy.deleteItem4')}</li>}
+          </ul>
 
-        <div className="u-mb-md u-text-align-left">
-          <label className="form-label u-text-sm">{t('privacy.confirmPassLabel')}</label>
-          <input
-            type="password"
-            placeholder={t('privacy.confirmPassPlaceholder')}
-            value={deletePasswordConfirm}
-            onChange={(e) => setDeletePasswordConfirm(e.target.value)}
-            className="u-w-full u-text-primary u-padding-10px u-background-bg-primary u-border-1px-solid-rgba-239-68-68-0-4 u-border-radius-border-radius-sm u-outline-none u-box-sizing-border-box"
-            autoComplete="current-password"
-          />
-        </div>
+          <FormField label={t('privacy.confirmPassLabel')}>
+            <input
+              type="password"
+              placeholder={t('privacy.confirmPassPlaceholder')}
+              value={deletePasswordConfirm}
+              onChange={(e) => setDeletePasswordConfirm(e.target.value)}
+              autoComplete="current-password"
+            />
+          </FormField>
 
-        <div className="u-mb-lg u-background-rgba-255-255-255-0-02 u-padding-12px u-border-radius-border-radius-md u-border-1px-solid-rgba-255-255-255-0-05 u-text-align-left">
-          <label className="custom-checkbox-container u-text-sm u-flex u-items-center u-gap-8px">
+          <label className="custom-checkbox-container">
             <input type="checkbox" checked={exportBeforeDelete} onChange={(e) => setExportBeforeDelete(e.target.checked)} />
-            <span className="custom-checkbox-indicator u-width-16px u-height-16px" />
+            <span className="custom-checkbox-indicator" />
             <span>{t('privacy.exportCheck')}</span>
           </label>
         </div>
-
-        <div className="flex gap-md">
-          <Button variant="secondary" className="u-flex-1" onClick={() => { setShowDeleteAccountModal(false); setDeletePasswordConfirm(''); }} disabled={deletingLoading}>{t('privacy.cancelBtn')}</Button>
-          <Button variant="danger" className="u-flex-1" onClick={handleDeleteAccount} disabled={deletingLoading || !deletePasswordConfirm.trim()}>
-            {deletingLoading ? t('privacy.deletingBtn') : t('privacy.deleteConfirmBtn')}
-          </Button>
-        </div>
-      </Modal>
+      </Dialog>
     </>
   );
 }

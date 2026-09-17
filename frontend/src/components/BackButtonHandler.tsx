@@ -18,9 +18,11 @@ export function BackButtonHandler() {
     let handler: PluginListenerHandle | null = null;
     const setupListener = async () => {
       handler = await CapApp.addListener('backButton', () => {
-        const openOverlay = document.querySelector('.modal-overlay, .drawer-overlay') as HTMLElement | null;
-        if (openOverlay) {
-          openOverlay.click();
+        // Diálogo aberto (portal em <body>): o botão voltar equivale a Esc, que o Dialog trata
+        // fechando só o diálogo mais recente.
+        const openDialog = document.querySelector('.dialog-overlay');
+        if (openDialog) {
+          document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
           return;
         }
 

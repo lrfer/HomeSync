@@ -8,6 +8,7 @@ import { CoShoppersBadge } from '../components/shopping/CoShoppersBadge';
 import { ShoppingChecklist } from '../components/shopping/ShoppingChecklist';
 import { PurchaseHistory } from '../components/shopping/PurchaseHistory';
 import { ExpensesReport } from '../components/shopping/ExpensesReport';
+import { PageHeader } from '../components/ui';
 import { useTranslation } from 'react-i18next';
 import { useShoppingList } from '../hooks/useShoppingList';
 import { useShoppingTags } from '../hooks/useShoppingTags';
@@ -20,7 +21,7 @@ interface ShoppingListPageProps {
 export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
   const { showSnackbar } = useSnackbar();
   const { t } = useTranslation(['shopping', 'common']);
-  const alert = (msg: string) => showMessage(showSnackbar, msg);
+  const alert = useCallback((msg: string) => showMessage(showSnackbar, msg), [showSnackbar]);
   const [confirmState, setConfirmState] = useState<{ title: string; message: string; danger?: boolean; onConfirm: () => void } | null>(null);
 
   const [activeTab, setActiveTab] = useState<'list' | 'purchases' | 'expenses'>('list');
@@ -68,7 +69,7 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
       alert(t('list.finishError') + errMessage);
     }
     setLoading(false);
-  }, [scopeTagId, t, setLoading, showSnackbar, loadShoppingList, loadTags]);
+  }, [scopeTagId, t, setLoading, showSnackbar, loadShoppingList, loadTags, alert]);
 
   /** D6: marcar persiste na hora — é o que torna o co-op real. Otimista, com rollback. */
   const handleToggleCheck = useCallback(async (item: ShoppingItem, isChecked: boolean) => {
@@ -84,7 +85,7 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
       const errMessage = error instanceof Error ? error.message : String(error);
       alert(t('list.updateError') + errMessage);
     }
-  }, [setItems, t]);
+  }, [setItems, t, alert]);
 
   const handleDeleteItem = useCallback((id: string) => {
     setConfirmState({
@@ -103,7 +104,7 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
         }
       },
     });
-  }, [t, loadShoppingList, loadTags]);
+  }, [t, loadShoppingList, loadTags, alert]);
 
   const itemsInScope = useMemo(() => items.filter(isInScope), [items, isInScope]);
 
@@ -123,11 +124,7 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
         />
       )}
 
-      <div className={styles.headerRow}>
-        <h1 className={`section-title ${styles.title}`}>
-          <span className="text-gradient">{t('list.title')}</span>
-        </h1>
-      </div>
+      <PageHeader title={t('list.title')} />
 
       <div className="tab-bar">
         {(['list', 'purchases', 'expenses'] as const).map((tab) => {
@@ -145,8 +142,8 @@ export default function ShoppingListPage({ profileId }: ShoppingListPageProps) {
       </div>
 
       {activeTab !== 'expenses' && (
-        <div className={`glass-card flex justify-between items-center ${styles.cardHeader}`}>
-          <div className={`flex flex-col ${styles.listSelectorTextContainer}`}>
+        <div className={`glass-card ${styles.cardHeader}`}>
+          <div className={styles.listSelectorTextContainer}>
             <span className={styles.listSelectorSub}>{t('list.currentList')}</span>
             <span className={styles.listSelectorName}>{scopeName ?? t('checklist.filterAll')}</span>
           </div>

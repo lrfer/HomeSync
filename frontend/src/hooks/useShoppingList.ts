@@ -23,11 +23,11 @@ export function useShoppingList(profileId: string | null) {
 
   // Co-shopping real-time presence
   useEffect(() => {
-    if (!currentUser || !profileId) return;
+    if (!currentUser?.id || !profileId) return;
 
     sendPresenceNotification(profileId, currentUser.id, currentUser.name || currentUser.email, true);
     const interval = setInterval(() => {
-      sendPresenceNotification(profileId, currentUser.id, currentUser.name || currentUser.email, true);
+      sendPresenceNotification(profileId, currentUser.id!, currentUser.name || currentUser.email, true);
     }, 4000);
 
     const handlePresence = (e: Event) => {
@@ -67,7 +67,7 @@ export function useShoppingList(profileId: string | null) {
       clearInterval(interval);
       clearInterval(cleanupInterval);
       window.removeEventListener('signalr-user-presence', handlePresence);
-      sendPresenceNotification(profileId, currentUser.id, currentUser.name || currentUser.email, false);
+      sendPresenceNotification(profileId, currentUser.id!, currentUser.name || currentUser.email, false);
     };
   }, [currentUser, profileId]);
 

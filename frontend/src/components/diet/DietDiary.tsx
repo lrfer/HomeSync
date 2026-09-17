@@ -9,8 +9,9 @@ import { DietMacroRings } from './DietMacroRings';
 import { DietAddEntryForm } from './DietAddEntryForm';
 import { calcRecipeMacros } from '../../utils/macroCalculator';
 import { mealTypeLabel } from '../../utils/mealTypes';
-import { Button } from '../ui';
+import { ActionRow, Button, FormField, NumberInput, PageHeader } from '../ui';
 import { useTranslation } from 'react-i18next';
+import { parseDecimal } from '../../utils/number';
 
 interface Totals {
   calories: number;
@@ -125,10 +126,10 @@ export function DietDiary({
       const updatedLog: DietLog = {
         id: log?.id || undefined,
         date,
-        calorieGoal: parseFloat(calInput) || null,
-        carbGoal: carbInput ? parseFloat(carbInput) : null,
-        proteinGoal: protInput ? parseFloat(protInput) : null,
-        fatGoal: fatInput ? parseFloat(fatInput) : null,
+        calorieGoal: parseDecimal(calInput),
+        carbGoal: parseDecimal(carbInput),
+        proteinGoal: parseDecimal(protInput),
+        fatGoal: parseDecimal(fatInput),
         profileId: profileId ?? '',
         entries: log?.entries || []
       };
@@ -140,29 +141,29 @@ export function DietDiary({
     }
   }
 
+  const goalFormId = 'diet-goal-form';
+
   return (
     <div className="animate-fade-in">
-      <h1 className="section-title">
-        <span className="text-gradient">{t('diary.title')}</span>
-      </h1>
+      <PageHeader title={t('diary.title')} />
 
       {/* Controls */}
-      <div className="flex justify-between items-center gap-sm u-mb-lg u-flex-wrap">
-        <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="u-width-auto u-flex-1-1-120px u-padding-space-sm-space-md" />
-        <div className="flex gap-sm u-flex-wrap u-flex-1-1-auto">
-          <Button variant="secondary" onClick={() => setShowMacros(!showMacros)} className="u-flex-1 u-white-space-nowrap">
+      <div className="stack mb-lg">
+        <input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label={t('diary.title')} style={{ maxWidth: 220 }} />
+        <ActionRow>
+          <Button variant="secondary" onClick={() => setShowMacros(!showMacros)}>
             {showMacros ? t('diary.hideSummary') : t('diary.showSummary')}
           </Button>
-          <Button variant="secondary" onClick={() => setShowTimeline(!showTimeline)} className="u-flex-1 u-white-space-nowrap">
+          <Button variant="secondary" onClick={() => setShowTimeline(!showTimeline)}>
             {showTimeline ? t('diary.hideTimeline') : t('diary.showTimeline')}
           </Button>
-          <Button variant="secondary" onClick={() => setIsGoalModalOpen(true)} className="u-flex-1 u-white-space-nowrap">
+          <Button variant="secondary" onClick={() => setIsGoalModalOpen(true)}>
             {t('diary.goalBtn', { calorieGoal })}
           </Button>
-          <Button variant="primary" onClick={() => setShowAddForm(!showAddForm)} className="u-flex-1 u-white-space-nowrap">
+          <Button variant="primary" onClick={() => setShowAddForm(!showAddForm)}>
             {showAddForm ? t('diary.closeBtn') : t('diary.addFoodBtn')}
           </Button>
-        </div>
+        </ActionRow>
       </div>
 
       {/* Macro Progress Rings */}
@@ -175,19 +176,19 @@ export function DietDiary({
 
       {/* Today's Planned Meals */}
       {todaysPlannedMeals.length > 0 && (
-        <div className="glass-card u-p-md u-mb-lg u-border-left-4px-solid-accent-primary">
-          <h3 className="u-mb-sm u-font-size-1-05rem">{t('diary.plannedTodayTitle')}</h3>
-          <div className="u-flex u-flex-direction-column u-gap-8px">
-            {todaysPlannedMeals.map((meal, idx: number) => {
+        <div className="glass-card p-md mb-lg list-row--accent">
+          <h3 className="mb-sm text-md">{t('diary.plannedTodayTitle')}</h3>
+          <div>
+            {todaysPlannedMeals.map((meal) => {
               const wasLogged = (log?.entries || []).some(entry => entry.title.toLowerCase().trim() === meal.recipeTitle.toLowerCase().trim());
               return (
-                <div key={`${meal.dayOfWeek}-${meal.mealType}`} className="flex justify-between items-center" style={{ padding: '6px 0', borderBottom: idx < todaysPlannedMeals.length - 1 ? '1px solid rgba(255,255,255,0.03)' : 'none' }}>
-                  <div>
-                    <strong className="u-color-accent-secondary u-margin-right-6">{mealTypeLabel(meal.mealType, t)}:</strong>
+                <div key={`${meal.dayOfWeek}-${meal.mealType}`} className="list-row">
+                  <div className="list-row-main text-wrap">
+                    <strong className="u-color-accent-secondary" style={{ marginRight: 6 }}>{mealTypeLabel(meal.mealType, t)}:</strong>
                     <span>{meal.recipeTitle}</span>
-                    <span className="u-text-sm u-text-secondary u-margin-left-6">{t('diary.servings', { servings: meal.servings })}</span>
+                    <span className="text-sm text-secondary" style={{ marginLeft: 6 }}>{t('diary.servings', { servings: meal.servings })}</span>
                   </div>
-                  <Button variant="secondary" size="sm" onClick={() => handleConsumePlanned(meal)} disabled={wasLogged} style={{ opacity: wasLogged ? 0.4 : 1 }}>
+                  <Button variant="secondary" size="sm" onClick={() => handleConsumePlanned(meal)} disabled={wasLogged}>
                     {wasLogged ? t('diary.consumedBtn') : t('diary.consumeBtn')}
                   </Button>
                 </div>
@@ -197,7 +198,7 @@ export function DietDiary({
         </div>
       )}
 
-      <div className={`${showAddForm ? "grid grid-2" : ""} u-gap-lg u-items-start`}>
+      <div className={`${showAddForm ? 'grid grid-2' : ''} u-gap-lg u-items-start`}>
         {/* Add entry form */}
         {showAddForm && (
           <DietAddEntryForm
@@ -216,19 +217,19 @@ export function DietDiary({
 
         {/* Timeline */}
         {showTimeline && (
-          <div className="glass-card u-p-md">
+          <div className="glass-card p-md">
             <h3>{t('diary.timelineTitle')}</h3>
             {loading ? (
-              <div className="skeleton u-w-full u-mt-md u-height-200" />
+              <div className="skeleton w-full mt-md u-height-200" />
             ) : (log?.entries?.length ?? 0) > 0 ? (
-              <div className="u-mt-md">
+              <div className="mt-sm">
                 {(log!.entries || []).slice().sort((a, b) => (a.time || '').localeCompare(b.time || '')).map((entry) => (
                   // R21-F7: chave estável (hora+título) — a timeline é reordenada por sort, key por índice grudava na linha errada.
-                  <div key={`${entry.time}-${entry.title}`} className="flex justify-between items-center u-padding-10px-0 u-border-bottom-1px-solid-border-color">
-                    <div>
-                      <span className="u-text-sm u-text-accent u-font-bold">{entry.time}</span>
-                      <h4 className="u-margin-2px-0-4px-0 u-text-transform-capitalize">{entry.title}</h4>
-                      <span className="u-text-sm u-text-secondary">
+                  <div key={`${entry.time}-${entry.title}`} className="list-row">
+                    <div className="list-row-main">
+                      <span className="text-sm text-accent font-bold">{entry.time}</span>
+                      <h4 className="list-row-title text-capitalize">{entry.title}</h4>
+                      <span className="list-row-meta">
                         {t('diary.macroSummary', { quantity: entry.quantity, unit: entry.unit, calories: entry.macros?.calories || 0, carbs: entry.macros?.carbs || 0, proteins: entry.macros?.proteins || 0, fats: entry.macros?.fats || 0 })}
                       </span>
                     </div>
@@ -236,7 +237,7 @@ export function DietDiary({
                 ))}
               </div>
             ) : (
-              <div className="empty-state u-padding-space-lg-0">
+              <div className="empty-state">
                 <div className="empty-state-icon">🍽️</div>
                 <p>{t('diary.emptyTimeline')}</p>
               </div>
@@ -246,16 +247,30 @@ export function DietDiary({
       </div>
 
       {/* Goal Config Modal */}
-      <Modal isOpen={isGoalModalOpen} onClose={() => setIsGoalModalOpen(false)} title={t('diary.goalModalTitle')}>
-        <form onSubmit={handleSaveGoalModal} className="flex flex-col gap-sm">
-          <div><label className="form-label">{t('diary.goalCalories')}</label><input type="number" placeholder="Ex: 2000" value={calInput} onChange={(e) => setCalInput(e.target.value)} required /></div>
-          <div><label className="form-label">{t('diary.goalCarbs')}</label><input type="number" placeholder="Ex: 250" value={carbInput} onChange={(e) => setCarbInput(e.target.value)} /></div>
-          <div><label className="form-label">{t('diary.goalProteins')}</label><input type="number" placeholder="Ex: 150" value={protInput} onChange={(e) => setProtInput(e.target.value)} /></div>
-          <div><label className="form-label">{t('diary.goalFats')}</label><input type="number" placeholder="Ex: 70" value={fatInput} onChange={(e) => setFatInput(e.target.value)} /></div>
-          <div className="flex gap-md u-mt-md">
-            <Button type="button" variant="secondary" className="u-flex-1" onClick={() => setIsGoalModalOpen(false)}>{t('common:action.cancel')}</Button>
-            <Button type="submit" variant="primary" className="u-flex-1">{t('diary.saveGoalBtn')}</Button>
+      <Modal
+        isOpen={isGoalModalOpen}
+        onClose={() => setIsGoalModalOpen(false)}
+        title={t('diary.goalModalTitle')}
+        footer={
+          <div className="action-row">
+            <Button type="button" variant="secondary" onClick={() => setIsGoalModalOpen(false)}>{t('common:action.cancel')}</Button>
+            <Button type="submit" form={goalFormId} variant="primary">{t('diary.saveGoalBtn')}</Button>
           </div>
+        }
+      >
+        <form id={goalFormId} onSubmit={handleSaveGoalModal} className="stack">
+          <FormField label={t('diary.goalCalories')} required>
+            <NumberInput placeholder="Ex: 2000" value={calInput} onChange={(e) => setCalInput(e.target.value)} required />
+          </FormField>
+          <FormField label={t('diary.goalCarbs')}>
+            <NumberInput placeholder="Ex: 250" value={carbInput} onChange={(e) => setCarbInput(e.target.value)} />
+          </FormField>
+          <FormField label={t('diary.goalProteins')}>
+            <NumberInput placeholder="Ex: 150" value={protInput} onChange={(e) => setProtInput(e.target.value)} />
+          </FormField>
+          <FormField label={t('diary.goalFats')}>
+            <NumberInput placeholder="Ex: 70" value={fatInput} onChange={(e) => setFatInput(e.target.value)} />
+          </FormField>
         </form>
       </Modal>
     </div>

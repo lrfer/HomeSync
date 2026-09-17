@@ -1,6 +1,5 @@
 import React, { useState, useCallback, useEffect } from 'react';
-import { Modal } from '../Modal';
-import { Button, Chip } from '../ui';
+import { Button, Chip, Dialog, FormField, NumberInput } from '../ui';
 import { AutocompleteInput } from '../AutocompleteInput';
 import { useTranslation } from 'react-i18next';
 import { shoppingApi } from '../../services/api';
@@ -9,6 +8,7 @@ import { useSnackbar } from '../../context/SnackbarContext';
 import { showMessage } from '../../utils/showMessage';
 import { useForm, Controller } from 'react-hook-form';
 import { useVoiceDictation } from '../../hooks/useVoiceDictation';
+import { parseDecimal, decimalSeparator } from '../../utils/number';
 
 interface AddItemModalProps {
   isOpen: boolean;
@@ -16,7 +16,6 @@ interface AddItemModalProps {
   profileId?: string | null;
   /** Escopo atual — o item novo herda o caminho de tag em que a pessoa já está. */
   scopeTagId: string | null;
-  autoMarkPurchased?: boolean;
   onSuccess: () => void;
 }
 
@@ -28,12 +27,13 @@ type AddItemInputs = {
   tagPath: string;
 };
 
+const CATEGORY_SHORTCUTS = ['Hortifruti', 'Açougue', 'Laticínios', 'Limpeza', 'Mercearia', 'Padaria'];
+
 export const AddItemModal: React.FC<AddItemModalProps> = ({
   isOpen,
   onClose,
   profileId,
   scopeTagId,
-  autoMarkPurchased,
   onSuccess
 }) => {
   const { t } = useTranslation(['shopping', 'common']);
@@ -41,7 +41,6 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({
   const alert = (msg: string) => showMessage(showSnackbar, msg);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [lastPriceHint, setLastPriceHint] = useState<number | null>(null);
   const [showFinancialDetails, setShowFinancialDetails] = useState(false);
   const [showCategory, setShowCategory] = useState(false);
 
@@ -58,14 +57,13 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({
   const watchUnit = watch('unit');
   const watchTagPath = watch('tagPath');
 
-  const measureSys = localStorage.getItem('measureSystem') || 'metric';
-  const numberFmt = localStorage.getItem('numberFormat') || 'comma';
+  const [measureSys] = useState(() => localStorage.getItem('measureSystem') || 'metric');
   const baseUnits = measureSys === 'metric' ? ['un', 'g', 'ml', 'kg', 'L'] : ['un', 'oz', 'fl oz', 'lb', 'gal'];
+  const sep = decimalSeparator();
 
   useEffect(() => {
     if (isOpen) {
       reset({ name: '', quantity: '1', unit: 'un', price: '', tagPath: '' });
-      setLastPriceHint(null);
       setShowFinancialDetails(false);
       setShowCategory(false);
     }
@@ -75,7 +73,7 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({
     // Basic parse logic for things like "2 kg de carne"
     const match = text.match(/^([\d,.]+)\s*(kg|g|ml|l|un|xícara|colher|litro|litros)\s+(?:de\s+)?(.*)$/i);
     if (match) {
-      setValue('quantity', match[1].replace(',', '.'));
+      setValue('quantity', match[1]);
       let u = match[2].toLowerCase();
       if (u === 'litro' || u === 'litros') u = 'L';
       else if (u === 'colher') u = 'colher de sopa';
@@ -92,10 +90,10 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({
     setIsSubmitting(true);
     const payload: ShoppingItem = {
       name: data.name.trim().toLowerCase(),
-      quantity: parseFloat(data.quantity.replace(',', '.')) || 1,
+      quantity: parseDecimal(data.quantity) ?? 1,
       unit: data.unit,
-      price: data.price ? parseFloat(data.price.replace(',', '.')) : null,
-      isChecked: autoMarkPurchased || false,
+      price: parseDecimal(data.price),
+      isChecked: false,
       tags: [],
       profileId: profileId || undefined,
       listName: 'Geral',
@@ -107,8 +105,7 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({
       await shoppingApi.create(payload);
       alert(t('list.addItemSuccess'));
       reset();
-      setLastPriceHint(null); 
-      setShowFinancialDetails(false); 
+      setShowFinancialDetails(false);
       setShowCategory(false);
       onSuccess();
     } catch (error: any) {
@@ -131,80 +128,107 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({
     if (u) setValue('unit', u);
   }, [setValue]);
 
+  const formId = 'add-shopping-item-form';
+
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={t('newItemModal.title')} center>
-      <form onSubmit={handleSubmit(handleAddItem)} className="flex flex-col gap-sm">
-        <div className="flex gap-xs items-center">
-          <div className="u-flex-1">
-            <Controller
-              name="name"
-              control={control}
-              rules={{ required: true }}
-              render={({ field }) => (
-                <AutocompleteInput
-                  value={field.value} onChange={field.onChange}
-                  onSelectSuggestion={handleSelectSuggestion}
-                  placeholder={t('newItemModal.placeholder')} context="shopping" required
-                />
-              )}
-            />
-            {errors.name && <span className="u-text-accent u-font-size-0-72rem">{t('common:validation.required', { defaultValue: 'Required' })}</span>}
-          </div>
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={startVoiceRecognition}
-            className={`u-padding-12px ${isRecording ? 'u-color-accent u-animation-pulse' : ''}`}
-            aria-label="Voice dictation"
-          >
-            🎤
+    <Dialog
+      open={isOpen}
+      onClose={onClose}
+      title={t('newItemModal.title')}
+      variant="sheet"
+      footer={
+        <div className="action-row">
+          <Button type="button" variant="secondary" onClick={onClose} disabled={isSubmitting}>{t('common:action.close')}</Button>
+          <Button type="submit" form={formId} variant="primary" disabled={isSubmitting}>
+            {isSubmitting ? t('common:action.saving') : t('common:action.add')}
           </Button>
         </div>
+      }
+    >
+      <form id={formId} onSubmit={handleSubmit(handleAddItem)} className="stack" noValidate>
+        <FormField
+          label={t('newItemModal.nameLabel', 'Item')}
+          required
+          error={errors.name ? (errors.name.message || t('common:validation.required')) : undefined}
+        >
+          <div className="input-group">
+            <div className="input-group-grow">
+              <Controller
+                name="name"
+                control={control}
+                rules={{ required: true }}
+                render={({ field }) => (
+                  <AutocompleteInput
+                    value={field.value} onChange={field.onChange}
+                    onSelectSuggestion={handleSelectSuggestion}
+                    placeholder={t('newItemModal.placeholder')} context="shopping"
+                  />
+                )}
+              />
+            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              className={`btn-icon ${isRecording ? 'text-danger' : ''}`}
+              onClick={startVoiceRecognition}
+              aria-label={t('newItemModal.voiceBtn', 'Ditar por voz')}
+            >
+              🎤
+            </Button>
+          </div>
+        </FormField>
 
-        {lastPriceHint !== null && (
-          <span className="u-text-xs u-color-success u-margin-top--4 u-display-block">
-            {t('newItemModal.lastPrice', { price: lastPriceHint.toFixed(2).replace('.', numberFmt === 'comma' ? ',' : '.') })}
-          </span>
-        )}
-        <div className="u-flex u-gap-2 u-items-center">
-          <input type="text" inputMode="decimal" placeholder={t('newItemModal.quantity', 'Qtd')} {...register('quantity', { required: true })} className="u-width-64" />
-          <select {...register('unit')} className="u-flex-1">
-            <option value="un">un</option>
-            <option value="g">g</option>
-            <option value="ml">ml</option>
-            <option value="kg">kg</option>
-            <option value="L">L</option>
-            <option value="colher de sopa">{t('units.spoon')}</option>
-            <option value="xícara">{t('units.cup')}</option>
-          </select>
+        <div className="form-row form-row--2-always">
+          <FormField
+            label={t('newItemModal.quantity', 'Qtd')}
+            required
+            error={errors.quantity ? t('common:validation.required') : undefined}
+          >
+            <NumberInput placeholder={sep === ',' ? '1,5' : '1.5'} {...register('quantity', { required: true })} />
+          </FormField>
+          <FormField label={t('newItemModal.unitLabel', 'Unidade')}>
+            <select {...register('unit')}>
+              <option value="un">un</option>
+              <option value="g">g</option>
+              <option value="ml">ml</option>
+              <option value="kg">kg</option>
+              <option value="L">L</option>
+              <option value="colher de sopa">{t('units.spoon')}</option>
+              <option value="xícara">{t('units.cup')}</option>
+            </select>
+          </FormField>
         </div>
-        {errors.quantity && <span className="u-text-accent u-font-size-0-72rem">{t('common:validation.required', { defaultValue: 'Required' })}</span>}
 
-        <div className="u-flex u-gap-1 u-flex-wrap">
+        <div className="row row--wrap" style={{ gap: 'var(--space-xs)' }}>
           {baseUnits.map(u => (
             <Chip key={u} variant="option" selected={watchUnit === u} type="button" onClick={() => setValue('unit', u)}>
               {u}
             </Chip>
           ))}
         </div>
+
         <button
           type="button"
           onClick={() => setShowCategory(v => !v)}
-          className="btn btn-secondary u-flex u-justify-between u-items-center"
+          className="btn btn-secondary w-full"
+          style={{ justifyContent: 'space-between' }}
         >
-          <span>{t('newItemModal.tags')}<strong className="u-text-transform-capitalize">{watchTagPath || t('newItemModal.inheritsScope')}</strong></span>
-          <span className="u-text-secondary u-font-size-0-7rem">{showCategory ? '▲' : '▼'}</span>
+          <span className="text-truncate">
+            {t('newItemModal.tags')}
+            <strong className="text-capitalize">{watchTagPath || t('newItemModal.inheritsScope')}</strong>
+          </span>
+          <span className="text-secondary text-xs">{showCategory ? '▲' : '▼'}</span>
         </button>
         {showCategory && (
-          <div className="u-flex u-flex-col u-gap-1 u-padding-4px-0">
+          <div className="stack stack--xs">
             {/* Texto livre: "mercado/carne" cria os dois níveis. Nunca bloqueia o Adicionar. */}
             <input
               type="text"
               {...register('tagPath')}
               placeholder={t('newItemModal.tagPathPlaceholder')}
             />
-            <div className="u-flex u-flex-wrap u-gap-1">
-              {['Hortifruti', 'Açougue', 'Laticínios', 'Limpeza', 'Mercearia', 'Padaria'].map(c => (
+            <div className="row row--wrap" style={{ gap: 'var(--space-xs)' }}>
+              {CATEGORY_SHORTCUTS.map(c => (
                 <Chip
                   key={c}
                   variant="option"
@@ -218,24 +242,25 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({
             </div>
           </div>
         )}
+
         <Button
           type="button"
           variant="ghost"
+          size="sm"
           onClick={() => setShowFinancialDetails(v => !v)}
-          className="u-font-semibold u-padding-2px-0 u-text-align-left u-justify-content-flex-start"
+          style={{ justifyContent: 'flex-start', paddingLeft: 0 }}
         >
           {showFinancialDetails ? t('newItemModal.hidePrice') : t('newItemModal.showPrice')}
         </Button>
         {showFinancialDetails && (
-          <input type="text" inputMode="decimal" placeholder={numberFmt === 'comma' ? t('newItemModal.pricePlaceholder', { defaultValue: 'Ex: 5,50' }).replace('.', ',') : t('newItemModal.pricePlaceholder', { defaultValue: 'Ex: 5.50' }).replace(',', '.')} {...register('price')} />
+          <FormField label={t('newItemModal.priceLabel', 'Preço unitário')}>
+            <NumberInput
+              placeholder={sep === ',' ? 'Ex: 5,50' : 'Ex: 5.50'}
+              {...register('price')}
+            />
+          </FormField>
         )}
-        <div className="flex gap-md u-mt-1">
-          <Button type="button" variant="secondary" className="u-flex-1" onClick={onClose} disabled={isSubmitting}>{t('common:action.close')}</Button>
-          <Button type="submit" variant="primary" className="u-flex-1" disabled={isSubmitting}>
-            {isSubmitting ? 'Salvando...' : t('common:action.add')}
-          </Button>
-        </div>
       </form>
-    </Modal>
+    </Dialog>
   );
 };

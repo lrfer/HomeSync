@@ -5,9 +5,10 @@ import { useSnackbar } from '../../context/SnackbarContext';
 import { showMessage } from '../../utils/showMessage';
 import { calcRecipeMacros } from '../../utils/macroCalculator';
 import { mealTypeOptions, mealTypeLabel } from '../../utils/mealTypes';
-import { Button } from '../ui';
+import { ActionRow, Button, FormField, NumberInput, PageHeader } from '../ui';
 import { useTranslation } from 'react-i18next';
 import { formatCurrency } from '../../i18n/format';
+import { parseDecimal } from '../../utils/number';
 
 interface WeeklyMealPlanProps {
   weeklyPlan: MealPlan | null;
@@ -34,7 +35,7 @@ export function WeeklyMealPlan({
   const alert = (msg: string) => showMessage(showSnackbar, msg);
 
   const [plannerRecipeName, setPlannerRecipeName] = useState('');
-  const [plannerPortions, setPlannerPortions] = useState(2);
+  const [plannerPortions, setPlannerPortions] = useState('2');
   const [plannerDayIdx, setPlannerDayIdx] = useState(0);
   const [plannerMealType, setPlannerMealType] = useState('Almoço');
   const [showAddPlanForm, setShowAddPlanForm] = useState(false);
@@ -101,7 +102,7 @@ export function WeeklyMealPlan({
       dayOfWeek: plannerDayIdx,
       mealType: plannerMealType,
       recipeTitle: plannerRecipeName,
-      servings: plannerPortions
+      servings: Math.max(1, Math.round(parseDecimal(plannerPortions) ?? 2))
     };
 
     const filtered = currentEntries.filter((x) => !(x.dayOfWeek === newEntry.dayOfWeek && x.mealType === newEntry.mealType));
@@ -142,120 +143,105 @@ export function WeeklyMealPlan({
 
   return (
     <div className="animate-fade-in">
-      <h1 className="section-title">
-        <span className="text-gradient">{t('planner.title')}</span>
-      </h1>
+      <PageHeader title={t('planner.title')} />
 
-      <div className="flex justify-between items-center gap-sm u-mb-lg u-flex-wrap">
-        <div className="flex items-center gap-sm u-flex-1-1-auto u-min-width-200px">
-          <label className="u-font-semibold">{t('planner.weekStart')}</label>
-          <input type="date" value={weekStart} onChange={(e) => setWeekStart(e.target.value)} className="u-flex-1 u-width-auto u-padding-space-sm-space-md" />
-        </div>
-        <div className="flex gap-sm u-flex-wrap u-flex-1-1-auto u-justify-content-flex-end">
-          <Button
-            variant="primary"
-            onClick={onGenerateAiPlan}
-            disabled={aiGenerating}
-            className="u-flex-1-1-auto bg-gradient-violet u-border-none"
-          >
+      <div className="stack mb-lg">
+        <FormField label={t('planner.weekStart')}>
+          <input type="date" value={weekStart} onChange={(e) => setWeekStart(e.target.value)} style={{ maxWidth: 220 }} />
+        </FormField>
+        <ActionRow>
+          <Button variant="primary" onClick={onGenerateAiPlan} disabled={aiGenerating}>
             {aiGenerating ? t('planner.aiGeneratingBtn') : t('planner.aiPlanBtn')}
           </Button>
-          <Button variant="secondary" onClick={() => setShowAddPlanForm(!showAddPlanForm)} className="u-flex-1-1-auto">
+          <Button variant="secondary" onClick={() => setShowAddPlanForm(!showAddPlanForm)}>
             {showAddPlanForm ? t('planner.closeBtn') : t('planner.addMealBtn')}
           </Button>
           {weeklyPlan?.id && (
-            <Button variant="danger" onClick={onClearPlan} className="u-flex-1-1-auto">{t('planner.clearWeekBtn')}</Button>
+            <Button variant="danger" onClick={onClearPlan}>{t('planner.clearWeekBtn')}</Button>
           )}
-          <Button variant="primary" onClick={handleGenerateShoppingList} disabled={loadingList} className="u-flex-1-1-auto">
+          <Button variant="secondary" onClick={handleGenerateShoppingList} disabled={loadingList}>
             {t('planner.generateListBtn')}<span className="hide-mobile">{t('planner.generateListMobileBtn')}</span>
           </Button>
-        </div>
+        </ActionRow>
       </div>
 
-      <div className={`${showAddPlanForm ? "grid grid-3" : "grid"} u-gap-lg u-items-start`}>
+      <div className={`${showAddPlanForm ? 'grid grid-3' : 'grid'} u-gap-lg u-items-start`}>
         {/* Add meal form */}
         {showAddPlanForm && (
-          <div className="glass-card u-p-md">
+          <div className="glass-card p-md">
             <h3>{t('planner.addMealTitle')}</h3>
-            <form onSubmit={handleAddMeal} className="flex flex-col gap-sm u-mt-md">
-              <div>
-                <label className="form-label">{t('planner.dayOfWeekLabel')}</label>
+            <form onSubmit={handleAddMeal} className="stack mt-md">
+              <FormField label={t('planner.dayOfWeekLabel')}>
                 <select value={plannerDayIdx} onChange={(e) => setPlannerDayIdx(parseInt(e.target.value) || 0)}>
                   {DAYS_OF_WEEK.map((d, idx) => <option key={idx} value={idx}>{d}</option>)}
                 </select>
-              </div>
-              <div>
-                <label className="form-label">{t('planner.mealLabel')}</label>
+              </FormField>
+              <FormField label={t('planner.mealLabel')}>
                 <select value={plannerMealType} onChange={(e) => setPlannerMealType(e.target.value)}>
                   {MEAL_TYPES.map(mt => <option key={mt.value} value={mt.value}>{mt.label}</option>)}
                 </select>
-              </div>
-              <div>
-                <label className="form-label">{t('planner.selectRecipeLabel')}</label>
+              </FormField>
+              <FormField label={t('planner.selectRecipeLabel')}>
                 <select value={plannerRecipeName} onChange={(e) => setPlannerRecipeName(e.target.value)}>
                   <option value="">{t('planner.selectRecipeOption')}</option>
                   {recipes.map(r => <option key={r.id} value={r.title}>{r.title}</option>)}
                 </select>
-                <div className="u-margin-top-6px">
-                  <span className="u-text-xs u-text-secondary">{t('planner.orManualLabel')}</span>
-                  <input type="text" placeholder={t('planner.manualPlaceholder')} value={plannerRecipeName} onChange={(e) => setPlannerRecipeName(e.target.value)} className="u-margin-top-4px" />
-                </div>
-              </div>
-              <div>
-                <label className="form-label">{t('planner.portionsLabel')}</label>
-                <input type="number" value={plannerPortions} onChange={(e) => setPlannerPortions(parseInt(e.target.value) || 2)} required />
-              </div>
-              <Button type="submit" variant="primary" className="u-mt-xs">{t('planner.submitMealBtn')}</Button>
+              </FormField>
+              <FormField label={t('planner.orManualLabel')}>
+                <input type="text" placeholder={t('planner.manualPlaceholder')} value={plannerRecipeName} onChange={(e) => setPlannerRecipeName(e.target.value)} />
+              </FormField>
+              <FormField label={t('planner.portionsLabel')}>
+                <NumberInput value={plannerPortions} onChange={(e) => setPlannerPortions(e.target.value)} required />
+              </FormField>
+              <Button type="submit" variant="primary" className="mt-xs">{t('planner.submitMealBtn')}</Button>
             </form>
           </div>
         )}
 
         {/* Weekly grid */}
-        <div className="glass-card u-p-md" style={{ gridColumn: showAddPlanForm ? 'span 2' : 'span 3' }}>
+        <div className="glass-card p-md" style={{ gridColumn: showAddPlanForm ? 'span 2' : 'span 3' }}>
           <h3>{t('planner.boardTitle')}</h3>
           {plannerLoading ? (
-            <div className="skeleton u-w-full u-mt-md u-height-200" />
+            <div className="skeleton w-full mt-md u-height-200" />
           ) : (
-            <div className="u-gap-md u-mt-md u-display-grid grid-cards-auto">
+            <div className="mt-md grid-cards-auto" style={{ display: 'grid', gap: 'var(--space-md)' }}>
               {DAYS_OF_WEEK.map((dayName, idx) => {
                 const dayEntries = entriesByDay[idx];
                 const dayMacros = dayMacrosByDay[idx];
                 return (
-                  <div key={idx} className="glass-card u-p-md u-flex u-justify-between u-flex-direction-column u-min-height-200px u-border-1px-solid-rgba-255-255-255-0-05">
+                  <div key={idx} className="glass-card p-md stack" style={{ justifyContent: 'space-between', minHeight: 200 }}>
                     <div>
-                      <div className="flex justify-between items-center u-margin-bottom-8px">
-                        <h4 className="u-m-0 u-text-accent u-font-bold">{dayName}</h4>
+                      <div className="row row--between mb-sm">
+                        <h4 className="m-0 text-accent font-bold">{dayName}</h4>
                         {dayMacros.calories > 0 && (
-                          <span className="u-text-xs u-text-accent u-font-bold u-padding-2px-8px u-border-radius-10px u-background-rgba-99-102-241-0-15">
-                            {dayMacros.calories} kcal
-                          </span>
+                          <span className="tag">{dayMacros.calories} kcal</span>
                         )}
                       </div>
                       {dayMacros.calories > 0 && (
-                        <div className="u-height-4px u-background-rgba-255-255-255-0-05 u-border-radius-2px u-overflow-hidden u-margin-bottom-12px">
-                          <div style={{ height: '100%', background: 'var(--accent-primary)', width: `${Math.min(100, (dayMacros.calories / calorieGoal) * 100)}%` }} />
+                        <div className="progress progress--thin mb-sm">
+                          <div className="progress-bar" style={{ width: `${Math.min(100, (dayMacros.calories / calorieGoal) * 100)}%` }} />
                         </div>
                       )}
-                      <div className="u-flex u-flex-direction-column u-gap-6px u-margin-bottom-12px">
+                      <div className="stack stack--xs mb-sm">
                         {dayEntries.length > 0 ? (
                           dayEntries.map((entry) => (
                             // R21-F7: chave estável por slot (dia+refeição) — refeições são removidas
                             // por mealType, então key por índice grudava estado/animação na linha errada.
-                            <div key={`${entry.dayOfWeek}-${entry.mealType}`} className="flex justify-between items-center u-background-bg-secondary u-padding-6px-8px u-border-radius-border-radius-sm u-font-size-0-82rem">
-                              <div className="u-flex-1">
+                            <div key={`${entry.dayOfWeek}-${entry.mealType}`} className="row row--between text-sm p-sm" style={{ background: 'var(--bg-secondary)', borderRadius: 'var(--border-radius-sm)' }}>
+                              <div className="grow text-wrap">
                                 <strong className="u-color-accent-secondary">{mealTypeLabel(entry.mealType, t)}:</strong> {entry.recipeTitle}
-                                <span className="u-text-secondary u-margin-left-4">{`(${entry.servings}p)`}</span>
+                                <span className="text-secondary" style={{ marginLeft: 4 }}>{`(${entry.servings}p)`}</span>
                               </div>
-                              <Button variant="danger" size="sm" className="u-min-width-0 u-margin-left-6" onClick={() => onDeleteMeal(idx, entry.mealType)}>✕</Button>
+                              <Button variant="danger" size="sm" className="btn-icon" onClick={() => onDeleteMeal(idx, entry.mealType)} aria-label="✕">✕</Button>
                             </div>
                           ))
                         ) : (
-                          <span className="u-text-sm u-text-secondary u-font-style-italic">{t('planner.noMeal')}</span>
+                          <span className="text-sm text-secondary italic">{t('planner.noMeal')}</span>
                         )}
                       </div>
                     </div>
                     {dayMacros.calories > 0 && (
-                      <div className="u-text-xs u-text-secondary u-flex border-top-light u-padding-top-8px u-justify-content-space-around">
+                      <div className="text-xs text-secondary row" style={{ justifyContent: 'space-around', paddingTop: 8, borderTop: 'var(--border-subtle)' }}>
                         <span>🍞 {dayMacros.carbs}g</span>
                         <span>🥩 {dayMacros.protein}g</span>
                         <span>🥑 {dayMacros.fat}g</span>
@@ -271,29 +257,25 @@ export function WeeklyMealPlan({
 
       {/* Smart Shopping List */}
       {(plannerShoppingList.length > 0 || shoppingListInfo) && (
-        <div className="glass-card u-mt-lg u-p-lg">
-          <h3 className="u-mb-md">{t('planner.shoppingListTitle')}</h3>
+        <div className="glass-card mt-lg p-lg">
+          <h3 className="mb-md">{t('planner.shoppingListTitle')}</h3>
           {shoppingListInfo && (
-            <div className="u-p-md u-text-success u-mb-md u-border-radius-border-radius-md u-background-rgba-34-197-94-0-1 u-border-1px-solid-rgba-34-197-94-0-2">
-              ✅ {shoppingListInfo}
-            </div>
+            <div className="notice notice--success mb-md">✅ {shoppingListInfo}</div>
           )}
           {plannerShoppingList.length > 0 && (
             <>
-              <p className="u-text-sm u-text-secondary u-mb-md">
-                {t('planner.shoppingListDesc')}
-              </p>
+              <p className="text-sm text-secondary mb-md">{t('planner.shoppingListDesc')}</p>
               <div className="grid grid-2 u-gap-md">
                 {plannerShoppingList.map((item) => (
-                  <div key={item.name} className="flex justify-between items-center u-padding-8px-0 u-border-bottom-1px-solid-border-color">
-                    <div>
-                      <span className="u-font-semibold">{item.name}</span>
-                      <div className="u-text-sm u-text-secondary">
+                  <div key={item.name} className="list-row">
+                    <div className="list-row-main">
+                      <span className="font-semibold">{item.name}</span>
+                      <div className="list-row-meta">
                         {t('planner.shoppingListItemDesc', { needed: item.needed, required: item.required, inStock: item.inStock, unit: item.unit })}
                       </div>
                     </div>
                     {item.estimatedCost > 0 && (
-                      <span className="u-text-success u-font-bold">
+                      <span className="text-success font-bold text-sm shrink-0">
                         {t('planner.estimatedCost', { cost: formatCurrency(item.estimatedCost) })}
                       </span>
                     )}

@@ -5,11 +5,10 @@ import { PantryItem } from '../types';
 import { getErrorMessage } from '../utils/getErrorMessage';
 import { useSnackbar } from '../context/SnackbarContext';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import { Modal } from '../components/Modal';
 import { PantryItemForm } from '../components/pantry/PantryItemForm';
 import { PantryStockList } from '../components/pantry/PantryStockList';
 import { useOfflineList } from '../hooks/useOfflineList';
-import { Button } from '../components/ui';
+import { ActionRow, Button, Dialog, PageHeader } from '../components/ui';
 import { useTranslation } from 'react-i18next';
 
 interface PantryPageProps {
@@ -82,6 +81,7 @@ export default function PantryPage({ profileId }: PantryPageProps) {
       showSnackbar(t('page.ocrError') + getErrorMessage(err), 'error');
     }
     setOcrLoading(false);
+    e.target.value = '';
   }
 
   async function handleFormSubmit(payload: PantryItem) {
@@ -195,47 +195,36 @@ export default function PantryPage({ profileId }: PantryPageProps) {
           onCancel={() => setConfirmState(null)}
         />
       )}
-      <div className="u-mb-lg">
-        <h1 className="section-title u-margin-0-0-space-md-0">
-          <span className="text-gradient">{t('page.title')}</span>
-        </h1>
-        <div className="flex gap-sm u-flex-wrap">
-          <Button
-            variant="secondary"
-            onClick={() => setIsOcrModalOpen(true)}
-            className="u-flex-1 u-white-space-nowrap"
-          >
-            {t('page.photoAdd')}
-          </Button>
-          <Button
-            variant="primary"
-            onClick={() => {
-              setInitialFormValues(null);
-              setEditingItem(null);
-              setShowAddForm(!showAddForm);
-            }}
-            className="u-flex-1 u-white-space-nowrap"
-          >
-            {showAddForm ? t('page.close') : t('page.newItem')}
-          </Button>
-          <Button
-            variant="secondary"
-            onClick={() => setShowStock(!showStock)}
-            className="u-flex-1 u-white-space-nowrap"
-          >
-            {showStock ? t('page.hideStock') : t('page.showStock')}
-          </Button>
-        </div>
-      </div>
+
+      <PageHeader title={t('page.title')} />
+
+      <ActionRow className="mb-lg">
+        <Button variant="secondary" onClick={() => setIsOcrModalOpen(true)}>
+          {t('page.photoAdd')}
+        </Button>
+        <Button
+          variant="primary"
+          onClick={() => {
+            setInitialFormValues(null);
+            setEditingItem(null);
+            setShowAddForm(!showAddForm);
+          }}
+        >
+          {showAddForm ? t('page.close') : t('page.newItem')}
+        </Button>
+        <Button variant="secondary" onClick={() => setShowStock(!showStock)}>
+          {showStock ? t('page.hideStock') : t('page.showStock')}
+        </Button>
+      </ActionRow>
 
       {/* Alertas de Vencimento */}
       {expiringItems.length > 0 && (
-        <div className="glass-card u-p-md u-mb-lg u-border-left-4px-solid-accent-danger">
-          <h3 className="u-text-danger u-mb-sm">{t('page.wasteAlertTitle')}</h3>
-          <p className="u-text-base u-mb-sm">{t('page.wasteAlertMsg')}</p>
-          <ul className="u-padding-left-space-md">
+        <div className="notice notice--danger mb-lg">
+          <h3 className="mb-xs text-md">{t('page.wasteAlertTitle')}</h3>
+          <p className="mb-sm">{t('page.wasteAlertMsg')}</p>
+          <ul style={{ paddingLeft: 'var(--space-md)', margin: 0 }}>
             {expiringItems.map(item => (
-              <li key={item.id} className="u-text-base u-margin-4px-0">
+              <li key={item.id}>
                 <strong>{item.name}</strong> - {t('page.expiresIn')} {item.expirationDate ? new Date(item.expirationDate).toLocaleDateString() : ''} ({t('page.qty')} {item.quantity} {item.unit})
               </li>
             ))}
@@ -243,10 +232,10 @@ export default function PantryPage({ profileId }: PantryPageProps) {
         </div>
       )}
 
-      <div className={`${showAddForm ? "grid grid-2" : ""} u-gap-lg u-items-start`}>
+      <div className={`${showAddForm ? 'grid grid-2' : ''} u-gap-lg u-items-start`}>
         {/* Adicionar novo item */}
         {showAddForm && (
-          <div className="glass-card u-p-md">
+          <div className="glass-card p-md">
             <h3>{t('page.formTitle')}</h3>
             <PantryItemForm
               onSubmit={handleFormSubmit}
@@ -268,40 +257,36 @@ export default function PantryPage({ profileId }: PantryPageProps) {
       </div>
 
       {/* MODAL: ESCANEAR PRODUTO / TABELA NUTRICIONAL */}
-      <Modal isOpen={isOcrModalOpen} onClose={() => setIsOcrModalOpen(false)} title={t('page.ocrModalTitle')}>
+      <Dialog
+        open={isOcrModalOpen}
+        onClose={() => setIsOcrModalOpen(false)}
+        title={t('page.ocrModalTitle')}
+        variant="center"
+        disableDismiss={ocrLoading}
+        footer={!ocrLoading ? (
+          <div className="action-row">
+            <Button type="button" variant="secondary" onClick={() => setIsOcrModalOpen(false)}>
+              {t('common:action.cancel')}
+            </Button>
+          </div>
+        ) : undefined}
+      >
         {ocrLoading ? (
-          <div className="u-flex u-items-center u-gap-md u-flex-direction-column u-padding-space-lg-0">
-            <div className="skeleton u-width-80 u-height-80 u-border-radius-50" />
-            <span className="u-font-semibold u-text-accent">{t('page.processing')}</span>
-            <span className="u-text-sm u-text-secondary u-text-center">
-              {t('page.waitGemini')}
-            </span>
+          <div className="loading-block">
+            <div className="skeleton loading-block-spinner" />
+            <span className="font-semibold text-accent">{t('page.processing')}</span>
+            <span className="text-sm text-secondary">{t('page.waitGemini')}</span>
           </div>
         ) : (
-          <div className="flex flex-col gap-md">
-            <p className="u-text-sm u-text-secondary">
-              {t('page.ocrDescription')}
-            </p>
-
-            <label className="btn btn-primary u-flex u-w-full u-p-md u-justify-center u-gap-sm u-items-center u-cursor-pointer u-font-size-0-95rem">
+          <div className="stack stack--md">
+            <p className="text-sm text-secondary m-0">{t('page.ocrDescription')}</p>
+            <label className="btn btn-primary btn-lg file-button w-full">
               {t('page.takePhotoBtn')}
-              <input
-                type="file"
-                accept="image/*"
-                capture="environment"
-                onChange={handleOcrUpload}
-                className="u-display-none"
-              />
+              <input type="file" accept="image/*" capture="environment" onChange={handleOcrUpload} />
             </label>
-
-            <div className="flex gap-md u-mt-sm">
-              <Button type="button" variant="secondary" className="u-flex-1" onClick={() => setIsOcrModalOpen(false)}>
-                {t('common:action.cancel')}
-              </Button>
-            </div>
           </div>
         )}
-      </Modal>
+      </Dialog>
     </div>
   );
 }

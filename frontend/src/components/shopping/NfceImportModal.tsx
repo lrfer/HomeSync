@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
 import { shoppingApi, pantryApi } from '../../services/api';
-import { ShoppingItem, PantryItem } from '../../types';
+import { ShoppingItem, PantryItem, NfceOcrItem } from '../../types';
 import { useSnackbar } from '../../context/SnackbarContext';
 import { showMessage } from '../../utils/showMessage';
-import { Modal } from '../Modal';
 import { matchPantryItem } from '../../utils/pantryMatcher';
-import { Button } from '../ui';
+import { Button, Dialog, FormField, NumberInput } from '../ui';
 import { useTranslation } from 'react-i18next';
 import { formatCurrency } from '../../i18n/format';
+import { parseDecimal } from '../../utils/number';
+import { toLocalDateString } from '../../utils/localDate';
 
 interface NfceImportModalProps {
   isOpen: boolean;
@@ -15,6 +16,18 @@ interface NfceImportModalProps {
   profileId: string | null;
   selectedListName: string;
   onReload: () => void;
+}
+
+/** Linha editável da nota: quantidade e preço ficam como TEXTO enquanto a pessoa edita. */
+interface EditableNfceItem extends Omit<NfceOcrItem, 'quantity' | 'price'> {
+  quantity: string;
+  price: string;
+  originalName?: string;
+  mappedFrom?: string;
+}
+
+function lineTotal(it: EditableNfceItem): number {
+  return (parseDecimal(it.price) ?? 0) * (parseDecimal(it.quantity) ?? 0);
 }
 
 export function NfceImportModal({
@@ -28,20 +41,23 @@ export function NfceImportModal({
   const { t } = useTranslation(['shopping', 'common']);
   const alert = (msg: string) => showMessage(showSnackbar, msg);
 
-  // NFC-e scanner state
-  const [nfceItems, setNfceItems] = useState<any[]>([]);
-  const [nfceTotal, setNfceTotal] = useState(0);
+  const [nfceItems, setNfceItems] = useState<EditableNfceItem[]>([]);
   const [isNfceLoading, setIsNfceLoading] = useState(false);
   const [selectedNfceItems, setSelectedNfceItems] = useState<Record<number, boolean>>({});
-  const [purchaseDate, setPurchaseDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [purchaseDate, setPurchaseDate] = useState(() => toLocalDateString());
   const [ocrLoading, setOcrLoading] = useState(false);
+
+  const nfceTotal = nfceItems.reduce((sum, it, i) => selectedNfceItems[i] ? sum + lineTotal(it) : sum, 0);
 
   function handleClose() {
     setNfceItems([]);
-    setNfceTotal(0);
-    setPurchaseDate(new Date().toISOString().split('T')[0]);
+    setPurchaseDate(toLocalDateString());
     setSelectedNfceItems({});
     onClose();
+  }
+
+  function updateItem(idx: number, patch: Partial<EditableNfceItem>) {
+    setNfceItems(prev => prev.map((it, i) => i === idx ? { ...it, ...patch } : it));
   }
 
   async function handleOcrUpload(e: React.ChangeEvent<HTMLInputElement>) {
@@ -52,25 +68,27 @@ export function NfceImportModal({
     try {
       const result = await shoppingApi.parseReceiptOcr(file);
       if (result.success && result.items?.length > 0) {
-        let itemsList = result.items || [];
+        let itemsList: EditableNfceItem[] = result.items.map(it => ({
+          ...it,
+          quantity: String(it.quantity ?? ''),
+          price: String(it.price ?? ''),
+        }));
         try {
           const pantryItems = await pantryApi.getAll();
-          itemsList = itemsList.map((it: any) => {
+          itemsList = itemsList.map(it => {
             const matched = matchPantryItem(it.name, pantryItems);
             if (matched) {
               return { ...it, originalName: it.name, name: matched.name, unit: matched.unit || it.unit, mappedFrom: matched.name };
             }
             return it;
           });
-        } catch (e) {
-          console.error('Erro ao cruzar com a dispensa:', e);
+        } catch (err) {
+          console.error('Erro ao cruzar com a dispensa:', err);
         }
 
         setNfceItems(itemsList);
-        setNfceTotal(result.total || 0);
-
         const checks: Record<number, boolean> = {};
-        itemsList.forEach((_: any, idx: number) => { checks[idx] = true; });
+        itemsList.forEach((_, idx) => { checks[idx] = true; });
         setSelectedNfceItems(checks);
       } else {
         alert(t('nfce.extractError'));
@@ -79,6 +97,7 @@ export function NfceImportModal({
       alert(t('nfce.ocrError') + (err instanceof Error ? err.message : String(err)));
     }
     setOcrLoading(false);
+    e.target.value = '';
   }
 
   async function handleConfirmNfceImport() {
@@ -94,8 +113,8 @@ export function NfceImportModal({
       const importDateTime = new Date(purchaseDate + 'T12:00:00Z').toISOString();
 
       for (const item of itemsToImport) {
-        const parsedQty = parseFloat(String(item.quantity).replace(',', '.')) || 0;
-        const parsedPrice = item.price ? parseFloat(String(item.price).replace(',', '.')) : 0;
+        const parsedQty = parseDecimal(item.quantity) ?? 0;
+        const parsedPrice = parseDecimal(item.price) ?? 0;
 
         const existing = currentPantry.find(p => p.name.toLowerCase().trim() === item.name.toLowerCase().trim());
         if (existing && existing.id) {
@@ -140,169 +159,119 @@ export function NfceImportModal({
     setIsNfceLoading(false);
   }
 
+  const hasItems = nfceItems.length > 0;
+
   return (
-    <Modal isOpen={isOpen} onClose={handleClose} title={t('nfce.modalTitle')}>
-      {ocrLoading ? (
-        <div className="u-flex u-items-center u-gap-md u-flex-direction-column u-padding-space-lg-0">
-          <div className="skeleton u-width-80 u-height-80 u-border-radius-50" />
-          <span className="u-font-semibold u-text-accent">{t('nfce.processing')}</span>
-          <span className="u-text-sm u-text-secondary u-text-center">
-            {t('nfce.waitGemini')}
-          </span>
-        </div>
-      ) : nfceItems.length > 0 ? (
-        <div className="u-flex u-gap-md u-flex-direction-column u-height-70dvh">
-          <h4 className="u-m-0 u-flex-shrink-0">{t('nfce.confirmTitle')}</h4>
-
-          {/* Scrollable body */}
-          <div className="u-flex-1 u-flex u-gap-md u-overflow-y-auto u-padding-right-4px u-flex-direction-column">
-            <div>
-              <label className="form-label u-text-sm">{t('nfce.purchaseDate')}</label>
-              <input type="date" value={purchaseDate} onChange={(e) => setPurchaseDate(e.target.value)} className="u-w-full u-text-base u-padding-8px" />
+    <Dialog
+      open={isOpen}
+      onClose={handleClose}
+      title={t('nfce.modalTitle')}
+      variant="sheet"
+      size="lg"
+      disableDismiss={isNfceLoading || ocrLoading}
+      footer={
+        hasItems ? (
+          <div className="stack">
+            <div className="row row--between">
+              <strong className="text-base">{t('nfce.totalSelected')}</strong>
+              <strong className="text-success text-lg">{formatCurrency(nfceTotal)}</strong>
             </div>
-
-            <div className="flex flex-col gap-sm u-border-1px-solid-rgba-255-255-255-0-08 u-border-radius-border-radius-md u-padding-8px">
-              {nfceItems.map((item, idx) => (
-                <div
-                  key={idx}
-                  className="flex flex-col gap-xs"
-                  style={{
-                    borderBottom: '1px solid rgba(255,255,255,0.05)',
-                    paddingBottom: '8px',
-                    marginBottom: '8px',
-                    border: item.requiresManualReview ? '1px solid var(--accent-danger)' : 'none',
-                    padding: item.requiresManualReview ? '8px' : '0',
-                    borderRadius: item.requiresManualReview ? 'var(--border-radius-sm)' : '0',
-                    background: item.requiresManualReview ? 'rgba(239, 68, 68, 0.05)' : 'transparent'
-                  }}
-                >
-                  {item.requiresManualReview && (
-                    <div className="u-text-xs u-text-danger u-font-bold u-margin-bottom-4px">
-                      {t('nfce.manualReviewWarning')}
-                    </div>
-                  )}
-                  <div className="flex items-center gap-sm">
-                    <input
-                      type="checkbox"
-                      checked={!!selectedNfceItems[idx]}
-                      onChange={() => {
-                        const nextChecks = { ...selectedNfceItems, [idx]: !selectedNfceItems[idx] };
-                        setSelectedNfceItems(nextChecks);
-                        const newTotal = nfceItems.reduce((sum, it, i) => {
-                          if (!nextChecks[i]) return sum;
-                          return sum + (parseFloat(String(it.price).replace(',', '.')) || 0) * (parseFloat(String(it.quantity).replace(',', '.')) || 0);
-                        }, 0);
-                        setNfceTotal(newTotal);
-                      }}
-                      className="u-transform-scale-1-1"
-                    />
-                    <input
-                      type="text"
-                      value={item.name}
-                      onChange={(e) => {
-                        const updated = [...nfceItems];
-                        updated[idx].name = e.target.value;
-                        setNfceItems(updated);
-                      }}
-                      placeholder={t('nfce.productNamePlaceholder')}
-                      className="u-flex-1 u-text-sm u-padding-4px-8px"
-                    />
-                  </div>
-                  {item.mappedFrom && (
-                    <div className="u-text-xs u-text-success u-font-semibold u-padding-left-24px u-margin-top-2px u-margin-bottom-4px">
-                      {t('nfce.mappedFrom', { name: item.mappedFrom })}
-                    </div>
-                  )}
-
-                  <div className="grid grid-3 u-gap-6px u-padding-left-24px">
-                    <div>
-                      <label className="u-text-secondary u-font-size-0-7rem">{t('nfce.qty')}</label>
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        value={item.quantity}
-                        onChange={(e) => {
-                          const updated = [...nfceItems];
-                          updated[idx].quantity = e.target.value;
-                          setNfceItems(updated);
-                          const newTotal = updated.reduce((sum, it, i) => {
-                            if (!selectedNfceItems[i]) return sum;
-                            return sum + (parseFloat(String(it.price).replace(',', '.')) || 0) * (parseFloat(String(it.quantity).replace(',', '.')) || 0);
-                          }, 0);
-                          setNfceTotal(newTotal);
-                        }}
-                        className="u-text-sm u-padding-4px-6px"
-                      />
-                    </div>
-                    <div>
-                      <label className="u-text-secondary u-font-size-0-7rem">{t('nfce.unit')}</label>
-                      <input
-                        type="text"
-                        value={item.unit}
-                        onChange={(e) => {
-                          const updated = [...nfceItems];
-                          updated[idx].unit = e.target.value;
-                          setNfceItems(updated);
-                        }}
-                        className="u-text-sm u-padding-4px-6px"
-                      />
-                    </div>
-                    <div>
-                      <label className="u-text-secondary u-font-size-0-7rem">{t('nfce.unitPrice')}</label>
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        value={item.price}
-                        onChange={(e) => {
-                          const updated = [...nfceItems];
-                          updated[idx].price = e.target.value;
-                          setNfceItems(updated);
-                          const newTotal = updated.reduce((sum, it, i) => {
-                            if (!selectedNfceItems[i]) return sum;
-                            return sum + (parseFloat(String(it.price).replace(',', '.')) || 0) * (parseFloat(String(it.quantity).replace(',', '.')) || 0);
-                          }, 0);
-                          setNfceTotal(newTotal);
-                        }}
-                        className="u-text-sm u-padding-4px-6px"
-                      />
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Sticky footer */}
-          <div className="u-flex-shrink-0 border-top-light-strong u-padding-top-space-sm">
-            <div className="flex justify-between items-center u-mb-sm">
-              <strong className="u-text-base">{t('nfce.totalSelected')}</strong>
-              <strong className="u-text-success u-text-lg">{formatCurrency(nfceTotal)}</strong>
-            </div>
-
-            <div className="flex gap-md">
-              <Button type="button" variant="secondary" className="u-flex-1" onClick={handleClose}>{t('common:action.cancel')}</Button>
-              <Button type="button" variant="primary" className="u-flex-1" onClick={handleConfirmNfceImport} disabled={isNfceLoading}>
+            <div className="action-row">
+              <Button type="button" variant="secondary" onClick={handleClose} disabled={isNfceLoading}>{t('common:action.cancel')}</Button>
+              <Button type="button" variant="primary" onClick={handleConfirmNfceImport} disabled={isNfceLoading}>
                 {isNfceLoading ? t('nfce.importingBtn') : t('nfce.confirmBtn')}
               </Button>
             </div>
           </div>
+        ) : !ocrLoading ? (
+          <div className="action-row">
+            <Button type="button" variant="secondary" onClick={handleClose}>{t('common:action.cancel')}</Button>
+          </div>
+        ) : undefined
+      }
+    >
+      {ocrLoading ? (
+        <div className="loading-block">
+          <div className="skeleton loading-block-spinner" />
+          <span className="font-semibold text-accent">{t('nfce.processing')}</span>
+          <span className="text-sm text-secondary">{t('nfce.waitGemini')}</span>
         </div>
-      ) : (
-        <div className="flex flex-col gap-md">
-          <p className="u-text-sm u-text-secondary">
-            {t('nfce.description')}
-          </p>
+      ) : hasItems ? (
+        <div className="stack stack--md">
+          <h4 className="m-0">{t('nfce.confirmTitle')}</h4>
 
-          <label className="btn btn-primary u-flex u-w-full u-p-md u-justify-center u-gap-sm u-items-center u-cursor-pointer u-font-size-0-95rem">
-            {t('nfce.takePhotoBtn')}
-            <input type="file" accept="image/*" capture="environment" onChange={handleOcrUpload} className="u-display-none" />
-          </label>
+          <FormField label={t('nfce.purchaseDate')}>
+            <input type="date" value={purchaseDate} onChange={(e) => setPurchaseDate(e.target.value)} />
+          </FormField>
 
-          <div className="flex gap-md u-mt-sm">
-            <Button type="button" variant="secondary" className="u-flex-1" onClick={handleClose}>{t('common:action.cancel')}</Button>
+          <div className="stack">
+            {nfceItems.map((item, idx) => (
+              <div
+                key={idx}
+                className={`p-sm ${item.requiresManualReview ? 'notice notice--danger' : 'list-row--card'}`}
+                style={{ borderRadius: 'var(--border-radius-md)' }}
+              >
+                {item.requiresManualReview && (
+                  <div className="text-xs font-bold mb-xs">{t('nfce.manualReviewWarning')}</div>
+                )}
+                <div className="row">
+                  <input
+                    type="checkbox"
+                    checked={!!selectedNfceItems[idx]}
+                    onChange={() => setSelectedNfceItems(prev => ({ ...prev, [idx]: !prev[idx] }))}
+                    aria-label={item.name}
+                  />
+                  <input
+                    type="text"
+                    value={item.name}
+                    onChange={(e) => updateItem(idx, { name: e.target.value })}
+                    placeholder={t('nfce.productNamePlaceholder')}
+                    className="control-sm grow"
+                  />
+                </div>
+                {item.mappedFrom && (
+                  <div className="text-xs text-success font-semibold mt-xs">
+                    {t('nfce.mappedFrom', { name: item.mappedFrom })}
+                  </div>
+                )}
+
+                <div className="form-row form-row--3 mt-sm" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
+                  <FormField label={t('nfce.qty')}>
+                    <NumberInput
+                      value={item.quantity}
+                      onChange={(e) => updateItem(idx, { quantity: e.target.value })}
+                      className="control-sm"
+                    />
+                  </FormField>
+                  <FormField label={t('nfce.unit')}>
+                    <input
+                      type="text"
+                      value={item.unit}
+                      onChange={(e) => updateItem(idx, { unit: e.target.value })}
+                      className="control-sm"
+                    />
+                  </FormField>
+                  <FormField label={t('nfce.unitPrice')}>
+                    <NumberInput
+                      value={item.price}
+                      onChange={(e) => updateItem(idx, { price: e.target.value })}
+                      className="control-sm"
+                    />
+                  </FormField>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
+      ) : (
+        <div className="stack stack--md">
+          <p className="text-sm text-secondary m-0">{t('nfce.description')}</p>
+          <label className="btn btn-primary btn-lg file-button w-full">
+            {t('nfce.takePhotoBtn')}
+            <input type="file" accept="image/*" capture="environment" onChange={handleOcrUpload} />
+          </label>
+        </div>
       )}
-    </Modal>
+    </Dialog>
   );
 }

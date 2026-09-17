@@ -21,11 +21,17 @@ export function makeTimeoutSignal(ms: number = REQUEST_TIMEOUT_MS): AbortSignal 
     : undefined;
 }
 
+declare global {
+  // Injetado pelo `define` do vite.config.ts em build e dev. Lido daqui (e não de
+  // `import.meta.env`) porque o Jest/ts-jest não suporta `import.meta` em CommonJS e as suítes
+  // que importam a API nem chegavam a rodar.
+  // eslint-disable-next-line no-var
+  var __HOMESYNC_API_BASE__: string | undefined;
+}
+
 export function getApiBase(): string {
-  // O valor é embutido pelo Vite via `define` (vite.config.ts). Em testes (Node/jest),
-  // resolve direto do process.env. No WebView do mobile não há `process` em runtime,
-  // por isso NÃO usamos `typeof process` aqui (zerava a URL e caía no /api/v1 relativo).
-  const envApiBase = process.env.VITE_API_BASE_URL as string | undefined;
+  const envApiBase = (globalThis.__HOMESYNC_API_BASE__
+    || (typeof process !== 'undefined' ? process.env?.VITE_API_BASE_URL : undefined)) as string | undefined;
   
   if (typeof window !== 'undefined' && !isCapacitor()) {
     if (envApiBase && envApiBase.includes('ngrok-free.app')) {
@@ -168,6 +174,16 @@ export async function cacheGetResult(endpoint: string, result: any): Promise<voi
   }
 }
 
+const etagCache = new Map<string, string>();
+const memoryCache = new Map<string, any>();
+
+// Os caches são chaveados só por endpoint — dados de um usuário/perfil NÃO podem vazar para o
+// próximo na mesma sessão de página (R19-A5). Chamado no logout e na troca de usuário/perfil.
+export function clearApiCaches(): void {
+  etagCache.clear();
+  memoryCache.clear();
+}
+
 export function clearSessionAndLogout(): Error {
   localStorage.removeItem('currentUser');
   localStorage.removeItem('jwtToken');
@@ -189,16 +205,6 @@ export async function handleAuthRefresh(apiBase: string, url: string, config: Re
     return fetch(url, { ...config, headers: retryHeaders, signal: makeTimeoutSignal() });
   }
   return null;
-}
-
-const etagCache = new Map<string, string>();
-const memoryCache = new Map<string, any>();
-
-// Os caches são chaveados só por endpoint — dados de um usuário/perfil NÃO podem vazar para o
-// próximo na mesma sessão de página (R19-A5). Chamado no logout e na troca de usuário/perfil.
-export function clearApiCaches(): void {
-  etagCache.clear();
-  memoryCache.clear();
 }
 
 // Cap simples de tamanho: descarta a entrada mais antiga (Map preserva ordem de inserção).

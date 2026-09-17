@@ -9,6 +9,7 @@
     "tabPurchases": "🧾 Purchases",
     "tabExpenses": "📈 Expenses",
     "activeList": "📋 Active List:",
+    "currentList": "Current list",
     "newList": "🆕 New List",
     "selectList": "Select List",
     "createList": "Create New List",
@@ -140,5 +141,26 @@
   },
   "scope": {
     "wholeBranch": "All"
+  },
+  "reconcile": {
+    "title": "Reconcile Receipt",
+    "back": "Back",
+    "notFoundTitle": "Record not found",
+    "notFoundMsg": "Open reconciliation from a purchase in the Purchases tab.",
+    "intro": "To reconcile the purchase from <strong>{{date}}</strong>, upload a photo or file of the receipt.",
+    "uploadBtn": "📷 Upload receipt photo",
+    "reading": "Reading receipt...",
+    "expectedItems": "Expected items: {{count}}",
+    "receiptItems": "Items on receipt: {{count}}",
+    "receiptTotal": "Receipt total",
+    "checksumWarning": "⚠️ The sum of the items does not match the total.",
+    "expected": "Expected: {{qty}} {{unit}} ({{price}})",
+    "extra": "Extra: {{qty}} {{unit}} ({{price}})",
+    "read": "Read: {{qty}} {{unit}} ({{price}})",
+    "acceptBtn": "Accept",
+    "cancelBtn": "Cancel",
+    "confirmBtn": "Confirm all",
+    "saving": "Saving...",
+    "notImplemented": "Saving the reconciliation is not available yet — nothing was changed."
   }
 }

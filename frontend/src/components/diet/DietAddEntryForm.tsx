@@ -4,9 +4,10 @@ import { getErrorMessage } from '../../utils/getErrorMessage';
 import { Recipe, PantryItem, DietEntry } from '../../types';
 import { useSnackbar } from '../../context/SnackbarContext';
 import { calcRecipeMacros } from '../../utils/macroCalculator';
-import { Button } from '../ui';
+import { ActionRow, Button, FormField, NumberInput } from '../ui';
 import { useTranslation } from 'react-i18next';
 import { useForm } from 'react-hook-form';
+import { parseDecimal, formatDecimalInput } from '../../utils/number';
 
 export interface DietPrefillValues {
   inputType?: string;
@@ -43,6 +44,8 @@ type DietEntryInputs = {
   fats: string;
   deductFromPantry: boolean;
 };
+
+const num = (v: string) => parseDecimal(v) ?? 0;
 
 export function DietAddEntryForm({
   recipes,
@@ -111,10 +114,10 @@ export function DietAddEntryForm({
         setValue('unit', 'porção');
         setValue('quantity', '1');
         const macros = calcRecipeMacros(r.ingredients || [], r.servings || 1, 1);
-        setValue('calories', String(macros.calories));
-        setValue('carbs', String(macros.carbs));
-        setValue('proteins', String(macros.protein));
-        setValue('fats', String(macros.fat));
+        setValue('calories', formatDecimalInput(macros.calories));
+        setValue('carbs', formatDecimalInput(macros.carbs));
+        setValue('proteins', formatDecimalInput(macros.protein));
+        setValue('fats', formatDecimalInput(macros.fat));
       }
     } else if (inputType === 'dispensa' && selectedPantryId) {
       const p = pantryRef.current.find(x => x.id === selectedPantryId);
@@ -123,10 +126,10 @@ export function DietAddEntryForm({
         setValue('unit', p.unit);
         setValue('quantity', '100');
         if (p.macrosPer100) {
-          setValue('calories', String(p.macrosPer100.calories));
-          setValue('carbs', String(p.macrosPer100.carbs));
-          setValue('proteins', String(p.macrosPer100.proteins ?? ''));
-          setValue('fats', String(p.macrosPer100.fats ?? ''));
+          setValue('calories', formatDecimalInput(p.macrosPer100.calories));
+          setValue('carbs', formatDecimalInput(p.macrosPer100.carbs));
+          setValue('proteins', formatDecimalInput(p.macrosPer100.proteins ?? null));
+          setValue('fats', formatDecimalInput(p.macrosPer100.fats ?? null));
         }
       }
     }
@@ -135,29 +138,31 @@ export function DietAddEntryForm({
   async function handleAddEntry(data: DietEntryInputs) {
     if (!data.name || !data.quantity) return;
 
+    const quantity = num(data.quantity);
     let factor = 1;
-    if (data.inputType === 'dispensa') factor = parseFloat(data.quantity) / 100;
-    else if (data.inputType === 'receita') factor = parseFloat(data.quantity);
+    if (data.inputType === 'dispensa') factor = quantity / 100;
+    else if (data.inputType === 'receita') factor = quantity;
+    const scale = data.inputType !== 'manual' ? factor : 1;
 
     const newEntry: DietEntry = {
       entryType: data.inputType === 'receita' ? 'recipe' : 'product',
       recipeId: data.inputType === 'receita' ? data.selectedRecipeId : null,
       title: data.name,
-      quantity: parseFloat(data.quantity),
+      quantity,
       unit: data.unit,
       time: data.hour,
       macros: {
-        calories: Math.round((parseFloat(data.calories) || 0) * (data.inputType !== 'manual' ? factor : 1)),
-        carbs:    Math.round((parseFloat(data.carbs)    || 0) * (data.inputType !== 'manual' ? factor : 1)),
-        proteins: Math.round((parseFloat(data.proteins) || 0) * (data.inputType !== 'manual' ? factor : 1)),
-        fats:     Math.round((parseFloat(data.fats)     || 0) * (data.inputType !== 'manual' ? factor : 1))
+        calories: Math.round(num(data.calories) * scale),
+        carbs:    Math.round(num(data.carbs)    * scale),
+        proteins: Math.round(num(data.proteins) * scale),
+        fats:     Math.round(num(data.fats)     * scale)
       }
     };
 
     try {
       await dietApi.addEntry(date, newEntry);
       if (data.inputType === 'dispensa' && data.deductFromPantry && data.selectedPantryId) {
-        await pantryApi.deduct(data.selectedPantryId, parseFloat(data.quantity));
+        await pantryApi.deduct(data.selectedPantryId, quantity);
       }
       onEntryAdded();
       reset({
@@ -190,10 +195,10 @@ export function DietAddEntryForm({
         setValue('name', n || '');
         setValue('unit', u || 'g');
         setValue('quantity', '100');
-        setValue('calories', String(macros.calories || ''));
-        setValue('carbs', String(macros.carbs || ''));
-        setValue('proteins', String(macros.proteins || ''));
-        setValue('fats', String(macros.fats || ''));
+        setValue('calories', formatDecimalInput(macros.calories ?? null));
+        setValue('carbs', formatDecimalInput(macros.carbs ?? null));
+        setValue('proteins', formatDecimalInput(macros.proteins ?? null));
+        setValue('fats', formatDecimalInput(macros.fats ?? null));
         showSnackbar(t('form.ocrSuccess'), 'success');
       } else {
         showSnackbar(t('form.ocrWarning'), 'warning');
@@ -205,66 +210,82 @@ export function DietAddEntryForm({
     e.target.value = '';
   }
 
+  const required = t('common:validation.required');
+
   return (
-    <div className="glass-card u-p-md">
+    <div className="glass-card p-md">
       <h3>{t('form.title')}</h3>
-      <div className="flex gap-sm u-margin-space-md-0">
+      <ActionRow compact className="mt-sm mb-md">
         {(['manual', 'receita', 'dispensa'] as const).map(type => (
-          <Button key={type} type="button" variant={inputType === type ? 'primary' : 'secondary'} className="u-flex-1" onClick={() => setValue('inputType', type)}>
+          <Button key={type} type="button" variant={inputType === type ? 'primary' : 'secondary'} onClick={() => setValue('inputType', type)}>
             {type === 'manual' ? t('form.typeManual') : type === 'receita' ? t('form.typeRecipe') : t('form.typePantry')}
           </Button>
         ))}
-      </div>
-      <form onSubmit={handleSubmit(handleAddEntry)} className="flex flex-col gap-sm">
+      </ActionRow>
+      <form onSubmit={handleSubmit(handleAddEntry)} className="stack" noValidate>
         {inputType === 'receita' && (
-          <div>
-            <label className="form-label">{t('form.selectRecipeLabel')}</label>
+          <FormField label={t('form.selectRecipeLabel')} error={errors.selectedRecipeId ? required : undefined}>
             <select {...register('selectedRecipeId', { required: true })}>
               <option value="">{t('form.selectRecipeOption')}</option>
               {recipes.map(r => <option key={r.id} value={r.id}>{r.title}</option>)}
             </select>
-          </div>
+          </FormField>
         )}
         {inputType === 'dispensa' && (
-          <div>
-            <label className="form-label">{t('form.selectPantryLabel')}</label>
+          <FormField label={t('form.selectPantryLabel')} error={errors.selectedPantryId ? required : undefined}>
             <select {...register('selectedPantryId', { required: true })}>
               <option value="">{t('form.selectPantryOption')}</option>
               {pantryItems.map(p => <option key={p.id} value={p.id}>{p.name} ({p.quantity} {p.unit})</option>)}
             </select>
-          </div>
+          </FormField>
         )}
-        <div>
-          <label className="form-label">{t('form.nameLabel')}</label>
+        <FormField label={t('form.nameLabel')} error={errors.name ? required : undefined}>
           <input type="text" placeholder={t('form.namePlaceholder')} {...register('name', { required: isManual })} disabled={!isManual} />
+        </FormField>
+        <div className="form-row form-row--3">
+          <FormField label={t('form.qtyLabel')} error={errors.quantity ? required : undefined}>
+            <NumberInput placeholder="100" {...register('quantity', { required: true })} />
+          </FormField>
+          <FormField label={t('form.unitLabel')} error={errors.unit ? required : undefined}>
+            <input type="text" {...register('unit', { required: isManual })} disabled={!isManual} />
+          </FormField>
+          <FormField label={t('form.timeLabel')} error={errors.hour ? required : undefined}>
+            <input type="time" {...register('hour', { required: true })} />
+          </FormField>
         </div>
-        <div className="grid grid-3 u-gap-sm">
-          <div><label className="form-label">{t('form.qtyLabel')}</label><input type="number" step="any" placeholder="100" {...register('quantity', { required: true })} /></div>
-          <div><label className="form-label">{t('form.unitLabel')}</label><input type="text" {...register('unit', { required: isManual })} disabled={!isManual} /></div>
-          <div><label className="form-label">{t('form.timeLabel')}</label><input type="time" {...register('hour', { required: true })} /></div>
-        </div>
-        <div className="grid grid-4 u-gap-xs">
-          <div><label className="form-label u-text-xs">{t('form.kcal')}</label><input type="number" step="any" {...register('calories', { required: isManual })} disabled={!isManual} /></div>
-          <div><label className="form-label u-text-xs">{t('form.carbs')}</label><input type="number" step="any" {...register('carbs', { required: isManual })} disabled={!isManual} /></div>
-          <div><label className="form-label u-text-xs">{t('form.proteins')}</label><input type="number" step="any" {...register('proteins', { required: isManual })} disabled={!isManual} /></div>
-          <div><label className="form-label u-text-xs">{t('form.fats')}</label><input type="number" step="any" {...register('fats', { required: isManual })} disabled={!isManual} /></div>
+        <div className="form-row form-row--4" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
+          <FormField label={t('form.kcal')} error={errors.calories ? required : undefined}>
+            <NumberInput {...register('calories', { required: isManual })} disabled={!isManual} />
+          </FormField>
+          <FormField label={t('form.carbs')} error={errors.carbs ? required : undefined}>
+            <NumberInput {...register('carbs', { required: isManual })} disabled={!isManual} />
+          </FormField>
+          <FormField label={t('form.proteins')} error={errors.proteins ? required : undefined}>
+            <NumberInput {...register('proteins', { required: isManual })} disabled={!isManual} />
+          </FormField>
+          <FormField label={t('form.fats')} error={errors.fats ? required : undefined}>
+            <NumberInput {...register('fats', { required: isManual })} disabled={!isManual} />
+          </FormField>
         </div>
         {inputType === 'dispensa' && (
-          <label className="u-flex u-items-center u-gap-2 u-text-base u-cursor-pointer u-margin-top-5">
+          <label className="custom-checkbox-container">
             <input type="checkbox" {...register('deductFromPantry')} />
-            {t('form.deductPantryLabel')}
+            <span className="custom-checkbox-indicator" />
+            <span>{t('form.deductPantryLabel')}</span>
           </label>
         )}
         {inputType === 'manual' && (
-          <div className="u-p-sm u-margin-top-10 u-background-bg-secondary u-border-radius-border-radius-md">
-            <label className="form-label u-flex u-justify-between u-items-center">
-              <span>{t('form.ocrLabel')}</span>
-              {ocrLoading && <span className="u-text-sm">{t('form.ocrProcessing')}</span>}
+          <FormField
+            label={t('form.ocrLabel')}
+            labelAction={ocrLoading ? <span className="text-xs text-secondary">{t('form.ocrProcessing')}</span> : undefined}
+          >
+            <label className="btn btn-secondary file-button w-full">
+              📷 {t('form.ocrLabel')}
+              <input type="file" accept="image/*" onChange={handleOcrUpload} disabled={ocrLoading} />
             </label>
-            <input type="file" accept="image/*" onChange={handleOcrUpload} disabled={ocrLoading} />
-          </div>
+          </FormField>
         )}
-        <Button type="submit" variant="primary" className="u-mt-xs">{t('form.submitBtn')}</Button>
+        <Button type="submit" variant="primary" className="mt-xs">{t('form.submitBtn')}</Button>
       </form>
     </div>
   );

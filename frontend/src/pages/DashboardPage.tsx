@@ -1,6 +1,6 @@
 import { useState, useMemo, lazy, Suspense } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button } from '../components/ui';
+import { Button, PageHeader } from '../components/ui';
 import { useTranslation } from 'react-i18next';
 import { formatCurrency } from '../i18n/format';
 import { useDashboardData } from '../hooks/useDashboardData';
@@ -53,78 +53,67 @@ export default function DashboardPage({ profileId }: DashboardPageProps) {
 
   if (loading) {
     return (
-      <div className="u-p-lg">
-        <h1 className="section-title">{t('loading')}</h1>
-        <div className="skeleton u-w-full u-mb-md u-height-120" />
-        <div className="skeleton u-w-full u-height-350" />
+      <div>
+        <PageHeader title={t('loading')} />
+        <div className="skeleton w-full mb-md" style={{ height: 120 }} />
+        <div className="skeleton w-full" style={{ height: 350 }} />
       </div>
     );
   }
 
+  const stats = [
+    { icon: '💸', label: t('metrics.spent'), value: formatCurrency(totalSpent), cls: 'text-accent' },
+    { icon: '🧊', label: t('metrics.pantryValue'), value: formatCurrency(pantryTotalValue), cls: 'text-success' },
+    { icon: '⚠️', label: t('metrics.wastedRisk'), value: formatCurrency(wastedValue), cls: 'text-warning' },
+    { icon: '🛒', label: t('metrics.nextPurchase'), value: formatCurrency(estimatedNextPurchase), cls: 'text-info' },
+  ];
+
+  const pendingShopping = shoppingList.filter(x => !x.isChecked);
+  const dateLocale = i18n.language === 'en' ? 'en-US' : 'pt-BR';
+
   return (
-    <div className="u-flex u-gap-lg u-flex-direction-column">
-      <div>
-        <h1 className="section-title u-m-0">
-          <span className="text-gradient">{t('title')}</span>
-        </h1>
-        <p className="section-subtitle u-margin-4px-0-0-0">{t('subtitle')}</p>
-      </div>
+    <div className="stack stack--lg">
+      <PageHeader title={t('title')} subtitle={t('subtitle')} className="m-0" />
 
       {/* Grid de Cards de Métricas */}
-      <div className="grid grid-4 u-gap-md">
-        <div className="glass-card u-p-md">
-          <div className="u-font-size-1-8rem u-margin-bottom-8px">💸</div>
-          <span className="u-text-sm u-text-secondary u-text-transform-uppercase">{t('metrics.spent')}</span>
-          <h2 className="u-text-accent u-margin-top-4px">{formatCurrency(totalSpent)}</h2>
-        </div>
-
-        <div className="glass-card u-p-md">
-          <div className="u-font-size-1-8rem u-margin-bottom-8px">🧊</div>
-          <span className="u-text-sm u-text-secondary u-text-transform-uppercase">{t('metrics.pantryValue')}</span>
-          <h2 className="u-color-success u-margin-top-4px">{formatCurrency(pantryTotalValue)}</h2>
-        </div>
-
-        <div className="glass-card u-p-md">
-          <div className="u-font-size-1-8rem u-margin-bottom-8px">⚠️</div>
-          <span className="u-text-sm u-text-secondary u-text-transform-uppercase">{t('metrics.wastedRisk')}</span>
-          <h2 className="u-text-warning u-margin-top-4px">{formatCurrency(wastedValue)}</h2>
-        </div>
-
-        <div className="glass-card u-p-md">
-          <div className="u-font-size-1-8rem u-margin-bottom-8px">🛒</div>
-          <span className="u-text-sm u-text-secondary u-text-transform-uppercase">{t('metrics.nextPurchase')}</span>
-          <h2 className="u-color-info u-margin-top-4px">{formatCurrency(estimatedNextPurchase)}</h2>
-        </div>
+      <div className="grid grid-4 u-gap-md" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
+        {stats.map(stat => (
+          <div key={stat.label} className="glass-card p-md stat-card">
+            <div className="stat-card-icon">{stat.icon}</div>
+            <span className="stat-card-label">{stat.label}</span>
+            <h2 className={`stat-card-value ${stat.cls}`}>{stat.value}</h2>
+          </div>
+        ))}
       </div>
 
       {/* Seção Principal de Gráficos */}
       <div className="grid grid-2 u-gap-lg">
         {/* Gráfico de Barras - Histórico Mensal */}
-        <div className="glass-card u-p-lg u-flex u-min-height-320px u-flex-direction-column">
-          <h3 className="u-mb-lg">{t('charts.monthlyTitle')}</h3>
+        <div className="glass-card p-lg stack" style={{ minHeight: 320 }}>
+          <h3 className="mb-sm">{t('charts.monthlyTitle')}</h3>
           {monthlyExpenses.length > 0 ? (
-            <div className="u-flex-1 u-min-height-220px">
-              <Suspense fallback={<div className="skeleton u-h-full u-w-full u-border-radius-8px" />}>
+            <div className="grow" style={{ minHeight: 220 }}>
+              <Suspense fallback={<div className="skeleton w-full" style={{ height: 220 }} />}>
                 <MonthlyExpensesChart data={monthlyExpenses} formatCurrency={formatCurrency} tooltipLabel={t('charts.tooltipSpent')} />
               </Suspense>
             </div>
           ) : (
-            <div className="empty-state u-flex-1 u-flex u-items-center u-justify-center u-flex-direction-column">
+            <div className="empty-state grow">
               <div className="empty-state-icon">📊</div>
               <p>{t('charts.noMonthlyData')}</p>
             </div>
           )}
         </div>
 
-        {/* Gráfico de Pizza/Rosca - Divisão por Categoria */}
-        <div className="glass-card u-p-lg u-flex u-min-height-320px u-flex-direction-column">
-          <h3 className="u-mb-lg">{t('charts.categoryTitle')}</h3>
+        {/* Gráfico de Rosca - Divisão por Categoria */}
+        <div className="glass-card p-lg stack" style={{ minHeight: 320 }}>
+          <h3 className="mb-sm">{t('charts.categoryTitle')}</h3>
 
           {tagPercentages.length > 0 ? (
-            <div className="u-flex-1 u-flex u-items-center u-gap-lg u-flex-wrap">
-              <div className="u-position-relative u-width-130px u-height-130px u-flex-shrink-0">
+            <div className="row row--wrap grow" style={{ gap: 'var(--space-lg)' }}>
+              <div className="shrink-0" style={{ position: 'relative', width: 130, height: 130 }}>
                 <svg viewBox="0 0 42 42" width="100%" height="100%">
-                  <circle cx="21" cy="21" r="15.915" fill="transparent" stroke="rgba(255,255,255,0.05)" strokeWidth="4" />
+                  <circle cx="21" cy="21" r="15.915" fill="transparent" stroke="var(--border-color)" strokeWidth="4" />
                   {(() => {
                     let accumulatedPercent = 0;
                     return tagPercentages.map((item, idx) => {
@@ -138,10 +127,10 @@ export default function DashboardPage({ profileId }: DashboardPageProps) {
                           cx="21" cy="21" r="15.915"
                           fill="transparent"
                           stroke={color}
-                          strokeWidth={activeTagIndex === idx ? "5.5" : "4"}
+                          strokeWidth={activeTagIndex === idx ? '5.5' : '4'}
                           strokeDasharray={strokeDasharray}
                           strokeDashoffset={strokeDashoffset}
-                          className="u-cursor-pointer u-transition-stroke-width-0-2s-ease"
+                          style={{ cursor: 'pointer', transition: 'stroke-width 0.2s ease' }}
                           onMouseEnter={() => setActiveTagIndex(idx)}
                           onMouseLeave={() => setActiveTagIndex(null)}
                           onTouchStart={() => setActiveTagIndex(idx)}
@@ -150,47 +139,44 @@ export default function DashboardPage({ profileId }: DashboardPageProps) {
                     });
                   })()}
                 </svg>
-                <div className="u-flex u-items-center u-justify-center u-position-absolute u-inset-0 u-flex-direction-column u-pointer-events-none">
+                <div className="stack text-center" style={{ position: 'absolute', inset: 0, alignItems: 'center', justifyContent: 'center', gap: 0, pointerEvents: 'none' }}>
                   {activeTagIndex !== null && tagPercentages[activeTagIndex] ? (
                     <>
-                      <span className="u-text-xs u-text-accent u-font-bold u-text-transform-capitalize">
-                        {tagPercentages[activeTagIndex].name}
-                      </span>
-                      <span className="u-text-sm u-font-bold">
-                        {Math.round(tagPercentages[activeTagIndex].percent)}%
-                      </span>
+                      <span className="text-xs text-accent font-bold text-capitalize">{tagPercentages[activeTagIndex].name}</span>
+                      <span className="text-sm font-bold">{Math.round(tagPercentages[activeTagIndex].percent)}%</span>
                     </>
                   ) : (
                     <>
-                      <span className="u-text-secondary u-font-size-0-65rem u-text-transform-uppercase">{t('charts.tags')}</span>
-                      <span className="u-text-base u-font-bold">{tagPercentages.length}</span>
+                      <span className="stat-card-label">{t('charts.tags')}</span>
+                      <span className="text-base font-bold">{tagPercentages.length}</span>
                     </>
                   )}
                 </div>
               </div>
 
-              <div className="u-flex-1 u-flex u-flex-direction-column u-gap-8px u-min-width-150px">
+              <div className="stack stack--xs grow" style={{ minWidth: 150 }}>
                 {tagPercentages.slice(0, 4).map((item, idx) => {
                   const color = CATEGORY_COLORS[idx % CATEGORY_COLORS.length];
                   return (
                     <div
                       key={idx}
-                      className="flex justify-between items-center u-text-sm" style={{ cursor: 'pointer', padding: '4px 8px', borderRadius: '6px', background: activeTagIndex === idx ? 'rgba(255, 255, 255, 0.05)' : 'transparent', transition: 'background 0.2s ease' }}
+                      className="row row--between text-sm p-sm"
+                      style={{ cursor: 'pointer', borderRadius: 6, background: activeTagIndex === idx ? 'var(--bg-soft-hover)' : 'transparent', transition: 'background 0.2s ease' }}
                       onMouseEnter={() => setActiveTagIndex(idx)}
                       onMouseLeave={() => setActiveTagIndex(null)}
                     >
-                      <span className="flex items-center gap-sm">
-                        <span style={{ width: 10, height: 10, borderRadius: '50%', background: color, display: 'inline-block' }} />
-                        <span className="u-text-transform-capitalize">{item.name}</span>
+                      <span className="row grow">
+                        <span className="shrink-0" style={{ width: 10, height: 10, borderRadius: '50%', background: color, display: 'inline-block' }} />
+                        <span className="text-capitalize text-truncate">{item.name}</span>
                       </span>
-                      <strong className="u-text-primary">{formatCurrency(item.value)} ({Math.round(item.percent)}%)</strong>
+                      <strong className="shrink-0">{formatCurrency(item.value)} ({Math.round(item.percent)}%)</strong>
                     </div>
                   );
                 })}
               </div>
             </div>
           ) : (
-            <div className="empty-state u-flex-1 u-padding-0">
+            <div className="empty-state grow">
               <div className="empty-state-icon">🛒</div>
               <p>{t('charts.noCategoryData')}</p>
             </div>
@@ -200,58 +186,58 @@ export default function DashboardPage({ profileId }: DashboardPageProps) {
 
       {/* Alertas Rápidos e Itens Críticos */}
       <div className="grid grid-2 u-gap-lg">
-        <div className="glass-card u-p-md">
+        <div className="glass-card p-md">
           <h3>{t('alerts.urgentTitle')}</h3>
           {expiringItems.length > 0 ? (
-            <div className="u-mt-md">
+            <div className="mt-sm">
               {expiringItems.slice(0, 4).map(item => (
-                <div key={item.id} className="flex justify-between items-center u-padding-8px-0 u-border-bottom-1px-solid-border-color">
-                  <div>
-                    <h4 className="u-m-0">{item.name}</h4>
-                    <span className="u-text-sm u-text-secondary">
+                <div key={item.id} className="list-row">
+                  <div className="list-row-main">
+                    <h4 className="list-row-title">{item.name}</h4>
+                    <span className="list-row-meta">
                       {t('alerts.qty')} {item.quantity} {item.unit} | {t('alerts.price')} {formatCurrency(item.price || 0)}
                     </span>
                   </div>
-                  <span className="u-text-sm u-font-bold u-padding-2px-8px u-border-radius-border-radius-full u-background-rgba-239-68-68-0-15 u-color-danger">
-                    {t('alerts.expires')} {item.expirationDate ? new Date(item.expirationDate).toLocaleDateString(i18n.language === 'en' ? 'en-US' : 'pt-BR') : ''}
+                  <span className="tag tag-danger">
+                    {t('alerts.expires')} {item.expirationDate ? new Date(item.expirationDate).toLocaleDateString(dateLocale) : ''}
                   </span>
                 </div>
               ))}
-              <Button variant="secondary" size="sm" className="u-w-full u-mt-md" onClick={() => navigate('/pantry')}>
+              <Button variant="secondary" size="sm" className="w-full mt-md" onClick={() => navigate('/pantry')}>
                 {t('alerts.goToPantry')}
               </Button>
             </div>
           ) : (
-            <div className="empty-state u-padding-space-lg-0">
+            <div className="empty-state">
               <div className="empty-state-icon">✅</div>
               <p>{t('alerts.allGood')}</p>
             </div>
           )}
         </div>
 
-        <div className="glass-card u-p-md">
+        <div className="glass-card p-md">
           <h3>{t('alerts.shoppingTitle')}</h3>
-          {shoppingList.filter(x => !x.isChecked).length > 0 ? (
-            <div className="u-mt-md">
-              {shoppingList.filter(x => !x.isChecked).slice(0, 4).map(item => (
-                <div key={item.id} className="flex justify-between items-center u-padding-8px-0 u-border-bottom-1px-solid-border-color">
-                  <div>
-                    <h4 className="u-m-0">{item.name}</h4>
-                    <span className="u-text-sm u-text-secondary">
+          {pendingShopping.length > 0 ? (
+            <div className="mt-sm">
+              {pendingShopping.slice(0, 4).map(item => (
+                <div key={item.id} className="list-row">
+                  <div className="list-row-main">
+                    <h4 className="list-row-title">{item.name}</h4>
+                    <span className="list-row-meta">
                       {t('alerts.qtyNeeded')} {item.quantity} {item.unit}
                     </span>
                   </div>
-                  <strong className="u-text-base u-color-info">
+                  <strong className="text-base text-info shrink-0">
                     {item.price && item.price > 0 ? formatCurrency((item.price * item.quantity)) : t('alerts.noPrice')}
                   </strong>
                 </div>
               ))}
-              <Button variant="secondary" size="sm" className="u-w-full u-mt-md" onClick={() => navigate('/shoppinglist')}>
+              <Button variant="secondary" size="sm" className="w-full mt-md" onClick={() => navigate('/shoppinglist')}>
                 {t('alerts.goToShopping')}
               </Button>
             </div>
           ) : (
-            <div className="empty-state u-padding-space-lg-0">
+            <div className="empty-state">
               <div className="empty-state-icon">🛒</div>
               <p>{t('alerts.shoppingEmpty')}</p>
             </div>

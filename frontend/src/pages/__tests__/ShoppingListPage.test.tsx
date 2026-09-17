@@ -31,6 +31,8 @@ jest.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string) => key,
   }),
+  // O modal de finalizar usa <Trans>; ecoa a chave, como o `t` acima.
+  Trans: ({ i18nKey }: { i18nKey: string }) => i18nKey,
 }));
 
 jest.mock('../../context/AuthContext', () => ({

@@ -1,8 +1,7 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import { ShoppingItem, Tag } from '../../types';
-import { Modal } from '../Modal';
-import { Button } from '../ui';
-import { useTranslation } from 'react-i18next';
+import { Button, Dialog } from '../ui';
+import { useTranslation, Trans } from 'react-i18next';
 import { useShoppingOverlay, OverlayRow } from '../../hooks/useShoppingOverlay';
 
 interface ShoppingModeOverlayProps {
@@ -26,44 +25,29 @@ function ShoppingModeItem({ row, onTap, isPending }: { row: OverlayRow; onTap: (
   const { item, isChecked, isGhost, ghostBy } = row;
   const dimmed = isChecked || isGhost;
 
+  const cls = [
+    'shopping-mode-row',
+    dimmed ? 'shopping-mode-row--done' : '',
+    isGhost ? 'shopping-mode-row--ghost' : '',
+  ].filter(Boolean).join(' ');
+
   return (
-    <div
-      onClick={isGhost ? undefined : onTap}
-      className="u-flex u-items-center u-justify-between"
-      style={{
-        padding: '12px 16px',
-        borderBottom: '1px solid var(--border-color)',
-        background: dimmed ? 'var(--bg-secondary)' : 'var(--bg-primary)',
-        opacity: isGhost ? 0.45 : dimmed ? 0.6 : 1,
-        transition: 'all 0.2s ease',
-        // D8: o fantasma é histórico da sessão, não algo em que se possa tocar.
-        cursor: isGhost ? 'default' : 'pointer',
-        pointerEvents: isGhost ? 'none' : undefined,
-        userSelect: 'none',
-      }}
-    >
-      <div className="u-flex u-items-center u-gap-3">
-        <div style={{
-          width: 24, height: 24, borderRadius: '50%',
-          border: `2px solid ${dimmed ? 'var(--success)' : 'var(--border-color)'}`,
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          background: dimmed ? 'var(--success)' : 'transparent',
-        }}>
-          {isPending ? <span className="u-color-fff u-font-size-12px">…</span>
-            : dimmed && <span className="u-color-fff u-font-size-12px">✓</span>}
+    // D8: o fantasma é histórico da sessão, não algo em que se possa tocar.
+    <div className={cls} onClick={isGhost ? undefined : onTap} role="button" aria-pressed={isChecked}>
+      <div className="shopping-mode-row-main">
+        <div className={`shopping-mode-check ${dimmed ? 'shopping-mode-check--on' : ''}`}>
+          {isPending ? '…' : dimmed ? '✓' : ''}
         </div>
-        <div className="u-flex u-flex-direction-column">
-          <span className="u-font-medium u-text-base" style={{ textDecoration: dimmed ? 'line-through' : 'none' }}>
-            {item.name}
-          </span>
+        <div className="shopping-mode-row-text">
+          <span className="shopping-mode-row-name">{item.name}</span>
           {isGhost && (
-            <span className="u-text-secondary u-font-size-0-72rem">
+            <span className="shopping-mode-row-sub">
               {ghostBy ? t('mode.finishedBy', { name: ghostBy }) : t('mode.finishedByOther')}
             </span>
           )}
         </div>
       </div>
-      <div className="u-font-semibold u-text-secondary">
+      <div className="shopping-mode-row-qty">
         {item.quantity} {item.unit}
       </div>
     </div>
@@ -86,16 +70,14 @@ function ShoppingDrawer({
   return (
     <div className="shopping-drawer">
       <div className="shopping-drawer-header" onClick={onToggle}>
-        <span>{title}</span>
-        <div className="u-flex u-items-center u-gap-2">
+        <span className="text-truncate">{title}</span>
+        <div className="shopping-drawer-meta">
           {doneInGroup > 0 ? (
-            <span className="u-font-semibold u-font-size-0-72rem u-color-success">
-              {doneInGroup}/{rows.length} ✓
-            </span>
+            <span className="font-semibold text-success">{doneInGroup}/{rows.length} ✓</span>
           ) : (
-            <span className="u-text-secondary u-font-size-0-72rem">{rows.length}</span>
+            <span>{rows.length}</span>
           )}
-          <span className="u-text-secondary" style={{ fontSize: '0.72rem', display: 'inline-block', transition: 'transform 0.2s', transform: isOpen ? 'rotate(180deg)' : undefined }}>▼</span>
+          <span className={`shopping-drawer-chevron ${isOpen ? 'shopping-drawer-chevron--open' : ''}`}>▼</span>
         </div>
       </div>
 
@@ -148,22 +130,6 @@ export function ShoppingModeOverlay({
     onExitMode,
   });
 
-  useEffect(() => {
-    const scrollY = window.scrollY;
-    const body = document.body;
-    body.style.overflow = 'hidden';
-    body.style.position = 'fixed';
-    body.style.top = `-${scrollY}px`;
-    body.style.width = '100%';
-    return () => {
-      body.style.overflow = '';
-      body.style.position = '';
-      body.style.top = '';
-      body.style.width = '';
-      window.scrollTo(0, scrollY);
-    };
-  }, []);
-
   /**
    * Escopo = principal ⇒ um gavetão por subtag (+ "Sem subtag"). Escopo = subtag ⇒ lista plana.
    * Nunca mais de 2 níveis, então não há recursão aqui.
@@ -203,36 +169,23 @@ export function ShoppingModeOverlay({
   return (
     <div className="shopping-mode">
       <div className="shopping-mode-header">
-        <div className="u-flex-1 u-min-width-0 u-padding-right-8px">
-          <div className="u-font-weight-700 u-font-size-1-05rem u-overflow-hidden u-text-overflow-ellipsis u-white-space-nowrap">
-            🛒 {scopeName}
-          </div>
-          <div className="u-text-secondary u-flex u-font-size-0-72rem u-margin-top-1 u-flex-direction-column u-gap-2px">
+        <div className="shopping-mode-scope">
+          <div className="shopping-mode-scope-name">🛒 {scopeName}</div>
+          <div className="shopping-mode-scope-meta">
             <span>{t('mode.boughtCount', { checked: checkedCount, total })}</span>
-            {checkedCount > 0 && (
-              <span className="u-text-secondary u-font-style-italic u-font-size-0-65rem">
-                {t('mode.doubleTapHint')}
-              </span>
-            )}
+            {checkedCount > 0 && <span className="italic">{t('mode.doubleTapHint')}</span>}
           </div>
         </div>
-        <Button
-          variant="secondary"
-          size="sm"
-          className="u-white-space-nowrap u-flex-shrink-0 u-height-28px"
-          onClick={handleExitPress}
-        >
+        <Button variant="secondary" size="sm" className="shrink-0" onClick={handleExitPress}>
           {t('mode.exit')}
         </Button>
       </div>
 
-      <div className="u-height-3 u-background-bg-secondary u-flex-shrink-0">
-        <div style={{
-          height: '100%',
-          width: `${total > 0 ? (checkedCount / total) * 100 : 0}%`,
-          background: 'var(--gradient-accent)',
-          transition: 'width 0.3s ease',
-        }} />
+      <div className="shopping-mode-progress">
+        <div
+          className="shopping-mode-progress-bar"
+          style={{ width: `${total > 0 ? (checkedCount / total) * 100 : 0}%` }}
+        />
       </div>
 
       <div className="shopping-mode-body">
@@ -262,19 +215,15 @@ export function ShoppingModeOverlay({
         )}
       </div>
 
-      <Modal
-        isOpen={showFinishModal}
+      <Dialog
+        open={showFinishModal}
         onClose={() => setShowFinishModal(false)}
         title={t('finishModal.title')}
-        center
-      >
-        <p className="u-mb-sm" dangerouslySetInnerHTML={{ __html: t('mode.exitModalMarked', { count: checkedCount }) }} />
-        {uncheckedCount > 0 ? (
-          <>
-            <p className="u-text-sm u-text-secondary u-mb-md">
-              {t('finishModal.pendingMessage', { count: uncheckedCount })}
-            </p>
-            <div className="flex flex-col gap-sm">
+        variant="center"
+        showClose={false}
+        footer={
+          uncheckedCount > 0 ? (
+            <div className="stack">
               {/* Manter é o padrão: apagar o que ninguém comprou faz a pessoa perder a lista. */}
               <Button variant="primary" onClick={() => confirmFinish(false)}>
                 {t('finishModal.keepUnchecked')}
@@ -284,38 +233,46 @@ export function ShoppingModeOverlay({
                   {t('finishModal.removeUnchecked')}
                 </Button>
               )}
-              {hasCoShoppers && (
-                <p className="u-text-sm u-text-secondary">{t('finishModal.coShopperWarning')}</p>
-              )}
               <Button variant="secondary" onClick={() => setShowFinishModal(false)}>
                 {t('common:action.cancel')}
               </Button>
             </div>
-          </>
-        ) : (
-          <div className="flex gap-md">
-            <Button variant="secondary" className="u-flex-1" onClick={() => setShowFinishModal(false)}>
-              {t('common:action.cancel')}
-            </Button>
-            <Button variant="primary" className="u-flex-1" onClick={() => confirmFinish(false)}>
-              {t('list.finishList')}
-            </Button>
-          </div>
+          ) : (
+            <div className="action-row">
+              <Button variant="secondary" onClick={() => setShowFinishModal(false)}>
+                {t('common:action.cancel')}
+              </Button>
+              <Button variant="primary" onClick={() => confirmFinish(false)}>
+                {t('list.finishList')}
+              </Button>
+            </div>
+          )
+        }
+      >
+        <p className="m-0"><Trans i18nKey="mode.exitModalMarked" ns="shopping" count={checkedCount} values={{ count: checkedCount }} components={{ strong: <strong /> }} /></p>
+        {uncheckedCount > 0 && (
+          <p className="text-sm text-secondary mt-sm m-0">
+            {t('finishModal.pendingMessage', { count: uncheckedCount })}
+          </p>
         )}
-      </Modal>
+        {uncheckedCount > 0 && hasCoShoppers && (
+          <p className="text-sm text-secondary mt-sm m-0">{t('finishModal.coShopperWarning')}</p>
+        )}
+      </Dialog>
 
       {onQuickAdd && (
         <button
+          type="button"
           className="floating-action-btn"
           onClick={onQuickAdd}
-          aria-label="Add item"
+          aria-label={t('checklist.newItem')}
         >
           <span className="floating-action-btn-icon">+</span>
         </button>
       )}
 
-      <div className="u-p-md u-flex u-background-bg-secondary u-border-top-1px-solid-border-color u-gap-8px u-flex-shrink-0">
-        <Button variant="primary" size="lg" onClick={openFinish} className="u-flex-1">
+      <div className="shopping-mode-footer">
+        <Button variant="primary" size="lg" onClick={openFinish} className="grow">
           {t('list.finishList')}
         </Button>
       </div>
