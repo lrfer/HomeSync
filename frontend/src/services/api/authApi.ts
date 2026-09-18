@@ -40,8 +40,9 @@ export const authApi = {
     }
     return res;
   },
-  googleLogin: async (idToken: string, email: string, name: string): Promise<User> => {
-    const res = await request<{ user: User, token: string, refreshToken?: string }>('/auth/google-login', { method: 'POST', body: { idToken, email, name } });
+  // Só o ID token: e-mail e nome saem do token validado no servidor, nunca do cliente.
+  googleLogin: async (idToken: string): Promise<User> => {
+    const res = await request<{ user: User, token: string, refreshToken?: string }>('/auth/google-login', { method: 'POST', body: { idToken } });
     if (!res) {
       throw new Error('Não foi possível realizar o login com o Google. O servidor está offline ou inacessível.');
     }

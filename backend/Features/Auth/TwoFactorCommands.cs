@@ -84,8 +84,15 @@ public class VerifyTotpCommandHandler : ICommandHandler<VerifyTotpCommand, User?
         catch { return null; } // segredo corrompido ou não migrado
 
         var totp = new Totp(Base32Encoding.ToBytes(plainSecret));
-        bool valid = totp.VerifyTotp(DateTime.UtcNow, command.TotpCode, out _,
+        bool valid = totp.VerifyTotp(DateTime.UtcNow, command.TotpCode, out long timeStep,
             new VerificationWindow(previous: 1, future: 1));
+
+        // R24-S1: código já usado não vale de novo. A janela de ±1 passo deixava o MESMO código
+        // aceito por até 90 s — quem o visse (ombro, gravação de tela) entrava logo depois.
+        if (valid && await TotpReplayGuard.WasUsedAsync(_cache, user.Id!, timeStep))
+        {
+            valid = false;
+        }
 
         if (!valid)
         {
@@ -94,6 +101,7 @@ public class VerifyTotpCommandHandler : ICommandHandler<VerifyTotpCommand, User?
             return null;
         }
 
+        await TotpReplayGuard.MarkUsedAsync(_cache, user.Id!, timeStep);
         await _cache.RemoveAsync(cacheKey);
         await _cache.RemoveAsync(Models.CacheKeys.GetTotpAttemptsKey(command.PendingToken));
         // Autenticação completa (senha + código): só aqui o contador da conta volta a zero.
@@ -119,6 +127,28 @@ public class VerifyTotpCommandHandler : ICommandHandler<VerifyTotpCommand, User?
         await _cache.SetStringAsync(attemptsKey, attempts.ToString(),
             new DistributedCacheEntryOptions().SetAbsoluteExpiration(TimeSpan.FromMinutes(5)));
     }
+}
+
+/// <summary>
+/// Guarda o último passo de tempo TOTP aceito por usuário e recusa passos iguais ou anteriores.
+/// Leitura e escrita não são atômicas (IDistributedCache não tem compare-and-set): duas requisições
+/// SIMULTÂNEAS com o mesmo código ainda podem passar — mas cada uma precisa de um token pendente,
+/// que só sai de um login com senha, e cada código conta no lockout.
+/// </summary>
+public static class TotpReplayGuard
+{
+    // Cobre a janela inteira de aceitação (passo anterior + atual + seguinte) com folga.
+    private static readonly TimeSpan Retention = TimeSpan.FromMinutes(3);
+
+    public static async Task<bool> WasUsedAsync(IDistributedCache cache, string userId, long timeStep)
+    {
+        var raw = await cache.GetStringAsync(Models.CacheKeys.GetTotpLastStepKey(userId));
+        return long.TryParse(raw, out var lastStep) && timeStep <= lastStep;
+    }
+
+    public static Task MarkUsedAsync(IDistributedCache cache, string userId, long timeStep) =>
+        cache.SetStringAsync(Models.CacheKeys.GetTotpLastStepKey(userId), timeStep.ToString(),
+            new DistributedCacheEntryOptions().SetAbsoluteExpiration(Retention));
 }
 
 public class SetupTwoFactorCommandHandler : ICommandHandler<SetupTwoFactorCommand, TwoFactorSetupDto>
@@ -181,13 +211,16 @@ public class ConfirmTwoFactorCommandHandler : ICommandHandler<ConfirmTwoFactorCo
         catch { return false; } // pendente corrompido/incompatível
 
         var totp = new Totp(Base32Encoding.ToBytes(pendingSecret));
-        bool valid = totp.VerifyTotp(DateTime.UtcNow, command.TotpCode, out _,
+        bool valid = totp.VerifyTotp(DateTime.UtcNow, command.TotpCode, out long timeStep,
             new VerificationWindow(previous: 1, future: 1));
 
         if (!valid) return false;
 
         var user = await _userRepository.GetByIdAsync(command.UserId, cancellationToken);
         if (user == null) return false;
+
+        // O código que confirmou a ativação não serve para logar logo em seguida.
+        await TotpReplayGuard.MarkUsedAsync(_cache, user.Id!, timeStep);
 
         user.TwoFactorSecret = _secretProtector.Protect(pendingSecret);
         _userRepository.Update(user.Id!, user);

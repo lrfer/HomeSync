@@ -41,6 +41,13 @@ public class OutboxMessage
     /// </summary>
     public DateTime? LockedUntil { get; set; }
 
+    /// <summary>
+    /// Dono do lease: gerado a cada reivindicação. A marca de processado só é gravada se o lease
+    /// ainda for de quem processou — se ele venceu no meio e outra réplica reivindicou, os efeitos
+    /// deste processamento são desfeitos em vez de aplicados duas vezes.
+    /// </summary>
+    public Guid? LeaseId { get; set; }
+
     public string? LastError { get; set; }
 }
 

@@ -99,6 +99,8 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<User>().Property(x => x.Version).IsRowVersion().HasColumnName("xmin");
         modelBuilder.Entity<User>().Property(u => u.Email).HasColumnType("citext");
         modelBuilder.Entity<User>().HasIndex(u => u.Email).IsUnique();
+        // Uma conta Google vincula a no máximo um usuário. Parcial: quem nunca usou o Google fica fora.
+        modelBuilder.Entity<User>().HasIndex(u => u.GoogleSubject).IsUnique().HasFilter("\"GoogleSubject\" IS NOT NULL");
         modelBuilder.Entity<Family>().Property(x => x.Version).IsRowVersion().HasColumnName("xmin");
         modelBuilder.Entity<FamilyAuditLog>().Property(x => x.Version).IsRowVersion().HasColumnName("xmin");
         modelBuilder.Entity<PantryItem>().Property(x => x.Version).IsRowVersion().HasColumnName("xmin");

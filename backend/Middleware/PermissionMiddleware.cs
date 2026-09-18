@@ -23,8 +23,7 @@ public class PermissionMiddleware
         var path = context.Request.Path.Value?.ToLowerInvariant() ?? "";
 
         // Ignorar caminhos públicos de autenticação e documentação
-        if (path.StartsWith("/swagger") ||
-            path.Contains("/auth/google-login"))
+        if (path.StartsWith("/swagger"))
         {
             await _next(context);
             return;

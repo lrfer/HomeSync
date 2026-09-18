@@ -12,8 +12,10 @@ jest.mock('../indexedDbQueue', () => {
   return {
     __esModule: true,
     // Helpers exclusivos de teste (não existem no módulo real)
+    // Ação sem a chave `ownerUserId` nasce do usuário de teste padrão (como o carimbo real faria);
+    // para simular uma ação LEGADA sem dono, passe `ownerUserId: undefined` explicitamente.
     __resetQueue: (items: SyncAction[] = []) => {
-      queue = items.map(i => ({ ...i }));
+      queue = items.map(i => ('ownerUserId' in i ? { ...i } : { ...i, ownerUserId: 'user-test' }));
       nextDbId = 1000;
     },
     __getQueue: () => [...queue],
@@ -32,7 +34,9 @@ jest.mock('../indexedDbQueue', () => {
     }),
     getSyncQueue: jest.fn(async () => [...queue]),
     addToSyncQueue: jest.fn(async (action: SyncAction) => {
-      queue.push({ ...action, dbId: nextDbId++, timestamp: Date.now() });
+      const raw = localStorage.getItem('currentUser');
+      const owner = raw ? JSON.parse(raw).id : undefined;
+      queue.push({ ...action, ownerUserId: action.ownerUserId ?? owner, dbId: nextDbId++, timestamp: Date.now() });
     }),
     updateSyncAction: jest.fn(async (action: SyncAction) => {
       const idx = queue.findIndex(a => a.dbId === action.dbId);
@@ -119,6 +123,9 @@ describe('offlineSync', () => {
   });
 
   beforeEach(() => {
+    // A fila só sobe ações do usuário logado: estes testes rodam como `user-test`.
+    (localStorage.getItem as jest.Mock).mockImplementation((k: string) =>
+      k === 'currentUser' ? JSON.stringify({ id: 'user-test' }) : null);
     dbMock.__resetQueue([]);
     dbMock.__resetStores();
     setNavigatorOnLine(true);
@@ -497,19 +504,24 @@ describe('offlineSync — fila por dono', () => {
     dbMock.__resetQueue([
       { dbId: 1, type: 'CREATE_PANTRY', data: { id: 'temp_a' }, ownerUserId: 'user-a' },
       { dbId: 2, type: 'CREATE_PANTRY', data: { id: 'temp_b' }, ownerUserId: 'user-b' },
-      { dbId: 3, type: 'CREATE_PANTRY', data: { id: 'temp_legado' } },
+      { dbId: 3, type: 'CREATE_PANTRY', data: { id: 'temp_legado' }, ownerUserId: undefined },
     ]);
   });
 
-  it('getOwnSyncQueue devolve só as ações do usuário atual e as legadas sem dono', async () => {
+  it('getOwnSyncQueue devolve só as ações do usuário atual — nunca as legadas sem dono', async () => {
     asUser('user-a');
     const own = await getOwnSyncQueue();
-    expect(own.map(a => a.dbId)).toEqual([1, 3]);
+    expect(own.map(a => a.dbId)).toEqual([1]);
   });
 
-  it('purgeForeignQueueActions apaga as de outro dono e preserva as próprias e as legadas', async () => {
+  it('getOwnSyncQueue sem ninguém logado devolve vazio', async () => {
+    asUser(null);
+    await expect(getOwnSyncQueue()).resolves.toEqual([]);
+  });
+
+  it('purgeForeignQueueActions apaga as de outro dono e as sem dono, preservando as próprias', async () => {
     await purgeForeignQueueActions('user-a');
-    expect(dbMock.__getQueue().map(a => a.dbId)).toEqual([1, 3]);
+    expect(dbMock.__getQueue().map(a => a.dbId)).toEqual([1]);
   });
 
   it('syncOfflineData não reenvia ação de outro usuário', async () => {
@@ -522,8 +534,9 @@ describe('offlineSync — fila por dono', () => {
       createPantryItem, updatePantryItem: jest.fn(), deletePantryItem: jest.fn(),
     } as unknown as ApiCallbacks, true);
 
-    expect(enviados).toEqual(['temp_a', 'temp_legado']);
-    expect(dbMock.__getQueue().map(a => a.dbId)).toEqual([2]); // a de user-b fica, não sobe
+    expect(enviados).toEqual(['temp_a']);
+    // A de user-b e a sem dono ficam e não sobem (a sem dono sai no próximo login).
+    expect(dbMock.__getQueue().map(a => a.dbId)).toEqual([2, 3]);
   });
 
   it('clearAllOfflineData esvazia a fila e os quatro caches', async () => {

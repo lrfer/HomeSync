@@ -43,6 +43,7 @@ public static class CacheKeys
     public static string GetTotpSetupKey(string userId) => $"totp_setup:{userId}";
     public static string GetLoginAttemptsKey(string email) => $"login_attempts:{email}";
     public static string GetTotpAttemptsKey(string pendingToken) => $"totp_attempts:{pendingToken}";
+    public static string GetTotpLastStepKey(string userId) => $"totp_last_step:{userId}";
 
     // Lock distribuído de migração (usado pelo ConnectionMultiplexer direto, fora do InstanceName "HomeSync_").
     public const string MigrationLock = "homesync_migration_lock";

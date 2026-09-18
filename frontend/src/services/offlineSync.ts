@@ -10,7 +10,11 @@ export async function getSyncQueue(): Promise<SyncAction[]> {
 }
 
 /**
- * A fila vista por QUEM ESTÁ LOGADO: só as ações dele (ou legadas, sem dono).
+ * A fila vista por QUEM ESTÁ LOGADO: só as ações carimbadas com o id dele.
+ *
+ * Ação SEM dono (gravada antes do carimbo do R22-S6) nunca sobe: não há como saber de quem é, e
+ * enviá-la com o token atual gravaria o dado de uma pessoa na família de outra. O login as descarta
+ * (`purgeForeignQueueActions`).
  *
  * R23-F3: a drenagem, o sync manual e o contador do header olhavam a fila crua. Com uma ação de
  * outro usuário pendente, a fila "não estava vazia", o sync rodava, não achava nada do usuário
@@ -20,11 +24,13 @@ export async function getSyncQueue(): Promise<SyncAction[]> {
 export async function getOwnSyncQueue(): Promise<SyncAction[]> {
   const owner = dbQueue.currentOwnerUserId();
   const queue = await dbQueue.getSyncQueue();
-  return queue.filter(a => !a.ownerUserId || a.ownerUserId === owner);
+  if (!owner) return [];
+  return queue.filter(a => a.ownerUserId === owner);
 }
 
 /**
- * Descarta as alterações offline pendentes de OUTROS usuários.
+ * Descarta as alterações offline pendentes de OUTROS usuários — e as sem dono, que não dá para
+ * atribuir a ninguém com segurança.
  *
  * Chamado quando alguém loga. R23-F2: ações de outro dono eram só puladas na drenagem e ficavam
  * no dispositivo para sempre — dado de uma pessoa legível na sessão de outra. Se a sessão do dono
@@ -32,7 +38,7 @@ export async function getOwnSyncQueue(): Promise<SyncAction[]> {
  */
 export async function purgeForeignQueueActions(ownerUserId: string): Promise<void> {
   const queue = await dbQueue.getSyncQueue();
-  const foreign = queue.filter(a => a.dbId != null && a.ownerUserId && a.ownerUserId !== ownerUserId);
+  const foreign = queue.filter(a => a.dbId != null && a.ownerUserId !== ownerUserId);
   for (const action of foreign) {
     await dbQueue.deleteFromSyncQueue(action.dbId!);
   }

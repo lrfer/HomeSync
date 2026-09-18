@@ -123,8 +123,15 @@ public class RedisLoginAttemptTracker : ILoginAttemptTracker
 /// </summary>
 public class InMemoryLoginAttemptTracker : ILoginAttemptTracker
 {
+    /// <summary>A cada quantas falhas registradas a varredura de contadores vencidos roda.</summary>
+    public const int SweepEvery = 256;
+
     private readonly ConcurrentDictionary<string, Counter> _counters = new();
     private readonly Func<DateTime> _clock;
+    private long _registrations;
+
+    /// <summary>Contadores guardados (vencidos ainda não varridos inclusive). Para testes.</summary>
+    public int TrackedKeys => _counters.Count;
 
     public InMemoryLoginAttemptTracker() : this(() => DateTime.UtcNow) { }
 
@@ -149,6 +156,21 @@ public class InMemoryLoginAttemptTracker : ILoginAttemptTracker
         }
     }
 
+    /// <summary>
+    /// As chaves (e-mail, IP) vêm de quem ataca: sem varredura, cada combinação nova ficava no
+    /// dicionário para sempre e a memória crescia sem limite.
+    /// </summary>
+    private void SweepExpired()
+    {
+        var now = _clock();
+        foreach (var (key, counter) in _counters)
+        {
+            bool expired;
+            lock (counter) { expired = now - counter.WindowStart >= LoginAttemptPolicy.Window; }
+            if (expired) _counters.TryRemove(new KeyValuePair<string, Counter>(key, counter));
+        }
+    }
+
     private void Increment(string key)
     {
         var counter = _counters.GetOrAdd(key, _ => new Counter { WindowStart = _clock() });
@@ -170,6 +192,7 @@ public class InMemoryLoginAttemptTracker : ILoginAttemptTracker
 
     public Task RegisterFailureAsync(string email, string? clientIp, CancellationToken cancellationToken = default)
     {
+        if (Interlocked.Increment(ref _registrations) % SweepEvery == 0) SweepExpired();
         Increment(LoginAttemptPolicy.ClientKey(email, clientIp));
         Increment(LoginAttemptPolicy.AccountKey(email));
         return Task.CompletedTask;

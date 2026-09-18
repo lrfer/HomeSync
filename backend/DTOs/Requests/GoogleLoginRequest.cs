@@ -10,14 +10,7 @@ public class GoogleLoginRequest
     /// </summary>
     public string IdToken { get; set; } = string.Empty;
 
-    /// <summary>
-    /// E-mail do usuário (opcional, extraído/verificado pelo servidor via token).
-    /// </summary>
-    public string? Email { get; set; }
-
-    /// <summary>
-    /// Nome do usuário (opcional, extraído do perfil do Google).
-    /// </summary>
-    public string? Name { get; set; }
+    // Sem e-mail/nome aqui de propósito: tudo sai do token validado. Campo vindo do cliente é
+    // campo que o cliente escolhe.
 }
 

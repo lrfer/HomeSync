@@ -22,6 +22,7 @@ namespace HomeSync.Api.Migrations
                     ProcessedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
                     Attempts = table.Column<int>(type: "integer", nullable: false),
                     LockedUntil = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    LeaseId = table.Column<Guid>(type: "uuid", nullable: true),
                     LastError = table.Column<string>(type: "text", maxLength: 4000, nullable: true)
                 },
                 constraints: table =>

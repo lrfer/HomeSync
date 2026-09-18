@@ -9,6 +9,8 @@ export default defineConfig(({ mode }) => {
   const pick = (key: string) => process.env[key] || env[key] || defaultEnv[key] || ''
 
   const apiBaseUrl = pick('VITE_API_BASE_URL')
+  // Client ID Web do Google (público). Vazio = botão "Entrar com Google" desabilitado.
+  const googleClientId = pick('VITE_GOOGLE_CLIENT_ID')
 
   // Para onde o dev server encaminha /api. O backend do docker-compose publica a 5000 só em
   // 127.0.0.1 — quem está de fora (celular, túnel) nunca fala com ele direto, só através daqui.
@@ -53,6 +55,7 @@ export default defineConfig(({ mode }) => {
       'import.meta.env.VITE_API_BASE_URL': JSON.stringify(apiBaseUrl),
       // Lido por services/api/core.ts (getApiBase) — evita import.meta, que o Jest não suporta.
       'globalThis.__HOMESYNC_API_BASE__': JSON.stringify(apiBaseUrl),
+      'globalThis.__HOMESYNC_GOOGLE_CLIENT_ID__': JSON.stringify(googleClientId),
     },
   }
 })

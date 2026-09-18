@@ -19,7 +19,7 @@ using System.Threading.Tasks;
 namespace HomeSync.Api.Controllers;
 
 /// <summary>
-/// Núcleo de autenticação: login (incl. 2ª etapa TOTP), cadastro, SSO simulado,
+/// Núcleo de autenticação: login (incl. 2ª etapa TOTP), cadastro, login com Google,
 /// rotação de refresh token e logout. 2FA, senha, família e usuários estão em
 /// controllers dedicados (todos sob o mesmo prefixo <c>api/v1/auth</c>).
 /// </summary>
@@ -28,20 +28,17 @@ public class AuthController : BaseApiController
     private readonly IMediatorBus _mediator;
     private readonly IDistributedCache _distributedCache;
     private readonly ITokenService _tokenService;
-    private readonly IWebHostEnvironment _env;
     private readonly Features.Auth.Services.ILoginAttemptTracker _loginAttempts;
 
     public AuthController(
         IMediatorBus mediator,
         IDistributedCache distributedCache,
         ITokenService tokenService,
-        IWebHostEnvironment env,
         Features.Auth.Services.ILoginAttemptTracker loginAttempts)
     {
         _mediator = mediator;
         _distributedCache = distributedCache;
         _tokenService = tokenService;
-        _env = env;
         _loginAttempts = loginAttempts;
     }
 
@@ -159,24 +156,30 @@ public class AuthController : BaseApiController
     }
 
     /// <summary>
-    /// Realiza a autenticação utilizando credenciais do Google Sign-In (SSO).
+    /// Login com Google: valida o ID token no servidor e reencontra, vincula ou cria o usuário.
     /// </summary>
-    /// <param name="request">Token ID e dados opcionais do Google.</param>
-    /// <response code="200">Autenticação com Google bem-sucedida.</response>
-    /// <response code="400">Falha ou desativado em produção.</response>
+    /// <param name="request">ID token emitido pelo Google para o cliente (web ou Android).</param>
+    /// <response code="200">Autenticação completa, retorna JWT e refresh token.</response>
+    /// <response code="401">Token inválido, expirado, de outro app, ou e-mail não verificado.</response>
+    /// <response code="409">O e-mail já está vinculado a outra conta Google.</response>
+    /// <response code="503">Login com Google não configurado (<c>GoogleAuth:ClientIds</c> vazio).</response>
     [HttpPost("google-login")]
     [AllowAnonymous]
     [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("LoginPolicy")]
     [ProducesResponseType(typeof(AuthResponseDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
     public async Task<ActionResult<AuthResponseDto>> GoogleLogin([FromBody] GoogleLoginRequest request)
     {
-        if (!_env.IsDevelopment())
-        {
-            throw new Exceptions.BadRequestException("error.googleSsoDisabledInProduction");
-        }
+        // Antes era um atalho de dev que chamava o login de senha com o e-mail que o cliente
+        // mandasse — o IdToken nunca era conferido. Agora o token é a ÚNICA fonte de identidade.
+        var user = await _mediator.SendAsync(new GoogleSignInCommand(request.IdToken));
 
-        return await Login(new LoginRequest { Email = request.Email ?? "sso-temp@homesync.com", Password = "" });
+        var token = _tokenService.GenerateToken(user);
+        var refreshToken = await _mediator.SendAsync(new IssueRefreshTokenCommand(user.Id!));
+        var userDto = Mapper.Map<UserDto>(user);
+        return Ok(new AuthResponseDto { User = userDto, Token = token, RefreshToken = refreshToken });
     }
 
     /// <summary>

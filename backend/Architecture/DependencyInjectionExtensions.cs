@@ -92,6 +92,10 @@ namespace Microsoft.Extensions.DependencyInjection
             // Atalhos de auth de desenvolvimento: opt-in explícito, default false mesmo em Development.
             services.Configure<HomeSync.Api.Architecture.Security.DevAuthOptions>(
                 configuration.GetSection(HomeSync.Api.Architecture.Security.DevAuthOptions.SectionName));
+            services.Configure<HomeSync.Api.Features.Auth.Services.GoogleAuthOptions>(
+                configuration.GetSection(HomeSync.Api.Features.Auth.Services.GoogleAuthOptions.SectionName));
+            services.AddSingleton<HomeSync.Api.Features.Auth.Services.IGoogleIdTokenValidator,
+                HomeSync.Api.Features.Auth.Services.GoogleIdTokenValidator>();
 
             services.Configure<HomeSync.Api.Services.UnitConverterService.DensityConfig>(configuration);
             services.Configure<HomeSync.Api.Services.Implementations.SmtpEmailService.SmtpSettings>(configuration.GetSection("Email"));

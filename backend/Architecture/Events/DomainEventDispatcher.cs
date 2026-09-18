@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Data.Common;
+using System.Linq;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
@@ -64,7 +65,9 @@ public class ScopedDomainEventDispatcher : IDomainEventDispatcher
 ///         em <see cref="OutboxMessage.LastError"/> para diagnóstico, em vez de só um log.</item>
 /// </list>
 /// Garantia: pelo menos uma vez. Um handler pode rodar de novo se o commit falhar depois dele —
-/// mas como os efeitos dele não foram commitados, rodar de novo é seguro.
+/// mas como os efeitos dele não foram commitados, rodar de novo é seguro. Handler mais lento que o
+/// lease também não duplica efeito: a marca de processado exige o MESMO <see cref="OutboxMessage.LeaseId"/>
+/// da reivindicação, e sem ela a transação inteira (efeitos incluídos) é desfeita.
 /// </summary>
 public class OutboxProcessor : BackgroundService
 {
@@ -118,15 +121,16 @@ public class OutboxProcessor : BackgroundService
     /// <summary>Reivindica e processa um lote. Público para os testes de integração.</summary>
     public async Task<int> ProcessBatchAsync(CancellationToken cancellationToken)
     {
-        var ids = await ClaimBatchAsync(cancellationToken);
+        var leaseId = Guid.NewGuid();
+        var ids = await ClaimBatchAsync(leaseId, cancellationToken);
         foreach (var id in ids)
         {
-            await ProcessMessageAsync(id, cancellationToken);
+            await ProcessMessageAsync(id, leaseId, cancellationToken);
         }
         return ids.Count;
     }
 
-    private async Task<List<Guid>> ClaimBatchAsync(CancellationToken cancellationToken)
+    private async Task<List<Guid>> ClaimBatchAsync(Guid leaseId, CancellationToken cancellationToken)
     {
         using var scope = _scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -136,7 +140,7 @@ public class OutboxProcessor : BackgroundService
         // ao mesmo tempo recebem conjuntos disjuntos; mensagem com lease vencido (réplica que
         // morreu no meio) volta a ser elegível.
         const string sql = """
-            UPDATE "OutboxMessages" SET "LockedUntil" = @leaseUntil
+            UPDATE "OutboxMessages" SET "LockedUntil" = @leaseUntil, "LeaseId" = @leaseId
             WHERE "Id" IN (
                 SELECT "Id" FROM "OutboxMessages"
                 WHERE "ProcessedAt" IS NULL
@@ -155,6 +159,7 @@ public class OutboxProcessor : BackgroundService
             await using var command = db.Database.GetDbConnection().CreateCommand();
             command.CommandText = sql;
             AddParameter(command, "@leaseUntil", now + Lease);
+            AddParameter(command, "@leaseId", leaseId);
             AddParameter(command, "@maxAttempts", MaxAttempts);
             AddParameter(command, "@now", now);
             AddParameter(command, "@batch", BatchSize);
@@ -180,13 +185,13 @@ public class OutboxProcessor : BackgroundService
         command.Parameters.Add(parameter);
     }
 
-    private async Task ProcessMessageAsync(Guid id, CancellationToken cancellationToken)
+    private async Task ProcessMessageAsync(Guid id, Guid leaseId, CancellationToken cancellationToken)
     {
         using var scope = _scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
-        var message = await db.OutboxMessages.FindAsync(new object[] { id }, cancellationToken);
-        if (message == null || message.ProcessedAt != null) return;
+        var message = await db.OutboxMessages.AsNoTracking().SingleOrDefaultAsync(m => m.Id == id, cancellationToken);
+        if (message == null || message.ProcessedAt != null || message.LeaseId != leaseId) return;
 
         IDomainEvent domainEvent;
         try
@@ -196,21 +201,38 @@ public class OutboxProcessor : BackgroundService
         catch (Exception ex)
         {
             // Payload ilegível não melhora com retry: vai direto para dead-letter.
-            await MarkFailedAsync(id, ex, permanent: true);
+            await MarkFailedAsync(id, leaseId, ex, permanent: true);
             return;
         }
 
         try
         {
+            // Uma transação só: os efeitos dos handlers e a marca de processado.
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
             await DispatchToHandlersAsync(scope.ServiceProvider, domainEvent, cancellationToken);
-
-            message.ProcessedAt = DateTime.UtcNow;
-            message.LockedUntil = null;
-            message.LastError = null;
-
-            // Um SaveChanges só: os efeitos dos handlers e a marca de processado.
             var unitOfWork = scope.ServiceProvider.GetRequiredService<CQRS.IUnitOfWork>();
             await unitOfWork.CommitAsync(cancellationToken);
+
+            // Condicional ao lease: o UPDATE trava a linha, então duas réplicas nunca marcam a mesma
+            // mensagem. Se o lease venceu e outra reivindicou, nada é commitado daqui.
+            var marked = await db.OutboxMessages
+                .Where(m => m.Id == id && m.LeaseId == leaseId && m.ProcessedAt == null)
+                .ExecuteUpdateAsync(u => u
+                    .SetProperty(m => m.ProcessedAt, DateTime.UtcNow)
+                    .SetProperty(m => m.LockedUntil, (DateTime?)null)
+                    .SetProperty(m => m.LeaseId, (Guid?)null)
+                    .SetProperty(m => m.LastError, (string?)null), cancellationToken);
+
+            if (marked == 0)
+            {
+                await transaction.RollbackAsync(CancellationToken.None);
+                _logger.LogWarning("Lease do evento {EventType} ({Id}) perdido durante o processamento; efeitos desfeitos.",
+                    domainEvent.GetType().Name, id);
+                return;
+            }
+
+            await transaction.CommitAsync(cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -219,7 +241,7 @@ public class OutboxProcessor : BackgroundService
         }
         catch (Exception ex)
         {
-            await MarkFailedAsync(id, ex, permanent: false);
+            await MarkFailedAsync(id, leaseId, ex, permanent: false);
             return;
         }
 
@@ -257,15 +279,17 @@ public class OutboxProcessor : BackgroundService
     /// Registra a falha num escopo NOVO: o DbContext do processamento está com as mudanças dos
     /// handlers pela metade, e reaproveitá-lo gravaria justamente o que deveria ser descartado.
     /// </summary>
-    private async Task MarkFailedAsync(Guid id, Exception error, bool permanent)
+    private async Task MarkFailedAsync(Guid id, Guid leaseId, Exception error, bool permanent)
     {
         try
         {
             using var scope = _scopeFactory.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var message = await db.OutboxMessages.FindAsync(id);
-            if (message == null) return;
+            // Lease perdido: a falha é de uma execução que já não vale; quem reivindicou decide.
+            if (message == null || message.LeaseId != leaseId) return;
 
+            message.LeaseId = null;
             message.Attempts = permanent ? MaxAttempts : message.Attempts + 1;
             message.LastError = Truncate(error.ToString(), 4000);
             // Backoff exponencial: 2s, 4s, 8s, 16s... reaproveitando o lease como "não antes de".

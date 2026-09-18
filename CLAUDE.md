@@ -22,8 +22,7 @@ não criar um app mobile separado.
 ## Restrições do dono do projeto
 
 - `system-admin/` roda **somente local**. Não reportar vazamentos nem vulnerabilidades dele.
-- **SSO** (`AuthController.GoogleLogin`, botão Google desabilitado em `AuthCard`) está em
-  desenvolvimento: no máximo um overview, não mexer.
+- **Login com Google**: liberado para desenvolvimento em 2026-09-18 — ver seção própria abaixo.
 - Ideia futura: ao iniciar uma compra, dividir a mesma lista por seção (limpeza / açougue) entre
   duas pessoas. A lista original continua sendo a fonte da verdade — pensar em *atribuição* por
   subtag na sessão de compra, não em listas duplicadas.
@@ -96,7 +95,7 @@ cd frontend; npm run typecheck; npm run lint; npx jest
 ```
 
 Estado de referência (2026-09-17, rodada R23): typecheck limpo, lint com 0 erros / 12 warnings,
-24 suítes / 216 testes. No backend: **671 testes unitários**; integração ver "Pendências".
+25 suítes / 222 testes. No backend: **682 testes unitários**; integração ver "Pendências".
 
 **PWA desativado** (2026-09-17): o mobile é o app Capacitor. Não há mais manifest nem registro de
 service worker. O `public/sw.js` é um *kill switch* que desregistra o SW antigo de quem ainda o
@@ -105,7 +104,8 @@ inline** (a CSP do nginx é `script-src 'self'`); há um teste guardando isso.
 
 Sessão no cliente: **um único** ponto de encerramento, `endSession(reason)` em
 `services/api/core.ts`. `'logout'` apaga tudo, inclusive a fila offline; `'expired'` (401) preserva
-a fila, que é carimbada com o dono e nunca sobe com o token de outro usuário. Não criar outro
+a fila, que é carimbada com o dono e nunca sobe com o token de outro usuário. Ação **sem dono**
+(legada) nunca sobe e é apagada no próximo login (`purgeForeignQueueActions`). Não criar outro
 caminho de logout.
 A URL da API é lida de `globalThis.__HOMESYNC_API_BASE__` (injetada pelo `define` do Vite) —
 **não reintroduzir `import.meta`** em código importado pelos testes, o ts-jest não suporta.
@@ -209,12 +209,30 @@ Consequências, todas cobertas por teste:
   handlers e marca `ProcessedAt` **no mesmo SaveChanges** dos efeitos. Falha de qualquer handler
   reprocessa a mensagem inteira (nada parcial). Após 5 falhas vira dead-letter com `LastError`.
 - Garantia **pelo menos uma vez**: handler de evento deve tolerar rodar de novo.
+- Cada reivindicação gera um `LeaseId`; a marca de processado é um UPDATE condicional a ele, na
+  mesma transação dos efeitos. Lease perdido (handler lento, outra réplica pegou) → rollback, sem
+  efeito duplicado e sem contar tentativa.
 - Tipo de evento novo precisa ser serializável por System.Text.Json (parâmetros do construtor com o
   mesmo nome das propriedades) e ter `OccurredOn { get; init; }`. Só tipos do assembly da API
   entram (lista branca no `OutboxSerializer`).
 - Mensagens processadas saem após 7 dias (`ExpiredTokenCleanupService`); dead-letters ficam.
 - Broadcast SignalR tem **backplane Redis** quando há `ConnectionStrings:Redis` — seguro com
   réplicas.
+
+## Login com Google (2026-09-18)
+
+- `POST /auth/google-login` recebe **só** o ID token; `GoogleSignInCommand` valida no servidor
+  (`IGoogleIdTokenValidator`, audiência = `GoogleAuth:ClientIds`). Vazio → 503, botão desabilitado.
+- Resolve por `User.GoogleSubject` (índice único parcial) → senão por e-mail → senão cria sem senha
+  (via `CreateUserCommand` com `Password: null`, mesmas regras de papel/abas do cadastro).
+- Decisões do dono: **vínculo automático** com conta de senha de mesmo e-mail, **só** com
+  `email_verified`; e-mail já ligado a OUTRO sub → 409. **Sem TOTP** no caminho do Google.
+- Web: botão oficial do GIS (`components/auth/GoogleSignInButton`, script externo carregado sob
+  demanda; client ID via `VITE_GOOGLE_CLIENT_ID` → `__HOMESYNC_GOOGLE_CLIENT_ID__`). CSP do nginx
+  libera `accounts.google.com/gsi/` (script, style, frame, connect) — nada além disso.
+- **Pendente:** plugin nativo no APK (o GIS não roda no WebView; hoje o botão fica desabilitado
+  no app) e os client IDs reais (Web + Android com SHA-1), que o dono cria no Google Cloud Console.
+  Conta criada pelo Google define senha por "esqueci a senha".
 
 ## Autenticação — lockout (2026-09-17)
 
@@ -223,6 +241,9 @@ Consequências, todas cobertas por teste:
   (`RedisLoginAttemptTracker`); sem Redis, em memória (`InMemoryLoginAttemptTracker`).
 - Falha de **código TOTP** conta nos mesmos contadores da senha. O contador só zera na autenticação
   **completa** (senha sem 2FA, ou verify-totp bem-sucedido) — nunca só por acertar a senha.
+- **Código TOTP não vale duas vezes** (`TotpReplayGuard`): o último passo aceito por usuário fica
+  no cache por 3 min; código reusado conta como falha. A confirmação de ativação também grava.
+- `InMemoryLoginAttemptTracker` varre contadores vencidos a cada 256 falhas (chaves vêm de quem ataca).
 - Nos testes de integração, serviços novos entram nos dois espelhos de DI; o
   `IntegrationServiceProvider.Build(..., configure)` aceita sobreposições (ex.: dispatcher real).
 
@@ -239,7 +260,8 @@ ficar público. Nenhuma dessas etapas pode ser feita a partir do código.
 (motor não sobe; a distro `docker-desktop` do WSL fica `Stopped`). Com ele fora, NÃO rodaram:
 (1) os testes de integração, incluindo os novos `OutboxIntegrationTests` e
 `TenancyAndMaintenanceIntegrationTests`; (2) o `dotnet ef database update` da migration
-`OutboxAndAuthorshipIndexes` no banco de dev. Build, 671 testes unitários e 216 do front passaram.
+`OutboxAndAuthorshipIndexes` no banco de dev. Build, 682 testes unitários e 222 do front passaram (R24). A migration nova
+`GoogleSso` também não foi aplicada.
 Ao religar o Docker: `cd backend/Tests/Integration && dotnet test` e
 `cd backend && dotnet ef database update`.
 

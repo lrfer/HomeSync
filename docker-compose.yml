@@ -71,6 +71,7 @@ services:
       - AdminSeed__Password=${ADMIN_PASSWORD}
       - SuperAdminEmails__0=${ADMIN_EMAIL}
       - Google__ApiKey=${GOOGLE_API_KEY:-}
+      - GoogleAuth__ClientIds__0=${GOOGLE_WEB_CLIENT_ID:-}
       - GitHub__Token=${GITHUB_TOKEN:-}
       - GitHub__Owner=${GITHUB_OWNER:-lrfer}
       - GitHub__Repo=${GITHUB_REPO:-HomeSync}

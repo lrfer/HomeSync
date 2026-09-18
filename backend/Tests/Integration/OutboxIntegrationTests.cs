@@ -34,6 +34,29 @@ public class OutboxIntegrationTests
             => throw new InvalidOperationException("handler de teste quebrou");
     }
 
+    /// <summary>
+    /// Simula OUTRA réplica reivindicando a mensagem no meio do processamento (lease vencido):
+    /// troca o LeaseId por fora, numa conexão própria, antes de o processador marcar a mensagem.
+    /// </summary>
+    private sealed class HandlerQuePerdeOLease : IDomainEventHandler<ShoppingItemsPurchasedEvent>
+    {
+        private readonly IServiceScopeFactory _scopeFactory;
+
+        public HandlerQuePerdeOLease(IServiceScopeFactory scopeFactory)
+        {
+            _scopeFactory = scopeFactory;
+        }
+
+        public async Task HandleAsync(ShoppingItemsPurchasedEvent domainEvent, CancellationToken cancellationToken = default)
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            await db.OutboxMessages
+                .Where(m => m.ProcessedAt == null && m.Payload.Contains(domainEvent.ActiveProfileId!))
+                .ExecuteUpdateAsync(u => u.SetProperty(m => m.LeaseId, Guid.NewGuid()), cancellationToken);
+        }
+    }
+
     /// <summary>Comando de teste: publica um evento e depois viola um índice único no commit.</summary>
     private sealed record ComandoQueFalhaNoCommit(string Email) : ICommand;
 
@@ -59,7 +82,7 @@ public class OutboxIntegrationTests
         }
     }
 
-    private ServiceProvider Provider(string profileId, bool handlerQueFalha = false) =>
+    private ServiceProvider Provider(string profileId, bool handlerQueFalha = false, bool perdeLease = false) =>
         IntegrationServiceProvider.Build(_fixture, profileId, out _, services =>
         {
             // Pipeline de eventos REAL no lugar do dispatcher no-op.
@@ -72,6 +95,8 @@ public class OutboxIntegrationTests
             services.AddScoped<IDomainEventHandler<ShoppingItemsPurchasedEvent>, ShoppingItemsPurchasedHandler>();
             if (handlerQueFalha)
                 services.AddScoped<IDomainEventHandler<ShoppingItemsPurchasedEvent>, HandlerQueFalha>();
+            if (perdeLease)
+                services.AddScoped<IDomainEventHandler<ShoppingItemsPurchasedEvent>, HandlerQuePerdeOLease>();
 
             services.AddScoped<ICommandHandler<ComandoQueFalhaNoCommit>, ComandoQueFalhaNoCommitHandler>();
         });
@@ -212,6 +237,31 @@ public class OutboxIntegrationTests
         await Processor(sp).ProcessBatchAsync(CancellationToken.None);
 
         (await Ler(sp, id)).ProcessedAt.Should().BeNull("o lease pertence a outra réplica");
+    }
+
+    /// <summary>
+    /// Handler mais lento que o lease: outra réplica reivindicou no meio. Marcar como processado
+    /// exige o MESMO LeaseId — sem ele, os efeitos deste processamento são desfeitos, em vez de
+    /// aplicados duas vezes (a baixa na despensa ao cozinhar, por exemplo).
+    /// </summary>
+    [Fact]
+    public async Task LeasePerdidoNoMeio_DesfazEfeitos_ENaoMarcaProcessado()
+    {
+        var perfil = $"outbox-lease-lost-{Guid.NewGuid()}";
+        await using var sp = Provider(perfil, perdeLease: true);
+        var nome = $"grao-{Guid.NewGuid():N}";
+        var id = await InserirMensagem(sp, new ShoppingItemsPurchasedEvent(new[] { nome }, perfil, "user-1"));
+
+        await Processor(sp).ProcessBatchAsync(CancellationToken.None);
+
+        var msg = await Ler(sp, id);
+        msg.ProcessedAt.Should().BeNull("o lease já era de outra réplica");
+        msg.Attempts.Should().Be(0, "perder o lease não é falha do evento");
+
+        using var scope = sp.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        (await db.PurchaseHistories.AnyAsync(h => h.ProfileId == perfil && h.Name == nome))
+            .Should().BeFalse("quem ficou com o lease é que aplica o efeito — uma vez só");
     }
 
     [Fact]

@@ -88,4 +88,19 @@ public class LoginAttemptTrackerTests
         await Falhar(LoginAttemptPolicy.MaxAttemptsPerClient, "1.1.1.1");
         (await _sut.IsLockedOutAsync("  VITIMA@test.COM ", "1.1.1.1")).Should().BeTrue();
     }
+
+    [Fact]
+    public async Task ContadoresVencidos_SaoVarridos_MemoriaNaoCrescePraSempre()
+    {
+        // Um atacante variando e-mail e IP cria uma chave nova por tentativa.
+        for (int i = 0; i < InMemoryLoginAttemptTracker.SweepEvery - 1; i++)
+            await _sut.RegisterFailureAsync($"alvo{i}@test.com", $"10.0.0.{i % 250}");
+        _sut.TrackedKeys.Should().BeGreaterThan(InMemoryLoginAttemptTracker.SweepEvery);
+
+        // Janela vencida: a próxima falha que dispara a varredura leva todas as antigas embora.
+        _agora = _agora + LoginAttemptPolicy.Window;
+        await _sut.RegisterFailureAsync(Email, "9.9.9.9");
+
+        _sut.TrackedKeys.Should().Be(2, "só sobram os dois contadores da falha que acabou de acontecer");
+    }
 }
