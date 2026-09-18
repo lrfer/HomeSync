@@ -17,7 +17,7 @@ namespace HomeSync.Api.Features.Auth;
 /// Segunda etapa do login: valida o pending token de cache e o código TOTP.
 /// Retorna o User autenticado para o controller emitir JWT (igual ao fluxo Login normal).
 /// </summary>
-public record VerifyTotpCommand(string PendingToken, string TotpCode) : ICommand<User?>;
+public record VerifyTotpCommand(string PendingToken, string TotpCode, string? ClientIp = null) : ICommand<User?>;
 
 /// <summary>Gera um novo segredo TOTP e armazena temporariamente no cache para confirmação.</summary>
 public record SetupTwoFactorCommand(string UserId) : ICommand<TwoFactorSetupDto>;
@@ -32,17 +32,36 @@ public record DisableTwoFactorCommand(string UserId) : ICommand;
 
 public class VerifyTotpCommandHandler : ICommandHandler<VerifyTotpCommand, User?>
 {
+    /// <summary>
+    /// Códigos errados tolerados por token pendente. Esgotou, o token morre e é preciso digitar a
+    /// senha de novo — o que, por sua vez, passa pelo lockout da conta.
+    /// </summary>
+    public const int MaxAttemptsPerPendingToken = 5;
+
     private readonly IRepository<User> _userRepository;
     private readonly IDistributedCache _cache;
     private readonly ITotpSecretProtector _secretProtector;
+    private readonly Services.ILoginAttemptTracker _loginAttempts;
 
-    public VerifyTotpCommandHandler(IRepository<User> userRepository, IDistributedCache cache, ITotpSecretProtector secretProtector)
+    public VerifyTotpCommandHandler(
+        IRepository<User> userRepository,
+        IDistributedCache cache,
+        ITotpSecretProtector secretProtector,
+        Services.ILoginAttemptTracker loginAttempts)
     {
         _userRepository = userRepository;
         _cache = cache;
         _secretProtector = secretProtector;
+        _loginAttempts = loginAttempts;
     }
 
+    /// <summary>
+    /// R23-S2: antes não havia limite nenhum por conta. O token pendente valia 5 minutos e só o
+    /// rate limit por IP segurava os chutes; quem já tinha a senha refazia o login, pegava outro
+    /// token e continuava — e como o login bem-sucedido ZERAVA o lockout, nunca acumulava falha.
+    /// Agora cada código errado conta no lockout da conta (mesmos contadores da senha) e queima o
+    /// token pendente depois de <see cref="MaxAttemptsPerPendingToken"/> tentativas.
+    /// </summary>
     public async Task<User?> HandleAsync(VerifyTotpCommand command, CancellationToken cancellationToken = default)
     {
         var cacheKey = Models.CacheKeys.GetTotpPendingKey(command.PendingToken);
@@ -54,6 +73,12 @@ public class VerifyTotpCommandHandler : ICommandHandler<VerifyTotpCommand, User?
         if (user == null || string.IsNullOrEmpty(user.TwoFactorSecret))
             return null;
 
+        if (await _loginAttempts.IsLockedOutAsync(user.Email, command.ClientIp, cancellationToken))
+        {
+            await _cache.RemoveAsync(cacheKey);
+            throw new Exceptions.TooManyRequestsException("error.tooManyLoginAttempts");
+        }
+
         string plainSecret;
         try { plainSecret = _secretProtector.Unprotect(user.TwoFactorSecret); }
         catch { return null; } // segredo corrompido ou não migrado
@@ -62,10 +87,37 @@ public class VerifyTotpCommandHandler : ICommandHandler<VerifyTotpCommand, User?
         bool valid = totp.VerifyTotp(DateTime.UtcNow, command.TotpCode, out _,
             new VerificationWindow(previous: 1, future: 1));
 
-        if (!valid) return null;
+        if (!valid)
+        {
+            await _loginAttempts.RegisterFailureAsync(user.Email, command.ClientIp, cancellationToken);
+            await RegisterPendingTokenFailureAsync(command.PendingToken, cacheKey);
+            return null;
+        }
 
         await _cache.RemoveAsync(cacheKey);
+        await _cache.RemoveAsync(Models.CacheKeys.GetTotpAttemptsKey(command.PendingToken));
+        // Autenticação completa (senha + código): só aqui o contador da conta volta a zero.
+        await _loginAttempts.ResetAsync(user.Email, command.ClientIp, cancellationToken);
         return user;
+    }
+
+    private async Task RegisterPendingTokenFailureAsync(string pendingToken, string pendingKey)
+    {
+        var attemptsKey = Models.CacheKeys.GetTotpAttemptsKey(pendingToken);
+        var raw = await _cache.GetStringAsync(attemptsKey);
+        var attempts = (int.TryParse(raw, out var n) ? n : 0) + 1;
+
+        if (attempts >= MaxAttemptsPerPendingToken)
+        {
+            // Queima o token. Sem incremento atômico aqui de propósito: o limite que importa é
+            // o da conta (atômico no Redis); este só encurta a vida de um token já exposto.
+            await _cache.RemoveAsync(pendingKey);
+            await _cache.RemoveAsync(attemptsKey);
+            return;
+        }
+
+        await _cache.SetStringAsync(attemptsKey, attempts.ToString(),
+            new DistributedCacheEntryOptions().SetAbsoluteExpiration(TimeSpan.FromMinutes(5)));
     }
 }
 

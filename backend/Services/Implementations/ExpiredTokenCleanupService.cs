@@ -60,13 +60,37 @@ public class ExpiredTokenCleanupService : BackgroundService
         }
     }
 
-    private async Task PurgeAsync(CancellationToken cancellationToken)
+    /// <summary>
+    /// Chave do advisory lock do Postgres que serializa o expurgo entre réplicas (valor
+    /// arbitrário, só precisa ser estável e exclusivo desta tarefa).
+    /// </summary>
+    private const long AdvisoryLockKey = 0x484F4D4553594E43; // "HOMESYNC"
+
+    /// <summary>Quanto tempo uma mensagem JÁ PROCESSADA do outbox fica guardada.</summary>
+    private static readonly TimeSpan ProcessedOutboxRetention = TimeSpan.FromDays(7);
+
+    /// <summary>Público para os testes de integração exercitarem o expurgo sem esperar o ciclo.</summary>
+    public async Task<bool> PurgeAsync(CancellationToken cancellationToken)
     {
         using var scope = _scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
+        // R23-A3: com várias réplicas, todas rodavam o mesmo expurgo ao mesmo tempo. Não quebrava
+        // (ExecuteDelete é idempotente), mas multiplicava o trabalho. O advisory lock de transação
+        // deixa uma só passar; as outras pulam este ciclo. É liberado sozinho no commit/rollback.
+        var acquired = await db.Database
+            .SqlQuery<bool>($"SELECT pg_try_advisory_xact_lock({AdvisoryLockKey}) AS \"Value\"")
+            .SingleAsync(cancellationToken);
+        if (!acquired)
+        {
+            return false;
+        }
+
         var now = DateTime.UtcNow;
         var revokedCutoff = now - RevokedRetention;
+        var outboxCutoff = now - ProcessedOutboxRetention;
 
         var refreshRemoved = await db.RefreshTokens
             .Where(rt => rt.ExpiresAt < now || (rt.IsRevoked && rt.CreatedAt < revokedCutoff))
@@ -76,11 +100,19 @@ public class ExpiredTokenCleanupService : BackgroundService
             .Where(t => t.ExpiresAt < now || t.Used)
             .ExecuteDeleteAsync(cancellationToken);
 
-        if (refreshRemoved > 0 || resetRemoved > 0)
+        // Só as PROCESSADAS. Dead-letters (nunca processadas) ficam para diagnóstico.
+        var outboxRemoved = await db.OutboxMessages
+            .Where(m => m.ProcessedAt != null && m.ProcessedAt < outboxCutoff)
+            .ExecuteDeleteAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+
+        if (refreshRemoved > 0 || resetRemoved > 0 || outboxRemoved > 0)
         {
             _logger.LogInformation(
-                "Expurgo de tokens: {RefreshRemoved} refresh token(s) e {ResetRemoved} token(s) de redefinição removidos.",
-                refreshRemoved, resetRemoved);
+                "Expurgo: {RefreshRemoved} refresh token(s), {ResetRemoved} token(s) de redefinição e {OutboxRemoved} evento(s) processado(s) do outbox.",
+                refreshRemoved, resetRemoved, outboxRemoved);
         }
+        return true;
     }
 }

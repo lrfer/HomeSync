@@ -32,7 +32,7 @@ public class GetMealPlanByWeekQueryHandler : IQueryHandler<GetMealPlanByWeekQuer
 
     public async Task<Models.MealPlan?> HandleAsync(GetMealPlanByWeekQuery query, CancellationToken cancellationToken = default)
     {
-        var profileId = _userContext.GetRequiredActiveProfileId();
+        var profileId = _userContext.GetRequiredPersonalScopeId();
         var start = DateTime.SpecifyKind(query.WeekStart.Date, DateTimeKind.Utc);
         var end = DateTime.SpecifyKind(start.AddDays(7), DateTimeKind.Utc);
         return await _mealPlanRepository.FindOneAsync(m => 
@@ -60,7 +60,7 @@ public class GenerateMealPlanShoppingListQueryHandler : IQueryHandler<GenerateMe
 
     public async Task<List<ShoppingListPredictionDto>> HandleAsync(GenerateMealPlanShoppingListQuery query, CancellationToken cancellationToken = default)
     {
-        var profileId = _userContext.GetRequiredActiveProfileId();
+        var profileId = _userContext.GetRequiredPersonalScopeId();
         var start = DateTime.SpecifyKind(query.WeekStart.Date, DateTimeKind.Utc);
         var end = DateTime.SpecifyKind(start.AddDays(7), DateTimeKind.Utc);
         var plan = await _mealPlanRepository.FindOneAsync(m => 

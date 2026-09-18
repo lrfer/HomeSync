@@ -19,6 +19,10 @@ public static class AllowedTabs
     public const string Diet = "diet";
     public const string Dashboard = "dashboard";
     public const string RemoveMember = "remove_member";
+
+    public static readonly string[] All = { Recipes, Shopping, Pantry, Diet, Dashboard, RemoveMember };
+
+    public static bool IsValid(string? tab) => tab is not null && Array.IndexOf(All, tab) >= 0;
 }
 
 public static class ApiLimits
@@ -38,6 +42,7 @@ public static class CacheKeys
     public static string GetTotpPendingKey(string pendingToken) => $"totp_pending:{pendingToken}";
     public static string GetTotpSetupKey(string userId) => $"totp_setup:{userId}";
     public static string GetLoginAttemptsKey(string email) => $"login_attempts:{email}";
+    public static string GetTotpAttemptsKey(string pendingToken) => $"totp_attempts:{pendingToken}";
 
     // Lock distribuído de migração (usado pelo ConnectionMultiplexer direto, fora do InstanceName "HomeSync_").
     public const string MigrationLock = "homesync_migration_lock";

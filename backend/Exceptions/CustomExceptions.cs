@@ -78,3 +78,14 @@ public class ServiceUnavailableException : HttpResponseException
     {
     }
 }
+
+/// <summary>
+/// 429 de domínio. O rate limiter do ASP.NET cuida do limite por IP/endpoint; esta exceção é
+/// para quando a regra de negócio decide travar (ex.: conta bloqueada por tentativas erradas).
+/// </summary>
+public class TooManyRequestsException : HttpResponseException
+{
+    public TooManyRequestsException(string message) : base(429, "Too Many Requests", message)
+    {
+    }
+}

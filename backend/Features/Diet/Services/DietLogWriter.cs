@@ -31,7 +31,7 @@ public class DietLogWriter : IDietLogWriter
 
     public async Task<DietLog> UpsertAsync(DietLog dietLog, CancellationToken cancellationToken = default)
     {
-        var profileId = _userContext.GetRequiredActiveProfileId();
+        var profileId = _userContext.GetRequiredPersonalScopeId();
         // R21-B7/T4: fail-CLOSED — perfil vazio nunca deve casar/sobrescrever o diário de outro
         // perfil (alinhado ao DeleteDietLogCommandHandler). Requisição autenticada sempre tem
         // ActiveProfileId (cai em UserId), então isto só barra chamada anômala sem contexto.

@@ -16,7 +16,7 @@ public class GetDietLogByDateQueryHandlerTests
 
     public GetDietLogByDateQueryHandlerTests()
     {
-        _contextMock.Setup(c => c.ActiveProfileId).Returns("profile-1");
+        _contextMock.Setup(c => c.UserId).Returns("profile-1");
         _sut = new GetDietLogByDateQueryHandler(_repoMock.Object, _contextMock.Object);
     }
 

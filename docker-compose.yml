@@ -45,11 +45,11 @@ services:
       dockerfile: Dockerfile
     container_name: homesync-api
     ports:
-      # R22-S10: a API escuta na LAN de propósito (é o que substitui o ngrok para testar no
-      # celular — ver README). Isso é seguro porque os atalhos de auth de Development deixaram de
-      # vir junto com o ambiente e agora são opt-in explícito (DevAuth abaixo, todos false).
-      # Para fechar na máquina local apenas, troque por "127.0.0.1:5000:8080".
-      - "5000:8080"
+      # R23-E1: SÓ localhost. Celular (LAN ou outra rede) e túneis falam com o dev server do
+      # Vite (5173), que encaminha /api para cá. Publicar a 5000 na rede deixava qualquer máquina
+      # da LAN chegar direto — e, vindo pelo gateway do Docker (rede confiável), forjar
+      # X-Forwarded-For contra o rate limit e o lockout.
+      - "127.0.0.1:5000:8080"
     environment:
       - ConnectionStrings__DefaultConnection=Host=db;Database=HomeSyncDb;Username=postgres;Password=postgres
       - ConnectionStrings__Redis=redis:6379,password=${REDIS_PASSWORD:-homesync_redis_dev}
@@ -60,9 +60,11 @@ services:
       # o caminho de menor resistência (`docker compose up`), bastava isso para expor identidade
       # falsa por header e seed anônimo. Ligue só o que precisar, só enquanto precisar.
       - DevAuth__AllowHeaderIdentity=${DEV_ALLOW_HEADER_IDENTITY:-false}
-      - DevAuth__AllowAnonymousSeed=${DEV_ALLOW_ANONYMOUS_SEED:-false}
+      - DevAuth__AllowSelfSeed=${DEV_ALLOW_SELF_SEED:-false}
       - DevAuth__AllowArbitraryActiveProfile=${DEV_ALLOW_ARBITRARY_PROFILE:-false}
-      # Proxy confiável: o nginx do container `frontend` na rede bridge do compose.
+      # Proxies confiáveis: o nginx do container `frontend` e o dev server do Vite (que chega pelo
+      # gateway do Docker). Seguro porque a porta só existe em 127.0.0.1 — de fora não há como
+      # alcançar o backend sem passar por um dos dois.
       - ForwardedHeaders__KnownNetworks__0=172.16.0.0/12
       - Jwt__Secret=${JWT_SECRET}
       - AdminSeed__Email=${ADMIN_EMAIL}

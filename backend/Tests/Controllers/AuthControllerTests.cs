@@ -45,8 +45,7 @@ public class AuthControllerTests : ControllerTestBase
             _memoryCache,
             _tokenServiceMock.Object,
             _envMock.Object,
-            _configuration,
-            new HomeSync.Api.Features.Auth.Services.LoginAttemptTracker(_memoryCache));
+            new HomeSync.Api.Features.Auth.Services.InMemoryLoginAttemptTracker());
 
         SetupControllerContext(_sut);
 

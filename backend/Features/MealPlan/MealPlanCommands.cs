@@ -51,7 +51,7 @@ public class DeleteMealPlanCommandHandler : ICommandHandler<DeleteMealPlanComman
         // R17-S3: só exclui plano do perfil ativo do chamador (fecha IDOR de escrita entre perfis).
         // Fail-closed: guard a favor do DONO do registro. Plano SEM ProfileId é legado (excluível);
         // plano COM dono exige match — chamador sem ActiveProfileId (nunca ocorre autenticado) é negado.
-        var profileId = _userContext.GetRequiredActiveProfileId();
+        var profileId = _userContext.GetRequiredPersonalScopeId();
         if (!string.IsNullOrEmpty(plan.ProfileId) && plan.ProfileId != profileId)
         {
             throw new Exceptions.ForbiddenException("error.accessDeniedNotYourProfile");

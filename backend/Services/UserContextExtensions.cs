@@ -36,4 +36,26 @@ public static class UserContextExtensions
             throw new Exceptions.ForbiddenException("error.activeProfileNotIdentified");
         return profileId;
     }
+
+    /// <summary>
+    /// Escopo de dado PESSOAL (diário alimentar, plano de refeições): sempre a pessoa autenticada,
+    /// nunca a casa. Fail-closed como o <see cref="GetRequiredActiveProfileId"/>.
+    ///
+    /// R23-D1: DietLog e MealPlan eram gravados com <c>ProfileId = ActiveProfileId</c>, que para
+    /// quem está em família é o FamilyId — e o índice único é (ProfileId, Date). Resultado: dois
+    /// membros registrando refeições no mesmo dia editavam O MESMO diário, e o de um sobrescrevia
+    /// o do outro. Também quebrava a exclusão de conta, que apaga <c>ProfileId == UserId</c> e
+    /// nunca encontrava os diários de quem estava em família.
+    ///
+    /// Para essas entidades, <c>ProfileId</c> continua sendo a fronteira de acesso — só que a
+    /// fronteira de um dado pessoal é a própria pessoa. O header <c>X-Active-Profile-Id</c> não
+    /// se aplica: trocar de "perfil ativo" muda a casa, não de quem é o diário.
+    /// </summary>
+    public static string GetRequiredPersonalScopeId(this IUserContext userContext)
+    {
+        var userId = userContext.UserId;
+        if (string.IsNullOrEmpty(userId))
+            throw new Exceptions.ForbiddenException("error.activeProfileNotIdentified");
+        return userId;
+    }
 }

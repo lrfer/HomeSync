@@ -83,7 +83,7 @@ public class CqrsPipelineIntegrationTests
         services.AddScoped<HomeSync.Api.Features.Auth.Services.IFamilyAdminTransferService, HomeSync.Api.Features.Auth.Services.FamilyAdminTransferService>();
         // R22: migração de ativos compartilhados entre casas (JoinFamily / DeleteUserAccount).
         services.AddScoped<HomeSync.Api.Features.Auth.Services.IHouseholdDataMigrationService, HomeSync.Api.Features.Auth.Services.HouseholdDataMigrationService>();
-        services.AddScoped<HomeSync.Api.Features.Auth.Services.ILoginAttemptTracker, HomeSync.Api.Features.Auth.Services.LoginAttemptTracker>();
+        services.AddScoped<HomeSync.Api.Features.Auth.Services.ILoginAttemptTracker, HomeSync.Api.Features.Auth.Services.InMemoryLoginAttemptTracker>();
         services.AddScoped<HomeSync.Api.Features.Diet.Services.IDietLogWriter, HomeSync.Api.Features.Diet.Services.DietLogWriter>();
         services.AddScoped<HomeSync.Api.Features.MealPlan.Services.IMealPlanWriter, HomeSync.Api.Features.MealPlan.Services.MealPlanWriter>();
         services.AddScoped<ITagService, TagService>();

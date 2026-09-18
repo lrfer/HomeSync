@@ -24,7 +24,15 @@ namespace HomeSync.Api.Tests.Integration;
 /// </summary>
 public static class IntegrationServiceProvider
 {
-    public static ServiceProvider Build(IntegrationTestFixture fixture, string profileId, out Mock<IUserContext> userContextMock)
+    /// <param name="configure">
+    /// Registros extras aplicados por último — sobrepõem os padrões (ex.: trocar o dispatcher no-op
+    /// pelo real para exercitar o outbox).
+    /// </param>
+    public static ServiceProvider Build(
+        IntegrationTestFixture fixture,
+        string profileId,
+        out Mock<IUserContext> userContextMock,
+        Action<IServiceCollection>? configure = null)
     {
         var services = new ServiceCollection();
 
@@ -40,7 +48,7 @@ public static class IntegrationServiceProvider
         services.AddScoped<HomeSync.Api.Features.Auth.Services.IFamilyAdminTransferService, HomeSync.Api.Features.Auth.Services.FamilyAdminTransferService>();
         // R22: migração de ativos compartilhados entre casas (JoinFamily / DeleteUserAccount).
         services.AddScoped<HomeSync.Api.Features.Auth.Services.IHouseholdDataMigrationService, HomeSync.Api.Features.Auth.Services.HouseholdDataMigrationService>();
-        services.AddScoped<HomeSync.Api.Features.Auth.Services.ILoginAttemptTracker, HomeSync.Api.Features.Auth.Services.LoginAttemptTracker>();
+        services.AddScoped<HomeSync.Api.Features.Auth.Services.ILoginAttemptTracker, HomeSync.Api.Features.Auth.Services.InMemoryLoginAttemptTracker>();
         services.AddScoped<HomeSync.Api.Features.Diet.Services.IDietLogWriter, HomeSync.Api.Features.Diet.Services.DietLogWriter>();
         services.AddScoped<HomeSync.Api.Features.MealPlan.Services.IMealPlanWriter, HomeSync.Api.Features.MealPlan.Services.MealPlanWriter>();
         services.AddScoped<ITagService, TagService>();
@@ -93,6 +101,7 @@ public static class IntegrationServiceProvider
             }
         }
 
+        configure?.Invoke(services);
         return services.BuildServiceProvider();
     }
 }

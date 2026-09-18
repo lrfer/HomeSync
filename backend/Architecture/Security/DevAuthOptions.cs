@@ -24,8 +24,16 @@ public class DevAuthOptions
     /// </summary>
     public bool AllowHeaderIdentity { get; set; }
 
-    /// <summary>Libera <c>POST /api/v1/seed</c> sem autenticação.</summary>
-    public bool AllowAnonymousSeed { get; set; }
+    /// <summary>
+    /// Deixa qualquer usuário AUTENTICADO rodar <c>POST /api/v1/seed</c> para popular o próprio
+    /// perfil (sem a flag, só SystemAdmin).
+    ///
+    /// R23-C2: substitui o antigo <c>AllowAnonymousSeed</c>, que estava quebrado dos dois lados:
+    /// sozinho dava 403 (sem usuário não há perfil ativo, e as queries são fail-closed), e quando
+    /// funcionava criava um perfil com <c>OwnerId = null</c> — visível para todas as famílias.
+    /// Seed sem identidade não tem onde gravar; com identidade, grava no lugar certo.
+    /// </summary>
+    public bool AllowSelfSeed { get; set; }
 
     /// <summary>
     /// Honra qualquer <c>X-Active-Profile-Id</c> enviado pelo cliente, sem checar se o perfil
@@ -33,7 +41,7 @@ public class DevAuthOptions
     /// </summary>
     public bool AllowArbitraryActiveProfile { get; set; }
 
-    public bool AnyEnabled => AllowHeaderIdentity || AllowAnonymousSeed || AllowArbitraryActiveProfile;
+    public bool AnyEnabled => AllowHeaderIdentity || AllowSelfSeed || AllowArbitraryActiveProfile;
 
     /// <summary>
     /// Falha na inicialização se algum atalho estiver ligado fora de Development. É a rede de
@@ -49,7 +57,7 @@ public class DevAuthOptions
 
         var enabled = new List<string>();
         if (AllowHeaderIdentity) enabled.Add($"{SectionName}:{nameof(AllowHeaderIdentity)}");
-        if (AllowAnonymousSeed) enabled.Add($"{SectionName}:{nameof(AllowAnonymousSeed)}");
+        if (AllowSelfSeed) enabled.Add($"{SectionName}:{nameof(AllowSelfSeed)}");
         if (AllowArbitraryActiveProfile) enabled.Add($"{SectionName}:{nameof(AllowArbitraryActiveProfile)}");
 
         throw new InvalidOperationException(

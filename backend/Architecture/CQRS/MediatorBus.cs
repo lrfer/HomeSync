@@ -72,19 +72,22 @@ public class MediatorBus : IMediatorBus
     }
 
     /// <summary>
-    /// Pipeline compartilhado de comandos: transação + SaveChanges + publicação de eventos.
-    /// R19-A4: os eventos de domínio são coletados dentro da transação mas publicados no canal
-    /// de background SOMENTE APÓS o commit real — antes, um consumidor podia processar um evento
-    /// de dados ainda não commitados (ou de uma transação que falhou no commit).
-    /// Comandos aninhados (transação externa ainda aberta) deixam os eventos acumulados no
-    /// dispatcher para o nível externo publicar — o Clear() aninhado não apaga mais eventos
-    /// do comando externo (armadilha latente registrada no R17-B4).
+    /// Pipeline compartilhado de comandos: transação + SaveChanges + eventos de domínio.
+    ///
+    /// R23-A2: os eventos vão para o OUTBOX dentro da transação do comando mais externo, no mesmo
+    /// SaveChanges do estado. Isso preserva a garantia do R19-A4 por outro caminho — ninguém
+    /// processa evento de dado não commitado, porque a linha do outbox só fica visível no commit,
+    /// e se o commit falha ela é desfeita junto — e acrescenta a que faltava: o evento não se perde
+    /// se o processo cair logo depois do commit (antes ele vivia só num Channel em memória).
+    ///
+    /// Comandos aninhados deixam os eventos acumulados para o nível externo gravar — o Clear()
+    /// aninhado não apaga eventos do comando externo (armadilha registrada no R17-B4).
     /// </summary>
     private async Task<TResult> ExecuteCommandAsync<TResult>(Func<Task<TResult>> handlerAction, CancellationToken cancellationToken)
     {
         var unitOfWork = _serviceProvider.GetRequiredService<IUnitOfWork>();
         var scopedDispatcher = _serviceProvider.GetService<IDomainEventDispatcher>() as ScopedDomainEventDispatcher;
-        var backgroundChannel = _serviceProvider.GetService<IBackgroundEventChannel>();
+        var outbox = _serviceProvider.GetService<IOutboxWriter>();
 
         bool isNested = unitOfWork.HasActiveTransaction;
         if (!isNested)
@@ -92,20 +95,29 @@ public class MediatorBus : IMediatorBus
             scopedDispatcher?.Clear();
         }
 
+        bool wroteEvents = false;
         var result = await unitOfWork.ExecuteInTransactionAsync(async () =>
         {
             var handlerResult = await handlerAction();
+
+            if (!isNested && scopedDispatcher != null && outbox != null)
+            {
+                var events = scopedDispatcher.Flush();
+                if (events.Count > 0)
+                {
+                    outbox.Add(events);
+                    wroteEvents = true;
+                }
+            }
+
             await unitOfWork.CommitAsync(cancellationToken);
             return handlerResult;
         }, cancellationToken);
 
-        // Aqui a transação externa já commitou (ou nunca existiu commit aninhado a esperar).
-        if (!isNested && scopedDispatcher != null && backgroundChannel != null)
+        // Commit feito: acorda o processador agora, em vez de esperar o próximo ciclo de polling.
+        if (wroteEvents)
         {
-            foreach (var evt in scopedDispatcher.Flush())
-            {
-                backgroundChannel.TryWrite(evt);
-            }
+            _serviceProvider.GetService<IOutboxSignal>()?.Notify();
         }
 
         return result;

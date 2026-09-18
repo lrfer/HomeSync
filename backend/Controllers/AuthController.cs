@@ -29,7 +29,6 @@ public class AuthController : BaseApiController
     private readonly IDistributedCache _distributedCache;
     private readonly ITokenService _tokenService;
     private readonly IWebHostEnvironment _env;
-    private readonly IConfiguration _configuration;
     private readonly Features.Auth.Services.ILoginAttemptTracker _loginAttempts;
 
     public AuthController(
@@ -37,16 +36,20 @@ public class AuthController : BaseApiController
         IDistributedCache distributedCache,
         ITokenService tokenService,
         IWebHostEnvironment env,
-        IConfiguration configuration,
         Features.Auth.Services.ILoginAttemptTracker loginAttempts)
     {
         _mediator = mediator;
         _distributedCache = distributedCache;
         _tokenService = tokenService;
         _env = env;
-        _configuration = configuration;
         _loginAttempts = loginAttempts;
     }
+
+    /// <summary>
+    /// IP do cliente para o lockout por (conta, IP). Já vem resolvido pelo UseForwardedHeaders
+    /// quando a requisição passa por um proxy confiável.
+    /// </summary>
+    private string? ClientIp => HttpContext?.Connection.RemoteIpAddress?.ToString();
 
     /// <summary>
     /// Realiza a autenticação do usuário com base no e-mail e senha.
@@ -66,9 +69,10 @@ public class AuthController : BaseApiController
     public async Task<ActionResult<AuthResponseDto>> Login([FromBody] LoginRequest request)
     {
         var cleanEmail = request.Email.ToLowerInvariant().Trim();
+        var clientIp = ClientIp;
 
-        // R22-S9: trava por CONTA. O rate limit é por IP e não segura força bruta distribuída.
-        if (await _loginAttempts.IsLockedOutAsync(cleanEmail))
+        // R22-S9 / R23-S3: trava por conta, em dois níveis (IP e conta global) — ver ILoginAttemptTracker.
+        if (await _loginAttempts.IsLockedOutAsync(cleanEmail, clientIp))
         {
             return StatusCode(StatusCodes.Status429TooManyRequests, new { message = "error.tooManyLoginAttempts" });
         }
@@ -77,20 +81,23 @@ public class AuthController : BaseApiController
 
         if (user == null)
         {
-            await _loginAttempts.RegisterFailureAsync(cleanEmail);
+            await _loginAttempts.RegisterFailureAsync(cleanEmail, clientIp);
             return Unauthorized(new { message = "error.invalidCredentials" });
         }
-
-        await _loginAttempts.ResetAsync(cleanEmail);
 
         // SystemAdmin com 2FA ativado: emitir pending token e solicitar TOTP
         if (user.Role == Models.Roles.SystemAdmin && !string.IsNullOrEmpty(user.TwoFactorSecret))
         {
+            // R23-S2: NÃO zera o contador aqui. Senha certa é só metade da autenticação; zerar
+            // agora deixava quem já tem a senha repetir login → 10 chutes de código → login,
+            // sem nunca acumular falha. O contador só zera no verify-totp bem-sucedido.
             var pendingToken = Guid.NewGuid().ToString("N");
             await _distributedCache.SetStringAsync(CacheKeys.GetTotpPendingKey(pendingToken), user.Id!,
                 new DistributedCacheEntryOptions().SetAbsoluteExpiration(TimeSpan.FromMinutes(5)));
             return Ok(new AuthResponseDto { RequiresTotp = true, PendingToken = pendingToken });
         }
+
+        await _loginAttempts.ResetAsync(cleanEmail, clientIp);
 
         var token = _tokenService.GenerateToken(user);
         var refreshToken = await _mediator.SendAsync(new IssueRefreshTokenCommand(user.Id!));
@@ -111,7 +118,7 @@ public class AuthController : BaseApiController
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<AuthResponseDto>> VerifyTotp([FromBody] DTOs.Requests.VerifyTotpRequest request)
     {
-        var user = await _mediator.SendAsync(new Features.Auth.VerifyTotpCommand(request.PendingToken, request.TotpCode));
+        var user = await _mediator.SendAsync(new Features.Auth.VerifyTotpCommand(request.PendingToken, request.TotpCode, ClientIp));
         if (user == null)
             return Unauthorized(new { message = "error.invalidTotpCodeOrSessionExpired" });
 

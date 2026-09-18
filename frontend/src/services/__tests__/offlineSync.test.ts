@@ -62,6 +62,9 @@ import {
   setLocalPantry,
   setLocalShopping,
   getLocalRecipes,
+  getOwnSyncQueue,
+  purgeForeignQueueActions,
+  clearAllOfflineData,
   ApiCallbacks,
 } from '../offlineSync';
 
@@ -480,5 +483,53 @@ describe('offlineSync', () => {
       await expect(getLocalRecipes()).resolves.toEqual([{ id: 'r1' }]);
       expect(dbMock.getCacheData).toHaveBeenCalledWith('recipes');
     });
+  });
+});
+
+
+// R23-F2/F3: a fila é vista sempre pelos olhos de quem está logado.
+describe('offlineSync — fila por dono', () => {
+  const asUser = (id: string | null) =>
+    (localStorage.getItem as jest.Mock).mockImplementation((k: string) =>
+      k === 'currentUser' && id ? JSON.stringify({ id }) : null);
+
+  beforeEach(() => {
+    dbMock.__resetQueue([
+      { dbId: 1, type: 'CREATE_PANTRY', data: { id: 'temp_a' }, ownerUserId: 'user-a' },
+      { dbId: 2, type: 'CREATE_PANTRY', data: { id: 'temp_b' }, ownerUserId: 'user-b' },
+      { dbId: 3, type: 'CREATE_PANTRY', data: { id: 'temp_legado' } },
+    ]);
+  });
+
+  it('getOwnSyncQueue devolve só as ações do usuário atual e as legadas sem dono', async () => {
+    asUser('user-a');
+    const own = await getOwnSyncQueue();
+    expect(own.map(a => a.dbId)).toEqual([1, 3]);
+  });
+
+  it('purgeForeignQueueActions apaga as de outro dono e preserva as próprias e as legadas', async () => {
+    await purgeForeignQueueActions('user-a');
+    expect(dbMock.__getQueue().map(a => a.dbId)).toEqual([1, 3]);
+  });
+
+  it('syncOfflineData não reenvia ação de outro usuário', async () => {
+    asUser('user-a');
+    // Captura o id NA HORA da chamada: o replay remapeia temp_ → id real no mesmo objeto depois.
+    const enviados: string[] = [];
+    const createPantryItem = jest.fn(async (d: PantryItem) => { enviados.push(d.id!); return { ...d, id: 'real' }; });
+    await syncOfflineData({
+      createRecipe: jest.fn(), updateRecipe: jest.fn(), deleteRecipe: jest.fn(),
+      createPantryItem, updatePantryItem: jest.fn(), deletePantryItem: jest.fn(),
+    } as unknown as ApiCallbacks, true);
+
+    expect(enviados).toEqual(['temp_a', 'temp_legado']);
+    expect(dbMock.__getQueue().map(a => a.dbId)).toEqual([2]); // a de user-b fica, não sobe
+  });
+
+  it('clearAllOfflineData esvazia a fila e os quatro caches', async () => {
+    dbMock.__setStore('pantry', [{ id: 'p1' }]);
+    await clearAllOfflineData();
+    expect(dbMock.__getQueue()).toEqual([]);
+    ['recipes', 'pantry', 'shopping', 'tags'].forEach(n => expect(dbMock.__getStore(n)).toEqual([]));
   });
 });

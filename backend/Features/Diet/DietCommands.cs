@@ -78,7 +78,7 @@ public class DeleteDietLogCommandHandler : ICommandHandler<DeleteDietLogCommand>
         // Fail-closed: o guard é a favor do DONO do registro, não do chamador. Um log SEM ProfileId
         // é legado (pré-perfis) e permanece excluível; um log COM dono exige match — se o chamador
         // não tem ActiveProfileId (nunca acontece p/ request autenticado, cai em UserId), nega.
-        var profileId = _userContext.GetRequiredActiveProfileId();
+        var profileId = _userContext.GetRequiredPersonalScopeId();
         if (!string.IsNullOrEmpty(log.ProfileId) && log.ProfileId != profileId)
         {
             throw new Exceptions.ForbiddenException("error.accessDeniedNotYourProfile");

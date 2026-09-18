@@ -12,7 +12,7 @@ public class ShoppingItemCreatedEvent : IDomainEvent
     public string? ProfileId { get; }
     public string? UserId { get; }
     public string UserName { get; }
-    public DateTime OccurredOn { get; }
+    public DateTime OccurredOn { get; init; }
 
     public ShoppingItemCreatedEvent(string itemName, double quantity, string unit, string? profileId, string? userId, string userName)
     {
@@ -34,7 +34,7 @@ public class ShoppingItemCheckedEvent : IDomainEvent
     public string? ProfileId { get; }
     public string? UserId { get; }
     public string UserName { get; }
-    public DateTime OccurredOn { get; }
+    public DateTime OccurredOn { get; init; }
 
     public ShoppingItemCheckedEvent(string itemName, bool isChecked, string? activeProfileId, string? profileId, string? userId, string userName)
     {
@@ -54,7 +54,7 @@ public class ShoppingItemEditedEvent : IDomainEvent
     public string? ProfileId { get; }
     public string? UserId { get; }
     public string UserName { get; }
-    public DateTime OccurredOn { get; }
+    public DateTime OccurredOn { get; init; }
 
     public ShoppingItemEditedEvent(string itemName, string? profileId, string? userId, string userName)
     {
@@ -72,7 +72,7 @@ public class ShoppingItemDeletedEvent : IDomainEvent
     public string? ProfileId { get; }
     public string? UserId { get; }
     public string UserName { get; }
-    public DateTime OccurredOn { get; }
+    public DateTime OccurredOn { get; init; }
 
     public ShoppingItemDeletedEvent(string itemName, string? profileId, string? userId, string userName)
     {
@@ -89,7 +89,7 @@ public class ShoppingItemsClearedEvent : IDomainEvent
     public string? ProfileId { get; }
     public string? UserId { get; }
     public string UserName { get; }
-    public DateTime OccurredOn { get; }
+    public DateTime OccurredOn { get; init; }
 
     public ShoppingItemsClearedEvent(string? profileId, string? userId, string userName)
     {
@@ -106,7 +106,7 @@ public class ShoppingItemsBatchImportedEvent : IDomainEvent
     public string? ProfileId { get; }
     public string? UserId { get; }
     public string UserName { get; }
-    public DateTime OccurredOn { get; }
+    public DateTime OccurredOn { get; init; }
 
     public ShoppingItemsBatchImportedEvent(int count, string? profileId, string? userId, string userName)
     {
@@ -128,7 +128,7 @@ public class ShoppingItemsPurchasedEvent : IDomainEvent
     public IReadOnlyList<string> ItemNames { get; }
     public string? ActiveProfileId { get; }
     public string? UserId { get; }
-    public DateTime OccurredOn { get; }
+    public DateTime OccurredOn { get; init; }
 
     public ShoppingItemsPurchasedEvent(IReadOnlyList<string> itemNames, string? activeProfileId, string? userId)
     {
@@ -149,7 +149,7 @@ public class PurchaseRecordedEvent : IDomainEvent
     public string? ProfileId { get; }
     public string? UserId { get; }
     public string UserName { get; }
-    public DateTime OccurredOn { get; }
+    public DateTime OccurredOn { get; init; }
 
     public PurchaseRecordedEvent(string scopeName, int itemCount, double totalSpent, string? source, string? profileId, string? userId, string userName)
     {
@@ -172,7 +172,7 @@ public class ShoppingListFinishedEvent : IDomainEvent
     public string? ProfileId { get; }
     public string? UserId { get; }
     public string UserName { get; }
-    public DateTime OccurredOn { get; }
+    public DateTime OccurredOn { get; init; }
 
     public ShoppingListFinishedEvent(string listName, int checkedCount, int totalCount, string? profileId, string? userId, string userName)
     {

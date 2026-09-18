@@ -38,21 +38,40 @@ não criar um app mobile separado.
   modo degradado (offline) sem backend — útil para revisar layout. Para simular login, grave
   `currentUser`, `jwtToken`, `refreshToken` e `activeProfileId` no `localStorage`.
 
-### Testar no celular — sem ngrok (mudou em 2026-09-17)
+### Testar no celular — inclusive de OUTRA rede (mudou em 2026-09-17)
 
-O túnel ngrok não é mais necessário e **não deve** ser usado como padrão: expor o backend de
-Development publicamente era o que transformava os atalhos de auth em bypass alcançável pela
-internet. Use a LAN:
+Os testes no celular costumam ser feitos com o aparelho em **outra rede** (não na LAN do PC) —
+por isso existia o ngrok. A arquitetura agora é: **uma porta só para fora, a 5173 do Vite.**
 
-1. Descubra o IP da máquina (`ipconfig` → algo como `192.168.0.42`).
-2. No `frontend/.env`: `VITE_API_BASE_URL=http://192.168.0.42:5000/api/v1`
-3. `npm run dev` (o Vite já escuta em `0.0.0.0` via `server.host: true`) e abra
-   `http://192.168.0.42:5173` no celular.
-4. APK/Capacitor: `android/app/src/main/res/xml/network_security_config.xml` libera cleartext
-   **só** para faixas locais — inclua o seu IP lá se não estiver.
+- O dev server encaminha `/api` (e o WebSocket do SignalR) para o backend (`server.proxy` no
+  `vite.config.ts`, alvo `VITE_DEV_API_TARGET`, padrão `http://localhost:5000`).
+- O backend do docker-compose publica a 5000 **só em `127.0.0.1`**. Ninguém de fora fala com ele
+  direto — nem da LAN. Não volte a publicá-la na rede.
+- Com `VITE_API_BASE_URL` **vazio** no `.env`, o front usa `/api/v1` relativo: a mesma URL funciona
+  no PC, na LAN e por túnel, sem CORS.
+- O Vite 6 bloqueia `Host` desconhecido (DNS rebinding). Túneis conhecidos (`.ts.net`,
+  `.ngrok-free.app`, `.trycloudflare.com`) já estão liberados em `server.allowedHosts`; outros via
+  `VITE_DEV_ALLOWED_HOSTS`.
 
-Se precisar mesmo de túnel (testar fora de casa), ligue-o sabendo que os atalhos de dev continuam
-desligados por padrão (ver abaixo) — não os habilite com o túnel de pé.
+**Outra rede — recomendado: Tailscale.** VPN mesh privada (grátis para uso pessoal), sem expor nada
+à internet:
+
+1. Instale o Tailscale no PC e no celular, mesma conta.
+2. No PC: `npm run dev` e depois `tailscale serve --bg 5173`.
+3. No celular: abra `https://<nome-do-pc>.<sua-tailnet>.ts.net` — HTTPS com certificado válido.
+4. **APK**: `VITE_API_BASE_URL=https://<nome-do-pc>.<sua-tailnet>.ts.net/api/v1 npm run build`,
+   depois `npx cap sync android`. Por ser HTTPS válido, não precisa liberar cleartext.
+
+Se o HMR não recarregar pelo túnel, defina `VITE_HMR_CLIENT_PORT=443`.
+
+**Alternativas** quando quem testa não pode instalar nada: `cloudflared tunnel --url
+http://localhost:5173` ou ngrok apontado para a **5173** (nunca mais para a 5000). São públicos:
+exija login no próprio túnel (Cloudflare Access / auth do ngrok) e **não** ligue nenhuma flag
+`DevAuth` com o túnel de pé.
+
+**Mesma LAN:** `http://<ip-do-pc>:5173`. Para APK em LAN (HTTP), o
+`android/app/src/main/res/xml/network_security_config.xml` libera cleartext só para faixas locais —
+inclua seu IP lá.
 
 ### Atalhos de auth de desenvolvimento (`DevAuth`)
 
@@ -63,7 +82,7 @@ anônimo e perfil ativo arbitrário. Agora cada um é uma flag independente em
 | Flag | O que libera |
 | --- | --- |
 | `DevAuth:AllowHeaderIdentity` | `X-User-Id` / `X-Family-Id` / `X-User-Role` e `?userId=` como identidade |
-| `DevAuth:AllowAnonymousSeed` | `POST /api/v1/seed` sem autenticação |
+| `DevAuth:AllowSelfSeed` | qualquer usuário logado roda `POST /api/v1/seed` para popular o **próprio** perfil (sem a flag, só SystemAdmin) |
 | `DevAuth:AllowArbitraryActiveProfile` | honra qualquer `X-Active-Profile-Id` sem checar o dono |
 
 Ligar qualquer uma fora de Development **derruba a aplicação no startup**, de propósito.
@@ -76,8 +95,18 @@ Rode os três antes de encerrar qualquer mudança em `frontend/`:
 cd frontend; npm run typecheck; npm run lint; npx jest
 ```
 
-Estado de referência (2026-09-17): typecheck limpo, lint com 0 erros / 12 warnings,
-22 suítes / 198 testes. No backend: **642 testes unitários** e **71 de integração**.
+Estado de referência (2026-09-17, rodada R23): typecheck limpo, lint com 0 erros / 12 warnings,
+24 suítes / 216 testes. No backend: **671 testes unitários**; integração ver "Pendências".
+
+**PWA desativado** (2026-09-17): o mobile é o app Capacitor. Não há mais manifest nem registro de
+service worker. O `public/sw.js` é um *kill switch* que desregistra o SW antigo de quem ainda o
+tem — pode ser removido depois de algumas semanas. O `index.html` **não pode ter `<script>`
+inline** (a CSP do nginx é `script-src 'self'`); há um teste guardando isso.
+
+Sessão no cliente: **um único** ponto de encerramento, `endSession(reason)` em
+`services/api/core.ts`. `'logout'` apaga tudo, inclusive a fila offline; `'expired'` (401) preserva
+a fila, que é carimbada com o dono e nunca sobe com o token de outro usuário. Não criar outro
+caminho de logout.
 A URL da API é lida de `globalThis.__HOMESYNC_API_BASE__` (injetada pelo `define` do Vite) —
 **não reintroduzir `import.meta`** em código importado pelos testes, o ts-jest não suporta.
 
@@ -166,8 +195,36 @@ Consequências, todas cobertas por teste:
   vazio), nunca `string.IsNullOrEmpty(profileId) || ...`, que o EF traduz para SQL sem WHERE e
   devolve as linhas de todas as famílias.
 
-Essas alterações de backend foram escritas SEM compilar (sem SDK na máquina). Primeiro passo ao
-ter `dotnet`: `cd backend; dotnet build; dotnet test`.
+- **Dado pessoal usa o UserId como escopo, nunca a casa.** `DietLog` e `MealPlan` são escopados
+  por `_userContext.GetRequiredPersonalScopeId()` (= UserId). R23-D1: antes usavam o perfil ativo
+  (FamilyId), e dois membros no mesmo dia editavam o MESMO diário — o índice único é
+  (ProfileId, Date). Toda entidade pessoal nova segue esta regra.
+
+## Eventos de domínio — outbox transacional (2026-09-17)
+
+- Handler de comando publica via `IDomainEventDispatcher.Publish`; o `MediatorBus` grava os eventos
+  na tabela `OutboxMessages` **dentro da transação do comando mais externo**. Evento e estado
+  commitam juntos; se o commit falha, o evento some junto.
+- `OutboxProcessor` (hosted service) reivindica com `FOR UPDATE SKIP LOCKED` + lease, roda os
+  handlers e marca `ProcessedAt` **no mesmo SaveChanges** dos efeitos. Falha de qualquer handler
+  reprocessa a mensagem inteira (nada parcial). Após 5 falhas vira dead-letter com `LastError`.
+- Garantia **pelo menos uma vez**: handler de evento deve tolerar rodar de novo.
+- Tipo de evento novo precisa ser serializável por System.Text.Json (parâmetros do construtor com o
+  mesmo nome das propriedades) e ter `OccurredOn { get; init; }`. Só tipos do assembly da API
+  entram (lista branca no `OutboxSerializer`).
+- Mensagens processadas saem após 7 dias (`ExpiredTokenCleanupService`); dead-letters ficam.
+- Broadcast SignalR tem **backplane Redis** quando há `ConnectionStrings:Redis` — seguro com
+  réplicas.
+
+## Autenticação — lockout (2026-09-17)
+
+- `ILoginAttemptTracker`: dois níveis — (e-mail, IP) com limite 8 e e-mail global com limite 40,
+  janela FIXA de 15 min a partir da 1ª falha. Com Redis usa `INCR` atômico
+  (`RedisLoginAttemptTracker`); sem Redis, em memória (`InMemoryLoginAttemptTracker`).
+- Falha de **código TOTP** conta nos mesmos contadores da senha. O contador só zera na autenticação
+  **completa** (senha sem 2FA, ou verify-totp bem-sucedido) — nunca só por acertar a senha.
+- Nos testes de integração, serviços novos entram nos dois espelhos de DI; o
+  `IntegrationServiceProvider.Build(..., configure)` aceita sobreposições (ex.: dispatcher real).
 
 ## Pendências conhecidas
 
@@ -177,6 +234,14 @@ GitHub (`ghp_yGrcnfpZ…`) e um JWT secret. O arquivo foi removido do índice (`
 mas **isso não limpa o histórico**. É preciso: (1) revogar o PAT no GitHub, (2) rotacionar o JWT
 secret e a senha do admin, (3) expurgar o histórico com `git filter-repo` se o repositório for
 ficar público. Nenhuma dessas etapas pode ser feita a partir do código.
+
+**Verificação pendente da rodada R23 (2026-09-17):** o Docker Desktop parou no meio da rodada
+(motor não sobe; a distro `docker-desktop` do WSL fica `Stopped`). Com ele fora, NÃO rodaram:
+(1) os testes de integração, incluindo os novos `OutboxIntegrationTests` e
+`TenancyAndMaintenanceIntegrationTests`; (2) o `dotnet ef database update` da migration
+`OutboxAndAuthorshipIndexes` no banco de dev. Build, 671 testes unitários e 216 do front passaram.
+Ao religar o Docker: `cd backend/Tests/Integration && dotnet test` e
+`cd backend && dotnet ef database update`.
 
 Fora isso, nenhuma em aberto em 2026-09-17. O modo cozinha (`components/CookingMode.tsx` +
 `recipes/CookingMode.module.css`) mantém um CSS module por ser tela cheia fora do Layout, mas

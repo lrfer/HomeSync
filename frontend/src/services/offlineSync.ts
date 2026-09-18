@@ -9,10 +9,52 @@ export async function getSyncQueue(): Promise<SyncAction[]> {
   return await dbQueue.getSyncQueue();
 }
 
+/**
+ * A fila vista por QUEM ESTÁ LOGADO: só as ações dele (ou legadas, sem dono).
+ *
+ * R23-F3: a drenagem, o sync manual e o contador do header olhavam a fila crua. Com uma ação de
+ * outro usuário pendente, a fila "não estava vazia", o sync rodava, não achava nada do usuário
+ * atual, devolvia sucesso — e disparava três recargas completas (incluindo todas as receitas) a
+ * cada evento de rede. Era a regressão do R20-F7.
+ */
+export async function getOwnSyncQueue(): Promise<SyncAction[]> {
+  const owner = dbQueue.currentOwnerUserId();
+  const queue = await dbQueue.getSyncQueue();
+  return queue.filter(a => !a.ownerUserId || a.ownerUserId === owner);
+}
+
+/**
+ * Descarta as alterações offline pendentes de OUTROS usuários.
+ *
+ * Chamado quando alguém loga. R23-F2: ações de outro dono eram só puladas na drenagem e ficavam
+ * no dispositivo para sempre — dado de uma pessoa legível na sessão de outra. Se a sessão do dono
+ * expirou e OUTRA pessoa entrou no aparelho, aquela alteração não tem mais para onde ir.
+ */
+export async function purgeForeignQueueActions(ownerUserId: string): Promise<void> {
+  const queue = await dbQueue.getSyncQueue();
+  const foreign = queue.filter(a => a.dbId != null && a.ownerUserId && a.ownerUserId !== ownerUserId);
+  for (const action of foreign) {
+    await dbQueue.deleteFromSyncQueue(action.dbId!);
+  }
+  if (foreign.length > 0) {
+    window.dispatchEvent(new Event('offline-queue-changed'));
+  }
+}
+
 export async function addToSyncQueue(action: SyncAction): Promise<void> {
   await dbQueue.addToSyncQueue(action);
   // Dispatch event to notify layout badge
   window.dispatchEvent(new Event('offline-queue-changed'));
+}
+
+/** Só os caches de leitura (dado da família em repouso); a fila de alterações fica. */
+export async function clearOfflineCaches(): Promise<void> {
+  await Promise.all([
+    dbQueue.setCacheData('recipes', []),
+    dbQueue.setCacheData('pantry', []),
+    dbQueue.setCacheData('shopping', []),
+    dbQueue.setCacheData('tags', [])
+  ]);
 }
 
 /**
@@ -27,14 +69,10 @@ export async function addToSyncQueue(action: SyncAction): Promise<void> {
  * vazamento real.
  */
 export async function clearAllOfflineData(): Promise<void> {
-  await Promise.all([
-    dbQueue.clearSyncQueue(),
-    dbQueue.setCacheData('recipes', []),
-    dbQueue.setCacheData('pantry', []),
-    dbQueue.setCacheData('shopping', []),
-    dbQueue.setCacheData('tags', [])
-  ]);
+  await Promise.all([dbQueue.clearSyncQueue(), clearOfflineCaches()]);
+  window.dispatchEvent(new Event('offline-queue-changed'));
 }
+
 
 export async function clearSyncQueue(): Promise<void> {
   await dbQueue.clearSyncQueue();
@@ -185,14 +223,10 @@ export async function syncOfflineData(apiCallbacks: ApiCallbacks, force: boolean
 
   syncInProgress = true;
   try {
-    const storedQueue = await getSyncQueue();
-
     // R22-S6: só reenvia o que pertence a QUEM ESTÁ LOGADO AGORA. A drenagem roda no boot, antes
     // do guard de `currentUser`, então sem este filtro a alteração pendente do usuário anterior
-    // subia com o token do atual — gravando o dado de um na família do outro. Ação sem dono é
-    // legada (enfileirada antes deste campo existir) e segue o comportamento antigo.
-    const ownerUserId = dbQueue.currentOwnerUserId();
-    const queue = storedQueue.filter(a => !a.ownerUserId || a.ownerUserId === ownerUserId);
+    // subia com o token do atual — gravando o dado de um na família do outro.
+    const queue = await getOwnSyncQueue();
 
     if (queue.length === 0) {
       syncRetryCount = 0;

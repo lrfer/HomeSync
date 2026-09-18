@@ -1,4 +1,4 @@
-import { isOnline, setLocalRecipes, setLocalPantry, setLocalShopping } from '../offlineSync';
+import { isOnline, setLocalRecipes, setLocalPantry, setLocalShopping, clearAllOfflineData, clearOfflineCaches } from '../offlineSync';
 import { sendLog } from '../logger';
 import { isCapacitor } from '../../utils/platform';
 import i18n from '../../i18n';
@@ -188,13 +188,61 @@ export function clearApiCaches(): void {
   memoryCache.clear();
 }
 
-export function clearSessionAndLogout(): Error {
+/**
+ * Revoga no servidor, best-effort.
+ *
+ * `fetch` cru de propósito, NÃO `request()`: sem rede, `request()` degrada para o interceptor
+ * offline e a revogação simplesmente não acontecia — o refresh token seguia válido por 30 dias.
+ * `keepalive` deixa a requisição terminar mesmo se a aba estiver fechando.
+ */
+function revokeRefreshToken(refreshToken: string): void {
+  Promise.resolve()
+    .then(() => fetch(`${getApiBase()}/auth/logout`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'ngrok-skip-browser-warning': 'true' },
+      body: JSON.stringify({ refreshToken }),
+      keepalive: true,
+    }))
+    .catch(() => { /* a sessão local termina de qualquer forma */ });
+}
+
+/**
+ * Por que a sessão terminou:
+ * - `logout`: o usuário saiu. Pode ser outra pessoa pegando o tablet da casa — tudo que o
+ *   dispositivo guarda sai, inclusive alterações offline ainda não sincronizadas.
+ * - `expired`: o servidor recusou a sessão (401 sem refresh possível). Quase sempre é a MESMA
+ *   pessoa, que vai logar de novo: a fila offline dela é preservada (cada ação carrega o dono,
+ *   então nunca sobe com o token de outro usuário).
+ */
+export type SessionEndReason = 'logout' | 'expired';
+
+/**
+ * Encerra a sessão — ÚNICO ponto que faz isso.
+ *
+ * R23-F1: existiam dois "logouts" com semânticas diferentes. O do botão revogava o refresh token
+ * e limpava o IndexedDB; o do 401 (`clearSessionAndLogout`) não fazia nenhum dos dois. Os dois
+ * agora passam por aqui e só diferem no que o motivo justifica: preservar ou não a fila.
+ */
+export function endSession(reason: SessionEndReason): void {
+  const refreshToken = localStorage.getItem('refreshToken');
+  if (refreshToken) {
+    revokeRefreshToken(refreshToken);
+  }
+
   localStorage.removeItem('currentUser');
   localStorage.removeItem('jwtToken');
   localStorage.removeItem('jwtToken:refreshedAt');
   localStorage.removeItem('refreshToken');
   localStorage.removeItem('activeProfileId');
   clearApiCaches();
+
+  // Os caches (receitas/despensa/compras/tags) são dado da família em repouso: saem sempre.
+  void (reason === 'logout' ? clearAllOfflineData() : clearOfflineCaches());
+}
+
+
+export function clearSessionAndLogout(): Error {
+  endSession('expired');
   window.dispatchEvent(new Event('unauthorized-logout'));
 
   // R22-F5: este Error saía SEM `.status`, então `isPermanentError` (offlineSync) caía no
