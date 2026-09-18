@@ -375,6 +375,25 @@ describe('offlineSync', () => {
       expect(dbMock.__getStore('shopping')).toEqual([expect.objectContaining({ id: 'srv-99', name: 'Leite' })]);
     });
 
+    // R24-B1: marcação offline de item criado offline — sobe como PATCH da flag, no id REAL.
+    it('CHECK_SHOPPING de item criado offline vai por PATCH no id real, sem PUT do item', async () => {
+      dbMock.__resetQueue([
+        { dbId: 1, type: 'CREATE_SHOPPING', data: { id: 'temp_abc', name: 'Leite' } },
+        { dbId: 2, type: 'CHECK_SHOPPING', id: 'temp_abc', data: { isChecked: true } },
+      ]);
+      const cbs = makeCallbacks({
+        createShoppingItem: jest.fn().mockResolvedValue({ id: 'srv-99', name: 'Leite' }),
+        updateShoppingItem: jest.fn(),
+        setShoppingItemChecked: jest.fn().mockResolvedValue(undefined),
+      });
+
+      await expect(syncOfflineData(cbs)).resolves.toBe(true);
+
+      expect(cbs.setShoppingItemChecked).toHaveBeenCalledWith('srv-99', true);
+      expect(cbs.updateShoppingItem).not.toHaveBeenCalled();
+      expect(dbMock.__getQueue()).toHaveLength(0);
+    });
+
     it('não remapeia quando o CREATE não tinha temp_ id', async () => {
       dbMock.__resetQueue([{ dbId: 1, type: 'CREATE_PANTRY', data: { name: 'Arroz' } }]);
       const cbs = makeCallbacks({

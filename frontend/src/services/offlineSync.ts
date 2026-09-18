@@ -151,6 +151,7 @@ export interface ApiCallbacks {
   createShoppingItem?: (data: ShoppingItem) => Promise<unknown>;
   updateShoppingItem?: (id: string, data: ShoppingItem) => Promise<unknown>;
   deleteShoppingItem?: (id: string) => Promise<unknown>;
+  setShoppingItemChecked?: (id: string, isChecked: boolean) => Promise<unknown>;
 }
 
 let syncRetryCount = 0;
@@ -277,6 +278,13 @@ export async function syncOfflineData(apiCallbacks: ApiCallbacks, force: boolean
           }
           case 'UPDATE_SHOPPING':
             if (action.id && apiCallbacks.updateShoppingItem) await apiCallbacks.updateShoppingItem(action.id, action.data);
+            break;
+          // Marcação feita offline: só a flag, pelo PATCH. Item criado offline chega aqui já com
+          // o id real (remapTempIdAfterCreate reescreve `action.id`).
+          case 'CHECK_SHOPPING':
+            if (action.id && apiCallbacks.setShoppingItemChecked) {
+              await apiCallbacks.setShoppingItemChecked(action.id, !!action.data?.isChecked);
+            }
             break;
           case 'DELETE_SHOPPING':
             if (action.id && apiCallbacks.deleteShoppingItem) await apiCallbacks.deleteShoppingItem(action.id);

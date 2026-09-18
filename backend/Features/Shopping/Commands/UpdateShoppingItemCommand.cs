@@ -53,20 +53,13 @@ public class UpdateShoppingItemCommandHandler : ICommandHandler<UpdateShoppingIt
                 ? await _tagResolver.ResolveForItemAsync(item.TagId, command.TagPath, cancellationToken)
                 : existing.TagId;
 
-            if (existing.IsChecked != item.IsChecked)
-            {
-                existing.ToggleChecked(item.IsChecked);
-                item.IsChecked = existing.IsChecked;
-                item.CheckedAt = existing.CheckedAt;
-                _domainEventDispatcher.Publish(new ShoppingItemCheckedEvent(
-                    item.Name, item.IsChecked, _userContext.GetRequiredActiveProfileId(), fId, userId, userName));
-            }
-            else
-            {
-                item.IsChecked = existing.IsChecked;
-                item.CheckedAt = existing.CheckedAt;
-                _domainEventDispatcher.Publish(new ShoppingItemEditedEvent(item.Name, fId, userId, userName));
-            }
+            // R24-B1: a marcação NÃO vem pelo PUT — só por PATCH /check (SetShoppingItemCheckedCommand).
+            // O DTO do PUT carrega o IsChecked da tela de quem editou; se essa tela ainda não tinha
+            // recebido a marcação de outro comprador, editar o preço DESMARCAVA o item em silêncio.
+            // É o espelho do bug de 2026-09-16 (PUT de marcação sobrescrevendo preço).
+            item.IsChecked = existing.IsChecked;
+            item.CheckedAt = existing.CheckedAt;
+            _domainEventDispatcher.Publish(new ShoppingItemEditedEvent(item.Name, fId, userId, userName));
         }
         _shoppingItemRepository.Update(command.Id, item);
     }

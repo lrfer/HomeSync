@@ -277,3 +277,6 @@ if (app.Environment.IsDevelopment())
 }
 
 app.Run();
+
+// Visível para os testes de integração que sobem a API inteira (WebApplicationFactory<Program>).
+public partial class Program { }

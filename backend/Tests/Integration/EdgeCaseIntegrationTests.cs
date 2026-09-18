@@ -558,7 +558,8 @@ public class EdgeCaseIntegrationTests
     {
         var profileId = $"diet-upsert-{Guid.NewGuid()}";
         var userContext = new Mock<IUserContext>();
-        userContext.Setup(u => u.ActiveProfileId).Returns(profileId);
+        // Diário é dado PESSOAL (R23-D1): o escopo é o UserId, não o perfil ativo da casa.
+        userContext.Setup(u => u.UserId).Returns(profileId);
         var day = new DateTime(2026, 6, 1);
 
         await using (var ctx1 = _fixture.CreateDbContext())

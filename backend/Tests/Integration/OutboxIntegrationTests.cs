@@ -27,6 +27,12 @@ public class OutboxIntegrationTests
         _fixture = fixture;
     }
 
+    /// <summary>
+    /// Filtro de conteúdo do Payload: é <c>jsonb</c>, então a busca é por CONTENÇÃO (<c>@&gt;</c>) —
+    /// <c>string.Contains</c> vira LIKE, que o Postgres não aceita em jsonb.
+    /// </summary>
+    private static string PayloadCom(object fragmento) => System.Text.Json.JsonSerializer.Serialize(fragmento);
+
     /// <summary>Handler que sempre falha — prova que um handler quebrado desfaz os demais.</summary>
     private sealed class HandlerQueFalha : IDomainEventHandler<ShoppingItemsPurchasedEvent>
     {
@@ -51,8 +57,9 @@ public class OutboxIntegrationTests
         {
             using var scope = _scopeFactory.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var doPerfil = PayloadCom(new { domainEvent.ActiveProfileId });
             await db.OutboxMessages
-                .Where(m => m.ProcessedAt == null && m.Payload.Contains(domainEvent.ActiveProfileId!))
+                .Where(m => m.ProcessedAt == null && EF.Functions.JsonContains(m.Payload, doPerfil))
                 .ExecuteUpdateAsync(u => u.SetProperty(m => m.LeaseId, Guid.NewGuid()), cancellationToken);
         }
     }
@@ -144,8 +151,10 @@ public class OutboxIntegrationTests
 
         using var scope = sp.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var doItem = PayloadCom(new { ItemNames = new[] { item.Name } });
         var pendentes = await db.OutboxMessages.AsNoTracking()
-            .Where(m => m.Type == typeof(ShoppingItemsPurchasedEvent).FullName && m.Payload.Contains(item.Name))
+            .Where(m => m.Type == typeof(ShoppingItemsPurchasedEvent).FullName
+                && EF.Functions.JsonContains(m.Payload, doItem))
             .ToListAsync();
 
         pendentes.Should().ContainSingle();
@@ -168,7 +177,8 @@ public class OutboxIntegrationTests
 
         using var scope = sp.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        (await db.OutboxMessages.AnyAsync(m => m.Payload.Contains("fantasma") && m.Payload.Contains("perfil-x")))
+        var fantasma = PayloadCom(new { ItemNames = new[] { "fantasma" }, ActiveProfileId = "perfil-x" });
+        (await db.OutboxMessages.AnyAsync(m => EF.Functions.JsonContains(m.Payload, fantasma)))
             .Should().BeFalse("o rollback do commit tem de levar a linha do outbox junto");
         (await db.Users.AnyAsync(u => u.Email == email)).Should().BeFalse();
     }

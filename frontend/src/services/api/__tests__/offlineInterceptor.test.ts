@@ -169,6 +169,19 @@ describe('offlineInterceptor', () => {
     });
   });
 
+  // R24-B1: marcar offline enfileira SÓ a flag. Antes ia o item inteiro por PUT e, no replay,
+  // sobrescrevia o preço/categoria que outro comprador tinha editado nesse meio-tempo.
+  describe('PATCH /shopping/{id}/check offline', () => {
+    it('aplica no cache e enfileira CHECK_SHOPPING só com a flag — nunca o item completo', async () => {
+      getLocalShopping.mockResolvedValueOnce([{ id: 'srv-1', name: 'Arroz', price: 5, isChecked: false }]);
+
+      await handleOfflineMutation('/shopping/srv-1/check', 'PATCH', { isChecked: true });
+
+      expect(setLocalShopping).toHaveBeenCalledWith([expect.objectContaining({ id: 'srv-1', isChecked: true, price: 5 })]);
+      expect(addToSyncQueue).toHaveBeenCalledWith({ type: 'CHECK_SHOPPING', id: 'srv-1', data: { isChecked: true } });
+    });
+  });
+
   describe('branch /deduct da dispensa (PATCH)', () => {
     // R17-B2 (fix): o endpoint real é `/pantry/{id}/deduct?quantity=N`; o id do item é o segmento
     // ANTES de "deduct". Antes, extractId devolvia "deduct" e a baixa offline virava no-op silencioso.
