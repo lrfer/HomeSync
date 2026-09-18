@@ -135,8 +135,9 @@ export async function handleOfflineMutation(endpoint: string, method: string, bo
       return null;
     }
     if (cleanMethod === 'PUT' && segments.length === 2) return offlineUpdate(shoppingOps, second, body);
-    // `/shopping/{id}/check` (PATCH só da flag): aplica no cache e enfileira o item COMPLETO do
-    // cache como UPDATE_SHOPPING — o replay offline continua indo por PUT.
+    // `/shopping/{id}/check` (PATCH só da flag): aplica no cache e enfileira SÓ a flag, como
+    // CHECK_SHOPPING, reenviada pelo mesmo PATCH. R24-B1: antes ia o item COMPLETO por PUT, que
+    // sobrescrevia preço/categoria editados por outro comprador enquanto este estava offline.
     if (cleanMethod === 'PATCH' && segments.length === 3 && third === 'check') {
       const cache = await getLocalShopping();
       const idx = cache.findIndex(s => s.id === second);
@@ -144,7 +145,7 @@ export async function handleOfflineMutation(endpoint: string, method: string, bo
       if (idx !== -1) {
         cache[idx] = { ...cache[idx], isChecked, checkedAt: isChecked ? new Date().toISOString() : null };
         await setLocalShopping(cache);
-        await addToSyncQueue({ type: 'UPDATE_SHOPPING', id: second, data: cache[idx] });
+        await addToSyncQueue({ type: 'CHECK_SHOPPING', id: second, data: { isChecked } });
       }
       return null;
     }

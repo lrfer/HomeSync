@@ -85,24 +85,6 @@ public class UpdateShoppingItemCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ToggleParaUnchecked_PublicaShoppingItemCheckedEvent()
-    {
-        var existing = new ShoppingItem { Id = "item-1", Name = "Arroz", IsChecked = true };
-        _repoMock.Setup(r => r.GetByIdAsync("item-1", It.IsAny<CancellationToken>())).ReturnsAsync(existing);
-        var sut = CreateSut();
-        ShoppingItemCheckedEvent? captured = null;
-        _dispatcherMock
-            .Setup(d => d.Publish(It.IsAny<IDomainEvent>()))
-            .Callback<IDomainEvent>(e => captured = e as ShoppingItemCheckedEvent);
-
-        await sut.HandleAsync(new UpdateShoppingItemCommand("item-1", new ShoppingItem { Name = "Arroz", IsChecked = false }));
-
-        captured.Should().NotBeNull();
-        captured!.IsChecked.Should().BeFalse();
-        captured.ItemName.Should().Be("Arroz");
-    }
-
-    [Fact]
     public async Task Handle_ToggleParaUnchecked_ChamaUpdateAsync()
     {
         var existing = new ShoppingItem { Id = "item-1", IsChecked = true };
@@ -114,37 +96,43 @@ public class UpdateShoppingItemCommandHandlerTests
         _repoMock.Verify(r => r.Update("item-1", It.IsAny<ShoppingItem>()), Times.Once);
     }
 
+    // ── R24-B1: marcação só por PATCH /check ─────────────────────────
+
     [Fact]
-    public async Task Handle_ToggleParaChecked_NomeVazio_PublicaCheckedEvent()
+    public async Task Handle_PutComTelaDesatualizada_NaoDesmarcaItemMarcadoPorOutroComprador()
     {
-        var existing = new ShoppingItem { Id = "item-1", Name = "", IsChecked = false };
+        // B marcou o item; A, ainda sem o aviso do SignalR, edita o preço mandando IsChecked=false.
+        var marcadoEm = new DateTime(2026, 9, 18, 10, 0, 0, DateTimeKind.Utc);
+        var existing = new ShoppingItem { Id = "item-1", Name = "Arroz", IsChecked = true, CheckedAt = marcadoEm };
         _repoMock.Setup(r => r.GetByIdAsync("item-1", It.IsAny<CancellationToken>())).ReturnsAsync(existing);
-        var sut = CreateSut();
-        ShoppingItemCheckedEvent? captured = null;
-        _dispatcherMock
-            .Setup(d => d.Publish(It.IsAny<IDomainEvent>()))
-            .Callback<IDomainEvent>(e => captured = e as ShoppingItemCheckedEvent);
+        ShoppingItem? gravado = null;
+        _repoMock.Setup(r => r.Update(It.IsAny<string>(), It.IsAny<ShoppingItem>()))
+            .Callback<string, ShoppingItem>((_, s) => gravado = s);
+        var eventos = new List<IDomainEvent>();
+        _dispatcherMock.Setup(d => d.Publish(It.IsAny<IDomainEvent>())).Callback<IDomainEvent>(eventos.Add);
 
-        await sut.HandleAsync(new UpdateShoppingItemCommand("item-1", new ShoppingItem { Name = "", IsChecked = true }));
+        await CreateSut().HandleAsync(new UpdateShoppingItemCommand("item-1",
+            new ShoppingItem { Name = "Arroz", Price = 9.90m, IsChecked = false }));
 
-        captured.Should().NotBeNull();
-        captured!.IsChecked.Should().BeTrue();
+        gravado!.IsChecked.Should().BeTrue("a marcação de outro comprador não some por uma edição");
+        gravado.CheckedAt.Should().Be(marcadoEm);
+        gravado.Price.Should().Be(9.90m);
+        eventos.Should().ContainSingle().Which.Should().BeOfType<ShoppingItemEditedEvent>();
     }
 
     [Fact]
-    public async Task Handle_ToggleParaChecked_PassaActiveProfileIdNoEvento()
+    public async Task Handle_PutComIsCheckedTrue_NaoMarca()
     {
         var existing = new ShoppingItem { Id = "item-1", Name = "Leite", IsChecked = false };
         _repoMock.Setup(r => r.GetByIdAsync("item-1", It.IsAny<CancellationToken>())).ReturnsAsync(existing);
-        var sut = CreateSut();
-        ShoppingItemCheckedEvent? captured = null;
-        _dispatcherMock
-            .Setup(d => d.Publish(It.IsAny<IDomainEvent>()))
-            .Callback<IDomainEvent>(e => captured = e as ShoppingItemCheckedEvent);
+        ShoppingItem? gravado = null;
+        _repoMock.Setup(r => r.Update(It.IsAny<string>(), It.IsAny<ShoppingItem>()))
+            .Callback<string, ShoppingItem>((_, s) => gravado = s);
 
-        await sut.HandleAsync(new UpdateShoppingItemCommand("item-1", new ShoppingItem { Name = "Leite", IsChecked = true }));
+        await CreateSut().HandleAsync(new UpdateShoppingItemCommand("item-1", new ShoppingItem { Name = "Leite", IsChecked = true }));
 
-        captured!.ActiveProfileId.Should().Be("profile-1");
+        gravado!.IsChecked.Should().BeFalse("marcar é só por PATCH /check");
+        _dispatcherMock.Verify(d => d.Publish(It.IsAny<ShoppingItemCheckedEvent>()), Times.Never);
     }
 
     [Fact]

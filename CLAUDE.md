@@ -94,8 +94,8 @@ Rode os três antes de encerrar qualquer mudança em `frontend/`:
 cd frontend; npm run typecheck; npm run lint; npx jest
 ```
 
-Estado de referência (2026-09-17, rodada R23): typecheck limpo, lint com 0 erros / 12 warnings,
-25 suítes / 222 testes. No backend: **682 testes unitários**; integração ver "Pendências".
+Estado de referência (2026-09-18, rodada R24): typecheck limpo, lint com 0 erros / 12 warnings,
+25 suítes / 224 testes. No backend: **681 testes unitários** e **87 de integração**.
 
 **PWA desativado** (2026-09-17): o mobile é o app Capacitor. Não há mais manifest nem registro de
 service worker. O `public/sw.js` é um *kill switch* que desregistra o SW antigo de quem ainda o
@@ -142,6 +142,9 @@ Nove pendências foram fechadas nessa data. O que ficou como regra:
 
 - **Marcar item** vai por `PATCH /shopping/{id}/check` (`SetShoppingItemCheckedCommand`), nunca
   pelo PUT completo: o PUT sobrescrevia preço/categoria editados por outro comprador.
+  **R24-B1:** o PUT agora **ignora** `IsChecked` (preserva o do banco) — com a tela desatualizada,
+  editar o preço desmarcava o item que outro comprador tinha acabado de marcar. Marcação feita
+  offline entra na fila como `CHECK_SHOPPING` (só a flag) e sobe pelo mesmo PATCH, nunca por PUT.
 - **Compra fora da lista** (nota fiscal/OCR, manual) vai por `POST /shopping/purchases`
   (`RecordPurchaseCommand`): abastece a despensa e grava o `PurchaseRecord` na mesma transação,
   itens com `WasPlanned=false`. Nunca criar `ShoppingItem` "já marcado" (o servidor zera a flag).
@@ -256,15 +259,13 @@ mas **isso não limpa o histórico**. É preciso: (1) revogar o PAT no GitHub, (
 secret e a senha do admin, (3) expurgar o histórico com `git filter-repo` se o repositório for
 ficar público. Nenhuma dessas etapas pode ser feita a partir do código.
 
-**Verificação pendente da rodada R23 (2026-09-17):** o Docker Desktop parou no meio da rodada
-(motor não sobe; a distro `docker-desktop` do WSL fica `Stopped`). Com ele fora, NÃO rodaram:
-(1) os testes de integração, incluindo os novos `OutboxIntegrationTests` e
-`TenancyAndMaintenanceIntegrationTests`; (2) o `dotnet ef database update` da migration
-`OutboxAndAuthorshipIndexes` no banco de dev. Build, 682 testes unitários e 222 do front passaram (R24). A migration nova
-`GoogleSso` também não foi aplicada.
-Ao religar o Docker: `cd backend/Tests/Integration && dotnet test` e
-`cd backend && dotnet ef database update`.
+**Tempo real ponta a ponta (2026-09-18):** `Tests/Integration/RealtimeShoppingSyncTests.cs` sobe a
+API INTEIRA (`HomeSyncApiFactory`, `WebApplicationFactory<Program>`) num banco próprio do container,
+rodando `MigrateAsync` — então todo run também prova que as migrations aplicam limpas. Conecta
+compradores reais pelo SignalR (long polling) e cobre: aviso com item/autor, isolamento entre
+famílias, presença sem identidade forjada, marcações simultâneas, edição com tela desatualizada e
+finalização. Fluxo novo de tempo real ganha caso lá.
 
-Fora isso, nenhuma em aberto em 2026-09-17. O modo cozinha (`components/CookingMode.tsx` +
+Fora isso, nenhuma em aberto em 2026-09-18 (integração e migrations verificadas com o Docker de volta). O modo cozinha (`components/CookingMode.tsx` +
 `recipes/CookingMode.module.css`) mantém um CSS module por ser tela cheia fora do Layout, mas
 todo valor vem dos tokens e os botões usam `Button`/`Chip`/`Dialog` — não reintroduzir cores fixas.

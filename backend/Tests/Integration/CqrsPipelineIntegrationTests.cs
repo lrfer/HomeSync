@@ -756,12 +756,12 @@ public class CqrsPipelineIntegrationTests
             persisted.ListName.Should().Be("Semanal");
         }
 
-        // Update — toggle checked
+        // Update — edita a quantidade. R24-B1: o IsChecked do PUT é ignorado (marcar é só por PATCH).
         var updatedItem = new ShoppingItem
         {
             Id = created.Id,
             Name = "Leite Integral",
-            Quantity = 2,
+            Quantity = 3,
             Unit = "L",
             IsChecked = true,
             ProfileId = profileId,
@@ -773,7 +773,19 @@ public class CqrsPipelineIntegrationTests
         {
             var ctx = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var persisted = await ctx.ShoppingItems.AsNoTracking().FirstAsync(s => s.Id == created.Id);
+            persisted.Quantity.Should().Be(3);
+            persisted.IsChecked.Should().BeFalse("o PUT não marca");
+        }
+
+        // Check — pelo comando próprio
+        await bus.SendAsync(new SetShoppingItemCheckedCommand(created.Id!, true));
+
+        using (var scope = sp.CreateScope())
+        {
+            var ctx = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var persisted = await ctx.ShoppingItems.AsNoTracking().FirstAsync(s => s.Id == created.Id);
             persisted.IsChecked.Should().BeTrue();
+            persisted.Quantity.Should().Be(3);
         }
 
         // Delete

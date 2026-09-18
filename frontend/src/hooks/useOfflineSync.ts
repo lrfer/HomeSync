@@ -11,7 +11,8 @@ const syncCallbacks = {
   deletePantryItem: pantryApi.delete,
   createShoppingItem: shoppingApi.create,
   updateShoppingItem: shoppingApi.update,
-  deleteShoppingItem: shoppingApi.delete
+  deleteShoppingItem: shoppingApi.delete,
+  setShoppingItemChecked: shoppingApi.setChecked
 };
 
 export function useOfflineSync(showSnackbar: (msg: string, type: 'success' | 'error' | 'info' | 'warning') => void) {
