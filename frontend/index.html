@@ -7,32 +7,28 @@
     <link rel="icon" type="image/x-icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
     <link rel="apple-touch-icon" href="/logo-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="manifest" href="/manifest.json" />
+
+    <!--
+      Fontes via <link> com preconnect, não @import no CSS: o @import só era descoberto depois
+      de baixar e parsear o index.css, encadeando mais duas viagens antes da primeira pintura.
+      Inter sem o peso 800, que nenhuma regra usa.
+    -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:wght@600;700&display=swap"
+    />
+
     <title>HomeSync - Gestão Integrada do Lar</title>
   </head>
   <body>
     <div id="root"></div>
+    <!--
+      Sem <script> inline: a CSP do nginx é script-src 'self'. O registro do service worker que
+      vivia aqui saiu junto com o PWA (o mobile é o app Capacitor); a limpeza dos SWs antigos
+      está em src/main.tsx e em public/sw.js.
+    -->
     <script type="module" src="/src/main.tsx"></script>
-    <script>
-      if ('serviceWorker' in navigator) {
-        if (window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
-          window.addEventListener('load', () => {
-            navigator.serviceWorker.register('/sw.js').catch(err => console.log('SW registration failed:', err));
-          });
-        } else {
-          // Unregister any active service worker on localhost to prevent dev caching issues
-          navigator.serviceWorker.getRegistrations().then(registrations => {
-            for (let registration of registrations) {
-              registration.unregister().then(success => {
-                if (success) {
-                  console.log('Cleared dev service worker for localhost');
-                  window.location.reload();
-                }
-              });
-            }
-          });
-        }
-      }
-    </script>
   </body>
 </html>

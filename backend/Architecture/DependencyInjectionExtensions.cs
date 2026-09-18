@@ -40,8 +40,11 @@ namespace Microsoft.Extensions.DependencyInjection
         {
             services.AddScoped<ScopedDomainEventDispatcher>();
             services.AddScoped<IDomainEventDispatcher>(sp => sp.GetRequiredService<ScopedDomainEventDispatcher>());
-            services.AddSingleton<IBackgroundEventChannel, BackgroundEventChannel>();
-            services.AddHostedService<BackgroundEventProcessor>();
+            // R23-A2: eventos persistidos no outbox (mesma transação do comando) e processados em
+            // background com lease — sobrevivem a queda do processo e a múltiplas réplicas.
+            services.AddScoped<IOutboxWriter, EfOutboxWriter>();
+            services.AddSingleton<IOutboxSignal, OutboxSignal>();
+            services.AddHostedService<OutboxProcessor>();
             services.AddScoped<IMediatorBus, MediatorBus>();
             services.AddScoped<IUnitOfWork, EfUnitOfWork>();
             // Ações que só rodam após o commit do escopo do evento (ex.: broadcast SignalR).
@@ -89,6 +92,10 @@ namespace Microsoft.Extensions.DependencyInjection
             // Atalhos de auth de desenvolvimento: opt-in explícito, default false mesmo em Development.
             services.Configure<HomeSync.Api.Architecture.Security.DevAuthOptions>(
                 configuration.GetSection(HomeSync.Api.Architecture.Security.DevAuthOptions.SectionName));
+            services.Configure<HomeSync.Api.Features.Auth.Services.GoogleAuthOptions>(
+                configuration.GetSection(HomeSync.Api.Features.Auth.Services.GoogleAuthOptions.SectionName));
+            services.AddSingleton<HomeSync.Api.Features.Auth.Services.IGoogleIdTokenValidator,
+                HomeSync.Api.Features.Auth.Services.GoogleIdTokenValidator>();
 
             services.Configure<HomeSync.Api.Services.UnitConverterService.DensityConfig>(configuration);
             services.Configure<HomeSync.Api.Services.Implementations.SmtpEmailService.SmtpSettings>(configuration.GetSection("Email"));
@@ -102,10 +109,24 @@ namespace Microsoft.Extensions.DependencyInjection
                     options.Configuration = redisConn;
                     options.InstanceName = "HomeSync_";
                 });
+
+                // Conexão direta para o que o IDistributedCache não oferece (INCR atômico).
+                // AbortOnConnectFail=false: Redis fora do ar no boot não derruba a API — ela
+                // reconecta sozinha e, enquanto isso, quem depende dele degrada (fail-open).
+                services.AddSingleton<StackExchange.Redis.IConnectionMultiplexer>(_ =>
+                {
+                    var options = StackExchange.Redis.ConfigurationOptions.Parse(redisConn);
+                    options.AbortOnConnectFail = false;
+                    return StackExchange.Redis.ConnectionMultiplexer.Connect(options);
+                });
+                services.AddSingleton<HomeSync.Api.Features.Auth.Services.ILoginAttemptTracker,
+                    HomeSync.Api.Features.Auth.Services.RedisLoginAttemptTracker>();
             }
             else
             {
                 services.AddDistributedMemoryCache(); // Fallback for testing
+                services.AddSingleton<HomeSync.Api.Features.Auth.Services.ILoginAttemptTracker,
+                    HomeSync.Api.Features.Auth.Services.InMemoryLoginAttemptTracker>();
             }
 
             // Cache resiliente de permissões (fail-open, JSON-safe, TTL único) sobre o IDistributedCache.
@@ -151,7 +172,6 @@ namespace Microsoft.Extensions.DependencyInjection
             services.AddScoped<HomeSync.Api.Features.Recipes.Services.IRecipeAvailabilityCalculator, HomeSync.Api.Features.Recipes.Services.RecipeAvailabilityCalculator>();
             // R17-B4: escritas compartilhadas (mesmo escopo/UoW) — evitam SendAsync aninhado no bus.
             services.AddScoped<HomeSync.Api.Features.Auth.Services.IFamilyAdminTransferService, HomeSync.Api.Features.Auth.Services.FamilyAdminTransferService>();
-            services.AddScoped<HomeSync.Api.Features.Auth.Services.ILoginAttemptTracker, HomeSync.Api.Features.Auth.Services.LoginAttemptTracker>();
             // R22: migração de ativos compartilhados entre casas (entrar em família / excluir conta).
             services.AddScoped<HomeSync.Api.Features.Auth.Services.IHouseholdDataMigrationService, HomeSync.Api.Features.Auth.Services.HouseholdDataMigrationService>();
             services.AddScoped<HomeSync.Api.Features.Diet.Services.IDietLogWriter, HomeSync.Api.Features.Diet.Services.DietLogWriter>();

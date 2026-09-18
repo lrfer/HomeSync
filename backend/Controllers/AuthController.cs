@@ -19,7 +19,7 @@ using System.Threading.Tasks;
 namespace HomeSync.Api.Controllers;
 
 /// <summary>
-/// Núcleo de autenticação: login (incl. 2ª etapa TOTP), cadastro, SSO simulado,
+/// Núcleo de autenticação: login (incl. 2ª etapa TOTP), cadastro, login com Google,
 /// rotação de refresh token e logout. 2FA, senha, família e usuários estão em
 /// controllers dedicados (todos sob o mesmo prefixo <c>api/v1/auth</c>).
 /// </summary>
@@ -28,25 +28,25 @@ public class AuthController : BaseApiController
     private readonly IMediatorBus _mediator;
     private readonly IDistributedCache _distributedCache;
     private readonly ITokenService _tokenService;
-    private readonly IWebHostEnvironment _env;
-    private readonly IConfiguration _configuration;
     private readonly Features.Auth.Services.ILoginAttemptTracker _loginAttempts;
 
     public AuthController(
         IMediatorBus mediator,
         IDistributedCache distributedCache,
         ITokenService tokenService,
-        IWebHostEnvironment env,
-        IConfiguration configuration,
         Features.Auth.Services.ILoginAttemptTracker loginAttempts)
     {
         _mediator = mediator;
         _distributedCache = distributedCache;
         _tokenService = tokenService;
-        _env = env;
-        _configuration = configuration;
         _loginAttempts = loginAttempts;
     }
+
+    /// <summary>
+    /// IP do cliente para o lockout por (conta, IP). Já vem resolvido pelo UseForwardedHeaders
+    /// quando a requisição passa por um proxy confiável.
+    /// </summary>
+    private string? ClientIp => HttpContext?.Connection.RemoteIpAddress?.ToString();
 
     /// <summary>
     /// Realiza a autenticação do usuário com base no e-mail e senha.
@@ -66,9 +66,10 @@ public class AuthController : BaseApiController
     public async Task<ActionResult<AuthResponseDto>> Login([FromBody] LoginRequest request)
     {
         var cleanEmail = request.Email.ToLowerInvariant().Trim();
+        var clientIp = ClientIp;
 
-        // R22-S9: trava por CONTA. O rate limit é por IP e não segura força bruta distribuída.
-        if (await _loginAttempts.IsLockedOutAsync(cleanEmail))
+        // R22-S9 / R23-S3: trava por conta, em dois níveis (IP e conta global) — ver ILoginAttemptTracker.
+        if (await _loginAttempts.IsLockedOutAsync(cleanEmail, clientIp))
         {
             return StatusCode(StatusCodes.Status429TooManyRequests, new { message = "error.tooManyLoginAttempts" });
         }
@@ -77,20 +78,23 @@ public class AuthController : BaseApiController
 
         if (user == null)
         {
-            await _loginAttempts.RegisterFailureAsync(cleanEmail);
+            await _loginAttempts.RegisterFailureAsync(cleanEmail, clientIp);
             return Unauthorized(new { message = "error.invalidCredentials" });
         }
-
-        await _loginAttempts.ResetAsync(cleanEmail);
 
         // SystemAdmin com 2FA ativado: emitir pending token e solicitar TOTP
         if (user.Role == Models.Roles.SystemAdmin && !string.IsNullOrEmpty(user.TwoFactorSecret))
         {
+            // R23-S2: NÃO zera o contador aqui. Senha certa é só metade da autenticação; zerar
+            // agora deixava quem já tem a senha repetir login → 10 chutes de código → login,
+            // sem nunca acumular falha. O contador só zera no verify-totp bem-sucedido.
             var pendingToken = Guid.NewGuid().ToString("N");
             await _distributedCache.SetStringAsync(CacheKeys.GetTotpPendingKey(pendingToken), user.Id!,
                 new DistributedCacheEntryOptions().SetAbsoluteExpiration(TimeSpan.FromMinutes(5)));
             return Ok(new AuthResponseDto { RequiresTotp = true, PendingToken = pendingToken });
         }
+
+        await _loginAttempts.ResetAsync(cleanEmail, clientIp);
 
         var token = _tokenService.GenerateToken(user);
         var refreshToken = await _mediator.SendAsync(new IssueRefreshTokenCommand(user.Id!));
@@ -111,7 +115,7 @@ public class AuthController : BaseApiController
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<AuthResponseDto>> VerifyTotp([FromBody] DTOs.Requests.VerifyTotpRequest request)
     {
-        var user = await _mediator.SendAsync(new Features.Auth.VerifyTotpCommand(request.PendingToken, request.TotpCode));
+        var user = await _mediator.SendAsync(new Features.Auth.VerifyTotpCommand(request.PendingToken, request.TotpCode, ClientIp));
         if (user == null)
             return Unauthorized(new { message = "error.invalidTotpCodeOrSessionExpired" });
 
@@ -152,24 +156,30 @@ public class AuthController : BaseApiController
     }
 
     /// <summary>
-    /// Realiza a autenticação utilizando credenciais do Google Sign-In (SSO).
+    /// Login com Google: valida o ID token no servidor e reencontra, vincula ou cria o usuário.
     /// </summary>
-    /// <param name="request">Token ID e dados opcionais do Google.</param>
-    /// <response code="200">Autenticação com Google bem-sucedida.</response>
-    /// <response code="400">Falha ou desativado em produção.</response>
+    /// <param name="request">ID token emitido pelo Google para o cliente (web ou Android).</param>
+    /// <response code="200">Autenticação completa, retorna JWT e refresh token.</response>
+    /// <response code="401">Token inválido, expirado, de outro app, ou e-mail não verificado.</response>
+    /// <response code="409">O e-mail já está vinculado a outra conta Google.</response>
+    /// <response code="503">Login com Google não configurado (<c>GoogleAuth:ClientIds</c> vazio).</response>
     [HttpPost("google-login")]
     [AllowAnonymous]
     [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("LoginPolicy")]
     [ProducesResponseType(typeof(AuthResponseDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
     public async Task<ActionResult<AuthResponseDto>> GoogleLogin([FromBody] GoogleLoginRequest request)
     {
-        if (!_env.IsDevelopment())
-        {
-            throw new Exceptions.BadRequestException("error.googleSsoDisabledInProduction");
-        }
+        // Antes era um atalho de dev que chamava o login de senha com o e-mail que o cliente
+        // mandasse — o IdToken nunca era conferido. Agora o token é a ÚNICA fonte de identidade.
+        var user = await _mediator.SendAsync(new GoogleSignInCommand(request.IdToken));
 
-        return await Login(new LoginRequest { Email = request.Email ?? "sso-temp@homesync.com", Password = "" });
+        var token = _tokenService.GenerateToken(user);
+        var refreshToken = await _mediator.SendAsync(new IssueRefreshTokenCommand(user.Id!));
+        var userDto = Mapper.Map<UserDto>(user);
+        return Ok(new AuthResponseDto { User = userDto, Token = token, RefreshToken = refreshToken });
     }
 
     /// <summary>

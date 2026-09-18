@@ -24,7 +24,6 @@ public class AuthControllerTests : ControllerTestBase
 {
     private readonly Mock<ITokenService> _tokenServiceMock = new();
     private readonly Mock<IUserContext> _userContextMock = new();
-    private readonly Mock<IWebHostEnvironment> _envMock = new();
     private readonly IDistributedCache _memoryCache =
         new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));
     private readonly IUserPermissionsCache _permsCache;
@@ -44,9 +43,7 @@ public class AuthControllerTests : ControllerTestBase
             MediatorMock.Object,
             _memoryCache,
             _tokenServiceMock.Object,
-            _envMock.Object,
-            _configuration,
-            new HomeSync.Api.Features.Auth.Services.LoginAttemptTracker(_memoryCache));
+            new HomeSync.Api.Features.Auth.Services.InMemoryLoginAttemptTracker());
 
         SetupControllerContext(_sut);
 

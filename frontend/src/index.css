@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap');
+/* Fontes carregadas no index.html (<link> + preconnect) — um @import aqui atrasava a 1ª pintura. */
 
 /* ============================================
    DESIGN SYSTEM: CHEF MINIMALISTA
@@ -2144,6 +2144,48 @@ body.has-dialog .main-content {
   padding: 0 8px;
   font-size: 0.8rem;
   color: var(--text-secondary);
+}
+
+/* Login social ("Continuar com …"). Cores da MARCA do provedor — iguais no tema claro e no escuro,
+   como as diretrizes pedem; por isso ficam em variáveis próprias, fora da paleta do app. */
+.btn-social {
+  --social-bg: #ffffff;
+  --social-fg: #3c4043;
+  --social-border: #dadce0;
+  position: relative;
+  width: 100%;
+  background: var(--social-bg);
+  color: var(--social-fg);
+  border-color: var(--social-border);
+  font-weight: 500;
+}
+
+.btn-social:hover:not(:disabled) {
+  box-shadow: var(--shadow-sm);
+}
+
+.btn-social:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Ícone preso à esquerda e texto centrado, como no botão oficial. */
+.btn-social__icon {
+  position: absolute;
+  left: var(--space-md);
+  display: inline-flex;
+}
+
+.btn-social__label {
+  padding: 0 var(--space-xl);
+}
+
+/* Botão oficial do Google (iframe do GIS): centralizado e com a altura dos outros controles,
+   para a tela não pular quando o script termina de carregar. */
+.google-signin {
+  display: flex;
+  justify-content: center;
+  min-height: var(--control-h);
 }
 
 /* ============================================

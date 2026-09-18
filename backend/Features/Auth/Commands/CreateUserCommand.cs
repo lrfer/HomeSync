@@ -15,7 +15,12 @@ using HomeSync.Api.Architecture.Security;
 
 namespace HomeSync.Api.Features.Auth.Commands;
 
-public record CreateUserCommand(string Email, string Name, string Password, string? FamilyCode) : ICommand<User>;
+/// <param name="Password">Nulo para conta criada pelo login com Google (sem senha local; pode
+/// definir uma depois por "esqueci a senha").</param>
+/// <param name="GoogleSubject">Claim <c>sub</c> da conta Google vinculada, quando criada por ela.</param>
+public record CreateUserCommand(
+    string Email, string Name, string? Password, string? FamilyCode,
+    string? GoogleSubject = null, string? PictureUrl = null) : ICommand<User>;
 
 public class CreateUserCommandHandler : ICommandHandler<CreateUserCommand, User>
 {
@@ -47,13 +52,14 @@ public class CreateUserCommandHandler : ICommandHandler<CreateUserCommand, User>
             familyId = matchedFamily.Id;
         }
 
-        var passwordHash = Helpers.PasswordHasher.HashPassword(command.Password);
+        var passwordHash = command.Password == null ? null : Helpers.PasswordHasher.HashPassword(command.Password);
 
         var user = new User
         {
             Email = cleanEmail,
             Name = string.IsNullOrEmpty(command.Name) ? cleanEmail.Split('@')[0] : command.Name,
-            PictureUrl = null,
+            PictureUrl = command.PictureUrl,
+            GoogleSubject = command.GoogleSubject,
             Role = isSuperAdminEmail ? Roles.SystemAdmin : Roles.Member,
             PasswordHash = passwordHash,
             FamilyId = familyId,

@@ -23,7 +23,7 @@ public class MealPlanCommandHandlerTests
     [Fact]
     public async Task Upsert_SemPlanoExistente_ChamaCreateAsync()
     {
-        _contextMock.Setup(c => c.ActiveProfileId).Returns("profile-1");
+        _contextMock.Setup(c => c.UserId).Returns("profile-1");
         _repoMock
             .Setup(r => r.FindOneAsync(It.IsAny<System.Linq.Expressions.Expression<Func<MealPlanModel, bool>>>()))
             .ReturnsAsync((MealPlanModel?)null);
@@ -40,7 +40,7 @@ public class MealPlanCommandHandlerTests
     [Fact]
     public async Task Upsert_ComPlanoExistente_ChamaUpdateAsyncComMesmoId()
     {
-        _contextMock.Setup(c => c.ActiveProfileId).Returns("profile-1");
+        _contextMock.Setup(c => c.UserId).Returns("profile-1");
         var existente = new MealPlanModel { Id = "plan-existing", WeekStartDate = new DateTime(2026, 6, 16) };
         _repoMock
             .Setup(r => r.FindOneAsync(It.IsAny<System.Linq.Expressions.Expression<Func<MealPlanModel, bool>>>()))
@@ -59,7 +59,7 @@ public class MealPlanCommandHandlerTests
     [Fact]
     public async Task Upsert_NormalizaWeekStartDateParaUtcMidnight()
     {
-        _contextMock.Setup(c => c.ActiveProfileId).Returns("profile-1");
+        _contextMock.Setup(c => c.UserId).Returns("profile-1");
         _repoMock
             .Setup(r => r.FindOneAsync(It.IsAny<System.Linq.Expressions.Expression<Func<MealPlanModel, bool>>>()))
             .ReturnsAsync((MealPlanModel?)null);
@@ -76,7 +76,7 @@ public class MealPlanCommandHandlerTests
     [Fact]
     public async Task Upsert_DefineProfileIdDoContexto()
     {
-        _contextMock.Setup(c => c.ActiveProfileId).Returns("profile-abc");
+        _contextMock.Setup(c => c.UserId).Returns("profile-abc");
         _repoMock
             .Setup(r => r.FindOneAsync(It.IsAny<System.Linq.Expressions.Expression<Func<MealPlanModel, bool>>>()))
             .ReturnsAsync((MealPlanModel?)null);
@@ -92,7 +92,7 @@ public class MealPlanCommandHandlerTests
     [Fact]
     public async Task Upsert_DevePreservarCreatedAtExistente()
     {
-        _contextMock.Setup(c => c.ActiveProfileId).Returns("profile-abc");
+        _contextMock.Setup(c => c.UserId).Returns("profile-abc");
         var dataCriacao = new DateTime(2025, 01, 01, 10, 0, 0, DateTimeKind.Utc);
         
         var existing = new MealPlanModel { WeekStartDate = DateTime.UtcNow, CreatedAt = dataCriacao };
@@ -113,7 +113,7 @@ public class MealPlanCommandHandlerTests
     [Fact]
     public async Task Delete_DoProprioPerfil_ChamaDeleteAsyncComIdCorreto()
     {
-        _contextMock.Setup(c => c.ActiveProfileId).Returns("profile-1");
+        _contextMock.Setup(c => c.UserId).Returns("profile-1");
         _repoMock.Setup(r => r.GetByIdAsync("plan-xyz", It.IsAny<CancellationToken>()))
                  .ReturnsAsync(new MealPlanModel { Id = "plan-xyz", ProfileId = "profile-1" });
         var sut = new DeleteMealPlanCommandHandler(_repoMock.Object, _contextMock.Object);
@@ -127,7 +127,7 @@ public class MealPlanCommandHandlerTests
     public async Task Delete_DeOutroPerfil_LancaForbidden_NaoDeleta()
     {
         // R17-S3: não pode excluir o plano de outro perfil (IDOR).
-        _contextMock.Setup(c => c.ActiveProfileId).Returns("profile-1");
+        _contextMock.Setup(c => c.UserId).Returns("profile-1");
         _repoMock.Setup(r => r.GetByIdAsync("plan-alheio", It.IsAny<CancellationToken>()))
                  .ReturnsAsync(new MealPlanModel { Id = "plan-alheio", ProfileId = "outro-perfil" });
         var sut = new DeleteMealPlanCommandHandler(_repoMock.Object, _contextMock.Object);
@@ -142,7 +142,7 @@ public class MealPlanCommandHandlerTests
     public async Task Delete_ChamadorSemPerfilAtivo_PlanoComDono_LancaForbidden()
     {
         // Edge R17-S3 (fail-closed): ActiveProfileId vazio não vira bypass da checagem de dono.
-        _contextMock.Setup(c => c.ActiveProfileId).Returns(string.Empty);
+        _contextMock.Setup(c => c.UserId).Returns(string.Empty);
         _repoMock.Setup(r => r.GetByIdAsync("plan-dono", It.IsAny<CancellationToken>()))
                  .ReturnsAsync(new MealPlanModel { Id = "plan-dono", ProfileId = "dono-real" });
         var sut = new DeleteMealPlanCommandHandler(_repoMock.Object, _contextMock.Object);
@@ -157,7 +157,7 @@ public class MealPlanCommandHandlerTests
     public async Task Delete_PlanoLegadoSemDono_Deleta()
     {
         // Plano legado (ProfileId vazio) permanece excluível.
-        _contextMock.Setup(c => c.ActiveProfileId).Returns("profile-1");
+        _contextMock.Setup(c => c.UserId).Returns("profile-1");
         _repoMock.Setup(r => r.GetByIdAsync("plan-legado", It.IsAny<CancellationToken>()))
                  .ReturnsAsync(new MealPlanModel { Id = "plan-legado", ProfileId = "" });
         var sut = new DeleteMealPlanCommandHandler(_repoMock.Object, _contextMock.Object);
@@ -180,7 +180,7 @@ public class MealPlanQueryHandlerTests
     public async Task GetByWeek_RetornaPlanoEncontrado()
     {
         var plano = new MealPlanModel { Id = "plan-1", WeekStartDate = new DateTime(2026, 6, 16, 0, 0, 0, DateTimeKind.Utc) };
-        _contextMock.Setup(c => c.ActiveProfileId).Returns("profile-1");
+        _contextMock.Setup(c => c.UserId).Returns("profile-1");
         _repoMock
             .Setup(r => r.FindOneAsync(It.IsAny<System.Linq.Expressions.Expression<Func<MealPlanModel, bool>>>()))
             .ReturnsAsync(plano);
@@ -196,7 +196,7 @@ public class MealPlanQueryHandlerTests
     [Fact]
     public async Task GetByWeek_SemPlano_RetornaNull()
     {
-        _contextMock.Setup(c => c.ActiveProfileId).Returns("profile-1");
+        _contextMock.Setup(c => c.UserId).Returns("profile-1");
         _repoMock
             .Setup(r => r.FindOneAsync(It.IsAny<System.Linq.Expressions.Expression<Func<MealPlanModel, bool>>>()))
             .ReturnsAsync((MealPlanModel?)null);
@@ -211,7 +211,7 @@ public class MealPlanQueryHandlerTests
     [Fact]
     public async Task GetByWeek_ChamaFindOneAsyncUmaVez()
     {
-        _contextMock.Setup(c => c.ActiveProfileId).Returns("profile-1");
+        _contextMock.Setup(c => c.UserId).Returns("profile-1");
         _repoMock
             .Setup(r => r.FindOneAsync(It.IsAny<System.Linq.Expressions.Expression<Func<MealPlanModel, bool>>>()))
             .ReturnsAsync((MealPlanModel?)null);
@@ -230,7 +230,7 @@ public class MealPlanQueryHandlerTests
     [Fact]
     public async Task GenerateShoppingList_SemPlano_LancaNotFoundException()
     {
-        _contextMock.Setup(c => c.ActiveProfileId).Returns("profile-1");
+        _contextMock.Setup(c => c.UserId).Returns("profile-1");
         _repoMock
             .Setup(r => r.FindOneAsync(It.IsAny<System.Linq.Expressions.Expression<Func<MealPlanModel, bool>>>()))
             .ReturnsAsync((MealPlanModel?)null);
@@ -245,7 +245,7 @@ public class MealPlanQueryHandlerTests
     [Fact]
     public async Task GenerateShoppingList_CalculaQuantidadeAComprar_SubtraindoEstoque()
     {
-        _contextMock.Setup(c => c.ActiveProfileId).Returns("profile-1");
+        _contextMock.Setup(c => c.UserId).Returns("profile-1");
 
         var plano = new MealPlanModel
         {
@@ -288,7 +288,7 @@ public class MealPlanQueryHandlerTests
     [Fact]
     public async Task GenerateShoppingList_EstoqueSuficiente_NaoAparece()
     {
-        _contextMock.Setup(c => c.ActiveProfileId).Returns("profile-1");
+        _contextMock.Setup(c => c.UserId).Returns("profile-1");
 
         var plano = new MealPlanModel
         {

@@ -63,4 +63,15 @@ public class CreateUserCommandHandlerTests
 
         _repoMock.Verify(r => r.CreateAsync(It.IsAny<User>(), It.IsAny<CancellationToken>()), Times.Once);
     }
+
+    [Fact]
+    public async Task Handle_SemSenha_ContaGoogle_NaoGeraHash()
+    {
+        var result = await _sut.HandleAsync(new CreateUserCommand(
+            "bia@gmail.com", "Bia", Password: null, FamilyCode: null, GoogleSubject: "sub-9", PictureUrl: "https://foto"));
+
+        result.PasswordHash.Should().BeNull("conta criada pelo Google não tem senha local");
+        result.GoogleSubject.Should().Be("sub-9");
+        result.PictureUrl.Should().Be("https://foto");
+    }
 }

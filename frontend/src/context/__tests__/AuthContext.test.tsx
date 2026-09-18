@@ -3,12 +3,19 @@ import { render, screen, act } from '@testing-library/react';
 
 // R19-A5: o AuthContext agora limpa os caches de resposta da API (ETag/304) em login/logout/
 // troca de perfil — mocka o módulo para não puxar i18n/offlineSync reais no ambiente de teste.
+// R23-F1: o logout passou a delegar tudo ao `endSession` (o mesmo caminho do 401), então o
+// contexto não mexe mais direto no localStorage — o teste verifica a delegação.
 jest.mock('../../services/api/core', () => ({
   clearApiCaches: jest.fn(),
+  endSession: jest.fn(),
+}));
+jest.mock('../../services/offlineSync', () => ({
+  purgeForeignQueueActions: jest.fn(async () => {}),
 }));
 
 import { AuthProvider, useAuth } from '../AuthContext';
-import { clearApiCaches } from '../../services/api/core';
+import { clearApiCaches, endSession } from '../../services/api/core';
+import { purgeForeignQueueActions } from '../../services/offlineSync';
 import { User } from '../../types';
 
 const fakeUser: User = {
@@ -156,10 +163,24 @@ describe('AuthProvider — logout', () => {
 
     expect(screen.getByTestId('user-email').textContent).toBe('null');
     expect(screen.getByTestId('profile').textContent).toBe('null');
-    expect(localStorage.removeItem).toHaveBeenCalledWith('currentUser');
-    expect(localStorage.removeItem).toHaveBeenCalledWith('jwtToken');
-    expect(localStorage.removeItem).toHaveBeenCalledWith('refreshToken');
-    expect(localStorage.removeItem).toHaveBeenCalledWith('activeProfileId');
+    // 'logout' (não 'expired'): quem sai pode não voltar, então a fila offline também é apagada.
+    expect(endSession).toHaveBeenCalledWith('logout');
+  });
+});
+
+describe('AuthProvider — login', () => {
+  it('descarta alterações offline de OUTROS usuários e dispara a drenagem das próprias', async () => {
+    const started = jest.fn();
+    window.addEventListener('session-started', started);
+    render(<AuthProvider><TestConsumer /></AuthProvider>);
+
+    await act(async () => {
+      screen.getByRole('button', { name: 'Login' }).click();
+    });
+
+    expect(purgeForeignQueueActions).toHaveBeenCalledWith(fakeUser.id);
+    expect(started).toHaveBeenCalledTimes(1);
+    window.removeEventListener('session-started', started);
   });
 });
 
@@ -202,10 +223,11 @@ describe('AuthProvider — caches de API (R19-A5)', () => {
     });
     expect(clearApiCaches).toHaveBeenCalledTimes(2);
 
+    // No logout a limpeza de caches acontece dentro do endSession (coberto em core.test).
     await act(async () => {
       screen.getByRole('button', { name: 'Logout' }).click();
     });
-    expect(clearApiCaches).toHaveBeenCalledTimes(3);
+    expect(endSession).toHaveBeenCalledWith('logout');
   });
 });
 

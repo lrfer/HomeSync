@@ -30,7 +30,7 @@ public class MealPlanWriter : IMealPlanWriter
 
     public async Task<Models.MealPlan> UpsertAsync(Models.MealPlan plan, CancellationToken cancellationToken = default)
     {
-        var profileId = _userContext.GetRequiredActiveProfileId();
+        var profileId = _userContext.GetRequiredPersonalScopeId();
         plan.ProfileId = profileId;
         plan.WeekStartDate = DateTime.SpecifyKind(plan.WeekStartDate.Date, DateTimeKind.Utc);
         var start = plan.WeekStartDate;

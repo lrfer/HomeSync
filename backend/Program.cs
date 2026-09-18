@@ -39,16 +39,32 @@ builder.Services.AddAutoMapper(cfg => {}, typeof(Program));
 builder.Services.AddValidatorsFromAssemblyContaining<Program>();
 
 // === SignalR ===
-builder.Services.AddSignalR();
+// R23-A1: sem backplane, cada réplica tem seus próprios grupos em memória — o comprador conectado
+// na réplica A não recebia a marcação feita na réplica B, e o tempo real (a funcionalidade central
+// do app) quebrava assim que houvesse mais de uma instância. O resto do sistema já foi feito para
+// réplicas (lock distribuído na migração); o SignalR era o que faltava. Sem Redis (dev/testes),
+// segue em memória, que é o correto para uma instância só.
+var signalR = builder.Services.AddSignalR();
+var signalRRedis = builder.Configuration.GetConnectionString("Redis");
+if (!string.IsNullOrEmpty(signalRRedis))
+{
+    signalR.AddStackExchangeRedis(signalRRedis, options =>
+    {
+        options.Configuration.ChannelPrefix = StackExchange.Redis.RedisChannel.Literal("HomeSync");
+        options.Configuration.AbortOnConnectFail = false;
+    });
+}
 
 // === Rate Limiting ===
 // R20-T1: PARTICIONADO por IP do cliente. Antes eram janelas GLOBAIS (AddFixedWindowLimiter):
 // um único atacante com 10 req/min estourava o orçamento compartilhado e derrubava o login/refresh
 // de TODOS os usuários (DoS de auth) — e brute-force por conta não era limitado individualmente.
+// R23-C3: tinha um fallback para o header X-Forwarded-For cru. Era código morto (RemoteIpAddress
+// nunca é nulo numa conexão TCP) e perigoso se alcançado: o header vem do cliente e é forjável —
+// trocá-lo a cada requisição daria um balde novo por requisição. O IP confiável já chega em
+// RemoteIpAddress, resolvido pelo UseForwardedHeaders só para proxies conhecidos.
 static string ClientPartitionKey(HttpContext httpContext) =>
-    httpContext.Connection.RemoteIpAddress?.ToString()
-    ?? httpContext.Request.Headers["X-Forwarded-For"].FirstOrDefault()
-    ?? "unknown";
+    httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
 
 static RateLimitPartition<string> FixedWindowByClient(HttpContext httpContext, int permitLimit, TimeSpan window) =>
     RateLimitPartition.GetFixedWindowLimiter(ClientPartitionKey(httpContext), _ => new FixedWindowRateLimiterOptions

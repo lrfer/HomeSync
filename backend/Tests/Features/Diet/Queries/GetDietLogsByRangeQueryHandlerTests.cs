@@ -16,7 +16,7 @@ public class GetDietLogsByRangeQueryHandlerTests
 
     public GetDietLogsByRangeQueryHandlerTests()
     {
-        _contextMock.Setup(c => c.ActiveProfileId).Returns("profile-1");
+        _contextMock.Setup(c => c.UserId).Returns("profile-1");
         _sut = new GetDietLogsByRangeQueryHandler(_repoMock.Object, _contextMock.Object);
     }
 

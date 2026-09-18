@@ -20,7 +20,7 @@ public class AddDietLogEntryCommandHandlerTests
 
     public AddDietLogEntryCommandHandlerTests()
     {
-        _contextMock.Setup(c => c.ActiveProfileId).Returns("profile-1");
+        _contextMock.Setup(c => c.UserId).Returns("profile-1");
         // R17-B4: o handler agora grava direto pelo IDietLogWriter (mesmo escopo/UoW),
         // não mais despachando UpsertDietLogCommand pelo bus. Usamos o writer real sobre
         // um repositório mockado para exercitar o caminho de persistência de ponta a ponta.

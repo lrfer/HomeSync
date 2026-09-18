@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import HomeSyncIcon from './HomeSyncIcon';
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { getSyncQueue } from '../services/offlineSync';
+import { getOwnSyncQueue } from '../services/offlineSync';
 import { useAuth } from '../context/AuthContext';
 import { isNative } from '../utils/platform';
 import styles from './Header.module.css';
@@ -25,7 +25,7 @@ export default function Layout({ isOnline }: LayoutProps) {
 
   const updateQueueCount = useCallback(async () => {
     try {
-      const queue = await getSyncQueue();
+      const queue = await getOwnSyncQueue();
       setPendingSyncCount(queue.length);
     } catch (err) {
       console.error(err);

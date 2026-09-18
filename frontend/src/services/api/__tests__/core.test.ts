@@ -1,6 +1,6 @@
-import { request, mapErrorResponse, buildHeaders, cacheGetResult, logApiError, getApiBase, makeTimeoutSignal } from '../core';
+import { request, mapErrorResponse, buildHeaders, cacheGetResult, logApiError, getApiBase, makeTimeoutSignal, endSession } from '../core';
 import { tryRefreshToken } from '../authRefresh';
-import { isOnline } from '../../offlineSync';
+import { isOnline, clearOfflineCaches, clearAllOfflineData } from '../../offlineSync';
 import { getOfflineFallback, handleOfflineMutation } from '../offlineInterceptor';
 
 // Mock dependencies
@@ -16,6 +16,8 @@ jest.mock('../../offlineSync', () => ({
   setLocalRecipes: jest.fn(),
   setLocalPantry: jest.fn(),
   setLocalShopping: jest.fn(),
+  clearOfflineCaches: jest.fn(async () => {}),
+  clearAllOfflineData: jest.fn(async () => {}),
 }));
 jest.mock('../../../utils/platform', () => ({
   isCapacitor: jest.fn(() => false),
@@ -244,6 +246,57 @@ describe('core.ts unit tests', () => {
 
       const error = await mapErrorResponse(response, '/test', 'GET');
       expect(error.message).toBe('O servidor retornou uma resposta inválida (HTML). Verifique se o ngrok está ativo e se a URL da API está correta.');
+    });
+  });
+
+  // R23-F1: um único ponto de encerramento de sessão, usado pelo botão Sair e pelo 401.
+  describe('endSession', () => {
+    const flush = () => new Promise(r => setTimeout(r, 0));
+
+    it('revoga o refresh token com fetch cru e keepalive (não passa pelo interceptor offline)', async () => {
+      localStorage.setItem('refreshToken', 'rt-123');
+      (global.fetch as jest.Mock).mockResolvedValueOnce({ ok: true, status: 200 });
+
+      endSession('logout');
+      await flush();
+
+      expect(global.fetch).toHaveBeenCalledWith(
+        expect.stringContaining('/auth/logout'),
+        expect.objectContaining({ method: 'POST', keepalive: true, body: JSON.stringify({ refreshToken: 'rt-123' }) })
+      );
+      expect(handleOfflineMutation).not.toHaveBeenCalled();
+    });
+
+    it('sem refresh token não chama o servidor', async () => {
+      endSession('logout');
+      await flush();
+      expect(global.fetch).not.toHaveBeenCalled();
+    });
+
+    it('logout apaga caches E fila; expired preserva a fila do usuário', () => {
+      endSession('logout');
+      expect(clearAllOfflineData).toHaveBeenCalledTimes(1);
+      expect(clearOfflineCaches).not.toHaveBeenCalled();
+
+      jest.clearAllMocks();
+      endSession('expired');
+      expect(clearOfflineCaches).toHaveBeenCalledTimes(1);
+      expect(clearAllOfflineData).not.toHaveBeenCalled();
+    });
+
+    it('remove todas as chaves de sessão do localStorage', () => {
+      ['currentUser', 'jwtToken', 'jwtToken:refreshedAt', 'refreshToken', 'activeProfileId']
+        .forEach(k => localStorage.setItem(k, 'x'));
+      endSession('expired');
+      ['currentUser', 'jwtToken', 'jwtToken:refreshedAt', 'refreshToken', 'activeProfileId']
+        .forEach(k => expect(localStorage.removeItem).toHaveBeenCalledWith(k));
+    });
+
+    it('falha de rede na revogação não lança', async () => {
+      localStorage.setItem('refreshToken', 'rt-1');
+      (global.fetch as jest.Mock).mockRejectedValueOnce(new Error('offline'));
+      expect(() => endSession('logout')).not.toThrow();
+      await flush();
     });
   });
 

@@ -1,8 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { User } from '../types';
-import { clearApiCaches } from '../services/api/core';
-import { authApi } from '../services/api';
-import { clearAllOfflineData } from '../services/offlineSync';
+import { clearApiCaches, endSession } from '../services/api/core';
+import { purgeForeignQueueActions } from '../services/offlineSync';
 
 // =====================================================================
 // Tipos
@@ -136,27 +135,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const profile = user.familyId || user.id || null;
     writeActiveProfile(profile);
     setActiveProfileState(profile);
+
+    // R23-F2: alterações offline de OUTRA pessoa não têm mais destino neste aparelho; as do
+    // próprio usuário (sessão que expirou) sobem agora, sem esperar o próximo evento de rede.
+    if (user.id) {
+      void purgeForeignQueueActions(user.id)
+        .finally(() => window.dispatchEvent(new Event('session-started')));
+    }
   }, []);
 
   const logout = useCallback(() => {
-    // R22-S5: revoga o refresh token no servidor ANTES de descartá-lo localmente. Sem isto ele
-    // seguia válido por 30 dias e "sair" não encerrava nada de fato.
-    const refreshToken = localStorage.getItem('refreshToken');
-    if (refreshToken) {
-      void authApi.logout(refreshToken);
-    }
-
-    localStorage.removeItem('currentUser');
-    localStorage.removeItem('activeProfileId');
-    localStorage.removeItem('jwtToken');
-    localStorage.removeItem('jwtToken:refreshedAt');
-    localStorage.removeItem('refreshToken');
-    clearApiCaches();
-
-    // R22-S6: o IndexedDB (caches offline + fila de mutações) sobrevivia ao logout. Encerrar
-    // sessão é UMA operação: os três armazenamentos saem juntos.
-    void clearAllOfflineData();
-
+    // Revoga no servidor e limpa localStorage, caches em memória e IndexedDB — o mesmo caminho
+    // do 401 (R23-F1), só que aqui a fila offline também sai: quem sai pode não voltar.
+    endSession('logout');
     setCurrentUserState(null);
     setActiveProfileState(null);
   }, []);

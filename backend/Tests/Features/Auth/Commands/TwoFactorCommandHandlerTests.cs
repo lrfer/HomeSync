@@ -1,3 +1,4 @@
+using System.Linq;
 using FluentAssertions;
 using HomeSync.Api.Features.Auth;
 using HomeSync.Api.Models;
@@ -17,11 +18,12 @@ public class VerifyTotpCommandHandlerTests
     private readonly IDistributedCache _cache =
         new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));
     private readonly Mock<ITotpSecretProtector> _protectorMock = new();
+    private readonly HomeSync.Api.Features.Auth.Services.InMemoryLoginAttemptTracker _attempts = new();
     private readonly VerifyTotpCommandHandler _sut;
 
     public VerifyTotpCommandHandlerTests()
     {
-        _sut = new VerifyTotpCommandHandler(_repoMock.Object, _cache, _protectorMock.Object);
+        _sut = new VerifyTotpCommandHandler(_repoMock.Object, _cache, _protectorMock.Object, _attempts);
     }
 
     // Os testes usam sempre PendingToken "token-x" → semeia a chave correspondente.
@@ -98,6 +100,132 @@ public class VerifyTotpCommandHandlerTests
         // R13-QA4: o pending token deve ser consumido (proteção contra replay).
         _cache.GetString(Models.CacheKeys.GetTotpPendingKey("token-x")).Should().BeNull();
     }
+
+    // ── R24-S1: código TOTP não vale duas vezes ──────────────────────
+
+    [Fact]
+    public async Task Handle_MesmoCodigoComOutroTokenPendente_ERecusado()
+    {
+        var secret = "JBSWY3DPEHPK3PXP";
+        var codigo = new Totp(Base32Encoding.ToBytes(secret)).ComputeTotp();
+        var user = new User { Id = "user-1", Email = "a@test.com", TwoFactorSecret = "encrypted" };
+        _repoMock.Setup(r => r.GetByIdAsync("user-1")).ReturnsAsync(user);
+        _protectorMock.Setup(p => p.Unprotect("encrypted")).Returns(secret);
+
+        SetupCacheHit("user-1");
+        (await _sut.HandleAsync(new VerifyTotpCommand("token-x", codigo))).Should().Be(user);
+
+        // Quem viu o código faz login com a senha, ganha OUTRO token pendente e tenta reusar.
+        _cache.SetString(Models.CacheKeys.GetTotpPendingKey("token-y"), "user-1");
+        (await _sut.HandleAsync(new VerifyTotpCommand("token-y", codigo))).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Handle_CodigoReusado_ContaNoLockoutComoFalha()
+    {
+        var secret = "JBSWY3DPEHPK3PXP";
+        var codigo = new Totp(Base32Encoding.ToBytes(secret)).ComputeTotp();
+        var user = new User { Id = "user-1", Email = "a@test.com", TwoFactorSecret = "encrypted" };
+        _repoMock.Setup(r => r.GetByIdAsync("user-1")).ReturnsAsync(user);
+        _protectorMock.Setup(p => p.Unprotect("encrypted")).Returns(secret);
+
+        SetupCacheHit("user-1");
+        await _sut.HandleAsync(new VerifyTotpCommand("token-x", codigo));
+
+        for (int i = 0; i < HomeSync.Api.Features.Auth.Services.LoginAttemptPolicy.MaxAttemptsPerClient; i++)
+        {
+            _cache.SetString(Models.CacheKeys.GetTotpPendingKey($"t{i}"), "user-1");
+            await _sut.HandleAsync(new VerifyTotpCommand($"t{i}", codigo));
+        }
+
+        (await _attempts.IsLockedOutAsync("a@test.com", null)).Should().BeTrue();
+    }
+
+    // ── R23-S2: limite de tentativas ─────────────────────────────────
+
+    private const string Secret = "JBSWY3DPEHPK3PXP";
+    private const string Email = "admin@test.com";
+
+    private User PrepararAdmin()
+    {
+        var user = new User { Id = "user-1", Email = Email, TwoFactorSecret = "encrypted" };
+        SetupCacheHit("user-1");
+        _repoMock.Setup(r => r.GetByIdAsync("user-1")).ReturnsAsync(user);
+        _protectorMock.Setup(p => p.Unprotect("encrypted")).Returns(Secret);
+        return user;
+    }
+
+    private static string CodigoErrado()
+    {
+        // Garante um código fora da janela aceita (atual ± 1 passo), sem depender de sorte.
+        var totp = new Totp(Base32Encoding.ToBytes(Secret));
+        var validos = new[] { -30, 0, 30 }.Select(d => totp.ComputeTotp(DateTime.UtcNow.AddSeconds(d))).ToHashSet();
+        for (var i = 0; ; i++)
+        {
+            var c = i.ToString("D6");
+            if (!validos.Contains(c)) return c;
+        }
+    }
+
+    [Fact]
+    public async Task Handle_CodigoErrado_ContaNoLockoutDaConta()
+    {
+        PrepararAdmin();
+
+        await _sut.HandleAsync(new VerifyTotpCommand("token-x", CodigoErrado(), "10.0.0.1"));
+
+        // Mesmos contadores da senha: 8 falhas do mesmo IP travam.
+        for (int i = 1; i < HomeSync.Api.Features.Auth.Services.LoginAttemptPolicy.MaxAttemptsPerClient; i++)
+            await _attempts.RegisterFailureAsync(Email, "10.0.0.1");
+        (await _attempts.IsLockedOutAsync(Email, "10.0.0.1")).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Handle_TokenPendenteQueimaDepoisDoLimiteDeTentativas()
+    {
+        PrepararAdmin();
+        var errado = CodigoErrado();
+
+        for (int i = 0; i < VerifyTotpCommandHandler.MaxAttemptsPerPendingToken; i++)
+            (await _sut.HandleAsync(new VerifyTotpCommand("token-x", errado, "10.0.0.2"))).Should().BeNull();
+
+        _cache.GetString(Models.CacheKeys.GetTotpPendingKey("token-x"))
+            .Should().BeNull("esgotadas as tentativas, é preciso digitar a senha de novo");
+
+        // Nem o código CERTO serve mais com esse token.
+        var certo = new Totp(Base32Encoding.ToBytes(Secret)).ComputeTotp();
+        (await _sut.HandleAsync(new VerifyTotpCommand("token-x", certo, "10.0.0.2"))).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Handle_ContaTravada_LancaTooManyRequests_EQueimaOToken()
+    {
+        PrepararAdmin();
+        for (int i = 0; i < HomeSync.Api.Features.Auth.Services.LoginAttemptPolicy.MaxAttemptsPerClient; i++)
+            await _attempts.RegisterFailureAsync(Email, "10.0.0.3");
+
+        var certo = new Totp(Base32Encoding.ToBytes(Secret)).ComputeTotp();
+        var act = async () => await _sut.HandleAsync(new VerifyTotpCommand("token-x", certo, "10.0.0.3"));
+
+        await act.Should().ThrowAsync<Exceptions.TooManyRequestsException>();
+        _cache.GetString(Models.CacheKeys.GetTotpPendingKey("token-x")).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Handle_Sucesso_ZeraOContador()
+    {
+        PrepararAdmin();
+        for (int i = 0; i < 3; i++) await _attempts.RegisterFailureAsync(Email, "10.0.0.4");
+
+        var certo = new Totp(Base32Encoding.ToBytes(Secret)).ComputeTotp();
+        (await _sut.HandleAsync(new VerifyTotpCommand("token-x", certo, "10.0.0.4"))).Should().NotBeNull();
+
+        // Depois do reset, 7 falhas ainda não travam — o contador começou de novo.
+        for (int i = 0; i < HomeSync.Api.Features.Auth.Services.LoginAttemptPolicy.MaxAttemptsPerClient - 1; i++)
+            await _attempts.RegisterFailureAsync(Email, "10.0.0.4");
+        (await _attempts.IsLockedOutAsync(Email, "10.0.0.4")).Should().BeFalse();
+    }
+
 }
 
 public class ConfirmTwoFactorCommandHandlerTests
@@ -186,6 +314,8 @@ public class ConfirmTwoFactorCommandHandlerTests
 
         result.Should().BeTrue();
         user.TwoFactorSecret.Should().Be("ciphertext_secret");
+        // R24-S1: o código da confirmação fica gasto — não serve para logar em seguida.
+        _cache.GetString(Models.CacheKeys.GetTotpLastStepKey("user-1")).Should().NotBeNull();
         _protectorMock.Verify(p => p.Protect(secret), Times.Once);
         // R13-QA4: o segredo pendente de setup deve ser consumido após confirmar.
         _cache.GetString(Models.CacheKeys.GetTotpSetupKey("user-1")).Should().BeNull();

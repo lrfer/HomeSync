@@ -22,14 +22,6 @@ public class UpdateMemberRequestValidator : AbstractValidator<UpdateMemberReques
         RuleFor(x => x.AllowedTabs)
             .NotNull().WithMessage("error.validation.required")
             .Must(tabs => tabs == null || tabs.Count <= 20).WithMessage("error.validation.maxLength")
-            .Must(tabs => tabs == null || tabs.All(IsKnownTab)).WithMessage("error.validation.invalidTab");
+            .Must(tabs => tabs == null || tabs.All(AllowedTabs.IsValid)).WithMessage("error.validation.invalidTab");
     }
-
-    private static bool IsKnownTab(string tab) => tab is
-        AllowedTabs.Recipes or
-        AllowedTabs.Shopping or
-        AllowedTabs.Pantry or
-        AllowedTabs.Diet or
-        AllowedTabs.Dashboard or
-        AllowedTabs.RemoveMember;
 }

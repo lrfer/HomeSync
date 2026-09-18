@@ -61,6 +61,7 @@ public class AppDbContext : DbContext
     public DbSet<PurchaseRecord> PurchaseRecords { get; set; } = null!;
     public DbSet<RefreshToken> RefreshTokens { get; set; } = null!;
     public DbSet<PasswordResetToken> PasswordResetTokens { get; set; } = null!;
+    public DbSet<HomeSync.Api.Architecture.Events.OutboxMessage> OutboxMessages { get; set; } = null!;
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -98,6 +99,8 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<User>().Property(x => x.Version).IsRowVersion().HasColumnName("xmin");
         modelBuilder.Entity<User>().Property(u => u.Email).HasColumnType("citext");
         modelBuilder.Entity<User>().HasIndex(u => u.Email).IsUnique();
+        // Uma conta Google vincula a no máximo um usuário. Parcial: quem nunca usou o Google fica fora.
+        modelBuilder.Entity<User>().HasIndex(u => u.GoogleSubject).IsUnique().HasFilter("\"GoogleSubject\" IS NOT NULL");
         modelBuilder.Entity<Family>().Property(x => x.Version).IsRowVersion().HasColumnName("xmin");
         modelBuilder.Entity<FamilyAuditLog>().Property(x => x.Version).IsRowVersion().HasColumnName("xmin");
         modelBuilder.Entity<PantryItem>().Property(x => x.Version).IsRowVersion().HasColumnName("xmin");
@@ -180,6 +183,31 @@ public class AppDbContext : DbContext
         // histórico cresce — e agora ele CRESCE, porque deixou de ser apagado na finalização.
         modelBuilder.Entity<PurchaseRecord>().Property(x => x.Version).IsRowVersion().HasColumnName("xmin");
         modelBuilder.Entity<PurchaseRecord>().HasIndex(p => new { p.ProfileId, p.PurchasedAt });
+
+        // --- Autoria (R23-D2) ---
+        // A exclusão de conta anonimiza filtrando por CreatedByUserId nas quatro tabelas; sem
+        // índice, cada exclusão era uma varredura completa de cada uma.
+        modelBuilder.Entity<Recipe>().HasIndex(x => x.CreatedByUserId);
+        modelBuilder.Entity<PantryItem>().HasIndex(x => x.CreatedByUserId);
+        modelBuilder.Entity<ShoppingItem>().HasIndex(x => x.CreatedByUserId);
+        modelBuilder.Entity<Tag>().HasIndex(x => x.CreatedByUserId);
+
+        // --- Outbox de eventos de domínio (R23-A2) ---
+        modelBuilder.Entity<HomeSync.Api.Architecture.Events.OutboxMessage>(outbox =>
+        {
+            outbox.HasKey(m => m.Id);
+            outbox.Property(m => m.Type).HasMaxLength(300).IsRequired();
+            // jsonb: inspecionável com operadores JSON do Postgres ao investigar um dead-letter.
+            outbox.Property(m => m.Payload).HasColumnType("jsonb").IsRequired();
+            // text, não o varchar(255) da convenção global: o processador grava a exceção com stack
+            // trace (até 4000 caracteres). Com 255 o UPDATE da falha estourava, Attempts nunca subia
+            // e a mensagem envenenada era reprocessada para sempre sem virar dead-letter.
+            outbox.Property(m => m.LastError).HasColumnType("text").HasMaxLength(4000);
+            // Índice PARCIAL: o processador só procura pendentes, e a tabela cresce com processadas.
+            outbox.HasIndex(m => m.OccurredOn)
+                .HasDatabaseName("IX_OutboxMessages_Pending")
+                .HasFilter("\"ProcessedAt\" IS NULL");
+        });
 
         // --- JSON Value Converters + Comparers ---
         // Converters serializam para texto; comparers garantem change tracking correto em coleções.

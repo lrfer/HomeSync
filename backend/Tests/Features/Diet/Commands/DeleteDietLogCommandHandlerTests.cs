@@ -16,7 +16,7 @@ public class DeleteDietLogCommandHandlerTests
 
     public DeleteDietLogCommandHandlerTests()
     {
-        _contextMock.Setup(c => c.ActiveProfileId).Returns(ActiveProfile);
+        _contextMock.Setup(c => c.UserId).Returns(ActiveProfile);
         _sut = new DeleteDietLogCommandHandler(_repoMock.Object, _contextMock.Object);
     }
 
@@ -60,7 +60,7 @@ public class DeleteDietLogCommandHandlerTests
     {
         // Edge R17-S2 (fail-closed): ActiveProfileId vazio não pode virar bypass da checagem de dono.
         var contextSemPerfil = new Mock<IUserContext>();
-        contextSemPerfil.Setup(c => c.ActiveProfileId).Returns(string.Empty);
+        contextSemPerfil.Setup(c => c.UserId).Returns(string.Empty);
         var sut = new DeleteDietLogCommandHandler(_repoMock.Object, contextSemPerfil.Object);
         _repoMock.Setup(r => r.GetByIdAsync("log-xyz", It.IsAny<CancellationToken>()))
                  .ReturnsAsync(new DietLog { Id = "log-xyz", ProfileId = "dono-real" });

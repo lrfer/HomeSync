@@ -5,7 +5,7 @@
 jest.mock('../../services/offlineSync', () => ({
   setupOnlineListener: jest.fn(() => () => {}),
   syncOfflineData: jest.fn(async () => true),
-  getSyncQueue: jest.fn(async () => []),
+  getOwnSyncQueue: jest.fn(async () => []),
 }));
 jest.mock('../../services/api', () => ({
   recipesApi: { create: jest.fn(), update: jest.fn(), delete: jest.fn() },
@@ -15,10 +15,10 @@ jest.mock('../../services/api', () => ({
 
 import { renderHook, act, waitFor } from '@testing-library/react';
 import { useOfflineSync } from '../useOfflineSync';
-import { syncOfflineData, getSyncQueue } from '../../services/offlineSync';
+import { syncOfflineData, getOwnSyncQueue } from '../../services/offlineSync';
 
 const syncMock = syncOfflineData as jest.Mock;
-const queueMock = getSyncQueue as jest.Mock;
+const queueMock = getOwnSyncQueue as jest.Mock;
 
 function setOnline(value: boolean) {
   Object.defineProperty(window.navigator, 'onLine', { value, configurable: true });

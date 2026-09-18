@@ -15,7 +15,7 @@ public class RecipeCookedEvent : IDomainEvent
     public string? UserId { get; }
     public string UserName { get; }
     public List<Ingredient> Ingredients { get; }
-    public DateTime OccurredOn { get; }
+    public DateTime OccurredOn { get; init; }
 
     public RecipeCookedEvent(
         string recipeId,

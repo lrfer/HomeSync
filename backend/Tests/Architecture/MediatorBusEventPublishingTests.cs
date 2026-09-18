@@ -9,46 +9,57 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HomeSync.Api.Tests.Architecture;
 
-// R19-A4: eventos de domínio só podem chegar ao canal de background DEPOIS do commit real da
-// transação — antes eram escritos dentro dela (consumidor podia ler dados não commitados, ou
-// receber evento de transação que falhou no commit). Comandos aninhados não publicam nem
-// apagam (Clear) os eventos do comando externo.
+/// <summary>
+/// R23-A2: os eventos de domínio vão para o OUTBOX, dentro da transação do comando mais externo.
+/// As garantias do R19-A4 continuam, por outro mecanismo:
+/// <list type="bullet">
+///   <item>o evento é gravado ANTES do commit, como parte da mesma transação — se o commit
+///         falhar, o banco desfaz a linha junto (coberto no teste de integração do outbox);</item>
+///   <item>o processador só é AVISADO depois do commit, e nunca por um comando que falhou;</item>
+///   <item>comando aninhado não grava nem apaga os eventos do externo.</item>
+/// </list>
+/// </summary>
 public class MediatorBusEventPublishingTests
 {
-    // --- Doublés ---
+    // --- Dublês ---
 
     private sealed record EventoTeste(string Nome) : IDomainEvent
     {
-        public DateTime OccurredOn { get; } = DateTime.UtcNow;
+        public DateTime OccurredOn { get; init; } = DateTime.UtcNow;
     }
 
-    private sealed class CanalCapturador : IBackgroundEventChannel
+    private sealed class OutboxCapturador : IOutboxWriter
     {
-        public List<IDomainEvent> Publicados { get; } = new();
+        public List<IDomainEvent> Gravados { get; } = new();
+        public int Chamadas { get; private set; }
 
-        public void TryWrite(IDomainEvent domainEvent) => Publicados.Add(domainEvent);
-
-        public IAsyncEnumerable<IDomainEvent> ReadAllAsync(CancellationToken cancellationToken) =>
-            throw new NotSupportedException();
-
-        public bool TryRead(out IDomainEvent? domainEvent)
+        public void Add(IReadOnlyList<IDomainEvent> events)
         {
-            domainEvent = null;
-            return false;
+            Chamadas++;
+            Gravados.AddRange(events);
         }
     }
 
+    private sealed class SinalCapturador : IOutboxSignal
+    {
+        public int Avisos { get; private set; }
+        public void Notify() => Avisos++;
+        public Task WaitAsync(TimeSpan timeout, CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+
     /// <summary>
-    /// UoW fake com semântica transacional observável: rastreia profundidade (p/ aninhamento),
-    /// pode falhar no commit da transação (depois da action) e registra a ordem commit→publish.
+    /// UoW fake com semântica transacional observável: rastreia profundidade (aninhamento), pode
+    /// falhar no commit da transação e fotografa outbox e sinal no instante do commit.
     /// </summary>
     private sealed class UowFake : IUnitOfWork
     {
         private int _depth;
         public bool FalharNoCommitDaTransacao { get; set; }
         public bool TransacaoCommitada { get; private set; }
-        public CanalCapturador? CanalParaOrdem { get; set; }
-        public int EventosPublicadosAntesDoCommit { get; private set; } = -1;
+        public OutboxCapturador? Outbox { get; set; }
+        public SinalCapturador? Sinal { get; set; }
+        public int EventosNoOutboxNoCommit { get; private set; } = -1;
+        public int AvisosAntesDoCommit { get; private set; } = -1;
 
         public bool HasActiveTransaction => _depth > 0;
 
@@ -72,8 +83,9 @@ public class MediatorBusEventPublishingTests
                 {
                     throw new InvalidOperationException("Falha simulada no commit da transação");
                 }
-                // Momento do commit real: registra quantos eventos já estavam no canal.
-                EventosPublicadosAntesDoCommit = CanalParaOrdem?.Publicados.Count ?? -1;
+                // Instante do commit real.
+                EventosNoOutboxNoCommit = Outbox?.Gravados.Count ?? -1;
+                AvisosAntesDoCommit = Sinal?.Avisos ?? -1;
                 TransacaoCommitada = true;
                 return result;
             }
@@ -96,6 +108,13 @@ public class MediatorBusEventPublishingTests
             _dispatcher.Publish(new EventoTeste(command.Evento));
             return Task.CompletedTask;
         }
+    }
+
+    private sealed record ComandoSemEvento : ICommand;
+
+    private sealed class ComandoSemEventoHandler : ICommandHandler<ComandoSemEvento>
+    {
+        public Task HandleAsync(ComandoSemEvento command, CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 
     private sealed record ComandoQueFalha : ICommand;
@@ -128,78 +147,94 @@ public class MediatorBusEventPublishingTests
         public async Task HandleAsync(ComandoExterno command, CancellationToken cancellationToken = default)
         {
             _dispatcher.Publish(new EventoTeste("externo"));
-            // Comando aninhado (mesmo escopo): NÃO pode apagar nem publicar o evento "externo".
+            // Comando aninhado (mesmo escopo): NÃO pode gravar nem apagar o evento "externo".
             await _bus.SendAsync(new ComandoSimples("interno"), cancellationToken);
         }
     }
 
-    private static (IMediatorBus Bus, UowFake Uow, CanalCapturador Canal) CriarPipeline()
+    private static (IMediatorBus Bus, UowFake Uow, OutboxCapturador Outbox, SinalCapturador Sinal) CriarPipeline()
     {
-        var uow = new UowFake();
-        var canal = new CanalCapturador();
-        uow.CanalParaOrdem = canal;
+        var outbox = new OutboxCapturador();
+        var sinal = new SinalCapturador();
+        var uow = new UowFake { Outbox = outbox, Sinal = sinal };
 
         var services = new ServiceCollection();
         services.AddScoped<IUnitOfWork>(_ => uow);
         services.AddScoped<IDomainEventDispatcher, ScopedDomainEventDispatcher>();
-        services.AddSingleton<IBackgroundEventChannel>(canal);
+        services.AddScoped<IOutboxWriter>(_ => outbox);
+        services.AddSingleton<IOutboxSignal>(sinal);
         services.AddScoped<IMediatorBus, MediatorBus>();
         services.AddScoped<ICommandHandler<ComandoSimples>, ComandoSimplesHandler>();
+        services.AddScoped<ICommandHandler<ComandoSemEvento>, ComandoSemEventoHandler>();
         services.AddScoped<ICommandHandler<ComandoQueFalha>, ComandoQueFalhaHandler>();
         services.AddScoped<ICommandHandler<ComandoExterno>, ComandoExternoHandler>();
 
         var scope = services.BuildServiceProvider().CreateScope();
-        return (scope.ServiceProvider.GetRequiredService<IMediatorBus>(), uow, canal);
+        return (scope.ServiceProvider.GetRequiredService<IMediatorBus>(), uow, outbox, sinal);
     }
 
     [Fact]
-    public async Task ComandoComSucesso_PublicaEventoSomenteAposCommit()
+    public async Task ComandoComSucesso_GravaNoOutboxDentroDaTransacao_EAvisaSoDepoisDoCommit()
     {
-        var (bus, uow, canal) = CriarPipeline();
+        var (bus, uow, outbox, sinal) = CriarPipeline();
 
         await bus.SendAsync(new ComandoSimples("ok"));
 
-        canal.Publicados.Should().ContainSingle().Which.Should().BeOfType<EventoTeste>()
+        outbox.Gravados.Should().ContainSingle().Which.Should().BeOfType<EventoTeste>()
             .Which.Nome.Should().Be("ok");
         uow.TransacaoCommitada.Should().BeTrue();
-        uow.EventosPublicadosAntesDoCommit.Should().Be(0, "nenhum evento pode estar no canal antes do commit da transação");
+        uow.EventosNoOutboxNoCommit.Should().Be(1, "o evento faz parte da transação: tem de estar gravado quando ela commita");
+        uow.AvisosAntesDoCommit.Should().Be(0, "o processador não pode ser acordado antes do commit");
+        sinal.Avisos.Should().Be(1);
     }
 
     [Fact]
-    public async Task HandlerQueFalha_NaoPublicaNenhumEvento()
+    public async Task HandlerQueFalha_NaoGravaNemAvisa()
     {
-        var (bus, _, canal) = CriarPipeline();
+        var (bus, _, outbox, sinal) = CriarPipeline();
 
         var act = () => bus.SendAsync(new ComandoQueFalha());
 
         await act.Should().ThrowAsync<InvalidOperationException>();
-        canal.Publicados.Should().BeEmpty();
+        outbox.Gravados.Should().BeEmpty();
+        sinal.Avisos.Should().Be(0);
     }
 
     [Fact]
-    public async Task FalhaNoCommitDaTransacao_NaoPublicaEventoFantasma()
+    public async Task FalhaNoCommitDaTransacao_NaoAvisaOProcessador()
     {
-        // A regressão do R19-A4: antes o TryWrite acontecia DENTRO da transação — uma falha no
-        // commit deixava o evento fantasma no canal.
-        var (bus, uow, canal) = CriarPipeline();
+        // A linha do outbox é desfeita pelo rollback do banco (ver OutboxIntegrationTests);
+        // aqui garantimos que ninguém é acordado por um comando que não aconteceu.
+        var (bus, uow, _, sinal) = CriarPipeline();
         uow.FalharNoCommitDaTransacao = true;
 
         var act = () => bus.SendAsync(new ComandoSimples("fantasma"));
 
         await act.Should().ThrowAsync<InvalidOperationException>();
-        canal.Publicados.Should().BeEmpty();
+        sinal.Avisos.Should().Be(0);
     }
 
     [Fact]
-    public async Task ComandoAninhado_NaoApagaNemDuplicaEventosDoExterno_PublicaTudoAposCommitExterno()
+    public async Task ComandoSemEvento_NaoAvisa()
     {
-        var (bus, uow, canal) = CriarPipeline();
+        var (bus, _, outbox, sinal) = CriarPipeline();
+
+        await bus.SendAsync(new ComandoSemEvento());
+
+        outbox.Chamadas.Should().Be(0);
+        sinal.Avisos.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task ComandoAninhado_GravaTudoUmaVezSo_NoNivelExterno()
+    {
+        var (bus, uow, outbox, sinal) = CriarPipeline();
 
         await bus.SendAsync(new ComandoExterno());
 
-        canal.Publicados.Should().HaveCount(2);
-        canal.Publicados.Should().AllBeOfType<EventoTeste>();
-        canal.Publicados.ConvertAll(e => ((EventoTeste)e).Nome).Should().BeEquivalentTo(new[] { "externo", "interno" });
-        uow.EventosPublicadosAntesDoCommit.Should().Be(0, "o aninhado não pode publicar antes do commit externo");
+        outbox.Chamadas.Should().Be(1, "só o comando mais externo grava — o aninhado não abre gravação própria");
+        outbox.Gravados.ConvertAll(e => ((EventoTeste)e).Nome).Should().BeEquivalentTo(new[] { "externo", "interno" });
+        uow.EventosNoOutboxNoCommit.Should().Be(2);
+        sinal.Avisos.Should().Be(1);
     }
 }

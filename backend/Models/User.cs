@@ -31,6 +31,12 @@ public class User : IEntity
     /// </summary>
     public string? TwoFactorSecret { get; set; }
 
+    /// <summary>
+    /// Id estável da conta Google (claim <c>sub</c>) vinculada. É por ele — não pelo e-mail — que o
+    /// login com Google reencontra o usuário: o e-mail de uma conta Google pode mudar, o <c>sub</c> não.
+    /// </summary>
+    public string? GoogleSubject { get; set; }
+
     public void UpdatePrivileges(string role, List<string> allowedTabs)
     {
         if (!Roles.IsValid(role))

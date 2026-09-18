@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { setupOnlineListener, syncOfflineData, getSyncQueue } from '../services/offlineSync';
+import { setupOnlineListener, syncOfflineData, getOwnSyncQueue } from '../services/offlineSync';
 import { recipesApi, pantryApi, shoppingApi } from '../services/api';
 
 const syncCallbacks = {
@@ -34,7 +34,7 @@ export function useOfflineSync(showSnackbar: (msg: string, type: 'success' | 'er
       try {
         // R20-F7: só recarregar as telas se havia mesmo alterações pendentes — sem fila, a
         // reconexão disparava 3 GETs completos (incluindo getAll de receitas) à toa.
-        if ((await getSyncQueue()).length === 0) return;
+        if ((await getOwnSyncQueue()).length === 0) return;
         const success = await syncOfflineData(syncCallbacks);
         if (success && !cancelled) {
           window.dispatchEvent(new Event('pantry-sync-updated'));
@@ -59,6 +59,11 @@ export function useOfflineSync(showSnackbar: (msg: string, type: 'success' | 'er
     const handleBackendRecovered = () => { void drainPendingQueue('backend voltou'); };
     window.addEventListener('backend-recovered', handleBackendRecovered);
 
+    // (4) Alguém logou. Depois de uma sessão expirada, as alterações offline do usuário ficam
+    // guardadas esperando por ele — sem este gatilho, só subiam no próximo evento de rede.
+    const handleSessionStarted = () => { void drainPendingQueue('login'); };
+    window.addEventListener('session-started', handleSessionStarted);
+
     // R20-F5: alterações offline descartadas por erro permanente (4xx) avisam o usuário —
     // antes sumiam só com um console.warn.
     const handleDiscarded = (e: Event) => {
@@ -81,7 +86,7 @@ export function useOfflineSync(showSnackbar: (msg: string, type: 'success' | 'er
       }
       showSnackbar('Sincronizando com o servidor...', 'info');
       try {
-        const queue = await getSyncQueue();
+        const queue = await getOwnSyncQueue();
         if (queue.length === 0) {
           showSnackbar('Não há alterações pendentes para sincronizar.', 'info');
           return;
@@ -114,6 +119,7 @@ export function useOfflineSync(showSnackbar: (msg: string, type: 'success' | 'er
       window.removeEventListener('offline', handleOffline);
       window.removeEventListener('offline-actions-discarded', handleDiscarded);
       window.removeEventListener('backend-recovered', handleBackendRecovered);
+      window.removeEventListener('session-started', handleSessionStarted);
     };
   }, [showSnackbar]);
 
