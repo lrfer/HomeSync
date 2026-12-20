@@ -225,6 +225,51 @@ export interface MealPlanDto {
 }
 export type MealPlan = MealPlanDto;
 
+// Divisões de treino (espelham WorkoutSplitDto do backend).
+export type WorkoutSetType = 'normal' | 'warmup' | 'dropset' | 'failure';
+
+export interface WorkoutSetDto {
+  type: WorkoutSetType;
+  reps?: number | null;
+  repRangeStart?: number | null;
+  repRangeEnd?: number | null;
+  weightKg?: number | null;
+  durationSeconds?: number | null;
+  distanceMeters?: number | null;
+}
+export type WorkoutSet = WorkoutSetDto;
+
+export interface RoutineExerciseDto {
+  name: string;
+  muscleGroup: string;
+  restSeconds?: number | null;
+  notes?: string | null;
+  supersetId?: number | null;
+  sets: WorkoutSetDto[];
+}
+export type RoutineExercise = RoutineExerciseDto;
+
+export interface WorkoutRoutineDto {
+  /** Vazio numa rotina nova: o servidor gera. */
+  id?: string | null;
+  title: string;
+  notes?: string | null;
+  exercises: RoutineExerciseDto[];
+}
+export type WorkoutRoutine = WorkoutRoutineDto;
+
+export interface WorkoutSplitDto {
+  id?: string;
+  title: string;
+  notes?: string | null;
+  /** Somente leitura: a ordem muda por workoutsApi.reorder. */
+  position?: number;
+  routines: WorkoutRoutineDto[];
+  createdAt?: string;
+  updatedAt?: string;
+}
+export type WorkoutSplit = WorkoutSplitDto;
+
 // Item da lista de compras inteligente do planejador semanal
 // (espelha ShoppingListPredictionDto do backend).
 export interface PlannerShoppingItem {

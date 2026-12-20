@@ -47,6 +47,7 @@ namespace Microsoft.Extensions.DependencyInjection
             services.AddHostedService<OutboxProcessor>();
             services.AddScoped<IMediatorBus, MediatorBus>();
             services.AddScoped<IUnitOfWork, EfUnitOfWork>();
+            services.AddScoped<IScopedStateReset>(sp => (IScopedStateReset)sp.GetRequiredService<IUnitOfWork>());
             // Ações que só rodam após o commit do escopo do evento (ex.: broadcast SignalR).
             services.AddScoped<IPostCommitQueue, PostCommitQueue>();
 
@@ -157,6 +158,10 @@ namespace Microsoft.Extensions.DependencyInjection
             services.AddSingleton<IUnitConverterService, UnitConverterService>();
             services.AddScoped<IOcrSanitizerService, OcrSanitizerService>();
             services.AddScoped<ITagService, TagService>();
+            // Quem guarda estado durante o comando entra aqui: o MediatorBus descarta tudo antes
+            // de repetir um comando que esbarrou em índice único (ver IScopedStateReset).
+            services.AddScoped<HomeSync.Api.Architecture.CQRS.IScopedStateReset>(sp =>
+                (HomeSync.Api.Architecture.CQRS.IScopedStateReset)sp.GetRequiredService<ITagService>());
             services.AddScoped<HomeSync.Api.Features.Shopping.Services.IShoppingTagResolver, HomeSync.Api.Features.Shopping.Services.ShoppingTagResolver>();
             services.AddScoped<HomeSync.Api.Features.Shopping.Services.IPantryRestockService, HomeSync.Api.Features.Shopping.Services.PantryRestockService>();
 

@@ -83,7 +83,40 @@ public class MediatorBus : IMediatorBus
     /// Comandos aninhados deixam os eventos acumulados para o nível externo gravar — o Clear()
     /// aninhado não apaga eventos do comando externo (armadilha registrada no R17-B4).
     /// </summary>
+    /// <summary>
+    /// R25-B1: dois comandos concorrentes podem criar A MESMA linha única (duas pessoas da casa
+    /// adicionando item com a mesma tag nova, ao mesmo tempo): os dois leem "não existe" e os dois
+    /// inserem. O índice único recusa o segundo e isso chegava ao usuário como 500.
+    ///
+    /// A transação perdedora foi inteiramente desfeita, então repetir o comando é seguro — e na
+    /// segunda leitura a linha da outra requisição já está lá. Uma tentativa extra só: se falhar de
+    /// novo, não é corrida, é conflito real.
+    /// </summary>
+    private const int TentativasExtrasPorColisaoUnica = 1;
+
     private async Task<TResult> ExecuteCommandAsync<TResult>(Func<Task<TResult>> handlerAction, CancellationToken cancellationToken)
+    {
+        for (int tentativa = 0; ; tentativa++)
+        {
+            try
+            {
+                return await ExecuteCommandOnceAsync(handlerAction, cancellationToken);
+            }
+            catch (Exception ex) when (tentativa < TentativasExtrasPorColisaoUnica
+                                       && UniqueViolation.Matches(ex)
+                                       && !_serviceProvider.GetRequiredService<IUnitOfWork>().HasActiveTransaction)
+            {
+                // Comando aninhado não repete sozinho: quem repete é o mais externo, dono da transação.
+                foreach (var resettable in _serviceProvider.GetServices<IScopedStateReset>())
+                {
+                    resettable.ResetScopedState();
+                }
+                (_serviceProvider.GetService<IDomainEventDispatcher>() as ScopedDomainEventDispatcher)?.Clear();
+            }
+        }
+    }
+
+    private async Task<TResult> ExecuteCommandOnceAsync<TResult>(Func<Task<TResult>> handlerAction, CancellationToken cancellationToken)
     {
         var unitOfWork = _serviceProvider.GetRequiredService<IUnitOfWork>();
         var scopedDispatcher = _serviceProvider.GetService<IDomainEventDispatcher>() as ScopedDomainEventDispatcher;

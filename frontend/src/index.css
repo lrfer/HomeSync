@@ -169,7 +169,8 @@ body {
   z-index: 100;
   padding: var(--space-md) var(--space-lg);
   background: var(--bg-header);
-  backdrop-filter: var(--glass-blur);
+  /* Sem backdrop-filter: o conteúdo rola dentro de .main-content, ABAIXO do cabeçalho — nada
+     passa por trás dele, então o desfoque não aparecia e só custava GPU. */
   border-bottom: var(--glass-border);
   display: flex;
   align-items: center;
@@ -180,6 +181,9 @@ body {
 .app-logo {
   display: flex;
   align-items: center;
+  /* Com a fonte do sistema aumentada, o nome empurrava as ações para fora da tela. */
+  min-width: 0;
+  white-space: nowrap;
   gap: var(--space-sm);
   text-decoration: none;
   font-family: var(--font-display);
@@ -189,7 +193,20 @@ body {
   color: var(--text-primary);
 }
 
+/* Só o NOME cede espaço (reticências); o ícone (svg) fica inteiro. */
+.app-logo > svg {
+  flex-shrink: 0;
+}
+
+.app-logo > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .app-logo-icon {
+  /* Não encolhe: quem cede espaço é o texto ao lado. */
+  flex-shrink: 0;
   width: 36px;
   height: 36px;
   background: var(--gradient-accent);
@@ -204,6 +221,10 @@ body {
 .header-actions {
   display: flex;
   align-items: center;
+  /* Encolhe junto com o cabeçalho; sem isto o botão de tema saía da tela quando a fonte do
+     sistema era grande (Android aplica esse tamanho dentro do app). */
+  min-width: 0;
+  flex-shrink: 1;
   gap: var(--space-sm);
 }
 
@@ -227,8 +248,12 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
+  /* Fração igual da barra, sem transbordar: antes cada item tinha a largura do próprio rótulo e,
+     com fonte grande, os últimos ("Compras", "Config") ficavam fora da tela. */
+  flex: 1 1 0;
+  min-width: 0;
   gap: 2px;
-  padding: var(--space-xs) var(--space-sm);
+  padding: var(--space-xs) var(--space-xs);
   border-radius: var(--border-radius-md);
   text-decoration: none;
   color: var(--text-tertiary);
@@ -249,12 +274,20 @@ body {
 }
 
 .nav-item.active {
-  background: var(--gradient-subtle);
+  background: var(--gradient-subtle) border-box;
 }
 
 .nav-item .nav-icon {
   font-size: 1.3rem;
   line-height: 1;
+}
+
+/* O rótulo encolhe com reticências; o ícone, que identifica a aba, nunca some. */
+.nav-item span:not(.nav-icon) {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* === Conteúdo Principal === */
@@ -273,20 +306,27 @@ body {
    COMPONENTES: CARDS GLASSMORPHISM
    ============================================ */
 
+/* Sem backdrop-filter de propósito: o card fica sobre fundo sólido (ou sobre outro card), e
+   desfocar cor sólida dá a mesma cor — o efeito era invisível, mas cada card virava uma camada
+   de GPU refeita a cada frame (travava a abertura de diálogos e a rolagem no celular). */
 .glass-card {
   background: var(--bg-glass);
-  backdrop-filter: var(--glass-blur);
   border: var(--glass-border);
   border-radius: var(--border-radius-lg);
   padding: var(--space-lg);
-  transition: all var(--transition-normal);
+  transition: background-color var(--transition-normal), border-color var(--transition-normal),
+    transform var(--transition-normal), box-shadow var(--transition-normal);
 }
 
-.glass-card:hover {
-  background: var(--bg-card-hover);
-  border-color: rgba(255, 255, 255, 0.12);
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-md);
+/* Só onde existe hover de verdade: no toque o :hover "gruda" após o tap e o card ficava
+   levantado, animando sob o diálogo que acabou de abrir. */
+@media (hover: hover) {
+  .glass-card:hover {
+    background: var(--bg-card-hover);
+    border-color: rgba(255, 255, 255, 0.12);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
+  }
 }
 
 /* === Recipe Card === */
@@ -529,13 +569,17 @@ input[type="number"] {
    COMPONENTES: BOTÕES
    ============================================ */
 
+/* Texto maior que o botão (tela estreita, fonte do sistema aumentada no Android) QUEBRA LINHA em
+   vez de vazar: antes era nowrap + centralizado, e o excesso saía pelos DOIS lados — o ícone
+   sumia à esquerda. O ellipsis que estava aqui nunca funcionou (texto solto num flex não trunca).
+   `safe center`: se ainda assim não couber (palavra única enorme), corta só à direita. */
 .btn {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
   gap: var(--space-xs);
   min-height: var(--control-h);
-  padding: 0 var(--space-md);
+  padding: var(--space-xs) var(--space-md);
   min-width: 0;
   max-width: 100%;
   border-radius: var(--border-radius-md);
@@ -547,9 +591,14 @@ input[type="number"] {
   transition: background-color var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast), transform var(--transition-fast), color var(--transition-fast);
   text-decoration: none;
   line-height: 1.2;
-  white-space: nowrap;
+  white-space: normal;
+  text-align: center;
+  text-wrap: balance;
   overflow: hidden;
-  text-overflow: ellipsis;
+  /* A borda é transparente: com a origem padrão (padding-box) um degradê se repete por baixo
+     dela e a beirada mostra a OUTRA ponta da cor. ATENÇÃO: o atalho `background:` de uma variante
+     zera isto — variante com degradê põe `border-box` no próprio atalho (ver .btn-primary). */
+  background-origin: border-box;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -566,14 +615,16 @@ input[type="number"] {
 }
 
 .btn-primary {
-  background: var(--gradient-accent);
+  background: var(--gradient-accent) border-box;
   color: white;
   box-shadow: var(--shadow-sm);
 }
 
-.btn-primary:hover {
-  box-shadow: var(--shadow-glow);
-  transform: translateY(-1px);
+@media (hover: hover) {
+  .btn-primary:hover {
+    box-shadow: var(--shadow-glow);
+    transform: translateY(-1px);
+  }
 }
 
 .btn-secondary {
@@ -687,7 +738,7 @@ input[type="number"] {
   width: 56px;
   height: 56px;
   border-radius: var(--border-radius-full);
-  background: var(--gradient-accent);
+  background: var(--gradient-accent) border-box;
   color: white;
   font-size: 1.5rem;
   display: flex;
@@ -704,9 +755,11 @@ input[type="number"] {
   outline: none;
 }
 
-.fab:hover {
-  transform: scale(1.1) rotate(90deg);
-  box-shadow: var(--shadow-lg), 0 0 30px rgba(139,92,246,0.5);
+@media (hover: hover) {
+  .fab:hover {
+    transform: scale(1.1) rotate(90deg);
+    box-shadow: var(--shadow-lg), 0 0 30px rgba(139,92,246,0.5);
+  }
 }
 
 /* ============================================
@@ -813,13 +866,22 @@ input[type="number"] {
   position: fixed;
   inset: 0;
   background: rgba(0, 0, 0, 0.6);
-  backdrop-filter: blur(4px);
+  /* Rolagem dentro do diálogo não "vaza" para trás nem dispara o puxar-para-atualizar. */
+  overscroll-behavior: contain;
   /* Acima de .shopping-mode e .cooking-mode (ambos z-index 300): um diálogo de confirmação
      aberto de DENTRO desses modos de tela cheia ficava atrás deles. Diálogo é sempre a camada
      mais alta; diálogos abertos depois ficam depois no DOM (portal) e por isso por cima. */
   z-index: 400;
   display: flex;
   animation: fadeIn 200ms ease;
+}
+
+/* Desfoque do fundo só em desktop (mouse). No toque, um blur de tela cheia com fade de
+   opacidade é refeito a cada frame da animação — era a "travada" ao abrir qualquer menu. */
+@media (hover: hover) and (pointer: fine) {
+  .dialog-overlay {
+    backdrop-filter: blur(4px);
+  }
 }
 
 .dialog-overlay--sheet {
@@ -917,6 +979,7 @@ input[type="number"] {
   overflow-y: auto;
   padding: var(--space-sm) var(--space-lg) var(--space-lg);
   -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
 }
 
 .dialog-body--flush {
@@ -935,9 +998,18 @@ input[type="number"] {
   text-align: center;
 }
 
-/* Enquanto um diálogo está aberto, a área rolável principal para de rolar por trás. */
-body.has-dialog .main-content {
-  overflow: hidden;
+/* Não trava mais a rolagem trocando o overflow de .main-content: o diálogo é um portal no
+   <body>, fora dela, então a rolagem sobre o overlay nunca chegava lá. E trocar o overflow de um
+   container rolável derruba a camada de rolagem composta — o celular repintava a página
+   inteira ao abrir e ao fechar qualquer diálogo. (A classe has-dialog continua no body.) */
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog-overlay,
+  .dialog-panel--sheet,
+  .dialog-panel--center,
+  .dialog-panel--drawer {
+    animation: none;
+  }
 }
 
 @keyframes scaleIn {
@@ -1026,6 +1098,8 @@ body.has-dialog .main-content {
 }
 
 .shopping-mode-footer {
+  /* Âncora do botão "+" flutuante (ver .floating-action-btn). */
+  position: relative;
   display: flex;
   gap: var(--space-sm);
   padding: var(--space-md);
@@ -1456,6 +1530,32 @@ body.has-dialog .main-content {
   border-left: 4px solid var(--accent-primary);
 }
 
+/* Linha de série no editor de treino: nº, tipo, repetições, carga, remover — sempre numa
+   linha só, também no celular (é uma tabela pequena, empilhar quebraria a leitura). */
+.set-row {
+  display: grid;
+  grid-template-columns: var(--space-lg) minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr) var(--control-h-sm);
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.set-row--head {
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+}
+
+.set-row-index {
+  text-align: center;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.set-row input[aria-invalid="true"] {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}
+
 /* Bloco de estatística / métrica */
 .stat-card {
   display: flex;
@@ -1747,6 +1847,9 @@ body.has-dialog .main-content {
   .nav-item {
     flex-direction: row;
     justify-content: flex-start;
+    /* Barra LATERAL: altura pelo conteúdo. A divisão em frações iguais é da barra inferior
+       (celular); aqui ela esticaria cada item para preencher a coluna inteira. */
+    flex: 0 0 auto;
     padding: var(--space-md);
     width: 100%;
     font-size: 0.85rem;
@@ -1976,20 +2079,24 @@ body.has-dialog .main-content {
 
 .tab-bar::-webkit-scrollbar { display: none; }
 
+/* Abas dividem a largura por igual e ENCOLHEM; rótulo longo quebra em duas linhas. Antes não
+   encolhiam (flex-shrink 0) e a última aba ficava cortada na borda, numa rolagem escondida. */
 .tab-bar-btn {
-  flex: 1 0 auto;
+  flex: 1 1 0;
   min-width: 0;
   min-height: var(--control-h-sm);
-  padding: 0 12px;
+  padding: var(--space-xs) var(--space-sm);
   font-size: var(--text-sm);
   font-family: var(--font-sans);
   font-weight: 600;
   border: none;
   border-radius: var(--border-radius-md);
   cursor: pointer;
-  white-space: nowrap;
+  white-space: normal;
+  text-align: center;
+  text-wrap: balance;
+  line-height: 1.15;
   overflow: hidden;
-  text-overflow: ellipsis;
   transition: all var(--transition-fast);
   background: transparent;
   color: var(--text-secondary);
@@ -2239,7 +2346,14 @@ body.has-dialog .main-content {
 
   .tab-bar-btn {
     font-size: var(--text-xs);
-    padding: 0 8px;
+    padding: var(--space-xs);
+  }
+
+  /* Celular: fonte e respiro menores nos botões — duas colunas de ~160px não comportam
+     "📅 Importar da Semana" na fonte de desktop. */
+  .btn {
+    font-size: var(--text-sm);
+    padding-inline: var(--space-sm);
   }
 }
 
@@ -2387,12 +2501,15 @@ body, .glass-card, input, select, textarea, button, a {
   border-radius: var(--border-radius-md);
   color: var(--text-primary);
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition: background-color var(--transition-fast), border-color var(--transition-fast),
+    transform var(--transition-fast);
 }
-.settings-item:hover {
-  background: var(--bg-soft-hover);
-  border-color: var(--accent-soft-border);
-  transform: translateY(-2px);
+@media (hover: hover) {
+  .settings-item:hover {
+    background: var(--bg-soft-hover);
+    border-color: var(--accent-soft-border);
+    transform: translateY(-2px);
+  }
 }
 .settings-item-content {
   display: flex;
@@ -2421,8 +2538,10 @@ body, .glass-card, input, select, textarea, button, a {
   flex-shrink: 0;
   transition: transform var(--transition-fast);
 }
-.settings-item:hover .settings-item-arrow {
-  transform: translateX(4px);
+@media (hover: hover) {
+  .settings-item:hover .settings-item-arrow {
+    transform: translateX(4px);
+  }
 }
 
 .family-code {
@@ -2518,12 +2637,14 @@ body, .glass-card, input, select, textarea, button, a {
 .u-height-30 { height: 30px !important; }
 
 /* === Floating Action Button === */
+/* Flutua logo ACIMA do rodapé do modo compras. O valor fixo anterior (80px) não acompanhava a
+   altura do rodapé: com a barra um pouco mais alta, a barra passava por cima do botão. */
 .floating-action-btn {
   position: absolute;
-  bottom: calc(80px + env(safe-area-inset-bottom, 0px));
-  right: 16px;
+  bottom: calc(100% + var(--space-sm));
+  right: var(--space-md);
   z-index: 50;
-  background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+  background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary)) border-box;
   color: #fff;
   border: none;
   border-radius: 50%;
@@ -2537,9 +2658,11 @@ body, .glass-card, input, select, textarea, button, a {
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
-.floating-action-btn:hover {
-  transform: scale(1.08);
-  box-shadow: 0 12px 28px rgba(139, 92, 246, 0.6);
+@media (hover: hover) {
+  .floating-action-btn:hover {
+    transform: scale(1.08);
+    box-shadow: 0 12px 28px rgba(139, 92, 246, 0.6);
+  }
 }
 
 .floating-action-btn-icon {

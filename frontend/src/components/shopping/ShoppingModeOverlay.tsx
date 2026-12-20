@@ -260,18 +260,19 @@ export function ShoppingModeOverlay({
         )}
       </Dialog>
 
-      {onQuickAdd && (
-        <button
-          type="button"
-          className="floating-action-btn"
-          onClick={onQuickAdd}
-          aria-label={t('checklist.newItem')}
-        >
-          <span className="floating-action-btn-icon">+</span>
-        </button>
-      )}
-
       <div className="shopping-mode-footer">
+        {/* Dentro do rodapé de propósito: assim o "+" flutua SEMPRE logo acima da barra, qualquer
+            que seja a altura dela (fonte do sistema aumentada, área segura do aparelho). */}
+        {onQuickAdd && (
+          <button
+            type="button"
+            className="floating-action-btn"
+            onClick={onQuickAdd}
+            aria-label={t('checklist.newItem')}
+          >
+            <span className="floating-action-btn-icon">+</span>
+          </button>
+        )}
         <Button variant="primary" size="lg" onClick={openFinish} className="grow">
           {t('list.finishList')}
         </Button>

@@ -29,7 +29,9 @@ export interface DialogProps {
   children: React.ReactNode;
 }
 
-// Contagem de diálogos abertos: o bloqueio de rolagem só é removido quando o ÚLTIMO fecha.
+// Contagem de diálogos abertos: a classe `has-dialog` só sai do body quando o ÚLTIMO fecha.
+// Ela não trava mais a rolagem de .main-content (ver o comentário em index.css): o portal fica
+// fora dela, e trocar o overflow repintava a página inteira no celular.
 let openCount = 0;
 
 function lockScroll() {

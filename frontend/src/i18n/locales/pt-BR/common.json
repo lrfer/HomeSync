@@ -150,7 +150,10 @@
     "tagAlreadyExists": "Já existe uma tag com esse nome nesse nível.",
     "cannotDeleteDefaultTag": "A tag \"Geral\" não pode ser removida — é o destino dos itens sem tag.",
     "profileRequired": "Nenhum perfil ativo selecionado.",
-    "tooManyLoginAttempts": "Muitas tentativas de login. Aguarde alguns minutos e tente novamente."
+    "tooManyLoginAttempts": "Muitas tentativas de login. Aguarde alguns minutos e tente novamente.",
+    "workoutSplitNotFound": "Divisão de treino não encontrada.",
+    "workoutSplitLimit": "Limite de divisões de treino atingido. Exclua alguma antes de criar outra.",
+    "workoutSplitOrderMismatch": "A lista de divisões mudou em outro aparelho. Recarregue e tente de novo."
   },
   "success": {
     "sessionEnded": "Sessão encerrada com sucesso.",

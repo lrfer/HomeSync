@@ -63,6 +63,15 @@ por isso existia o ngrok. A arquitetura agora é: **uma porta só para fora, a 5
 
 Se o HMR não recarregar pelo túnel, defina `VITE_HMR_CLIENT_PORT=443`.
 
+**Tailscale em Docker (em uso desde 2026-09-18 — nada instalado no Windows):** o serviço
+`tailscale` do `docker-compose.yml` (perfil `tunnel`) publica o **front do Docker** (porta 3000 →
+nginx, que repassa `/api` e o WebSocket) em `https://homesync.tailbf2752.ts.net`, só na tailnet do
+dono. Subir: `docker compose --profile tunnel up -d tailscale`. Chave em `TS_AUTHKEY` no `.env`
+(o registro fica no volume `tailscale-state`; a chave pode ser revogada depois). APK de teste:
+`VITE_API_BASE_URL=https://homesync.tailbf2752.ts.net/api/v1 npm run build`, `npx cap sync android`,
+`cd android && ./gradlew assembleDebug` (JDK 21 e Android SDK 36 em `C:Androidandroid-sdk` já
+instalados). Mudou o front → reconstruir a imagem `frontend` **e** o APK.
+
 **Alternativas** quando quem testa não pode instalar nada: `cloudflared tunnel --url
 http://localhost:5173` ou ngrok apontado para a **5173** (nunca mais para a 5000). São públicos:
 exija login no próprio túnel (Cloudflare Access / auth do ngrok) e **não** ligue nenhuma flag
@@ -94,8 +103,11 @@ Rode os três antes de encerrar qualquer mudança em `frontend/`:
 cd frontend; npm run typecheck; npm run lint; npx jest
 ```
 
-Estado de referência (2026-09-18, rodada R24): typecheck limpo, lint com 0 erros / 12 warnings,
-25 suítes / 224 testes. No backend: **681 testes unitários** e **87 de integração**.
+Estado de referência (2026-10-15, divisões de treino): typecheck limpo, lint com 0 erros / 12 warnings,
+27 suítes / 255 testes. No backend: **705 testes unitários** e **93 de integração**.
+
+Para revisar layout sem backend nem risco de logout: a config `frontend-noapi` do
+`.claude/launch.json` sobe o Vite na 5174 com o proxy de `/api` apontado para uma porta morta.
 
 **PWA desativado** (2026-09-17): o mobile é o app Capacitor. Não há mais manifest nem registro de
 service worker. O `public/sw.js` é um *kill switch* que desregistra o SW antigo de quem ainda o
@@ -221,6 +233,24 @@ Consequências, todas cobertas por teste:
 - Mensagens processadas saem após 7 dias (`ExpiredTokenCleanupService`); dead-letters ficam.
 - Broadcast SignalR tem **backplane Redis** quando há `ConnectionStrings:Redis` — seguro com
   réplicas.
+
+## Divisões de treino (2026-10-15)
+
+Modelo tirado da API pública oficial do Hevy (`api.hevyapp.com/docs`: `routine_folders` →
+`routines` → `exercises` → `sets`). **Não** veio de descompilar o app — não fazer isso.
+
+- `WorkoutSplit` (= pasta do Hevy) com `Routines` em JSON (`text`), como `MealPlan.Entries`.
+  Ordem das rotinas/exercícios/séries = posição na lista. Tipos de série e grupos musculares são
+  vocabulário fechado (`WorkoutSetTypes`, `MuscleGroups`), espelhado em `utils/workoutSplit.ts`.
+- **Dado pessoal**: escopo `GetRequiredPersonalScopeId()`; apagado na exclusão de conta, incluído
+  na exportação (que agora também leva `MealPlans`, que faltava).
+- Divisão nova entra na posição 0 e empurra as outras (comportamento do Hevy). A posição só muda
+  por `PUT /workouts/splits/order`, que exige **exatamente** todos os ids do usuário; o PUT de
+  conteúdo preserva a posição do banco (mesmo motivo do R24-B1: tela desatualizada).
+- Divisão de outro usuário responde 404, não 403. Rotas sob a política `RequiresDiet`; no front é
+  a 3ª sub-aba da Dieta.
+- **Próximo passo combinado:** registrar o treino feito (sessão a partir de uma rotina) e lançar
+  o gasto estimado no saldo calórico do `DietLog`.
 
 ## Login com Google (2026-09-18)
 

@@ -24,6 +24,7 @@ public class DeleteUserAccountCommandHandler : ICommandHandler<DeleteUserAccount
     private readonly IRepository<ShoppingItem> _shoppingRepository;
     private readonly IRepository<DietLog> _dietLogRepository;
     private readonly IRepository<Models.MealPlan> _mealPlanRepository;
+    private readonly IRepository<WorkoutSplit> _workoutSplitRepository;
     private readonly IRepository<UserProfile> _userProfileRepository;
     private readonly IRepository<FamilyAuditLog> _auditLogRepository;
     private readonly IRepository<RefreshToken> _refreshTokenRepository;
@@ -42,6 +43,7 @@ public class DeleteUserAccountCommandHandler : ICommandHandler<DeleteUserAccount
         IRepository<ShoppingItem> shoppingRepository,
         IRepository<DietLog> dietLogRepository,
         IRepository<Models.MealPlan> mealPlanRepository,
+        IRepository<WorkoutSplit> workoutSplitRepository,
         IRepository<UserProfile> userProfileRepository,
         IRepository<FamilyAuditLog> auditLogRepository,
         IRepository<RefreshToken> refreshTokenRepository,
@@ -59,6 +61,7 @@ public class DeleteUserAccountCommandHandler : ICommandHandler<DeleteUserAccount
         _shoppingRepository = shoppingRepository;
         _dietLogRepository = dietLogRepository;
         _mealPlanRepository = mealPlanRepository;
+        _workoutSplitRepository = workoutSplitRepository;
         _userProfileRepository = userProfileRepository;
         _auditLogRepository = auditLogRepository;
         _refreshTokenRepository = refreshTokenRepository;
@@ -111,10 +114,11 @@ public class DeleteUserAccountCommandHandler : ICommandHandler<DeleteUserAccount
         }
 
         // === Dados PESSOAIS (sempre apagados, com ou sem família) ===
-        // Diário alimentar e plano de refeições são dado pessoal sensível: não viram patrimônio
+        // Diário alimentar, plano de refeições e divisões de treino são dado pessoal: não viram patrimônio
         // da casa em hipótese alguma.
         await _dietLogRepository.DeleteManyAsync(d => d.ProfileId == userId, cancellationToken);
         await _mealPlanRepository.DeleteManyAsync(m => m.ProfileId == userId, cancellationToken);
+        await _workoutSplitRepository.DeleteManyAsync(w => w.ProfileId == userId, cancellationToken);
         await _userProfileRepository.DeleteManyAsync(p => p.OwnerId == userId, cancellationToken);
 
         // Compras da FAMÍLIA que ele finalizou continuam existindo (são da família), mas sem o

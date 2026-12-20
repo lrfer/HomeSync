@@ -115,6 +115,30 @@ services:
     mem_limit: 128m
     mem_reservation: 32m
 
+  # === Acesso do celular por Tailscale (opcional) ===
+  # Só sobe com: docker compose --profile tunnel up -d tailscale
+  # Publica o front (porta 3000 → nginx, que já repassa /api e o WebSocket do SignalR) na SUA
+  # tailnet, com HTTPS válido: https://homesync.<sua-tailnet>.ts.net. Nada fica exposto à internet
+  # e nada é instalado no Windows. Chave em TS_AUTHKEY no .env (não commitado).
+  tailscale:
+    image: tailscale/tailscale:latest
+    container_name: homesync-tailscale
+    hostname: homesync
+    profiles: ["tunnel"]
+    environment:
+      - TS_AUTHKEY=${TS_AUTHKEY:-}
+      - TS_STATE_DIR=/var/lib/tailscale
+      - TS_USERSPACE=true
+      - TS_SERVE_CONFIG=/config/serve.json
+    volumes:
+      - tailscale-state:/var/lib/tailscale
+      - ./tailscale:/config:ro
+    depends_on:
+      - frontend
+    restart: unless-stopped
+    mem_limit: 128m
+
 volumes:
   postgres-data:
   dp-keys:
+  tailscale-state:

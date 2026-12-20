@@ -8,6 +8,7 @@ import { getErrorMessage } from '../utils/getErrorMessage';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { DietDiary } from '../components/diet/DietDiary';
 import { WeeklyMealPlan } from '../components/diet/WeeklyMealPlan';
+import { WorkoutSplits } from '../components/diet/WorkoutSplits';
 import { useTranslation } from 'react-i18next';
 import { toLocalDateString, startOfWeekString, parseLocalDate } from '../utils/localDate';
 
@@ -21,7 +22,7 @@ export default function DietPage({ profileId }: DietPageProps) {
   const alert = (msg: string) => showMessage(showSnackbar, msg);
   const [confirmState, setConfirmState] = useState<{ title: string; message: string; onConfirm: () => void } | null>(null);
 
-  const [subTab, setSubTab] = useState<'daily' | 'planner'>('daily');
+  const [subTab, setSubTab] = useState<'daily' | 'planner' | 'workout'>('daily');
 
   // Daily log state
   const [log, setLog] = useState<DietLog | null>(null);
@@ -174,8 +175,8 @@ export default function DietPage({ profileId }: DietPageProps) {
 
       {/* Sub-tabs */}
       <div className="tab-bar">
-        {(['daily', 'planner'] as const).map((tab) => {
-          const labels = { daily: t('page.tabDaily'), planner: t('page.tabPlanner') };
+        {(['daily', 'planner', 'workout'] as const).map((tab) => {
+          const labels = { daily: t('page.tabDaily'), planner: t('page.tabPlanner'), workout: t('page.tabWorkout') };
           return (
             <button
               key={tab}
@@ -203,6 +204,8 @@ export default function DietPage({ profileId }: DietPageProps) {
           onEntryAdded={loadDietLog}
           onGoalSaved={loadDietLog}
         />
+      ) : subTab === 'workout' ? (
+        <WorkoutSplits profileId={profileId} />
       ) : (
         <WeeklyMealPlan
           weeklyPlan={weeklyPlan}

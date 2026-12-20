@@ -25,6 +25,10 @@ public class MappingProfile : Profile
         CreateMap<DietLog, DietLogDto>().ReverseMap();
         CreateMap<MealPlan, MealPlanDto>().ReverseMap();
         CreateMap<MealPlanEntry, MealPlanEntryDto>().ReverseMap();
+        CreateMap<WorkoutSplit, WorkoutSplitDto>().ReverseMap();
+        CreateMap<WorkoutRoutine, WorkoutRoutineDto>().ReverseMap();
+        CreateMap<RoutineExercise, RoutineExerciseDto>().ReverseMap();
+        CreateMap<WorkoutSet, WorkoutSetDto>().ReverseMap();
         CreateMap<UserProfile, UserProfileDto>().ReverseMap();
     }
 }

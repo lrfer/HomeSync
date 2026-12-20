@@ -150,7 +150,10 @@
     "tagAlreadyExists": "A tag with that name already exists at this level.",
     "cannotDeleteDefaultTag": "The \"General\" tag cannot be removed — it is where untagged items go.",
     "profileRequired": "No active profile selected.",
-    "tooManyLoginAttempts": "Too many login attempts. Wait a few minutes and try again."
+    "tooManyLoginAttempts": "Too many login attempts. Wait a few minutes and try again.",
+    "workoutSplitNotFound": "Training split not found.",
+    "workoutSplitLimit": "Training split limit reached. Delete one before creating another.",
+    "workoutSplitOrderMismatch": "The split list changed on another device. Reload and try again."
   },
   "success": {
     "sessionEnded": "Session ended successfully.",

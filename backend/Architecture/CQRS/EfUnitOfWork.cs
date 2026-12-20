@@ -4,7 +4,7 @@ using HomeSync.Api.Repositories;
 
 namespace HomeSync.Api.Architecture.CQRS;
 
-public class EfUnitOfWork : IUnitOfWork
+public class EfUnitOfWork : IUnitOfWork, IScopedStateReset
 {
     private readonly AppDbContext _context;
 
@@ -14,6 +14,9 @@ public class EfUnitOfWork : IUnitOfWork
     }
 
     public bool HasActiveTransaction => _context.Database.CurrentTransaction != null;
+
+    /// <summary>Descarta o que o DbContext acumulou na tentativa desfeita.</summary>
+    public void ResetScopedState() => _context.ChangeTracker.Clear();
 
     public async Task<int> CommitAsync(CancellationToken cancellationToken = default)
     {

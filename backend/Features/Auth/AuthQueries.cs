@@ -217,6 +217,8 @@ public class ExportUserDataQueryHandler : IQueryHandler<ExportUserDataQuery, obj
     private readonly IRepository<PantryItem> _pantryRepository;
     private readonly IRepository<ShoppingItem> _shoppingRepository;
     private readonly IRepository<DietLog> _dietLogRepository;
+    private readonly IRepository<Models.MealPlan> _mealPlanRepository;
+    private readonly IRepository<WorkoutSplit> _workoutSplitRepository;
     private readonly IRepository<PurchaseRecord> _purchaseRecordRepository;
     private readonly IRepository<PurchaseHistory> _purchaseHistoryRepository;
 
@@ -226,6 +228,8 @@ public class ExportUserDataQueryHandler : IQueryHandler<ExportUserDataQuery, obj
         IRepository<PantryItem> pantryRepository,
         IRepository<ShoppingItem> shoppingRepository,
         IRepository<DietLog> dietLogRepository,
+        IRepository<Models.MealPlan> mealPlanRepository,
+        IRepository<WorkoutSplit> workoutSplitRepository,
         IRepository<PurchaseRecord> purchaseRecordRepository,
         IRepository<PurchaseHistory> purchaseHistoryRepository)
     {
@@ -234,6 +238,8 @@ public class ExportUserDataQueryHandler : IQueryHandler<ExportUserDataQuery, obj
         _pantryRepository = pantryRepository;
         _shoppingRepository = shoppingRepository;
         _dietLogRepository = dietLogRepository;
+        _mealPlanRepository = mealPlanRepository;
+        _workoutSplitRepository = workoutSplitRepository;
         _purchaseRecordRepository = purchaseRecordRepository;
         _purchaseHistoryRepository = purchaseHistoryRepository;
     }
@@ -250,6 +256,9 @@ public class ExportUserDataQueryHandler : IQueryHandler<ExportUserDataQuery, obj
         var pantryItems = await _pantryRepository.FindReadOnlyAsync(p => p.ProfileId == query.UserId, cancellationToken);
         var shoppingItems = await _shoppingRepository.FindReadOnlyAsync(s => s.ProfileId == query.UserId, cancellationToken);
         var dietLogs = await _dietLogRepository.FindReadOnlyAsync(d => d.ProfileId == query.UserId, cancellationToken);
+        // Dado pessoal (escopo = UserId): plano de refeições e divisões de treino também são do titular.
+        var mealPlans = await _mealPlanRepository.FindReadOnlyAsync(m => m.ProfileId == query.UserId, cancellationToken);
+        var workoutSplits = await _workoutSplitRepository.FindReadOnlyAsync(w => w.ProfileId == query.UserId, cancellationToken);
         // Portabilidade (LGPD) cobre também o histórico de compras — antes ficava de fora.
         var purchaseRecords = await _purchaseRecordRepository.FindReadOnlyAsync(r => r.ProfileId == query.UserId, cancellationToken);
         var purchaseHistory = await _purchaseHistoryRepository.FindReadOnlyAsync(h => h.ProfileId == query.UserId, cancellationToken);
@@ -269,6 +278,8 @@ public class ExportUserDataQueryHandler : IQueryHandler<ExportUserDataQuery, obj
             PantryItems = pantryItems,
             ShoppingItems = shoppingItems,
             DietLogs = dietLogs,
+            MealPlans = mealPlans,
+            WorkoutSplits = workoutSplits,
             PurchaseRecords = purchaseRecords,
             PurchaseHistory = purchaseHistory
         };

@@ -53,6 +53,7 @@ public class AppDbContext : DbContext
     public DbSet<ShoppingItem> ShoppingItems { get; set; } = null!;
     public DbSet<DietLog> DietLogs { get; set; } = null!;
     public DbSet<MealPlan> MealPlans { get; set; } = null!;
+    public DbSet<WorkoutSplit> WorkoutSplits { get; set; } = null!;
     public DbSet<UserProfile> UserProfiles { get; set; } = null!;
     public DbSet<SystemLog> SystemLogs { get; set; } = null!;
     public DbSet<GlobalProduct> GlobalProducts { get; set; } = null!;
@@ -112,6 +113,7 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<PantryItem>().Property(p => p.Price).HasPrecision(12, 2);
         modelBuilder.Entity<ShoppingItem>().Property(s => s.Price).HasPrecision(12, 2);
         modelBuilder.Entity<MealPlan>().Property(x => x.Version).IsRowVersion().HasColumnName("xmin");
+        modelBuilder.Entity<WorkoutSplit>().Property(x => x.Version).IsRowVersion().HasColumnName("xmin");
         modelBuilder.Entity<UserProfile>().Property(x => x.Version).IsRowVersion().HasColumnName("xmin");
         modelBuilder.Entity<SystemLog>().Property(x => x.Version).IsRowVersion().HasColumnName("xmin");
         modelBuilder.Entity<GlobalProduct>().Property(x => x.Version).IsRowVersion().HasColumnName("xmin");
@@ -138,6 +140,9 @@ public class AppDbContext : DbContext
         // conflito, tratado como upsert idempotente no writer.
         modelBuilder.Entity<DietLog>().HasIndex(d => new { d.ProfileId, d.Date }).IsUnique();
         modelBuilder.Entity<MealPlan>().HasIndex(m => new { m.ProfileId, m.WeekStartDate }).IsUnique();
+        // Não é único: o reorder reescreve várias posições no mesmo SaveChanges, e a ordem dos
+        // UPDATEs colidiria no meio do caminho.
+        modelBuilder.Entity<WorkoutSplit>().HasIndex(w => new { w.ProfileId, w.Position });
         modelBuilder.Entity<User>().HasIndex(u => u.FamilyId);
 
         // R20-B4/T2: PurchaseHistory é (ProfileId, Name) único, case-insensitive via citext — o
@@ -265,6 +270,13 @@ public class AppDbContext : DbContext
         );
         var mealPlanEntryListComparer = MakeListComparer<MealPlanEntry>();
 
+        // List<WorkoutRoutine>
+        var workoutRoutineListConverter = new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<List<WorkoutRoutine>, string>(
+            v => JsonSerializer.Serialize(v, (JsonSerializerOptions)null!),
+            v => JsonSerializer.Deserialize<List<WorkoutRoutine>>(v, (JsonSerializerOptions)null!) ?? new List<WorkoutRoutine>()
+        );
+        var workoutRoutineListComparer = MakeListComparer<WorkoutRoutine>();
+
         // Apply converters + comparers
         modelBuilder.Entity<User>().Property(e => e.AllowedTabs).HasColumnType("text[]");
         modelBuilder.Entity<PantryItem>().Property(e => e.MatchPatterns).HasColumnType("text[]");
@@ -281,6 +293,8 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<PurchaseRecord>().Property(e => e.Items).HasConversion(purchaseItemListConverter, purchaseItemListComparer);
         // O JSON de itens não cabe no limite global de 255 caracteres das strings.
         modelBuilder.Entity<PurchaseRecord>().Property(e => e.Items).HasColumnType("text");
+        modelBuilder.Entity<WorkoutSplit>().Property(e => e.Routines).HasConversion(workoutRoutineListConverter, workoutRoutineListComparer);
+        modelBuilder.Entity<WorkoutSplit>().Property(e => e.Routines).HasColumnType("text");
 
         // --- Seed data for BaseIngredient ---
         modelBuilder.Entity<BaseIngredient>().HasData(

@@ -45,6 +45,13 @@ public class GlobalExceptionMiddleware
             _logger.LogWarning("Falha de Negócio ({Status}): {Message}", ex.StatusCode, ex.Message);
             await HandleHttpResponseExceptionAsync(context, ex);
         }
+        catch (Exception ex) when (HomeSync.Api.Architecture.CQRS.UniqueViolation.Matches(ex))
+        {
+            // Colisão em índice único que sobreviveu à repetição do MediatorBus: é conflito de
+            // verdade (dois nomes iguais), não falha do servidor. 409 em vez de 500.
+            _logger.LogWarning(ex, "Conflito de unicidade não resolvido: {Message}", ex.Message);
+            await HandleHttpResponseExceptionAsync(context, new HomeSync.Api.Exceptions.ConflictException("error.concurrencyConflict"));
+        }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Erro não tratado: {Message}", ex.Message);

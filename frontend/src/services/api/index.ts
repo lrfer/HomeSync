@@ -4,6 +4,7 @@ export { recipesApi } from './recipesApi';
 export { pantryApi } from './pantryApi';
 export { dietApi } from './dietApi';
 export { mealPlanApi } from './mealPlanApi';
+export { workoutsApi } from './workoutsApi';
 export { shoppingApi } from './shoppingApi';
 export { tagsApi } from './tagsApi';
 export { profilesApi } from './profilesApi';

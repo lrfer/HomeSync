@@ -10,7 +10,7 @@ using HomeSync.Api.Repositories.Interfaces;
 namespace HomeSync.Api.Services;
 
 /// <inheritdoc cref="ITagService"/>
-public class TagService : ITagService
+public class TagService : ITagService, Architecture.CQRS.IScopedStateReset
 {
     /// <summary>Separador do caminho digitado inline ("mercado/carne").</summary>
     public const char PathSeparator = '/';
@@ -32,6 +32,12 @@ public class TagService : ITagService
         _tags = tags;
         _userContext = userContext;
     }
+
+    /// <summary>
+    /// Tentativa desfeita: as tags "pendentes" dela não existem mais no banco nem no tracker.
+    /// Mantê-las faria a nova tentativa apontar o item para uma tag inexistente.
+    /// </summary>
+    public void ResetScopedState() => _pendingByKey.Clear();
 
     private static string PendingKey(string profileId, string scope, string? parentId, string name) =>
         $"{profileId}|{scope}|{parentId ?? string.Empty}|{name.ToLowerInvariant()}";

@@ -4,6 +4,7 @@ using HomeSync.Api.Architecture.Events;
 using HomeSync.Api.Features.Pantry;
 using HomeSync.Api.Features.Diet;
 using HomeSync.Api.Features.MealPlan;
+using HomeSync.Api.Features.Workouts;
 using HomeSync.Api.Features.Shopping;
 using HomeSync.Api.Features.Auth;
 using HomeSync.Api.Features.Auth.Commands;
@@ -531,6 +532,73 @@ public class CqrsPipelineIntegrationTests
             plans.Should().HaveCount(1, "upsert should not duplicate meal plans");
             plans[0].Entries.Should().HaveCount(2);
         }
+    }
+
+    /// <summary>
+    /// Divisões de treino no Postgres real: a nova entra no topo, o reorder persiste, a edição
+    /// preserva a posição e as rotinas (coluna JSON) voltam íntegras do banco, em ordem.
+    /// </summary>
+    [Fact]
+    public async Task WorkoutSplits_CreateReorderUpdate_PersistsOrderAndRoutines()
+    {
+        var userId = $"workout-{Guid.NewGuid()}";
+        await using var sp = BuildTestServiceProvider(userId);
+        var bus = sp.GetRequiredService<IMediatorBus>();
+
+        var fullBody = await bus.SendAsync(new CreateWorkoutSplitCommand(new WorkoutSplit { Title = "Full body" }));
+        var ppl = await bus.SendAsync(new CreateWorkoutSplitCommand(new WorkoutSplit
+        {
+            Title = "PPL",
+            Routines =
+            {
+                new WorkoutRoutine
+                {
+                    Title = "Push",
+                    Exercises =
+                    {
+                        new RoutineExercise
+                        {
+                            Name = "Supino reto", MuscleGroup = "chest", RestSeconds = 120,
+                            Sets =
+                            {
+                                new WorkoutSet { Type = WorkoutSetTypes.Warmup, Reps = 12, WeightKg = 20 },
+                                new WorkoutSet { RepRangeStart = 8, RepRangeEnd = 12, WeightKg = 60 }
+                            }
+                        }
+                    }
+                },
+                new WorkoutRoutine { Title = "Pull" },
+                new WorkoutRoutine { Title = "Legs" }
+            }
+        }));
+
+        (await bus.QueryAsync(new GetWorkoutSplitsQuery())).Select(s => s.Title)
+            .Should().Equal(new[] { "PPL", "Full body" }, "a divisão nova entra no topo");
+
+        await bus.SendAsync(new ReorderWorkoutSplitsCommand(new[] { fullBody.Id!, ppl.Id! }));
+
+        var edited = new WorkoutSplit { Title = "Push Pull Legs", Routines = ppl.Routines };
+        await bus.SendAsync(new UpdateWorkoutSplitCommand(ppl.Id!, edited));
+
+        var splits = await bus.QueryAsync(new GetWorkoutSplitsQuery());
+        splits.Select(s => s.Title).Should().Equal(new[] { "Full body", "Push Pull Legs" },
+            "a edição não pode desfazer a ordem");
+        var stored = splits[1];
+        stored.Position.Should().Be(1);
+        stored.Routines.Select(r => r.Title).Should().Equal("Push", "Pull", "Legs");
+        stored.Routines.Select(r => r.Id).Should().OnlyHaveUniqueItems().And.NotContain(string.Empty);
+        var sets = stored.Routines[0].Exercises.Single().Sets;
+        sets.Should().HaveCount(2);
+        sets[0].Type.Should().Be(WorkoutSetTypes.Warmup);
+        sets[1].RepRangeStart.Should().Be(8);
+        sets[1].RepRangeEnd.Should().Be(12);
+
+        // Outro usuário não enxerga nem edita.
+        await using var spOther = BuildTestServiceProvider($"workout-other-{Guid.NewGuid()}");
+        var busOther = spOther.GetRequiredService<IMediatorBus>();
+        (await busOther.QueryAsync(new GetWorkoutSplitsQuery())).Should().BeEmpty();
+        var act = () => busOther.SendAsync(new UpdateWorkoutSplitCommand(ppl.Id!, new WorkoutSplit { Title = "Hack" }));
+        await act.Should().ThrowAsync<Exceptions.NotFoundException>();
     }
 
     // ═══════════════════════════════════════════════════════════════
